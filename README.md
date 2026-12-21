@@ -10,7 +10,7 @@
 [Engines and lanes](#engines-and-lanes) · [Games](#games-made-with-playdreams) ·
 [Docs](#documentation) · [Contributing](#contributing)
 
-*Developed by **Ohad Barzilay** (Civax).*
+Developed by Ohad Barzilay (Civax).
 
 </div>
 
