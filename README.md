@@ -64,6 +64,11 @@ technical gap, the agent files an insight: a short description of the issue and 
 sent with your project id so it can be fixed. Insights never contain code. Paths, emails and secrets
 are scrubbed. They have their own switch, separate from usage telemetry; we recommend keeping it on. More: [TELEMETRY.md](TELEMETRY.md).
 
+## Updating
+
+To update version simply use the **/update-playdreams-harness** command in Claude.
+
+
 ## Tools
 
 ### Art Studio
