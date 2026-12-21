@@ -1,18 +1,18 @@
 <div align="center">
 
-# PlayDreams Harness
+<img src="docs/images/readme/hero.webp" alt="PlayDreams: a game development harness. A Claude Code harness supporting Unity, Godot, Phaser and three.js." width="100%">
 
 **A harness that simplifies and empowers commercial and indie game development: tools, agents and
 workflows that help small teams and solo creators build commercially intended games in Godot, Unity
 or the browser, on Claude Code.**
 
-[![license](https://img.shields.io/badge/license-Apache--2.0-0a7bbb)](#license) [![built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-D97757?logo=anthropic&logoColor=white)](https://claude.com/claude-code) [![engines](https://img.shields.io/badge/engines-Godot%20%7C%20Unity%20%7C%20Web-478CBF?logo=godotengine&logoColor=white)](#engines-and-lanes) [![skills](https://img.shields.io/badge/skills-54%20%2B%2022%20commands-6f42c1)](docs/whats-included.md) [![assets](https://img.shields.io/badge/CC0%20assets-71%2C500%2B-2ea44f)](#tools) [![last commit](https://img.shields.io/github/last-commit/LeanEntropy/playdreams-harness?color=2ea44f)](https://github.com/LeanEntropy/playdreams-harness/commits) [![Node.js](https://img.shields.io/badge/Node.js-18%2B-5FA04E?logo=nodedotjs&logoColor=white)](docs/setup.md#0-prerequisites)
+[![release](https://img.shields.io/github/v/release/LeanEntropy/playdreams-harness?label=release&color=0a7bbb)](https://github.com/LeanEntropy/playdreams-harness/releases) [![license](https://img.shields.io/badge/license-Apache--2.0-0a7bbb)](#license) [![built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-D97757?logo=anthropic&logoColor=white)](https://claude.com/claude-code) [![engines](https://img.shields.io/badge/engines-Godot%20%7C%20Unity%20%7C%20Web-478CBF?logo=godotengine&logoColor=white)](#engines-and-lanes) [![skills](https://img.shields.io/badge/skills-54%20%2B%2022%20commands-6f42c1)](docs/whats-included.md) [![assets](https://img.shields.io/badge/CC0%20assets-71%2C500%2B-2ea44f)](#tools) [![last commit](https://img.shields.io/github/last-commit/LeanEntropy/playdreams-harness?color=2ea44f)](https://github.com/LeanEntropy/playdreams-harness/commits) [![Node.js](https://img.shields.io/badge/Node.js-18%2B-5FA04E?logo=nodedotjs&logoColor=white)](docs/setup.md#0-prerequisites)
 
 [What it is](#what-it-is) · [Quick start](#quick-start) · [Tools](#tools) · [Agents](#the-three-agents) ·
 [Engines and lanes](#engines-and-lanes) · [Games](#games-made-with-playdreams) ·
 [Docs](#documentation) · [Contributing](#contributing)
 
-Developed by Ohad Barzilay (Civax).
+*Developed by **Ohad Barzilay** (Civax).*
 
 </div>
 
