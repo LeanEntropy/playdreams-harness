@@ -1,0 +1,139 @@
+{
+  "id": "scrolling-environment",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "scrolling_environment",
+  "genre_id": "endless_runner_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/environment.gd",
+    "scene": "scenes/environment.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "Environment",
+    "children": [
+      {
+        "type": "Sprite2D",
+        "name": "Background",
+        "properties": {
+          "z_index": -1
+        }
+      },
+      {
+        "type": "StaticBody2D",
+        "name": "Ground",
+        "children": [
+          {
+            "type": "CollisionShape2D",
+            "name": "CollisionShape2D",
+            "properties": {
+              "position": "Vector2(0, 401)",
+              "shape": "WorldBoundaryShape2D"
+            }
+          }
+        ]
+      },
+      {
+        "type": "Node",
+        "name": "FloorChunks",
+        "properties": {
+          "unique_name_in_owner": true
+        }
+      },
+      {
+        "type": "Node",
+        "name": "Pipes",
+        "properties": {
+          "unique_name_in_owner": true
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/environment.gd\" id=\"1_env\"]\n[ext_resource type=\"PackedScene\" path=\"res://scenes/floor_chunk.tscn\" id=\"2_floor\"]\n[ext_resource type=\"PackedScene\" path=\"res://scenes/obstacle.tscn\" id=\"3_obstacle\"]\n\n[sub_resource type=\"WorldBoundaryShape2D\" id=\"WorldBoundaryShape2D_1\"]\n\n[node name=\"Environment\" type=\"Node2D\"]\nscript = ExtResource(\"1_env\")\n\n[node name=\"Background\" type=\"Sprite2D\" parent=\".\"]\nz_index = -1\n\n[node name=\"Ground\" type=\"StaticBody2D\" parent=\".\"]\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\"Ground\"]\nposition = Vector2(0, 401)\nshape = SubResource(\"WorldBoundaryShape2D_1\")\n\n[node name=\"FloorChunks\" type=\"Node\" parent=\".\"]\nunique_name_in_owner = true\n\n[node name=\"FloorChunk\" parent=\"FloorChunks\" instance=ExtResource(\"2_floor\")]\nposition = Vector2(168, 456)\n\n[node name=\"FloorChunk2\" parent=\"FloorChunks\" instance=ExtResource(\"2_floor\")]\nposition = Vector2(504, 456)\n\n[node name=\"Pipes\" type=\"Node\" parent=\".\"]\nunique_name_in_owner = true\n\n[node name=\"Pipe\" parent=\"Pipes\" instance=ExtResource(\"3_obstacle\")]\nposition = Vector2(504, 150)",
+  "gdscript": "class_name Enviro extends Node2D\n\n\nsignal point_acquired\n\nconst FLOOR_CHUNK: PackedScene = preload(\"res://scenes/floor_chunk.tscn\")\nconst OBSTACLE: PackedScene = preload(\"res://scenes/obstacle.tscn\")\n\n@export var scroll_speed: int = 100\n\nvar floor_chunks: Array[Node] = []\nvar obstacles: Array[Node] = []\nvar can_start_spawning_obstacles: bool = false\n\n\nfunc _ready() -> void:\n\tfor child: Node in %FloorChunks.get_children():\n\t\tchild.get_node(\"VOSN\").screen_exited.connect(on_floor_chunk_screen_exited)\n\t\tchild.get_node(\"Area\").body_entered.connect(on_area_body_entered)\n\t\tfloor_chunks.append(child)\n\n\tfor child: Node in %Pipes.get_children():\n\t\tchild.get_node(\"VOSN\").screen_exited.connect(on_obstacle_screen_exited)\n\t\tchild.get_node(\"PipeTop/Area\").body_entered.connect(on_area_body_entered)\n\t\tchild.get_node(\"PipeBottom/Area\").body_entered.connect(on_area_body_entered)\n\t\tchild.get_node(\"PointArea\").body_entered.connect(on_point_area_body_entered)\n\t\tobstacles.append(child)\n\n\nfunc _physics_process(delta: float) -> void:\n\tfor chunk: Sprite2D in floor_chunks:\n\t\tchunk.position.x -= scroll_speed * delta\n\n\tif not can_start_spawning_obstacles:\n\t\treturn\n\n\tfor obstacle: Node2D in obstacles:\n\t\tobstacle.position.x -= scroll_speed * delta\n\n\nfunc on_floor_chunk_screen_exited() -> void:\n\tvar new_chunk: Sprite2D = FLOOR_CHUNK.instantiate()\n\tnew_chunk.position = floor_chunks[-1].position + Vector2(336, 0)\n\tnew_chunk.get_node(\"VOSN\").screen_exited.connect(on_floor_chunk_screen_exited)\n\tnew_chunk.get_node(\"Area\").body_entered.connect(on_area_body_entered)\n\tfloor_chunks.append(new_chunk)\n\t%FloorChunks.add_child(new_chunk)\n\tfloor_chunks.pop_front().queue_free()\n\n\nfunc on_obstacle_screen_exited() -> void:\n\tobstacles.pop_front().queue_free()\n\n\nfunc on_area_body_entered(body: Node2D) -> void:\n\tif body is Bird and not body.dead:\n\t\tscroll_speed = 0\n\t\tbody.die()\n\t\tcan_start_spawning_obstacles = false\n\n\nfunc on_point_area_body_entered(_body: Node2D) -> void:\n\tvar new_obstacle: Node2D = OBSTACLE.instantiate()\n\tnew_obstacle.position = Vector2(obstacles[-1].position.x + 200, randi_range(100, 300))\n\tnew_obstacle.get_node(\"VOSN\").screen_exited.connect(on_obstacle_screen_exited)\n\tnew_obstacle.get_node(\"PipeTop/Area\").body_entered.connect(on_area_body_entered)\n\tnew_obstacle.get_node(\"PipeBottom/Area\").body_entered.connect(on_area_body_entered)\n\tnew_obstacle.get_node(\"PointArea\").body_entered.connect(on_point_area_body_entered)\n\tobstacles.append(new_obstacle)\n\t%Pipes.call_deferred(\"add_child\", new_obstacle)\n\n\tpoint_acquired.emit()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "point_acquired",
+      "from": "Environment",
+      "to": "Main",
+      "method_signature": "func on_point_acquired() -> void"
+    },
+    {
+      "signal": "screen_exited",
+      "from": "FloorChunk/VOSN (VisibleOnScreenNotifier2D)",
+      "to": "Environment",
+      "method_signature": "func on_floor_chunk_screen_exited() -> void"
+    },
+    {
+      "signal": "screen_exited",
+      "from": "Obstacle/VOSN (VisibleOnScreenNotifier2D)",
+      "to": "Environment",
+      "method_signature": "func on_obstacle_screen_exited() -> void"
+    },
+    {
+      "signal": "body_entered",
+      "from": "FloorChunk/Area (Area2D)",
+      "to": "Environment",
+      "method_signature": "func on_area_body_entered(body: Node2D) -> void"
+    },
+    {
+      "signal": "body_entered",
+      "from": "Obstacle/PipeTop/Area (Area2D)",
+      "to": "Environment",
+      "method_signature": "func on_area_body_entered(body: Node2D) -> void"
+    },
+    {
+      "signal": "body_entered",
+      "from": "Obstacle/PointArea (Area2D)",
+      "to": "Environment",
+      "method_signature": "func on_point_area_body_entered(_body: Node2D) -> void"
+    }
+  ],
+  "depends_on": [
+    "player-flap-controller"
+  ],
+  "required_assets": [
+    "assets/enviro/background.png",
+    "assets/floor_chunk/base.png",
+    "assets/obstacle/pipe.png"
+  ],
+  "asset_fallback": "Background: any sky image sized to the viewport. Floor chunk: a ground tile at least as wide as half the scroll loop. Pipe/obstacle: a tall vertical obstacle sprite. Sizes are yours to choose; adjust the chunk and pipe positions to match. Use ColorRect nodes as placeholders if no art available.",
+  "common_mistakes": [
+    "Not using call_deferred('add_child', ...) when spawning obstacles inside a physics callback - causes errors when modifying the scene tree during physics processing",
+    "Forgetting to connect signals on newly instantiated obstacles - new pipes will not trigger scoring or collision",
+    "Using add_child without call_deferred during body_entered callback triggers 'can't change this state while flushing queries' error",
+    "Floor chunks not tiling seamlessly - ensure new chunk position is exactly previous chunk position + chunk width (336px)"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Environment scene has FloorChunks and Pipes container nodes with unique_name_in_owner",
+      "At least 2 FloorChunk instances placed to cover viewport width",
+      "At least 1 initial obstacle placed off-screen right",
+      "Ground StaticBody2D with WorldBoundaryShape2D exists"
+    ],
+    "behavior_checks": [
+      "Floor chunks scroll left continuously in _physics_process",
+      "Obstacles only scroll when can_start_spawning_obstacles is true",
+      "Floor chunks recycle when exiting screen (old freed, new appended)",
+      "Collision with Bird calls bird.die() and stops scrolling"
+    ],
+    "integration_checks": [
+      "Main sets environment.can_start_spawning_obstacles = true on game start",
+      "point_acquired signal connects to Main for score tracking",
+      "Bird class_name is used for type check in on_area_body_entered"
+    ]
+  },
+  "error_recovery": {
+    "Floor chunks stop scrolling but obstacles continue": "Both loops in _physics_process must use the same scroll_speed variable. Setting scroll_speed = 0 stops everything.",
+    "Obstacles spawn at wrong height": "The randi_range(100, 300) controls vertical position. Adjust range to match your viewport height. Pipes should always leave a gap for the player.",
+    "Game crashes when obstacle exits screen": "Ensure obstacles array is not empty before calling pop_front(). The VOSN (VisibleOnScreenNotifier2D) rect must be correctly sized to trigger screen_exited.",
+    "New floor chunks appear with a gap": "The offset Vector2(336, 0) must match the floor_chunk sprite width exactly. Check the base.png texture dimensions."
+  },
+  "adaptation_guide": [
+    "Change obstacle type: Replace pipe pairs with any obstacle scene that has Area2D collision zones and a VisibleOnScreenNotifier2D named 'VOSN'. Keep the signal connection pattern.",
+    "Add speed ramp: Increment scroll_speed in on_point_area_body_entered to gradually increase difficulty over time.",
+    "Add parallax background: Replace the static Background Sprite2D with a ParallaxBackground + ParallaxLayer that scrolls at a fraction of scroll_speed."
+  ]
+}

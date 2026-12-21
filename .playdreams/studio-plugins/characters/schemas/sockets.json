@@ -1,0 +1,19 @@
+{
+  "type":"object",
+  "required":["rigHash","parent","sockets"],
+  "additionalProperties":false,
+  "properties":{
+    "rigHash":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"},
+    "parent":{"oneOf":[{"const":null},{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"}]},
+    "sockets":{"type":"array","minItems":1,"maxItems":1,"items":{
+      "type":"object","required":["name","kind","bone","pos","quat","scale"],"additionalProperties":false,
+      "properties":{
+        "name":{"oneOf":[{"type":"string","pattern":"^[a-z][a-z0-9_]{0,31}$"},{"enum":["hand_R","hand_L"]}]},"kind":{"const":"hand"},
+        "bone":{"type":"string","pattern":"^[a-zA-Z0-9_-]{1,64}$"},
+        "pos":{"$ref":"#/$defs/vector"},"scale":{"$ref":"#/$defs/vector"},
+        "quat":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number","minimum":-1}}
+      }
+    }}
+  },
+  "$defs":{"vector":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":-1}}}
+}

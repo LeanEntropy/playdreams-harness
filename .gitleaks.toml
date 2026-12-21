@@ -1,0 +1,28 @@
+# PlayDreams secret scan: gitleaks' default rules plus the PlayDreams key shape.
+# Used by .githooks/pre-commit (--config .gitleaks.toml); gitleaks also reads it on its own.
+# Installed into projects: written where a project has none, merged into one it already has.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "playdreams-key"
+description = "PlayDreams key (PLAYDREAMS_MCP_TOKEN)"
+regex = '''pdk_[0-9A-Za-z]{43}'''
+keywords = ["pdk_"]
+
+# The committed install-base manifest maps file paths to sha256 hashes; paths holding api/auth/key
+# beside 64 hex chars read as generic-api-key. Only this one file: install-base/blobs stay scanned.
+[[allowlists]]
+description = "PlayDreams install-base manifest: file paths mapped to sha256 hashes, not secrets"
+paths = ['''(^|[\\/])\.playdreams[\\/]install-base[\\/]manifest\.json$''']
+
+# The harness Figma flow writes .playdreams/var/figma/*.payload.json with the Figma fileKey (a file id).
+# Only generic-api-key, only those files, only a match that is exactly the fileKey pair.
+[[allowlists]]
+description = "PlayDreams Figma payloads: the Figma fileKey is a file id, not a secret"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|[\\/])\.playdreams[\\/]var[\\/]figma[\\/][^\\/]+\.payload\.json$''']
+regexTarget = "match"
+regexes = ['''^fileKey"\s*:\s*"[0-9A-Za-z]{10,64}"$''']

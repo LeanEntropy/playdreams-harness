@@ -1,0 +1,25 @@
+{
+  "featureId": "idle-offline",
+  "title": "Offline accrual + generator reinvestment",
+  "aliases": ["offline-earnings", "offline-chest", "afk-rewards", "generators"],
+  "matchTerms": ["offline", "idle earnings", "afk", "while you were away", "generator", "passive income"],
+  "intent": [
+    { "behaviour": "come back to collect the accrued offline pile before it caps", "framing": "loss", "strength": "soft", "kpi": ["retention"], "lever": "loss-aversion" },
+    { "behaviour": "reinvest the pile into generators for a bigger next pile", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" }
+  ],
+  "adds": {
+    "faucets": [
+      { "id": "offline-chest", "currency": "@soft", "amount": { "$param": "offlineAmount" }, "per": "day", "role": "offline-accrual" }
+    ],
+    "drains": [
+      { "id": "generator", "currency": "@soft", "amount": { "$param": "generatorCost" }, "per": "day", "probability": { "$param": "generatorCadence" }, "optional": true, "role": "generator-invest" }
+    ]
+  },
+  "params": {
+    "default": { "offlineAmount": 500, "generatorCost": 400, "generatorCadence": 0.9 }
+  },
+  "ranges": {
+    "offlineCapHours": { "low": 2, "high": 24, "source": "genre-guide", "note": "the accrual cap is the comeback timer — short caps drive more sessions, long caps respect lapsed players" }
+  },
+  "provenance": { "source": "genre-guide", "note": "retention-only by design: idle monetization rides iap-shop (time-skips) and rewarded-ads (2x boosts) on top of this loop" }
+}

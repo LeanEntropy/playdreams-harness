@@ -1,0 +1,54 @@
+{
+  "id": "custom-skin-resource",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "metagame",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_skin": "scripts/data/character_skin.gd",
+    "script_sprite": "scripts/objects/skinned_sprite.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# character_skin.gd - Character skin/costume as a Resource\n# Stores multiple textures for different character states\n# (idle, action, sad, defeated). Skins are unlockable via currency.\n\nclass_name CharacterSkin\nextends Resource\n\n@export var skin_id: int = 0\n@export var skin_name: String = \"Default\"\n@export var cost: int = 0  ## Currency cost to unlock (0 = free)\n@export var idle_texture: Texture2D\n@export var action_texture: Texture2D\n@export var hurt_texture_1: Texture2D\n@export var hurt_texture_2: Texture2D\n@export var defeated_texture: Texture2D\n\n\n# ============================================================\n# skinned_sprite.gd - Sprite that swaps textures based on skin\n# ============================================================\n# extends Sprite2D\n#\n# @export var skin: CharacterSkin:\n# \tset(value):\n# \t\tskin = value\n# \t\tif skin:\n# \t\t\ttexture = skin.idle_texture\n#\n# enum SpriteState { IDLE, ACTION, HURT, DEFEATED }\n# var current_state: SpriteState = SpriteState.IDLE\n# var _hurt_toggle: bool = false\n# var _hurt_timer: float = 0.0\n#\n#\n# func set_state(new_state: SpriteState) -> void:\n# \tif not skin:\n# \t\treturn\n# \tcurrent_state = new_state\n# \tmatch new_state:\n# \t\tSpriteState.IDLE:\n# \t\t\ttexture = skin.idle_texture\n# \t\tSpriteState.ACTION:\n# \t\t\ttexture = skin.action_texture\n# \t\tSpriteState.DEFEATED:\n# \t\t\ttexture = skin.defeated_texture\n# \t\tSpriteState.HURT:\n# \t\t\ttexture = skin.hurt_texture_1\n#\n#\n# func _process(delta: float) -> void:\n# \tif current_state == SpriteState.HURT:\n# \t\t_hurt_timer -= delta\n# \t\tif _hurt_timer <= 0.0:\n# \t\t\t_hurt_toggle = not _hurt_toggle\n# \t\t\ttexture = skin.hurt_texture_2 if _hurt_toggle else skin.hurt_texture_1\n# \t\t\t_hurt_timer = 0.5\n\n\n# ============================================================\n# Skin registry and unlock system:\n# ============================================================\n# var ALL_SKINS: Dictionary = {  ## skin_id -> CharacterSkin\n# \t1: preload(\"res://resources/skins/skin_default.tres\"),\n# \t2: preload(\"res://resources/skins/skin_red.tres\"),\n# \t3: preload(\"res://resources/skins/skin_gold.tres\"),\n# }\n# var unlocked_skins: Array[int] = [1]  ## IDs of unlocked skins\n# var equipped_skin_id: int = 1\n#\n# func unlock_skin(skin_id: int, currency: int) -> bool:\n# \tvar skin: CharacterSkin = ALL_SKINS.get(skin_id)\n# \tif not skin or skin_id in unlocked_skins:\n# \t\treturn false\n# \tif currency < skin.cost:\n# \t\treturn false\n# \tunlocked_skins.append(skin_id)\n# \treturn true\n#\n# func equip_skin(skin_id: int) -> bool:\n# \tif skin_id not in unlocked_skins:\n# \t\treturn false\n# \tequipped_skin_id = skin_id\n# \treturn true\n#\n# func get_equipped_skin() -> CharacterSkin:\n# \treturn ALL_SKINS.get(equipped_skin_id)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": ["Texture2D images for each skin state (idle, action, hurt, defeated)"],
+  "asset_fallback": "Create simple colored rectangle textures (32x32) for each state. Use different colors per skin (blue default, red variant, gold premium). The skin system is purely texture-swap based.",
+  "common_mistakes": [
+    "Skin texture is null because the Resource field was not assigned in the editor - always check if skin and skin.idle_texture are not null before setting texture",
+    "Unlocking a skin does not persist because unlocked_skins is not saved - save the unlocked_skins array to a JSON file alongside other player data",
+    "Equipping a locked skin crashes because the guard check is missing - always verify skin_id is in unlocked_skins before equipping",
+    "All characters share the same skin Resource instance causing state bleeding - use separate CharacterSkin resources for each character slot or duplicate on assignment"
+  ],
+  "verification": {
+    "scene_checks": [
+      "CharacterSkin resources have all texture fields assigned",
+      "SkinnedSprite has a CharacterSkin export configured",
+      "Skin registry dictionary has all skin resources preloaded"
+    ],
+    "behavior_checks": [
+      "Assigning a skin immediately updates the sprite texture",
+      "set_state changes the displayed texture for each state",
+      "Hurt state alternates between two textures on a timer",
+      "Unlocking a skin deducts currency and adds to unlocked list"
+    ],
+    "integration_checks": [
+      "Shop UI shows locked/unlocked skins with correct prices",
+      "Equipped skin persists across game sessions via save data",
+      "Multiple characters can have different skins simultaneously",
+      "New skins added to the registry appear in the shop automatically"
+    ]
+  },
+  "error_recovery": {
+    "Sprite shows no texture after skin assignment": "Check that the skin resource has idle_texture assigned. Print skin.idle_texture to verify it is not null. Ensure the setter triggers by assigning via the property (not the backing field).",
+    "Skin unlock fails silently": "Print the return value of unlock_skin. Check that the skin_id exists in ALL_SKINS and the player has enough currency. Verify unlocked_skins does not already contain the ID.",
+    "Hurt animation does not alternate": "Verify both hurt_texture_1 and hurt_texture_2 are assigned. Check that _process runs when current_state is HURT. Print _hurt_timer to debug timing."
+  },
+  "adaptation_guide": [
+    "Add animated skins: Replace Texture2D fields with SpriteFrames for animated skins. Use AnimatedSprite2D instead of Sprite2D. Each state plays a different animation. Premium skins have more frames.",
+    "Add skin preview: In the shop UI, instantiate a preview SkinnedSprite. Cycle through states on a timer to show all textures. Add a 'Try' button that temporarily equips the skin for 10 seconds.",
+    "Add rarity tiers: Add a rarity enum (Common, Rare, Legendary) to CharacterSkin. Rare skins have particle effects. Legendary skins have unique animations. Scale cost by rarity."
+  ]
+}

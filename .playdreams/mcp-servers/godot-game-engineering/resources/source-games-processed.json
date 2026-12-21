@@ -1,0 +1,641 @@
+{
+  "$schema_note": "Tracks which open source game repositories have been processed for MCP content extraction. Prevents duplicate processing.",
+  "$genre_classification_rule": "NEVER trust the game creators' own genre labels or descriptions. Always classify genre by analyzing actual gameplay mechanics: What does the player control? Is movement automatic or manual? What is the core loop? What are the win/lose conditions? Creator labels like 'endless runner' or 'farming game' are often wrong or misleading.",
+  "source_collection": "https://github.com/100-Devs-1-Game/Our-Open-Source-Games",
+  "last_updated": "2026-02-11",
+  "processed": [
+    {
+      "name": "DragonDragonFireFire",
+      "repo": "https://github.com/100-Devs-1-Game/DragonDragonFireFire",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "S",
+      "genre": "Platformer / Action Platformer",
+      "godot_version": "4.6",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["platformer-movement-velocity", "coyote-time-jump-buffering", "invincibility-frames", "collectible-magnet-system", "collectible-physics-spawning", "burn-component-system", "main-menu-signal-navigation", "settings-screen-full"],
+        "blueprints": ["platformer_2d_action"],
+        "design_docs": ["platformer-movement-systems.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "MossyMarchDefense",
+      "repo": "https://github.com/100-Devs-1-Game/MossyMarchDefense",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "S",
+      "genre": "Tower Defense / Wave-based TD",
+      "godot_version": "4.5",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": ["wave-spawn-system", "path-based-enemy-movement", "tower-placement-attacks", "progressive-difficulty-scaling", "resource-management-earn-spend"],
+        "blueprints": ["tower_defense_2d"],
+        "design_docs": ["tower-defense-wave-design.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "JumpAndRunAndAgain",
+      "repo": "https://github.com/100-Devs-1-Game/JumpAndRunAndAgain",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "S",
+      "genre": "2D Platformer / Loop Runner",
+      "godot_version": "4.5",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["platformer-movement-component", "infinite-scrolling-loop-component", "loop-aware-collectibles"],
+        "blueprints": ["platformer_2d_infinite_loop"],
+        "design_docs": ["arcade-difficulty-scaling.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "MobileBaseDefender",
+      "repo": "https://github.com/100-Devs-1-Game/MobileBaseDefender",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "S",
+      "genre": "Tower Defense / Vehicle Construction Roguelite",
+      "godot_version": "4.5",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["modular-tile-construction", "power-management-system", "procedural-corridor-generator", "auto-aim-turret-los", "resource-based-data-hierarchy", "tick-based-component"],
+        "blueprints": ["vehicle_builder_td"],
+        "design_docs": ["grid-based-construction.md", "procedural-level-generation.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "WobbleWings",
+      "repo": "https://github.com/100-Devs-1-Game/WobbleWings",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "S",
+      "genre": "Arcade / Flappy Bird Clone",
+      "godot_version": "4.5",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["player-flap-controller", "scrolling-environment", "score-digit-display", "game-manager-flappy", "oscillating-obstacles", "online-leaderboard", "bpm-music-intro-loop", "flappy-bird-physics-component", "shop-ui-categories", "upgrade-tree-multi-level"],
+        "blueprints": ["arcade_full_metagame"],
+        "design_docs": ["arcade-difficulty-scaling.md", "economy-progression-design.md", "audio-design-patterns.md", "game-juice-polish.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "Mothinpurgatory",
+      "repo": "https://github.com/100-Devs-1-Game/Mothinpurgatory",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Metroidvania / Arena Sidescroller",
+      "godot_version": "4.4",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["achievement-system-progressive", "achievement-display-toast", "component-combat-hitbox-hurtbox"],
+        "blueprints": ["achievement_system"],
+        "design_docs": ["achievement-system-design.md", "platformer-movement-systems.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "FlightOfHarmony",
+      "repo": "https://github.com/100-Devs-1-Game/FlightOfHarmony",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Launch Game / Learn-to-Fly Clone",
+      "godot_version": "4.x",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": ["stat-upgrade-pickups", "magnetic-pickup-system"],
+        "blueprints": [],
+        "design_docs": ["economy-progression-design.md"],
+        "genre_taxonomy": ["launch-flight"]
+      }
+    },
+    {
+      "name": "Sixwaystosuffer",
+      "repo": "https://github.com/100-Devs-1-Game/Sixwaystosuffer",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Card / Chance / Buckshot Roulette",
+      "godot_version": "4.5",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["turn-based-state-machine", "weighted-loot-table", "campaign-progression"],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": ["card-chance"]
+      }
+    },
+    {
+      "name": "RoadToNowhere",
+      "repo": "https://github.com/100-Devs-1-Game/RoadToNowhere",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Deck Builder / City Builder Hybrid",
+      "godot_version": "4.4",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": ["drag-and-drop-validation", "resource-state-signals"],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": ["deck-builder"]
+      }
+    },
+    {
+      "name": "MentalRecord",
+      "repo": "https://github.com/100-Devs-1-Game/MentalRecord",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Adventure / Detective Mystery",
+      "godot_version": "4.5",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["signal-bus-architecture", "room-stack-navigation", "clue-evidence-resource", "dynamic-music-stems", "sfx-variation-manager"],
+        "blueprints": ["adventure_mystery_2d"],
+        "design_docs": ["save-system-architecture.md", "audio-design-patterns.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "WavePrototype",
+      "repo": "https://github.com/100-Devs-1-Game/WavePrototype",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Arcade / Water Sports Score Attack",
+      "godot_version": "4.4",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": ["water-physics-spring-mass", "juice-animation-catalog"],
+        "blueprints": ["water_racer_arcade"],
+        "design_docs": ["game-juice-polish.md", "audio-design-patterns.md"],
+        "genre_taxonomy": ["water-sports"]
+      }
+    },
+    {
+      "name": "TheTypingExperiment",
+      "repo": "https://github.com/100-Devs-1-Game/TheTypingExperiment",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Horror / Typing + Psychological",
+      "godot_version": "4.5",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["typing-engine-wpm-accuracy", "text-corruption-system", "viewport-2d-in-3d"],
+        "blueprints": ["progressive_horror"],
+        "design_docs": ["progressive-horror-typography.md"],
+        "genre_taxonomy": ["psychological-horror"]
+      }
+    },
+    {
+      "name": "KYRO",
+      "repo": "https://github.com/100-Devs-1-Game/KYRO",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "FPS / Platformer / 3D Rail Shooter Platformer",
+      "godot_version": "4.4",
+      "code_quality": "5/5",
+      "extracted": {
+        "recipes": ["player-state-manager", "head-bobbing-system", "raycast-gun-system", "ammo-management-clip-reserve", "player-take-control-pattern", "boost-regenerating-meter", "bullet-tracer-effects", "state-commons-pattern", "wallride-physics"],
+        "blueprints": ["fps_platformer_3d"],
+        "design_docs": ["fps-movement-air-control.md", "state-commons-pattern.md"],
+        "genre_taxonomy": ["rail-shooter"]
+      }
+    },
+    {
+      "name": "InTheClouds",
+      "repo": "https://github.com/100-Devs-1-Game/InTheClouds",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "A",
+      "genre": "Platformer / Physics-Based Vertical Climber",
+      "godot_version": "4.4",
+      "code_quality": "5/5",
+      "extracted": {
+        "recipes": ["wind-physics-noise-field"],
+        "blueprints": ["physics_platformer_wind"],
+        "design_docs": ["wind-physics-2d.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "TheFullPicture",
+      "repo": "https://github.com/100-Devs-1-Game/TheFullPicture",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "B",
+      "genre": "Adventure / Detective Dialog",
+      "godot_version": "4.5",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": [],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "PaperTown",
+      "repo": "https://github.com/100-Devs-1-Game/PaperTown",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "B",
+      "genre": "RPG / Turn-based JRPG",
+      "godot_version": "4.5",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": ["rpg-battle-manager", "options-settings-manager"],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "NomCatClone",
+      "repo": "https://github.com/100-Devs-1-Game/NomCatClone",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "B",
+      "genre": "Arcade / Timing Catcher",
+      "godot_version": "4.5",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": [],
+        "blueprints": [],
+        "design_docs": ["save-system-architecture.md"],
+        "genre_taxonomy": ["virtual-pet"]
+      }
+    },
+    {
+      "name": "BabyBatClimber",
+      "repo": "https://github.com/100-Devs-1-Game/BabyBatClimber",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "B",
+      "genre": "Platformer / Endless Vertical Climber",
+      "godot_version": "4.4",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["procedural-vertical-level-gen", "dual-side-wall-climbing"],
+        "blueprints": [],
+        "design_docs": ["procedural-level-generation.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "PocketTurtle",
+      "repo": "https://github.com/100-Devs-1-Game/PocketTurtle",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "B",
+      "genre": "Simulation / Virtual Pet / Desktop Widget",
+      "godot_version": "4.4",
+      "code_quality": "5/5",
+      "extracted": {
+        "recipes": ["desktop-widget-window", "custom-skin-resource", "variant-visual-resource"],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "BewareTheLivingRoom",
+      "repo": "https://github.com/100-Devs-1-Game/BewareTheLivingRoom",
+      "license": "MIT",
+      "processed_date": "2026-02-11",
+      "tier": "B",
+      "genre": "Horror / Puzzle / 3D First-Person Escape Room",
+      "godot_version": "4.4",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["keypad-door-unlock", "interactable-3d-object", "monster-peek-retreat-ai", "room-change-detection"],
+        "blueprints": ["horror_escape_3d"],
+        "design_docs": [],
+        "genre_taxonomy": ["escape-room-horror"]
+      }
+    },
+    {
+      "name": "holoVersus",
+      "repo": "batch2/holoVersus",
+      "license": "MIT",
+      "license_repo": "https://github.com/Zortoise/holoVersus",
+      "processed_date": "2026-02-11",
+      "tier": "1",
+      "genre": "Fighting Game / 2D Fighter",
+      "godot_version": "4.3",
+      "code_quality": "5/5",
+      "extracted": {
+        "recipes": ["rollback-netcode", "replay-recording-playback", "fighting-character-controller", "frame-data-system", "assist-character-system"],
+        "blueprints": ["fighting_game_2d"],
+        "design_docs": ["fighting-game-systems.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "BeepSaber",
+      "repo": "batch2/BeepSaber",
+      "license": "MIT",
+      "license_repo": "https://github.com/NeoSpark314/BeepSaber",
+      "processed_date": "2026-02-11",
+      "tier": "1",
+      "genre": "VR / Rhythm Game",
+      "godot_version": "4.3",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["xr-controller-input", "beat-synchronization", "scene-pooling-vr", "vr-highscore-system"],
+        "blueprints": ["vr_rhythm_game"],
+        "design_docs": ["vr-rhythm-design.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "Tabletop-Club",
+      "repo": "batch2/Tabletop-Club",
+      "license": "MIT",
+      "license_repo": "https://github.com/drwhut/tabletop-club",
+      "processed_date": "2026-02-11",
+      "tier": "1",
+      "genre": "3D Sandbox / Tabletop Simulator",
+      "godot_version": "3.x",
+      "code_quality": "5/5",
+      "extracted": {
+        "recipes": ["piece-hierarchy-3d", "webrtc-peer-multiplayer", "asset-database-ugc"],
+        "blueprints": ["tabletop_sandbox_3d"],
+        "design_docs": ["tabletop-sandbox-design.md"],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "Open Star Fighter",
+      "repo": "batch2/godot_open_star_fighter",
+      "license": "MIT",
+      "license_repo": "https://github.com/teeeece/godot_open_star_fighter",
+      "processed_date": "2026-02-11",
+      "tier": "2",
+      "genre": "Space Combat / 3D Shooter",
+      "godot_version": "4.0",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": ["space-flight-6axis"],
+        "blueprints": ["space_combat_3d"],
+        "design_docs": [],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "Tiny_Crate",
+      "repo": "batch2/tiny_crate",
+      "license": "Unlicense",
+      "license_repo": "https://github.com/HarmonyHoney/tiny_crate",
+      "processed_date": "2026-02-11",
+      "tier": "2",
+      "genre": "Puzzle / Pixel Art",
+      "godot_version": "3.x",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": ["palette-swap-shader"],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": []
+      }
+    },
+    {
+      "name": "YouTD2",
+      "repo": "batch2/YouTD2",
+      "license": "MIT",
+      "license_repo": "https://github.com/Praytic/youtd2",
+      "processed_date": "2026-02-11",
+      "tier": "3",
+      "genre": "Tower Defense",
+      "godot_version": "4.x",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": [],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": ["tower-defense"]
+      }
+    },
+    {
+      "name": "Tiny Tactics",
+      "repo": "batch2/tiny-tactics",
+      "license": "UNVERIFIED (genre taxonomy id only; no content used)",
+      "processed_date": "2026-02-11",
+      "tier": "3",
+      "genre": "Tactical / Grid Combat",
+      "godot_version": "4.x",
+      "code_quality": "3/5",
+      "extracted": {
+        "recipes": [],
+        "blueprints": [],
+        "design_docs": [],
+        "genre_taxonomy": ["tactical-battler"]
+      }
+    },
+    {
+      "name": "PlayDreams original",
+      "repo": "local",
+      "license": "Apache-2.0",
+      "processed_date": "2026-02-22",
+      "tier": "A",
+      "genre": "Arrow/Path-Clearing Puzzle - tap arrows to slide them off a grid when their exit path is clear. Grid-based, no physics.",
+      "godot_version": "4.6",
+      "code_quality": "4/5",
+      "extracted": {
+        "recipes": ["arrow-puzzle-board", "arrow-grid-system", "arrow-exit-snake-animation", "nudge-feedback-animation", "hamiltonian-level-generator", "hearts-lives-system", "grid-zoom-pan-controls", "compile-time-theme-system"],
+        "blueprints": ["puzzle_arrow_path"],
+        "design_docs": [],
+        "genre_taxonomy": ["casual/puzzle/arrow-puzzle"]
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "name": "TheHatchery",
+      "repo": "https://github.com/100-Devs-1-Game/TheHatchery",
+      "processed_date": "2026-02-11",
+      "reason": "Low code quality (2/5). Pet/breeding simulation with minimal reusable patterns.",
+      "genre": "Simulation / Pet Breeding",
+      "godot_version": "4.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "CritterCatchin",
+      "repo": "https://github.com/100-Devs-1-Game/CritterCatchin",
+      "processed_date": "2026-02-11",
+      "reason": "Low code quality (2/5). I-Spy hidden object game, redundant with better sources for similar patterns.",
+      "genre": "Puzzle / I-Spy Hidden Object",
+      "godot_version": "4.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "8bitPony",
+      "repo": "https://github.com/100-Devs-1-Game/8bitPony",
+      "processed_date": "2026-02-11",
+      "reason": "Low code quality (2/5). Sidescroller shooter with tightly coupled code, not suitable for generic recipe extraction.",
+      "genre": "Shooter / Sidescroller Shooter",
+      "godot_version": "4.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "gdsdecomp",
+      "repo": "batch2/gdsdecomp",
+      "processed_date": "2026-02-11",
+      "reason": "Not a game (decompiler tool)",
+      "genre": "Tool",
+      "godot_version": "4.x",
+      "code_quality": "N/A"
+    },
+    {
+      "name": "Starcatcher-Jam",
+      "repo": "batch2/Starcatcher-Jam",
+      "processed_date": "2026-02-11",
+      "reason": "Godot 3.x, gravity flip already covered by platformer recipes",
+      "genre": "Platformer",
+      "godot_version": "3.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "Diver Down",
+      "repo": "batch2/Diver-Down",
+      "processed_date": "2026-02-11",
+      "reason": "Godot 3.4, stealth better sourced from Catburglar",
+      "genre": "Stealth",
+      "godot_version": "3.4",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "Fire & Fondness 2",
+      "repo": "batch2/Fire-And-Fondness-2",
+      "processed_date": "2026-02-11",
+      "reason": "Godot 3.2.2, grid-construction already exists",
+      "genre": "Strategy",
+      "godot_version": "3.2.2",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "Freaky-Towers",
+      "repo": "batch2/Freaky-Towers",
+      "processed_date": "2026-02-11",
+      "reason": "Too simple, physics stacking is niche",
+      "genre": "Arcade",
+      "godot_version": "4.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "LD-53",
+      "repo": "batch2/LD-53",
+      "processed_date": "2026-02-11",
+      "reason": "Game jam, minimal extractable value",
+      "genre": "Game Jam",
+      "godot_version": "4.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "Mask On Wheelz",
+      "repo": "batch2/Mask-On-Wheelz",
+      "processed_date": "2026-02-11",
+      "reason": "Vehicle physics via addon not own code",
+      "genre": "Driving",
+      "godot_version": "4.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "YKnytt",
+      "repo": "batch2/YKnytt",
+      "processed_date": "2026-02-11",
+      "reason": "C# + Godot 3.x, not transferable to GDScript MCP",
+      "genre": "Platformer",
+      "godot_version": "3.x",
+      "code_quality": "3/5"
+    },
+    {
+      "name": "Untold",
+      "repo": "batch2/Untold",
+      "processed_date": "2026-02-11",
+      "reason": "Game jam, minimal value",
+      "genre": "Game Jam",
+      "godot_version": "4.x",
+      "code_quality": "2/5"
+    },
+    {
+      "name": "AsteroidFarming",
+      "repo": "https://github.com/100-Devs-1-Game/AsteroidFarming",
+      "processed_date": "2026-02-11",
+      "rejected_date": "2026-02-18",
+      "reason": "Misclassified: NOT a farming game despite grid-based planting mechanics. Game is tiny, unique, and too niche to serve as a template for any genre. All extracted content (4 recipes, 1 blueprint, design doc references) removed.",
+      "genre": "Resource Management / Space Economy",
+      "godot_version": "4.5",
+      "code_quality": "3/5"
+    },
+    {
+      "name": "GO2025-Waves",
+      "repo": "batch2/GO2025-Waves",
+      "processed_date": "2026-02-11",
+      "rejected_date": "2026-02-18",
+      "reason": "Game jam entry, zero extractable content",
+      "genre": "Arcade / Wave Survival",
+      "godot_version": "4.x",
+      "code_quality": "3/5"
+    },
+    {
+      "name": "Where-The-Water-Flows",
+      "repo": "batch2/Where-The-Water-Flows",
+      "processed_date": "2026-02-11",
+      "rejected_date": "2026-02-18",
+      "reason": "Architecture demo, not a real game. Zero extractable content.",
+      "genre": "Puzzle / Component Architecture",
+      "godot_version": "4.x",
+      "code_quality": "3/5"
+    },
+    {
+      "name": "Wave-Drifter",
+      "repo": "batch2/Wave-Drifter",
+      "processed_date": "2026-02-11",
+      "rejected_date": "2026-02-18",
+      "reason": "Game jam entry, zero extractable content",
+      "genre": "Roguelike / Wave Survival",
+      "godot_version": "4.x",
+      "code_quality": "3/5"
+    },
+    {
+      "name": "Secrets",
+      "repo": "batch2/Secrets",
+      "processed_date": "2026-02-11",
+      "rejected_date": "2026-02-18",
+      "reason": "Game jam entry, zero extractable content",
+      "genre": "Puzzle / Deduction",
+      "godot_version": "4.x",
+      "code_quality": "3/5"
+    }
+  ],
+  "stats": {
+    "total_repos_analyzed": 57,
+    "batch1_processed": 20,
+    "batch1_rejected": 4,
+    "batch2_processed": 18,
+    "batch2_skipped": 14,
+    "total_processed": 38,
+    "tier_s": 5,
+    "tier_a": 9,
+    "tier_b": 6,
+    "tier_1": 7,
+    "tier_2": 9,
+    "tier_3": 2,
+    "tier_c_rejected": 3,
+    "recipes_extracted": 115,
+    "blueprints_created": 21,
+    "design_docs_written": 21,
+    "genre_taxonomy_entries_added": 10
+  }
+}

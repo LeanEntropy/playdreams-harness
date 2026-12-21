@@ -1,0 +1,2 @@
+{"type":"object","additionalProperties":false,"required":["outfitRev"],
+ "properties":{"outfitRev":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}

@@ -1,0 +1,76 @@
+{
+  "id": "motion-loop-catalog",
+  "source": "manual",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-11-06",
+  "file_paths": {
+    "script": "scripts/fx/motion_loop.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# motion_loop.gd\n# Seamless code-drawn motion loops (backgrounds and shape animations) for menus,\n# title cards, loading screens and ambient life. Every motion is a pure function\n# of a looping clock t in [0, LOOP) and every period divides LOOP, so the frame at\n# LOOP equals the frame at 0: no seam, no assets, rebrand by changing colours.\n# Method: Scenario \"Motion Loops\" (https://www.scenario.com/explorations/motion-loops/,\n# fetched 2026-11-06). Rules re-implemented in GDScript; no source code copied.\n# Doctrine: .playdreams/agent-extensions/_motion-loops.md\n# validate-allow: gdscript/draw-replacing-sprites  (procedural motion graphics, not entity art)\n#\n# USAGE:\n#   var bg := MotionLoop.new()\n#   bg.loop_id = \"perspective_floor\"\n#   bg.size = get_viewport_rect().size\n#   bg.fg = accent_colour\n#   $BackgroundLayer.add_child(bg)    # a CanvasLayer with layer = -1 behind the menu\n#   bg.freeze_at = 3.0                # pin one moment for a capture, seam check or reduce-motion\n\nclass_name MotionLoop\nextends Node2D\n\nconst LOOP: float = 12.0\n\n## Built-in loops. Add your own: a name here plus a match arm in _draw().\n@export_enum(\"breathing_circle\", \"dot_ripple\", \"perspective_floor\", \"bounce_drop\", \"loader_dots\")\nvar loop_id: String = \"dot_ripple\"\n## Drawing area in px. Sizes derive from size.y, counts from size.x: 16:9, 9:16 and 1:1 all work.\n@export var size: Vector2 = Vector2(1080, 1920)\n@export var bg: Color = Color(\"1b1b24\")\n@export var fg: Color = Color(\"5cc8ff\")\n@export var fg2: Color = Color(\"ff6fa8\")\n@export var draw_background: bool = true\n## Clock rate. 1.0 = real time; any value still loops (it only rescales the clock).\n@export var speed: float = 1.0\n## >= 0 pins the clock to that second (stills, seam checks, reduce-motion).\n@export var freeze_at: float = -1.0\n\nvar _t: float = 0.0\n\n\nfunc _process(delta: float) -> void:\n\t_t = fposmod(_t + delta * speed, LOOP)\n\tqueue_redraw()\n\n\nfunc loop_time() -> float:\n\treturn freeze_at if freeze_at >= 0.0 else _t\n\n\nfunc _draw() -> void:\n\tvar t: float = loop_time()\n\tif draw_background:\n\t\tdraw_rect(Rect2(Vector2.ZERO, size), bg)\n\tmatch loop_id:\n\t\t\"breathing_circle\":\n\t\t\t_breathing_circle(t)\n\t\t\"dot_ripple\":\n\t\t\t_dot_ripple(t)\n\t\t\"perspective_floor\":\n\t\t\t_perspective_floor(t)\n\t\t\"bounce_drop\":\n\t\t\t_bounce_drop(t)\n\t\t\"loader_dots\":\n\t\t\t_loader_dots(t)\n\n\n# --- Loop helpers (static; reuse them in your own loops) ---\n\n## 0..1 position inside a cycle. `period` must divide LOOP: 1, 1.5, 2, 3, 4, 6 or 12.\nstatic func phase(t: float, period: float, offset: float = 0.0) -> float:\n\treturn fposmod(t / period + offset, 1.0)\n\n\n## 0 before a, linear 0..1 between a and b, 1 after b. Ease the result; chain windows\n## for anticipation -> action -> settle -> hold.\nstatic func win(p: float, a: float, b: float) -> float:\n\treturn clampf((p - a) / (b - a), 0.0, 1.0)\n\n\n## Fixed pseudo-random 0..1 per element index. Use a different salt per property.\n## Never randf() or wall-clock time inside a loop.\nstatic func rand(i: int, salt: int = 0) -> float:\n\tvar x: float = sin(float(i) * 12.9898 + float(salt) * 78.233) * 43758.5453\n\treturn x - floorf(x)\n\n\n## Smooth wander in about -1..1 that repeats every `period` s (sines on a circle).\nstatic func loop_noise(t: float, salt: float, period: float) -> float:\n\tvar a: float = TAU * t / period\n\treturn 0.5 * sin(a + salt * 1.7) + 0.3 * sin(2.0 * a + salt * 3.1) + 0.2 * sin(3.0 * a + salt * 5.3)\n\n\nstatic func ease_in_quad(x: float) -> float:\n\treturn x * x\n\n\nstatic func ease_out_quad(x: float) -> float:\n\treturn 1.0 - (1.0 - x) * (1.0 - x)\n\n\nstatic func ease_out_back(x: float) -> float:\n\tvar c1: float = 1.70158\n\tvar c3: float = c1 + 1.0\n\treturn 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0)\n\n\n# --- Built-in loops ---\n\n# Minimal: one circle breathing on a 4 s cycle, with a soft halo.\nfunc _breathing_circle(t: float) -> void:\n\tvar u: float = size.y / 100.0\n\tvar c: Vector2 = size / 2.0\n\tvar breath: float = 0.5 - 0.5 * cos(TAU * t / 4.0)\n\tvar r: float = u * (14.0 + 3.0 * breath)\n\tdraw_circle(c, r * 1.6, Color(fg, 0.12 + 0.08 * breath))\n\tdraw_circle(c, r, fg)\n\n\n# Dots: a grid whose dot size rides a ripple travelling out from the centre (3 s period).\nfunc _dot_ripple(t: float) -> void:\n\tvar u: float = size.y / 100.0\n\tvar step: float = u * 6.0\n\tvar cols: int = int(ceil(size.x / step)) + 1\n\tvar rows: int = int(ceil(size.y / step)) + 1\n\tvar c: Vector2 = size / 2.0\n\tfor y in rows:\n\t\tfor x in cols:\n\t\t\tvar p: Vector2 = Vector2(x * step, y * step)\n\t\t\tvar d: float = p.distance_to(c) / size.y\n\t\t\tvar wave: float = 0.5 + 0.5 * sin(TAU * t / 3.0 - d * 12.0)\n\t\t\tdraw_circle(p, u * (0.4 + 1.6 * wave), fg.lerp(fg2, wave * wave * 0.6))\n\n\n# Depth: floor rows stream toward the camera, one row spacing per 1.5 s, so the field is\n# identical at every period boundary. Far rows fade in at the horizon so nothing pops.\nfunc _perspective_floor(t: float) -> void:\n\tvar u: float = size.y / 100.0\n\tvar horizon: float = size.y * 0.45\n\tvar cx: float = size.x / 2.0\n\tvar f: float = size.y * 0.25\n\tvar rows: int = 14\n\tvar drift: float = phase(t, 1.5)\n\tfor k in rows:\n\t\tvar z: float = float(k) + 1.0 - drift\n\t\tif z <= 0.05:\n\t\t\tcontinue\n\t\tvar y: float = horizon + f / z\n\t\tif y > size.y:\n\t\t\tcontinue\n\t\tvar alpha: float = clampf((float(rows) - z) / 4.0, 0.0, 1.0)\n\t\tdraw_line(Vector2(0.0, y), Vector2(size.x, y), Color(fg, alpha), maxf(u * 0.3, 1.0))\n\tvar z_near: float = 0.4\n\tvar z_far: float = 6.0\n\tfor i in range(-12, 13):\n\t\tvar a: Vector2 = Vector2(cx + float(i) * f / z_far, horizon + f / z_far)\n\t\tvar b: Vector2 = Vector2(cx + float(i) * f / z_near, horizon + f / z_near)\n\t\tdraw_line(a, b, Color(fg, 0.35), maxf(u * 0.3, 1.0))\n\n\n# Bounce: drop, squash on contact (volume kept), rise, hold at the top. 3 s cycle;\n# the top hold contains the loop point. Contact shadow grounds it.\nfunc _bounce_drop(t: float) -> void:\n\tvar u: float = size.y / 100.0\n\tvar p: float = phase(t, 3.0)\n\tvar cx: float = size.x / 2.0\n\tvar ground: float = size.y * 0.68\n\tvar top: float = size.y * 0.32\n\tvar r: float = u * 7.0\n\tvar fall: float = ease_in_quad(win(p, 0.0, 0.35))\n\tvar rise: float = ease_out_quad(win(p, 0.47, 0.8))\n\tvar h: float = 1.0 - fall + rise\n\tvar squash: float = sin(PI * win(p, 0.35, 0.47))\n\tvar stretch: float = sin(PI * win(p, 0.2, 0.35)) + sin(PI * win(p, 0.47, 0.62))\n\tvar sy: float = 1.0 - 0.35 * squash + 0.12 * stretch\n\tvar sx: float = 1.0 / pow(sy, 0.75)\n\tvar y: float = ground - r * sy - h * (ground - top)\n\tdraw_set_transform(Vector2(cx, ground), 0.0, Vector2(1.0, 0.25))\n\tdraw_circle(Vector2.ZERO, r * (1.2 - 0.5 * h), Color(fg, 0.15 + 0.15 * (1.0 - h)))\n\tdraw_set_transform(Vector2(cx, y), 0.0, Vector2(sx, sy))\n\tdraw_circle(Vector2.ZERO, r, fg)\n\tdraw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)\n\n\n# Rhythm: three dots hop in a staggered wave, then rest (1.5 s cycle).\nfunc _loader_dots(t: float) -> void:\n\tvar u: float = size.y / 100.0\n\tvar n: int = 3\n\tvar gap: float = u * 6.0\n\tvar c: Vector2 = size / 2.0\n\tfor i in n:\n\t\tvar p: float = phase(t, 1.5, -float(i) * 0.12)\n\t\tvar hop: float = sin(PI * win(p, 0.0, 0.4))\n\t\tvar pos: Vector2 = Vector2(c.x + (float(i) - float(n - 1) / 2.0) * gap, c.y - hop * u * 4.0)\n\t\tdraw_circle(pos, u * 1.6, fg.lerp(fg2, hop))\n",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets. Every frame is drawn with CanvasItem draw_* calls from palette colours. Web-safe (GL Compatibility) with no modification.",
+  "common_mistakes": [
+    "A period that does not divide 12 s (e.g. a 5 s cycle) or a scroll that moves a fractional number of pattern repeats per period: the loop jumps at the seam. Use MotionLoop.phase() with 1, 1.5, 2, 3, 4, 6 or 12.",
+    "randf(), Time.get_ticks_msec() or state carried between frames inside a loop: the same t gives a different frame. Derive everything from t and MotionLoop.rand(i, salt).",
+    "Crossfading the ends to hide a seam. Fix the period instead.",
+    "Sizes in fixed px: compute u = size.y / 100 and size everything in u so it works at 16:9, 9:16, 1:1 and thumbnail size.",
+    "Using a motion loop for a painted character in motion (walk, attack): that is frame-sequence art (sprite_loop.gd / video-to-frames), not a coded loop.",
+    "Off-palette colours: fg/bg/fg2 come from art-direction.json palette names via the vfx-plan entry.",
+    "Thousands of primitives per frame: keep one _draw under ~2,000 primitives on web/mobile."
+  ],
+  "verification": {
+    "scene_checks": [
+      "MotionLoop is a Node2D (class_name MotionLoop) that draws in _draw() and calls queue_redraw() each _process."
+    ],
+    "behavior_checks": [
+      "freeze_at = 0.0 and freeze_at = 12.0 draw the same frame (seam closes); burst-capture shows motion (motion-verdict.mjs = motion, not static).",
+      "Each built-in loop_id (breathing_circle, dot_ripple, perspective_floor, bounce_drop, loader_dots) draws without runtime errors at 1080x1920 and 1920x1080.",
+      "Changing fg/bg/fg2 rebrands the loop with no other edit."
+    ],
+    "integration_checks": [
+      "As a menu/title background it sits under a CanvasLayer with a negative layer and never blocks input (Node2D, no Control).",
+      "Reduce-motion: set freeze_at to a hold moment instead of removing the background.",
+      "Runs on web: draw_* calls only, no shader, no particles."
+    ]
+  },
+  "error_recovery": {
+    "Nothing appears": "size is 0 or the node is behind an opaque Control. Set size from get_viewport_rect().size and put it on a CanvasLayer below the UI.",
+    "Visible jump every few seconds": "a period does not divide 12, or a scroll moves a fractional repeat. Check every phase() period and scroll step.",
+    "Strobing on a fast move": "the motion is too fast for the frame rate; slow it or lengthen its window - motion blur is not available at runtime.",
+    "Loop looks mechanical": "constant speed outside a scroll. Ease every non-scroll move (ease_out_back, ease_in_quad) and add anticipation, overshoot and a hold."
+  },
+  "adaptation_guide": [
+    "New loop: add its name to the @export_enum, a match arm in _draw(), and a func _my_loop(t) that reads only t, size, the palette and MotionLoop helpers.",
+    "Loop families to pick from (80 named loops in the source): backgrounds Depth / Lines / Dots / Shapes / Minimal; shape animations Morph / Bounce / Burst / Rhythm / Draw. Catalog: .playdreams/agent-extensions/_motion-loops.md.",
+    "Put the loop point in a hold: offset a cycle with phase(t, 6, 2.0/6.0) so 12 s falls where nothing moves.",
+    "Surge without breaking the loop: warp time, tw = t + a * sin(TAU * t / 6) with a * TAU / 6 < 1, and compute phases from tw.",
+    "Smooth drift/sway/breathing: loop_noise(t, salt, period).",
+    "Squash keeps volume: sx = 1 / pow(sy, 0.75); stretch along travel, squash on contact; a low-alpha contact ellipse grounds a bounce.",
+    "Depth without 3D: project once (screen = horizon + f / z), draw far to near, fade far rows in at the horizon.",
+    "Mirror the same tile into Unity (MonoBehaviour + Vector/LineRenderer or a full-screen Shader Graph) or web (Phaser Graphics / canvas) with the same phase/win/rand helpers - see the doctrine doc."
+  ],
+  "source_urls": [
+    "https://www.scenario.com/explorations/motion-loops/"
+  ],
+  "tags": [
+    "motion-loop",
+    "seamless",
+    "loop",
+    "background",
+    "menu",
+    "title",
+    "loading",
+    "ambient",
+    "procedural",
+    "draw",
+    "shape-animation",
+    "juice",
+    "web-safe"
+  ]
+}

@@ -1,0 +1,1 @@
+Your applied lessons (`{{role.log}}`) and the pinned facts in `MEMORY.md` arrive in your dispatch's `AGENT MEMORY` block (no SessionStart auto-load when dispatched): read it before deciding; verify files on disk first.

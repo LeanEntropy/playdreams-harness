@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Inspiration Record",
+  "description": "One run of the inspiration protocol (Prime -> Widen -> Choose -> Board) behind a proposal of creative directions. Jen single-writes it at .playdreams/var/jen/inspiration/<slug>.json; jen-inspiration-check.mjs validates it and replays its wildcard draw.",
+  "type": "object",
+  "required": ["schemaVersion", "topic", "surface", "prime", "widen", "choose"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "minimum": 1, "maximum": 1 },
+    "topic": { "type": "string" },
+    "surface": { "type": "string", "enum": ["art-direction", "ui-concept", "vfx-plan", "other"] },
+    "createdAt": { "type": "string" },
+    "prime": {
+      "type": "object",
+      "required": ["locked", "open", "hit", "reflex", "secondReflex"],
+      "additionalProperties": false,
+      "properties": {
+        "locked": { "type": "array", "items": { "type": "string" } },
+        "open": { "type": "string" },
+        "hit": { "type": "string" },
+        "reflex": { "type": "string" },
+        "secondReflex": { "type": "string" },
+        "baseline": { "type": "string" }
+      }
+    },
+    "widen": {
+      "type": "object",
+      "required": ["wildcard"],
+      "additionalProperties": false,
+      "properties": {
+        "wildcard": {
+          "type": "object",
+          "required": ["seed", "facets", "cards"],
+          "additionalProperties": false,
+          "properties": {
+            "seed": { "type": "integer", "minimum": 0 },
+            "facets": { "type": "array", "items": { "type": "string" } },
+            "cards": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "operators": { "type": "array", "items": { "type": "string" } },
+        "userLoves": { "type": "array", "items": { "type": "string" } },
+        "userHates": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "choose": {
+      "type": "object",
+      "required": ["axis", "directions", "discards", "escapeHatch"],
+      "additionalProperties": false,
+      "properties": {
+        "axis": { "type": "string" },
+        "directions": { "type": "array", "items": { "$ref": "#/definitions/direction" } },
+        "discards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["idea", "why"],
+            "additionalProperties": false,
+            "properties": { "idea": { "type": "string" }, "why": { "type": "string" } }
+          }
+        },
+        "escapeHatch": { "type": "string" }
+      }
+    },
+    "visualSources": {
+      "description": "Research rule: the visuals actually examined behind cited references (images, video frames, screenshots), as paths relative to the project root or absolute. Required when any direction lists references. Text-only is allowed only with the user's explicit words in textOnlyApprovedByUser.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "examined": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "of"],
+            "additionalProperties": false,
+            "properties": { "path": { "type": "string" }, "of": { "type": "string" } }
+          }
+        },
+        "textOnlyApprovedByUser": { "type": "string" }
+      }
+    },
+    "patternSpecs": {
+      "description": "Per-screen UI pattern specs this proposal rests on (.playdreams/var/jen/ui-patterns/<screen>.json, relative to the project root). Each must exist and pass pattern-check.mjs screen.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "pick": {
+      "type": "object",
+      "required": ["title", "provisional"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "provisional": { "type": "boolean" },
+        "why": { "type": "string" }
+      }
+    }
+  },
+  "definitions": {
+    "direction": {
+      "type": "object",
+      "required": ["title", "position", "intent", "winsFor", "failsWhen", "givesUp"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "position": { "type": "string" },
+        "intent": { "type": "string" },
+        "references": { "type": "array", "items": { "type": "string" } },
+        "winsFor": { "type": "string" },
+        "failsWhen": { "type": "string" },
+        "givesUp": { "type": "string" }
+      }
+    }
+  }
+}

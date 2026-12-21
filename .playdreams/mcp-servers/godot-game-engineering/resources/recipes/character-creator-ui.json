@@ -1,0 +1,184 @@
+{
+  "id": "character-creator-ui",
+  "source": "PlayDreams template: 2d-character-creator-simple-movement",
+  "confidence": "verified",
+  "system": "character_creator",
+  "genre_id": "topdown_customization_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/character_creator.gd",
+    "scene": "scenes/character_creator.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "CharacterCreator",
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "Background",
+        "properties": {
+          "size": "Vector2(1280, 720)"
+        }
+      },
+      {
+        "type": "Label",
+        "name": "Title"
+      },
+      {
+        "type": "Node2D",
+        "name": "CharacterPreview",
+        "properties": {
+          "position": "Vector2(640, 300)",
+          "scale": "Vector2(4, 4)"
+        },
+        "children": [
+          { "type": "Sprite2D", "name": "Body" },
+          { "type": "Sprite2D", "name": "Outfit" },
+          { "type": "Sprite2D", "name": "Hair" },
+          { "type": "Sprite2D", "name": "Accessory" }
+        ]
+      },
+      {
+        "type": "CanvasLayer",
+        "name": "UI",
+        "children": [
+          {
+            "type": "Panel",
+            "name": "LeftPanel",
+            "children": [
+              {
+                "type": "VBoxContainer",
+                "name": "VBox",
+                "children": [
+                  { "type": "Button", "name": "BodyTypeBtn" },
+                  { "type": "Button", "name": "SkinBtn" },
+                  { "type": "Button", "name": "HairStyleBtn" },
+                  { "type": "Button", "name": "HairColorBtn" },
+                  { "type": "Button", "name": "OutfitStyleBtn" },
+                  { "type": "Button", "name": "OutfitColorBtn" },
+                  { "type": "Button", "name": "AccessoryStyleBtn" },
+                  { "type": "Button", "name": "AccessoryColorBtn" }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "Panel",
+            "name": "RightPanel",
+            "children": [
+              { "type": "LineEdit", "name": "NameEdit" },
+              { "type": "Button", "name": "ConfirmButton" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/character_creator.gd\" id=\"1_creator\"]\n[ext_resource type=\"Texture2D\" path=\"res://assets/body/char_body.png\" id=\"2_body\"]\n\n[node name=\"CharacterCreator\" type=\"Node2D\"]\nscript = ExtResource(\"1_creator\")\n\n[node name=\"Background\" type=\"ColorRect\" parent=\".\"]\noffset_right = 1280.0\noffset_bottom = 720.0\ncolor = Color(0.1, 0.12, 0.18, 1)\n\n[node name=\"Title\" type=\"Label\" parent=\".\"]\noffset_left = 440.0\noffset_top = 30.0\noffset_right = 840.0\noffset_bottom = 70.0\ntheme_override_font_sizes/font_size = 32\ntext = \"Character Creator\"\nhorizontal_alignment = 1\n\n[node name=\"CharacterPreview\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(640, 300)\nscale = Vector2(4, 4)\n\n[node name=\"Body\" type=\"Sprite2D\" parent=\"CharacterPreview\"]\ntexture = ExtResource(\"2_body\")\nhframes = 8\nvframes = 8\n\n[node name=\"Outfit\" type=\"Sprite2D\" parent=\"CharacterPreview\"]\nhframes = 8\nvframes = 8\n\n[node name=\"Hair\" type=\"Sprite2D\" parent=\"CharacterPreview\"]\nhframes = 8\nvframes = 8\n\n[node name=\"Accessory\" type=\"Sprite2D\" parent=\"CharacterPreview\"]\nhframes = 8\nvframes = 8",
+  "gdscript": "extends Node2D\n\n@onready var name_edit: LineEdit = $UI/RightPanel/VBoxContainer/NameEdit\n@onready var body_sprite: Sprite2D = $CharacterPreview/Body\n@onready var hair_sprite: Sprite2D = $CharacterPreview/Hair\n@onready var outfit_sprite: Sprite2D = $CharacterPreview/Outfit\n@onready var accessory_sprite: Sprite2D = $CharacterPreview/Accessory\n\nvar player_name: String = \"\"\n\nvar body_index: int = 0\nvar body_color_index: int = 0\nvar hair_index: int = 0\nvar hair_color_index: int = 0\nvar outfit_index: int = 0\nvar outfit_color_index: int = 0\nvar accessory_index: int = 0\nvar accessory_color_index: int = 0\n\nvar body_keys: Array = []\nvar hair_keys: Array = []\nvar outfit_keys: Array = []\nvar accessory_keys: Array = []\n\n\nfunc _ready() -> void:\n\tbody_keys = Global.collections[\"body\"].keys()\n\thair_keys = Global.collections[\"hair\"].keys()\n\toutfit_keys = Global.collections[\"outfit\"].keys()\n\taccessory_keys = Global.collections[\"accessory\"].keys()\n\n\tupdate_body()\n\tupdate_hair()\n\tupdate_outfit()\n\tupdate_accessory()\n\n\nfunc update_body() -> void:\n\tvar key: String = body_keys[body_index]\n\tbody_sprite.texture = Global.collections[\"body\"][key]\n\tvar palette: Array = Global.get_palette(\"body\")\n\tbody_sprite.modulate = palette[body_color_index]\n\tGlobal.selected[\"body\"] = key\n\tGlobal.selected_colors[\"body\"] = palette[body_color_index]\n\n\nfunc update_hair() -> void:\n\tvar key: String = hair_keys[hair_index]\n\tif key == \"none\":\n\t\thair_sprite.texture = null\n\telse:\n\t\thair_sprite.texture = Global.collections[\"hair\"][key]\n\t\tvar palette: Array = Global.get_palette(\"hair\")\n\t\thair_sprite.modulate = palette[hair_color_index]\n\tGlobal.selected[\"hair\"] = key\n\tvar palette: Array = Global.get_palette(\"hair\")\n\tGlobal.selected_colors[\"hair\"] = palette[hair_color_index]\n\n\nfunc update_outfit() -> void:\n\tvar key: String = outfit_keys[outfit_index]\n\toutfit_sprite.texture = Global.collections[\"outfit\"][key]\n\tvar palette: Array = Global.get_palette(\"outfit\")\n\toutfit_sprite.modulate = palette[outfit_color_index]\n\tGlobal.selected[\"outfit\"] = key\n\tGlobal.selected_colors[\"outfit\"] = palette[outfit_color_index]\n\n\nfunc update_accessory() -> void:\n\tvar key: String = accessory_keys[accessory_index]\n\tif key == \"none\":\n\t\taccessory_sprite.texture = null\n\telse:\n\t\taccessory_sprite.texture = Global.collections[\"accessory\"][key]\n\t\tvar palette: Array = Global.get_palette(\"accessory\")\n\t\taccessory_sprite.modulate = palette[accessory_color_index]\n\tGlobal.selected[\"accessory\"] = key\n\tvar palette: Array = Global.get_palette(\"accessory\")\n\tGlobal.selected_colors[\"accessory\"] = palette[accessory_color_index]\n\n\nfunc _on_body_type_pressed() -> void:\n\tbody_index = (body_index + 1) % body_keys.size()\n\tupdate_body()\n\n\nfunc _on_skin_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"body\")\n\tbody_color_index = (body_color_index + 1) % palette.size()\n\tupdate_body()\n\n\nfunc _on_hair_style_pressed() -> void:\n\thair_index = (hair_index + 1) % hair_keys.size()\n\tupdate_hair()\n\n\nfunc _on_hair_color_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"hair\")\n\thair_color_index = (hair_color_index + 1) % palette.size()\n\tupdate_hair()\n\n\nfunc _on_outfit_style_pressed() -> void:\n\toutfit_index = (outfit_index + 1) % outfit_keys.size()\n\tupdate_outfit()\n\n\nfunc _on_outfit_color_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"outfit\")\n\toutfit_color_index = (outfit_color_index + 1) % palette.size()\n\tupdate_outfit()\n\n\nfunc _on_accessory_style_pressed() -> void:\n\taccessory_index = (accessory_index + 1) % accessory_keys.size()\n\tupdate_accessory()\n\n\nfunc _on_accessory_color_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"accessory\")\n\taccessory_color_index = (accessory_color_index + 1) % palette.size()\n\tupdate_accessory()\n\n\nfunc _on_name_edit_text_changed(new_text: String) -> void:\n\tplayer_name = new_text\n\n\nfunc _on_confirm_button_pressed() -> void:\n\tif player_name.strip_edges() != \"\":\n\t\tGlobal.player_name = player_name\n\tget_tree().change_scene_to_file(\"res://scenes/main.tscn\")",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/BodyButtons/BodyTypeBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_body_type_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/BodyButtons/SkinBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_skin_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/HairButtons/HairStyleBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_hair_style_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/HairButtons/HairColorBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_hair_color_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/OutfitButtons/OutfitStyleBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_outfit_style_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/OutfitButtons/OutfitColorBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_outfit_color_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/AccessoryButtons/AccessoryStyleBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_accessory_style_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/LeftPanel/VBox/AccessoryButtons/AccessoryColorBtn",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_accessory_color_pressed() -> void"
+    },
+    {
+      "signal": "text_changed",
+      "from": "UI/RightPanel/VBoxContainer/NameEdit",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_name_edit_text_changed(new_text: String) -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "UI/RightPanel/VBoxContainer/ConfirmButton",
+      "to": "CharacterCreator",
+      "method_signature": "func _on_confirm_button_pressed() -> void"
+    }
+  ],
+  "depends_on": [
+    "global-state-autoload"
+  ],
+  "required_assets": [
+    "assets/body/char_body.png"
+  ],
+  "asset_fallback": "The creator preview uses the same spritesheets as the in-game player. At minimum you need one body spritesheet. Hair, outfit, and accessory are optional (support 'none' key).",
+  "common_mistakes": [
+    "Button signals not connected in .tscn file - the [connection] lines must be present or use code-based .connect() in _ready()",
+    "Cycling index goes out of bounds when collection size changes - always use modulo (%) with current keys array size",
+    "Not calling strip_edges() on player name input - empty spaces pass the != '' check but display as blank"
+  ],
+  "verification": {
+    "scene_checks": [
+      "All Button nodes have 'pressed' signal connected to CharacterCreator",
+      "NameEdit LineEdit has 'text_changed' signal connected",
+      "CharacterPreview has Body, Outfit, Hair, Accessory Sprite2D children",
+      "ConfirmButton has 'pressed' signal connected"
+    ],
+    "behavior_checks": [
+      "Each style button cycles through collection keys",
+      "Each color button cycles through palette colors",
+      "Preview sprites update immediately when buttons are pressed",
+      "Confirm button saves selections to Global and transitions to main scene"
+    ],
+    "integration_checks": [
+      "Global.collections dictionaries are read for keys in _ready()",
+      "Global.selected and Global.selected_colors are written on each button press",
+      "change_scene_to_file navigates to the correct main scene path"
+    ]
+  },
+  "error_recovery": {
+    "Buttons do not respond to clicks": "Check that [connection] entries exist in the .tscn file for each button. Method names must match exactly (e.g., _on_body_type_pressed).",
+    "Preview shows wrong colors": "Verify the color_palettes in Global match the index being used. Body uses 'body' palette, hair uses 'hair' palette, others use 'general'.",
+    "Scene transition fails": "Ensure the target scene path 'res://scenes/main.tscn' exists. Use get_tree().change_scene_to_file() with the correct path.",
+    "LineEdit does not capture keyboard input on web": "On web export, LineEdit may need focus. Call name_edit.grab_focus() or ensure no other node is capturing input."
+  },
+  "adaptation_guide": [
+    "Replace cycling buttons with dropdown menus: Use OptionButton instead of Button. Populate items from Global.collections keys in _ready(). Connect 'item_selected' signal for selection changes.",
+    "Add a randomize button: Pick random indices for all categories and call all update functions. Use randi() % keys.size() for each category.",
+    "Extend to vehicle/weapon customization: Add new categories to Global.collections and Global.selected dictionaries. Add corresponding preview sprites and buttons following the same pattern."
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "id": "platformer-movement-velocity",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/player.gd",
+    "scene": "scenes/player/player.tscn"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Player",
+    "children": [
+      {
+        "type": "AnimatedSprite2D",
+        "name": "Sprite",
+        "properties": {
+          "texture": "placeholder"
+        }
+      },
+      {
+        "type": "CollisionShape2D",
+        "name": "CollisionShape2D",
+        "properties": {
+          "shape": "CapsuleShape2D"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/player/player.gd\" id=\"1\"]\n\n[sub_resource type=\"CapsuleShape2D\" id=\"1\"]\nradius = 6.0\nheight = 16.0\n\n[node name=\"Player\" type=\"CharacterBody2D\"]\nscript = ExtResource(\"1\")\n\n[node name=\"Sprite\" type=\"AnimatedSprite2D\" parent=\".\"]\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nshape = SubResource(\"1\")",
+  "gdscript": "# player.gd - Velocity-based platformer movement with gravity and max fall speed\nclass_name Player\nextends CharacterBody2D\n\nsignal died\n\n@export var speed: float = 80.0\n@export var jump_velocity: float = -166.0\n@export var max_fall_speed: float = 130.0\n\n@onready var sprite: AnimatedSprite2D = $Sprite\n\nvar facing_right: bool = true\n\n\nfunc _physics_process(delta: float) -> void:\n\t# Gravity\n\tif not is_on_floor():\n\t\tvelocity += get_gravity() * delta\n\n\t# Jump\n\tif Input.is_action_just_pressed(\"jump\") and is_on_floor():\n\t\tvelocity.y = jump_velocity\n\n\t# Horizontal movement\n\tvar direction := Input.get_axis(\"move_left\", \"move_right\")\n\tif direction:\n\t\tvelocity.x = direction * speed\n\t\tfacing_right = direction > 0\n\telse:\n\t\tvelocity.x = move_toward(velocity.x, 0, speed)\n\n\t# Clamp fall speed\n\tif velocity.y > max_fall_speed:\n\t\tvelocity.y = max_fall_speed\n\n\tmove_and_slide()\n\t_update_animation()\n\n\nfunc _update_animation() -> void:\n\tsprite.flip_h = not facing_right\n\n\tif not is_on_floor():\n\t\tif velocity.y < 0:\n\t\t\tsprite.play(\"jump_up\")\n\t\telse:\n\t\t\tsprite.play(\"jump_down\")\n\telif abs(velocity.x) > 0.1:\n\t\tsprite.play(\"walk\")\n\telse:\n\t\tsprite.play(\"idle\")",
+  "project_godot_config": {
+    "input_map": {
+      "move_left": "A / Left Arrow",
+      "move_right": "D / Right Arrow",
+      "jump": "Space / W / Up Arrow"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "died",
+      "from": "Player",
+      "to": "GameManager / LevelManager",
+      "method_signature": "func _on_player_died() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Use a colored rectangle or simple AnimatedSprite2D with 4 frames: idle (1 frame), walk (4 frames), jump_up (1 frame), jump_down (1 frame). A 16x16 character works well.",
+  "common_mistakes": [
+    "Player does not jump because input action name does not match - check project input map for exact action names",
+    "Player floats because gravity is not applied when not on floor - ensure get_gravity() is used with delta",
+    "Player sticks to walls because move_and_slide slides along surfaces - use is_on_wall() to detect and optionally zero horizontal velocity",
+    "Player falls through one-way platforms because collision layer/mask is wrong - ensure platform is on a layer the player masks",
+    "Animation flickers between states because velocity check threshold is too low - use abs(velocity.x) > 0.1 not == 0"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player has CharacterBody2D with CollisionShape2D",
+      "AnimatedSprite2D has idle, walk, jump_up, jump_down animations",
+      "Input actions move_left, move_right, jump are configured in project settings"
+    ],
+    "behavior_checks": [
+      "Player moves left/right at constant speed",
+      "Player jumps when on floor and jump is pressed",
+      "Player falls with gravity and respects max fall speed",
+      "Player decelerates to zero when no input is held"
+    ],
+    "integration_checks": [
+      "Player is added to the level scene",
+      "Camera follows the player (Camera2D child or separate)",
+      "Death signal is connected to game manager for respawn/game-over"
+    ]
+  },
+  "error_recovery": {
+    "Player does not move": "Check that input actions are defined in Project > Project Settings > Input Map. Action names are case-sensitive.",
+    "Player falls through floor": "Ensure the floor has a StaticBody2D with a CollisionShape2D. Check collision layers match.",
+    "Player jumps infinitely": "The is_on_floor() check must be true for jumping. Ensure the floor collision is working. Check that the jump velocity is negative (upward)."
+  },
+  "adaptation_guide": [
+    "Add acceleration/deceleration: Replace instant velocity.x = direction * speed with velocity.x = move_toward(velocity.x, direction * speed, acceleration * delta) for smoother feel.",
+    "Add variable jump height: On jump release while ascending, halve velocity.y. This gives short hops when tapping and full jumps when holding.",
+    "Add one-way platform drop-through: When the player presses down on a one-way platform, temporarily disable the platform's collision or move the player down 2 pixels."
+  ]
+}

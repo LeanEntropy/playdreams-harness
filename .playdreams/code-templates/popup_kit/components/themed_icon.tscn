@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3 uid="uid://cpkthemedicon0"]
+
+[ext_resource type="Script" path="res://ui/popup_kit/components/themed_icon.gd" id="1_icon"]
+
+[node name="ThemedIcon" type="TextureRect"]
+mouse_filter = 2
+script = ExtResource("1_icon")
+expand_mode = 1
+stretch_mode = 5

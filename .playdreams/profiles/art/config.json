@@ -1,0 +1,10 @@
+{
+  "installProfile": "art",
+  "mcp": {
+    "unified": true
+  },
+  "models": {
+    "note": "PERSONA ROLES ONLY (role -> model), injected into the generated .claude/agents/*.md by projection-build.mjs. The art profile ships one persona, Jen.",
+    "art-director": "opus"
+  }
+}

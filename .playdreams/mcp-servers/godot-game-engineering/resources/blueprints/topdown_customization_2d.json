@@ -1,0 +1,90 @@
+{
+  "genre_id": "topdown_customization_2d",
+  "source": "PlayDreams template: 2d-character-creator-simple-movement",
+  "game_design_genre_id": "casual/lifestyle/customization",
+  "scope": "first_playable",
+  "systems": [
+    "global_state",
+    "layered_sprite",
+    "character_creator",
+    "player_movement",
+    "scene_transition"
+  ],
+  "collision_layers": {
+    "player": 1,
+    "walls": 2,
+    "interactable": 3
+  },
+  "input_actions": {
+    "ui_left": {
+      "keyboard": "Left Arrow",
+      "keyboard_alt": "A"
+    },
+    "ui_right": {
+      "keyboard": "Right Arrow",
+      "keyboard_alt": "D"
+    },
+    "ui_up": {
+      "keyboard": "Up Arrow",
+      "keyboard_alt": "W"
+    },
+    "ui_down": {
+      "keyboard": "Down Arrow",
+      "keyboard_alt": "S"
+    }
+  },
+  "physics": {
+    "movement_speed": 200,
+    "normalized_diagonal": true
+  },
+  "autoloads": {
+    "Global": "*res://scripts/global.gd"
+  },
+  "build_order": [
+    "global-state-autoload",
+    "layered-sprite-component",
+    "character-creator-ui",
+    "player-4dir-movement",
+    "scene-transition-2d"
+  ],
+  "display": {
+    "viewport_width": 1280,
+    "viewport_height": 720,
+    "stretch_mode": "canvas_items",
+    "orientation": "landscape",
+    "renderer": "forward_plus"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/character_creator.tscn",
+    "main_scene_script": "extends Node2D\n\n@onready var name_edit: LineEdit = $UI/RightPanel/VBoxContainer/NameEdit\n@onready var body_sprite: Sprite2D = $CharacterPreview/Body\n@onready var hair_sprite: Sprite2D = $CharacterPreview/Hair\n@onready var outfit_sprite: Sprite2D = $CharacterPreview/Outfit\n@onready var accessory_sprite: Sprite2D = $CharacterPreview/Accessory\n\nvar player_name: String = \"\"\nvar body_index: int = 0\nvar body_color_index: int = 0\nvar hair_index: int = 0\nvar hair_color_index: int = 0\nvar outfit_index: int = 0\nvar outfit_color_index: int = 0\nvar accessory_index: int = 0\nvar accessory_color_index: int = 0\n\nvar body_keys: Array = []\nvar hair_keys: Array = []\nvar outfit_keys: Array = []\nvar accessory_keys: Array = []\n\n\nfunc _ready() -> void:\n\tbody_keys = Global.collections[\"body\"].keys()\n\thair_keys = Global.collections[\"hair\"].keys()\n\toutfit_keys = Global.collections[\"outfit\"].keys()\n\taccessory_keys = Global.collections[\"accessory\"].keys()\n\tupdate_body()\n\tupdate_hair()\n\tupdate_outfit()\n\tupdate_accessory()\n\n\nfunc update_body() -> void:\n\tvar key: String = body_keys[body_index]\n\tbody_sprite.texture = Global.collections[\"body\"][key]\n\tvar palette: Array = Global.get_palette(\"body\")\n\tbody_sprite.modulate = palette[body_color_index]\n\tGlobal.selected[\"body\"] = key\n\tGlobal.selected_colors[\"body\"] = palette[body_color_index]\n\n\nfunc update_hair() -> void:\n\tvar key: String = hair_keys[hair_index]\n\tif key == \"none\":\n\t\thair_sprite.texture = null\n\telse:\n\t\thair_sprite.texture = Global.collections[\"hair\"][key]\n\t\tvar palette: Array = Global.get_palette(\"hair\")\n\t\thair_sprite.modulate = palette[hair_color_index]\n\tGlobal.selected[\"hair\"] = key\n\tvar hp: Array = Global.get_palette(\"hair\")\n\tGlobal.selected_colors[\"hair\"] = hp[hair_color_index]\n\n\nfunc update_outfit() -> void:\n\tvar key: String = outfit_keys[outfit_index]\n\toutfit_sprite.texture = Global.collections[\"outfit\"][key]\n\tvar palette: Array = Global.get_palette(\"outfit\")\n\toutfit_sprite.modulate = palette[outfit_color_index]\n\tGlobal.selected[\"outfit\"] = key\n\tGlobal.selected_colors[\"outfit\"] = palette[outfit_color_index]\n\n\nfunc update_accessory() -> void:\n\tvar key: String = accessory_keys[accessory_index]\n\tif key == \"none\":\n\t\taccessory_sprite.texture = null\n\telse:\n\t\taccessory_sprite.texture = Global.collections[\"accessory\"][key]\n\t\tvar palette: Array = Global.get_palette(\"accessory\")\n\t\taccessory_sprite.modulate = palette[accessory_color_index]\n\tGlobal.selected[\"accessory\"] = key\n\tvar ap: Array = Global.get_palette(\"accessory\")\n\tGlobal.selected_colors[\"accessory\"] = ap[accessory_color_index]\n\n\nfunc _on_body_type_pressed() -> void:\n\tbody_index = (body_index + 1) % body_keys.size()\n\tupdate_body()\n\nfunc _on_skin_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"body\")\n\tbody_color_index = (body_color_index + 1) % palette.size()\n\tupdate_body()\n\nfunc _on_hair_style_pressed() -> void:\n\thair_index = (hair_index + 1) % hair_keys.size()\n\tupdate_hair()\n\nfunc _on_hair_color_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"hair\")\n\thair_color_index = (hair_color_index + 1) % palette.size()\n\tupdate_hair()\n\nfunc _on_outfit_style_pressed() -> void:\n\toutfit_index = (outfit_index + 1) % outfit_keys.size()\n\tupdate_outfit()\n\nfunc _on_outfit_color_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"outfit\")\n\toutfit_color_index = (outfit_color_index + 1) % palette.size()\n\tupdate_outfit()\n\nfunc _on_accessory_style_pressed() -> void:\n\taccessory_index = (accessory_index + 1) % accessory_keys.size()\n\tupdate_accessory()\n\nfunc _on_accessory_color_pressed() -> void:\n\tvar palette: Array = Global.get_palette(\"accessory\")\n\taccessory_color_index = (accessory_color_index + 1) % palette.size()\n\tupdate_accessory()\n\nfunc _on_name_edit_text_changed(new_text: String) -> void:\n\tplayer_name = new_text\n\nfunc _on_confirm_button_pressed() -> void:\n\tif player_name.strip_edges() != \"\":\n\t\tGlobal.player_name = player_name\n\tget_tree().change_scene_to_file(\"res://scenes/main.tscn\")",
+    "scene_hierarchy": {
+      "CharacterCreator": [
+        "Background (ColorRect)",
+        "Title (Label)",
+        "CharacterPreview > Body, Outfit, Hair, Accessory",
+        "UI (CanvasLayer) > LeftPanel > VBox > Buttons, RightPanel > NameEdit, ConfirmButton"
+      ],
+      "Main": [
+        "Background (ColorRect)",
+        "Player (instance) > Camera2D",
+        "Walls > TopWall, BottomWall, LeftWall, RightWall",
+        "UI (CanvasLayer) > Instructions, BackButton"
+      ],
+      "Player": [
+        "Skeleton > Body, Outfit, Hair, Accessory, NameLabel",
+        "CollisionShape2D",
+        "AnimationPlayer"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Forgetting move_and_slide() after setting velocity",
+    "Using _process() instead of _physics_process() for movement",
+    "Not normalizing diagonal movement vector (1.41x faster diagonally)",
+    "Forgetting to register Global autoload in project.godot [autoload] section"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "pause-menu"
+  ]
+}

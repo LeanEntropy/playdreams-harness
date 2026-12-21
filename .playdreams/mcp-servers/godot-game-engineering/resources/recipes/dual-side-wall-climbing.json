@@ -1,0 +1,70 @@
+{
+  "id": "dual-side-wall-climbing",
+  "source": "BabyBatClimber (MIT, https://github.com/100-Devs-1-Game/BabyBatClimber)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/wall_climber.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Player",
+    "children": [
+      { "type": "AnimatedSprite2D", "name": "AnimatedSprite2D" },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D" },
+      { "type": "Area2D", "name": "SlipDetection" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# wall_climber.gd - Dual-side vertical wall climbing controller\n# Player clings to left or right walls and climbs upward.\n# Jumping detaches from the wall and launches toward the opposite side.\n# Holding climb moves up; releasing makes the player idle on the wall.\n# Obstacles can cause slip (reduced climb speed).\n\nextends CharacterBody2D\n\nsignal died\nsignal respawned\n\nenum Side { NONE, LEFT, RIGHT }\nenum State { GETTING_UP, PLAYING, DEAD, FALLING }\n\n@export var climb_speed: float = 100.0\n@export var horizontal_speed: float = 300.0\n@export var jump_boost: float = 100.0\n@export var wall_left_x: float = 710.0  ## X position of left wall\n@export var wall_right_x: float = 1210.0  ## X position of right wall\n\n@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D\n@onready var slip_area: Area2D = $SlipDetection\n\nvar side: Side = Side.NONE:\n\tset(s):\n\t\tside = s\n\t\tif side != Side.NONE:\n\t\t\tsprite.play(\"climb\")\n\t\t\tsprite.flip_h = (side == Side.RIGHT)\n\nvar state: State = State.GETTING_UP\nvar current_climb_speed: float = 0.0\nvar jump_dir: int = 0\nvar y_boost: float = 0.0\nvar delta_height: float = 0.0\n\n\nfunc _physics_process(delta: float) -> void:\n\tdelta_height = 0.0\n\n\tif _handle_states(delta):\n\t\treturn\n\n\tif side != Side.NONE:\n\t\t# Attached to a wall\n\t\ty_boost = 0.0\n\t\tif Input.is_action_just_pressed(\"jump\"):\n\t\t\tvar straight: bool = not Input.is_action_pressed(\"climb\")\n\t\t\t_jump(straight)\n\t\telse:\n\t\t\t_update_climb_animation()\n\telse:\n\t\t# In the air between walls\n\t\tposition.x += jump_dir * horizontal_speed * delta\n\n\t\t# Check if reached opposite wall\n\t\tif jump_dir > 0 and position.x >= wall_right_x:\n\t\t\tposition.x = wall_right_x\n\t\t\tside = Side.RIGHT\n\t\telif jump_dir < 0 and position.x <= wall_left_x:\n\t\t\tposition.x = wall_left_x\n\t\t\tside = Side.LEFT\n\n\t\ty_boost = lerpf(y_boost, 0.0, delta)\n\n\t_update_climb_speed()\n\tdelta_height = (current_climb_speed + y_boost) * delta\n\n\nfunc _handle_states(delta: float) -> bool:\n\tmatch state:\n\t\tState.GETTING_UP:\n\t\t\tif sprite.animation == \"stand\":\n\t\t\t\tvar dir := roundi(Input.get_axis(\"left\", \"right\"))\n\t\t\t\tif dir != 0:\n\t\t\t\t\tside = Side.LEFT if dir > 0 else Side.RIGHT\n\t\t\t\t\t_jump()\n\t\t\t\t\tstate = State.PLAYING\n\t\t\treturn true\n\n\t\tState.DEAD:\n\t\t\treturn true\n\n\t\tState.FALLING:\n\t\t\treturn true\n\n\treturn false\n\n\nfunc _update_climb_speed() -> void:\n\tcurrent_climb_speed = 0.0\n\tif Input.is_action_pressed(\"climb\") and side != Side.NONE:\n\t\tcurrent_climb_speed = climb_speed\n\n\t# Reduce speed when overlapping slip zones\n\tif slip_area.has_overlapping_areas():\n\t\tcurrent_climb_speed -= 100.0\n\n\nfunc _update_climb_animation() -> void:\n\tif current_climb_speed > 0 and not sprite.is_playing():\n\t\tsprite.play(\"climb\")\n\telif is_zero_approx(current_climb_speed) and sprite.is_playing():\n\t\tsprite.stop()\n\n\nfunc _jump(straight: bool = false) -> void:\n\tjump_dir = 1 if side == Side.LEFT else -1\n\tsprite.play(\"jump\")\n\tside = Side.NONE\n\n\tif not straight:\n\t\ty_boost = jump_boost\n\n\nfunc kill() -> void:\n\tstate = State.DEAD\n\tsprite.play(\"fall\")\n\tdied.emit()\n\n\n# ============================================================\n# Level integration:\n# ============================================================\n# The level scrolls by moving all objects down by delta_height.\n# The player stays at a fixed screen position. The level reads\n# player.delta_height each frame and offsets all world objects.\n#\n# for obj in world_objects:\n# \tobj.position.y += player.delta_height\n# height += player.delta_height\n# score = max(0, height / 100)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "died",
+      "from": "Player",
+      "to": "Level (reset logic)",
+      "method_signature": "func _on_player_died() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": ["AnimatedSprite2D frames for climb, jump, stand, fall animations"],
+  "asset_fallback": "Create simple sprite sheets with 2-3 frames per animation. The climb animation shows alternating limb positions. Jump is a spread pose. Stand is an idle pose. The character is small (32x32 to 64x64).",
+  "common_mistakes": [
+    "Player overshoots the wall because position is not clamped on arrival - set position.x exactly to wall_left_x or wall_right_x when the threshold is crossed",
+    "Jump direction is inverted because the wall side mapping is wrong - from LEFT wall, jump_dir should be positive (toward right). From RIGHT wall, jump_dir should be negative (toward left).",
+    "Climbing animation stutters because play and stop fight each other - only call play when not already playing, and stop only when climb speed is zero",
+    "Slip zones reduce speed below zero causing the player to slide down - clamp current_climb_speed to a minimum of -50 or 0 depending on desired behavior",
+    "delta_height is read by the level but the level does not reset it - the player sets delta_height to 0 at the start of each frame, not the level"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player has AnimatedSprite2D with climb, jump, stand, fall animations",
+      "SlipDetection Area2D has a collision shape for detecting obstacles",
+      "Wall X positions match the level layout"
+    ],
+    "behavior_checks": [
+      "Holding climb moves the player upward on a wall",
+      "Releasing climb stops upward movement (player idles on wall)",
+      "Jumping launches the player toward the opposite wall",
+      "Reaching the opposite wall attaches the player to it",
+      "Slip zones reduce climb speed when overlapping"
+    ],
+    "integration_checks": [
+      "Level scrolls based on player.delta_height each frame",
+      "Score increases as the player climbs higher",
+      "Obstacles and collectibles scroll past the player",
+      "Death triggers level reset and respawn"
+    ]
+  },
+  "error_recovery": {
+    "Player is stuck between walls": "Check that horizontal_speed is sufficient to cross the gap within a reasonable time. Print position.x and jump_dir to verify movement direction.",
+    "Player falls through the wall": "Ensure the wall boundary checks use >= and <= (not > and <) to catch exact boundary positions. Snap position on contact.",
+    "Climb speed is inconsistent": "Verify _update_climb_speed runs every frame. Check that slip_area detects overlapping areas correctly. Print current_climb_speed to debug."
+  },
+  "adaptation_guide": [
+    "Add wall slide: When not holding climb, the player slowly slides down the wall (negative climb speed). This creates urgency to keep climbing and penalizes idle play.",
+    "Add power-ups on walls: Place collectible items on the walls that boost climb speed temporarily or grant invincibility. The player must decide which wall to climb for better pickups.",
+    "Add alternating wall obstacles: Place hazards (spikes, moving enemies) on one wall at a time. The player must jump to the safe wall to avoid them. Increase obstacle frequency with height for difficulty scaling."
+  ]
+}

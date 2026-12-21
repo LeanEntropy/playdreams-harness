@@ -1,0 +1,310 @@
+{
+  "version": "1.0.0",
+  "godot_version": "4.6, 4.7, 4.8",
+  "rules": [
+    {
+      "id": "gdscript/export-annotation",
+      "name": "Export annotation syntax",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "^\\s*export\\s+var\\s",
+      "wrong_example": "export var speed = 100",
+      "correct_example": "@export var speed = 100",
+      "explanation": "Godot 4.x uses @export annotation instead of the export keyword."
+    },
+    {
+      "id": "gdscript/onready-annotation",
+      "name": "Onready annotation syntax",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "^\\s*onready\\s+var\\s",
+      "wrong_example": "onready var sprite = $Sprite2D",
+      "correct_example": "@onready var sprite = $Sprite2D",
+      "explanation": "Godot 4.x uses @onready annotation instead of the onready keyword."
+    },
+    {
+      "id": "gdscript/signal-connect-old",
+      "name": "Signal connect old syntax",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "\\bconnect\\s*\\(\\s*['\"]\\w+['\"]\\s*,\\s*[^,]+,\\s*['\"]\\w+['\"]",
+      "wrong_example": "button.connect(\"pressed\", self, \"_on_button_pressed\")",
+      "correct_example": "button.pressed.connect(_on_button_pressed)",
+      "explanation": "Godot 4.x uses callable-based signal connections."
+    },
+    {
+      "id": "gdscript/yield-to-await",
+      "name": "Yield to await conversion",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "\\byield\\s*\\(",
+      "wrong_example": "yield(get_tree().create_timer(1.0), \"timeout\")",
+      "correct_example": "await get_tree().create_timer(1.0).timeout",
+      "explanation": "Godot 4.x replaced yield with await for coroutines."
+    },
+    {
+      "id": "gdscript/emit-signal-old",
+      "name": "Emit signal old syntax",
+      "category": "syntax",
+      "severity": "warning",
+      "wrong_pattern": "\\bemit_signal\\s*\\(",
+      "wrong_example": "emit_signal(\"health_changed\", new_health)",
+      "correct_example": "health_changed.emit(new_health)",
+      "explanation": "emit_signal() is valid Godot 4 API; signal.emit() is the preferred style."
+    },
+    {
+      "id": "gdscript/kinematic-body-2d",
+      "name": "KinematicBody2D renamed",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "\\bKinematicBody2D\\b",
+      "wrong_example": "extends KinematicBody2D",
+      "correct_example": "extends CharacterBody2D",
+      "explanation": "KinematicBody2D was renamed to CharacterBody2D in Godot 4.x."
+    },
+    {
+      "id": "gdscript/kinematic-body-3d",
+      "name": "KinematicBody3D renamed",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "\\bKinematicBody3D\\b",
+      "wrong_example": "extends KinematicBody3D",
+      "correct_example": "extends CharacterBody3D",
+      "explanation": "KinematicBody3D was renamed to CharacterBody3D in Godot 4.x."
+    },
+    {
+      "id": "gdscript/spatial-to-node3d",
+      "name": "Spatial renamed to Node3D",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "\\bSpatial\\b",
+      "wrong_example": "extends Spatial",
+      "correct_example": "extends Node3D",
+      "explanation": "Spatial was renamed to Node3D in Godot 4.x."
+    },
+    {
+      "id": "gdscript/move-and-slide-old",
+      "name": "move_and_slide old syntax",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "move_and_slide\\s*\\([^)]+,[^)]+\\)",
+      "wrong_example": "velocity = move_and_slide(velocity, Vector2.UP)",
+      "correct_example": "velocity = velocity\nmove_and_slide()",
+      "explanation": "In Godot 4.x, move_and_slide() takes no parameters. Set velocity property directly."
+    },
+    {
+      "id": "gdscript/instance-to-instantiate",
+      "name": "instance() to instantiate()",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "\\.instance\\s*\\(\\s*\\)",
+      "wrong_example": "var enemy = enemy_scene.instance()",
+      "correct_example": "var enemy = enemy_scene.instantiate()",
+      "explanation": "PackedScene.instance() was renamed to instantiate() in Godot 4.x."
+    },
+    {
+      "id": "gdscript/setget-deprecated",
+      "name": "setget syntax deprecated",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "\\bsetget\\b",
+      "wrong_example": "var health setget set_health, get_health",
+      "correct_example": "var health: int:\n    get: return health\n    set(value): health = value",
+      "explanation": "setget is replaced by property syntax in Godot 4.x."
+    },
+    {
+      "id": "gdscript/tool-annotation",
+      "name": "tool keyword to @tool annotation",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "^tool\\s*$",
+      "wrong_example": "tool\nextends Node",
+      "correct_example": "@tool\nextends Node",
+      "explanation": "The tool keyword is replaced by @tool annotation in Godot 4.x."
+    },
+    {
+      "id": "gdscript/remote-annotations",
+      "name": "Remote keywords to @rpc annotation",
+      "category": "syntax",
+      "severity": "error",
+      "wrong_pattern": "^\\s*(remote|puppet|master|slave)\\s+func",
+      "wrong_example": "remote func sync_position():",
+      "correct_example": "@rpc(\"any_peer\") func sync_position():",
+      "explanation": "Remote keywords are replaced by @rpc annotation in Godot 4.x."
+    },
+    {
+      "id": "gdscript/range-len-deprecated",
+      "name": "range(len()) deprecated pattern",
+      "category": "best-practice",
+      "severity": "warning",
+      "wrong_pattern": "range\\s*\\(\\s*len\\s*\\(",
+      "wrong_example": "for i in range(len(array)):",
+      "correct_example": "for i in range(array.size()):",
+      "explanation": "len() is deprecated in Godot 4.x, use .size() instead."
+    },
+    {
+      "id": "gdscript/preload-constant",
+      "name": "Preloaded resources should be const",
+      "category": "best-practice",
+      "severity": "warning",
+      "wrong_pattern": "^\\s*var\\s+\\w+\\s*=\\s*preload\\(",
+      "wrong_example": "var MyScene = preload(\"res://scene.tscn\")",
+      "correct_example": "const MyScene = preload(\"res://scene.tscn\")",
+      "explanation": "Preloaded resources should be const since they are loaded at compile time."
+    },
+    {
+      "id": "security/os-execute",
+      "name": "OS.execute() is forbidden",
+      "category": "security",
+      "severity": "error",
+      "wrong_pattern": "OS\\.execute\\s*\\(",
+      "wrong_example": "OS.execute(\"cmd\", [\"/c\", \"dir\"])",
+      "correct_example": "# Use signals and scene tree for game logic instead",
+      "explanation": "OS.execute() is forbidden in web games. Use signals and scene tree for game logic instead."
+    },
+    {
+      "id": "security/os-create-process",
+      "name": "OS.create_process() is forbidden",
+      "category": "security",
+      "severity": "error",
+      "wrong_pattern": "OS\\.create_process\\s*\\(",
+      "wrong_example": "OS.create_process(\"external_app\")",
+      "correct_example": "# Use signals for inter-system communication",
+      "explanation": "OS.create_process() is forbidden. Use signals for inter-system communication."
+    },
+    {
+      "id": "security/os-kill",
+      "name": "OS.kill() is forbidden",
+      "category": "security",
+      "severity": "error",
+      "wrong_pattern": "OS\\.kill\\s*\\(",
+      "wrong_example": "OS.kill(pid)",
+      "correct_example": "# Process management is not available in web games",
+      "explanation": "OS.kill() is forbidden in web games."
+    },
+    {
+      "id": "security/os-shell-open",
+      "name": "OS.shell_open() can open arbitrary URLs",
+      "category": "security",
+      "severity": "error",
+      "wrong_pattern": "OS\\.shell_open\\s*\\(",
+      "wrong_example": "OS.shell_open(user_input_url)",
+      "correct_example": "JavaScriptBridge.eval(\"window.open('https://example.com')\")",
+      "explanation": "OS.shell_open() can open arbitrary URLs. Use JavaScriptBridge with hardcoded URLs if you need to open links in web exports."
+    },
+    {
+      "id": "security/js-eval-dynamic",
+      "name": "JavaScriptBridge.eval() with dynamic content",
+      "category": "security",
+      "scope": "web",
+      "severity": "error",
+      "wrong_pattern": "JavaScriptBridge\\.eval\\s*\\(\\s*[^\\s\"']",
+      "wrong_example": "JavaScriptBridge.eval(some_variable)",
+      "correct_example": "JavaScriptBridge.eval(\"console.log('hello')\")",
+      "explanation": "JavaScriptBridge.eval() with dynamic content is a code injection risk. Only use with hardcoded string literals."
+    },
+    {
+      "id": "security/expression-execute",
+      "name": "Expression.execute() evaluates arbitrary code",
+      "category": "security",
+      "severity": "error",
+      "wrong_pattern": "\\.execute\\s*\\(\\s*\\[",
+      "wrong_example": "var expr = Expression.new()\nexpr.parse(user_string)\nexpr.execute([])",
+      "correct_example": "# Use direct function calls or match statements instead",
+      "explanation": "Expression.execute() evaluates arbitrary code. Avoid using Expression class for user-facing logic."
+    },
+    {
+      "id": "security/path-traversal",
+      "name": "Path traversal in FileAccess.open()",
+      "category": "security",
+      "severity": "error",
+      "wrong_pattern": "FileAccess\\.open\\s*\\(.*\\.\\.",
+      "wrong_example": "FileAccess.open(\"res://../../../etc/passwd\", FileAccess.READ)",
+      "correct_example": "FileAccess.open(\"user://saves/game.dat\", FileAccess.READ)",
+      "explanation": "Path traversal detected in FileAccess.open(). Never use '..' in file paths. Use 'user://' or 'res://' prefixes."
+    },
+    {
+      "id": "security/file-absolute-path",
+      "name": "Absolute file paths are not portable",
+      "category": "security",
+      "severity": "warning",
+      "wrong_pattern": "FileAccess\\.open\\s*\\(\\s*\"\\/",
+      "wrong_example": "FileAccess.open(\"/etc/passwd\", FileAccess.READ)",
+      "correct_example": "FileAccess.open(\"user://saves/data.json\", FileAccess.READ)",
+      "explanation": "Absolute file paths are not portable. Use 'user://' or 'res://' prefixes instead."
+    },
+    {
+      "id": "security/http-no-https",
+      "name": "Use HTTPS instead of HTTP",
+      "category": "security",
+      "severity": "warning",
+      "wrong_pattern": "\"http:\\/\\/",
+      "wrong_example": "var url = \"http://api.example.com/data\"",
+      "correct_example": "var url = \"https://api.example.com/data\"",
+      "explanation": "Use HTTPS instead of HTTP for all network requests."
+    },
+    {
+      "id": "security/gdscript-new",
+      "name": "Dynamic script creation with GDScript.new()",
+      "category": "security",
+      "severity": "warning",
+      "wrong_pattern": "GDScript\\.new\\s*\\(",
+      "wrong_example": "var script = GDScript.new()\nscript.source_code = user_code",
+      "correct_example": "var script = preload(\"res://scripts/my_script.gd\")",
+      "explanation": "Dynamic script creation with GDScript.new() is discouraged. Use preload() or static scene references."
+    },
+    {
+      "id": "security/classdb-instantiate",
+      "name": "ClassDB.instantiate() with dynamic class names",
+      "category": "security",
+      "severity": "warning",
+      "wrong_pattern": "ClassDB\\.instantiate\\s*\\(",
+      "wrong_example": "var node = ClassDB.instantiate(class_name_var)",
+      "correct_example": "var scene = preload(\"res://scenes/enemy.tscn\")\nvar node = scene.instantiate()",
+      "explanation": "ClassDB.instantiate() with dynamic class names can be a security risk. Prefer preload() and .instantiate() on PackedScene."
+    },
+    {
+      "id": "security/resource-load-variable",
+      "name": "Loading resources with variable paths",
+      "category": "security",
+      "severity": "warning",
+      "wrong_pattern": "(?:ResourceLoader\\.load|\\bload)\\s*\\(\\s*[^\\s\"']",
+      "wrong_example": "var res = load(user_provided_path)",
+      "correct_example": "var res = preload(\"res://scenes/level.tscn\")",
+      "explanation": "Loading resources with variable paths can be a security risk. Use string literals with res:// paths, or preload()."
+    },
+    {
+      "id": "gdscript/class-name-autoload",
+      "name": "class_name on autoloaded script",
+      "category": "godot46",
+      "severity": "error",
+      "wrong_pattern": "^\\s*class_name\\s+\\w+",
+      "wrong_example": "extends Node\nclass_name ConfigManager  # when autoload entry is also named ConfigManager",
+      "correct_example": "extends Node\n# No class_name — autoload name in project.godot is the identifier\n# OR: class_name ConfigManagerNode (if autoload entry is 'ConfigManager', class_name must differ)",
+      "explanation": "Godot 4.6: class_name matching an autoload entry name causes 'Parse Error: Class X hides an autoload singleton'. Either remove class_name, or use a class_name that differs from the autoload entry (e.g., class_name ConfigManagerNode with autoload entry 'ConfigManager'). Once collision is avoided, direct autoload-name access works for methods, signals, constants, and variables — no get_node workaround needed (verified empirically in 4.6.2). Applies equally to 4.7 (not confirmed changed — the 4.7 migration guide does not mention autoload/class_name collision behavior). Decided against the autoload names parsed from project.godot, never from the file path.",
+      "path_pattern": "autoload"
+    },
+    {
+      "id": "gdscript/excessive-programmatic-nodes",
+      "name": "Excessive programmatic node creation",
+      "category": "best-practice",
+      "severity": "warning",
+      "wrong_pattern": "add_child\\(",
+      "wrong_example": "var label = Label.new()\nadd_child(label)\nvar btn = Button.new()\nadd_child(btn)\nvar panel = PanelContainer.new()\nadd_child(panel)",
+      "correct_example": "# Use a .tscn scene file for complex node hierarchies\n# @onready var label = $Label\n# @onready var btn = $Button",
+      "explanation": "Multiple add_child() calls suggest UI or scene structure being built in code. Prefer .tscn scene files for visual layout — they are easier to maintain, iterate on, and preserve visual quality.",
+      "threshold": 4,
+      "exclude_path_pattern": "/tests/"
+    },
+    {
+      "id": "gdscript/draw-replacing-sprites",
+      "name": "_draw() used for entity rendering",
+      "category": "best-practice",
+      "severity": "warning",
+      "wrong_pattern": "func _draw\\(\\)",
+      "wrong_example": "func _draw() -> void:\n    draw_circle(Vector2.ZERO, radius, color)",
+      "correct_example": "# Use Sprite2D with textures for entity rendering\n# _draw() is for procedural graphics, debug overlays, or Line2D alternatives",
+      "explanation": "Using _draw() for entity rendering (bubbles, characters, tiles) produces lower visual quality than Sprite2D with textures. Only use _draw() for procedural graphics, debug visualization, or effects that cannot be achieved with sprites/shaders. A deliberate procedural/debug _draw() can be acknowledged with `# validate-allow: gdscript/draw-replacing-sprites` on the line or in the file header."
+    }
+  ]
+}

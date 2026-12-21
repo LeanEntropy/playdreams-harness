@@ -1,0 +1,117 @@
+{
+  "genre_id": "water_racer_arcade",
+  "game_design_genre_id": "sports-driving/sports/water-sports",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "water-physics-spring-mass",
+      "role": "Dynamic 2D water surface using spring-mass simulation with wave propagation, splash effects, and buoyancy"
+    },
+    {
+      "id": "juice-animation-catalog",
+      "role": "Score popup tweens, combo text scaling, rainbow color cycling, screen shake on big combos"
+    },
+    {
+      "id": "sfx-variation-manager",
+      "role": "SFX manager with per-sound pitch and volume randomization for natural audio variety"
+    }
+  ],
+  "collision_layers": {
+    "objects_to_bounce_off": 1,
+    "player": 2,
+    "sky_hoop": 3
+  },
+  "input_actions": {
+    "move_left": {
+      "keyboard": "A",
+      "description": "Move player left"
+    },
+    "move_right": {
+      "keyboard": "D",
+      "description": "Move player right"
+    },
+    "move_up": {
+      "keyboard": "W",
+      "description": "Swim upward / jump out of water"
+    },
+    "dive": {
+      "keyboard": "S",
+      "description": "Dive underwater"
+    },
+    "hover": {
+      "keyboard": "Comma, W",
+      "description": "Hover in air (after jumping)"
+    },
+    "interact": {
+      "keyboard": "Period",
+      "description": "Perform trick / interact"
+    }
+  },
+  "physics": {
+    "gravity": 980.0,
+    "water_spring_constant": 0.025,
+    "wave_spread": 0.25,
+    "wave_damping": 0.04,
+    "buoyancy_force": 600.0,
+    "surface_columns": 200,
+    "notes": "Water surface is an array of spring columns. Disturbing one column propagates waves left and right. Player buoyancy calculated from depth below surface line. Splash creates initial displacement."
+  },
+  "autoloads": {
+    "SfxPlayer": {
+      "path": "*res://sounds/SFXPlayer.gd",
+      "purpose": "Global SFX player with pitch variation (0.9-1.1), volume variation, and concurrent sound limit"
+    }
+  },
+  "build_order": [
+    "water-physics-spring-mass",
+    "sfx-variation-manager",
+    "juice-animation-catalog"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "window_width_override": 1154,
+    "window_height_override": 648,
+    "stretch_mode": "viewport",
+    "renderer": "gl_compatibility",
+    "snap_2d_transforms_to_pixel": true,
+    "snap_2d_vertices_to_pixel": true
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node2D\n\n@onready var player: CharacterBody2D = $Player\n@onready var water: Node2D = $Water\n@onready var score_label: Label = $HUD/ScoreLabel\n@onready var combo_label: Label = $HUD/ComboLabel\n@onready var score_popup_container: Node2D = $ScorePopups\n\nvar score: int = 0\nvar combo: int = 0\nvar combo_timer: float = 0.0\nconst COMBO_WINDOW: float = 2.0\nvar score_popup_scene: PackedScene = preload(\"res://scenes/score_popup.tscn\")\n\nfunc _ready() -> void:\n\tplayer.splash.connect(_on_player_splash)\n\tplayer.trick_performed.connect(_on_trick)\n\tplayer.hoop_passed.connect(_on_hoop_passed)\n\nfunc _process(delta: float) -> void:\n\t# Apply buoyancy to player\n\tvar water_height := water.get_height_at(player.global_position.x)\n\tif player.global_position.y > water_height:\n\t\tvar depth := player.global_position.y - water_height\n\t\tplayer.apply_buoyancy(depth, delta)\n\t\n\t# Combo timer\n\tif combo > 0:\n\t\tcombo_timer -= delta\n\t\tif combo_timer <= 0.0:\n\t\t\tcombo = 0\n\t\t\tcombo_label.text = \"\"\n\nfunc _on_player_splash(position: Vector2, force: float) -> void:\n\twater.create_splash(position.x, force)\n\tSfxPlayer.play(\"splash\", position)\n\nfunc _on_trick(trick_name: String, base_points: int) -> void:\n\tcombo += 1\n\tcombo_timer = COMBO_WINDOW\n\tvar points := base_points * combo\n\tscore += points\n\t_spawn_score_popup(player.global_position, points)\n\t_update_hud()\n\tif combo >= 3:\n\t\tSfxPlayer.play(\"combo_\" + str(mini(combo, 5)))\n\nfunc _on_hoop_passed(hoop_value: int) -> void:\n\tscore += hoop_value * maxi(combo, 1)\n\t_spawn_score_popup(player.global_position + Vector2(0, -50), hoop_value)\n\t_update_hud()\n\nfunc _spawn_score_popup(pos: Vector2, points: int) -> void:\n\tvar popup := score_popup_scene.instantiate()\n\tscore_popup_container.add_child(popup)\n\tpopup.global_position = pos\n\tpopup.setup(points, Color.YELLOW if combo < 3 else Color.CYAN)\n\nfunc _update_hud() -> void:\n\tscore_label.text = str(score)\n\tif combo >= 2:\n\t\tcombo_label.text = \"x\" + str(combo)\n\t\tvar tween := create_tween()\n\t\tcombo_label.scale = Vector2(1.5, 1.5)\n\t\ttween.tween_property(combo_label, \"scale\", Vector2.ONE, 0.2).set_ease(Tween.EASE_OUT)",
+    "scene_hierarchy": {
+      "Main (Node2D)": [
+        "Background (ParallaxBackground) -> SkyLayer, CloudLayer",
+        "Water (Node2D) - spring-mass surface with Line2D or Polygon2D rendering",
+        "Player (CharacterBody2D) -> AnimatedSprite2D, CollisionShape2D",
+        "SkyHoops (Node2D) -> Hoop instances (Area2D rings to pass through)",
+        "Obstacles (Node2D) -> Buoy, Rock instances",
+        "ScorePopups (Node2D) - floating score text instances",
+        "HUD (CanvasLayer) -> ScoreLabel, ComboLabel, TimeLabel"
+      ],
+      "Water Surface (Node2D)": [
+        "columns: Array[float] - height offset per column",
+        "velocities: Array[float] - per-column velocity",
+        "Renders via Polygon2D or Line2D updated each frame",
+        "create_splash(x, force) disturbs nearest column",
+        "get_height_at(x) returns interpolated water height"
+      ],
+      "ScorePopup (Node2D)": [
+        "Label (score text)",
+        "Tween: scale up, float upward, fade out over 0.8s"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Spring constant too high causes water to oscillate wildly - keep between 0.01 and 0.05",
+    "Wave spread without damping causes infinite energy - always apply damping per frame",
+    "Player oscillating at water surface - smooth buoyancy transition at surface boundary",
+    "Score popups accumulating without cleanup - queue_free after tween completes",
+    "SFX pitch variation too wide (0.5-2.0) sounds unnatural - use 0.9-1.1 range"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "score-system-basic"
+  ]
+}

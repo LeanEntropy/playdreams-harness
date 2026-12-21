@@ -1,0 +1,8 @@
+# gitleaks fingerprints of reviewed false positives (file:rule:line). Each needs a reason line above it.
+# piece-hierarchy-3d.json: generic-api-key hit a Godot node class name in prose, not a secret.
+.playdreams/mcp-servers/godot-game-engineering/resources/recipes/piece-hierarchy-3d.json:generic-api-key:47
+# production-golden.json: generic-api-key hit the sha256 content hash pinned beside the playdreams-keys.md path, not a secret.
+.playdreams/scripts/__fixtures__/engine-track/production-golden.json:generic-api-key:16
+.playdreams/scripts/__fixtures__/engine-track/production-golden.json:generic-api-key:96
+# strengths-optimization-plan.astra-review.json: generic-api-key hit codex-review's one-time LOCAL-READ-PROOF nonce (proof.token, checked by codex-review-verify.mjs), not a secret.
+harness-dev/plans/2026-12-16-strengths-optimization-plan.astra-review.json:generic-api-key:1

@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3 uid="uid://cp0pupprobe0001"]
+
+[ext_resource type="PackedScene" uid="uid://bp0pupk1tbasea" path="res://ui/popup_kit/popup_base.tscn" id="1_base"]
+[ext_resource type="Script" path="res://ui/popup_kit/examples/probe_popup.gd" id="2_probe"]
+
+[node name="ProbePopup" instance=ExtResource("1_base")]
+script = ExtResource("2_probe")
+
+[node name="Body" type="Label" parent="Root/Frame/Layout/ContentMargin/Content" index="0"]
+layout_mode = 2
+theme_type_variation = &"PopupRowLabel"
+text = "Probe body — proves the composed skin reaches a CanvasLayer-rooted popup."
+autowrap_mode = 2

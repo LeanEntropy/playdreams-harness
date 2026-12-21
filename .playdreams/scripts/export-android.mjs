@@ -1,0 +1,413 @@
+// Build a SIGNED Android artifact from any Godot project, headless. Self-discovers the JDK, SDK, and
+// keystore (see android-toolchain.mjs) and feeds Godot the env vars that make it sign in process —
+// no editor-settings dependency, no separate sign step. Works as the harness build step (default
+// project = this one) AND as a machine-global runner via --project <dir>.
+//
+//   node export-android.mjs [out] [--project <dir>] [--preset <name>] [--release] [--no-verify]
+//                           [--no-verify-manifest] [--no-verify-engine] [--track <t>]
+//                           [--install-android-build-template [--template-timeout <sec>]]
+//
+// DEFAULT = debug APK: preset "Android" (export_format=0), signed with the auto-managed DEBUG
+//   keystore, out = <project>/.export/android/dbg.apk, verified v2/v3 with apksigner.
+// --release = Google Play AAB: preset "Android Release" (export_format=1), signed with the UPLOAD
+//   keystore from .env (GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}), out =
+//   <project>/.export/android/release.aab, JAR-signature verified with jarsigner. An explicit
+//   --preset / positional out always wins. The project must carry an "Android Release" preset with
+//   gradle_build/export_format=1 (see _android-export.md).
+import "./lib/help-gate.mjs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+  runTemplateExport,
+  TEMPLATE_FLAG,
+  TEMPLATE_TIMEOUT_MS,
+  templateInstalled,
+  templateStep,
+} from "./android-build-template.mjs";
+import { resolveAndroid, signingEnv } from "./android-toolchain.mjs";
+import { apksignerVerdict } from "./apksigner-verdict.mjs";
+import { exportGate } from "./build-verify.mjs";
+import { versionFromBin } from "./engine-version.mjs";
+import { runReleaseGates } from "./export-release-gates.mjs";
+import { resolveGameRoot } from "./game-dir.mjs";
+import { spawn, spawnSyncCmd } from "./lib/env-child.mjs";
+import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { withPipelineEvent } from "./lib/pipeline-event.mjs";
+import { repoRoot as repoRootFrom } from "./paths.mjs";
+import { exportLeakCheck } from "./teardown-leak-guard.mjs";
+import { EXIT } from "./verdict.mjs";
+
+// Re-export so existing importers keep the single import site they had before the split.
+export { parseSignatureVerify } from "./apksigner-verdict.mjs";
+export { runReleaseGates } from "./export-release-gates.mjs";
+
+const repoRoot = repoRootFrom(import.meta.url);
+// The game/engine project (project.godot) is the default build target; it may
+// live in a subdir (config.gameDir, default "." == repoRoot). The harness .env
+// stays at the repo root regardless.
+const ownProj = resolveGameRoot(repoRoot);
+// The ONLY secrets the Godot export child (Godot -> Gradle -> Java) receives: the signing keystore.
+export const GODOT_EXPORT_KEEP = ["GODOT_ANDROID_KEYSTORE_*"];
+
+// Pure: parse CLI args into a resolved build request. ownProj = the default project (the one this
+// script lives in); --project overrides it; a bare positional is the explicit output path. DEBUG
+// (default) → APK via the "Android" preset. --release → signed AAB via the "Android Release" preset
+// (export_format=1) for Google Play. An explicit --preset / positional out always wins.
+export function parseArgs(argv, ownProj) {
+  let project = ownProj,
+    preset = null,
+    release = false,
+    verify = true,
+    verifyManifest = true,
+    verifyEngine = true,
+    track = "production",
+    out = null,
+    installTemplate = false,
+    templateTimeoutMs = TEMPLATE_TIMEOUT_MS;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--project") project = path.resolve(argv[++i]);
+    else if (argv[i] === TEMPLATE_FLAG) installTemplate = true;
+    else if (argv[i] === "--template-timeout") templateTimeoutMs = Number(argv[++i]) * 1000;
+    else if (argv[i] === "--preset") preset = argv[++i];
+    else if (argv[i] === "--release") release = true;
+    else if (argv[i] === "--no-verify") verify = false;
+    else if (argv[i] === "--no-verify-manifest") verifyManifest = false;
+    else if (argv[i] === "--no-verify-engine") verifyEngine = false;
+    else if (argv[i] === "--track") track = argv[++i];
+    else if (!argv[i].startsWith("--")) out = path.resolve(argv[i]);
+  }
+  if (!preset) preset = release ? "Android Release" : "Android";
+  if (!out) out = path.join(project, ".export", "android", release ? "release.aab" : "dbg.apk");
+  if (!(templateTimeoutMs > 0)) templateTimeoutMs = TEMPLATE_TIMEOUT_MS;
+  return {
+    project,
+    preset,
+    release,
+    verify,
+    verifyManifest,
+    verifyEngine,
+    track,
+    out,
+    installTemplate,
+    templateTimeoutMs,
+  };
+}
+
+// ── engine/binary version agreement ──────────────────────────────────────────────────────────────
+// Godot refuses to export when the resolved binary and the INSTALLED EXPORT TEMPLATES disagree, and it
+// says so in a way that reads like a template problem rather than a "you pointed GODOT_BIN at the wrong
+// engine" problem. A fresh box or worktree hits this immediately: GODOT_BIN resolved to 4.6.2 while the
+// project is 4.7. Catch it BEFORE spawning, and pick a matching binary when the box has one.
+
+// Pure: the engine version a project declares, from project.godot's config/features.
+export function projectEngineVersion(projectGodotText) {
+  const m = /config\/features=PackedStringArray\("(\d+)\.(\d+)(?:\.\d+)?"/.exec(
+    projectGodotText || "",
+  );
+  return m ? `${m[1]}.${m[2]}` : null;
+}
+
+// Pure: which GODOT_BIN to use for a project on this version. A per-version override
+// (`GODOT_BIN_4_7`) wins when the project declares that version, so a box with several engines
+// installed builds each project with its own — otherwise fall back to plain GODOT_BIN.
+export function pickGodotBin({ projectMajorMinor, env = {} }) {
+  if (projectMajorMinor) {
+    const key = `GODOT_BIN_${projectMajorMinor.replace(".", "_")}`;
+    if (env[key]) return { bin: env[key], source: key };
+  }
+  if (env.GODOT_BIN) return { bin: env.GODOT_BIN, source: "GODOT_BIN" };
+  return { bin: "godot", source: "PATH" };
+}
+
+// Pure: do the project and the binary agree? An UNKNOWN on either side is reported but never blocks —
+// this check exists to replace a confusing failure with a clear one, not to invent a new way to fail.
+export function engineVersionCompat({ projectMajorMinor, binMajorMinor }) {
+  if (!projectMajorMinor)
+    return {
+      ok: true,
+      status: "unknown-project",
+      reason: "project.godot declares no config/features version",
+    };
+  if (!binMajorMinor)
+    return { ok: true, status: "unknown-bin", reason: "could not read the Godot binary's version" };
+  if (projectMajorMinor === binMajorMinor)
+    return { ok: true, status: "match", reason: `both ${projectMajorMinor}` };
+  return {
+    ok: false,
+    status: "mismatch",
+    reason:
+      `project declares Godot ${projectMajorMinor} but the resolved binary is ${binMajorMinor} — the export ` +
+      `templates will not match and the export fails (or silently upgrades the project). Point GODOT_BIN at a ` +
+      `${projectMajorMinor} engine, or set GODOT_BIN_${projectMajorMinor.replace(".", "_")} to it, ` +
+      `or pass --no-verify-engine to build anyway`,
+  };
+}
+
+// Pure: did THIS run actually write the artifact we are about to verify? The GUI export path writes to
+// the preset's `export_path` and drifts to `<name>_2.apk` when the target exists/is locked, so a
+// re-export leaves DECOY files that look like the build and a later step verifies the wrong bytes. The
+// CLI passes an explicit output path, but that only helps if the file at that path is genuinely fresh —
+// a stale artifact from a previous run is exactly what a decoy failure looks like. Assert freshness.
+export function outputIsFresh({ exists, mtimeMs, startedAtMs }) {
+  if (!exists)
+    return {
+      ok: false,
+      reason: "the export reported success but wrote no file at the output path",
+    };
+  // 2s of slack: filesystem mtime granularity, not a real window for a stale file to slip through.
+  if (!(mtimeMs >= startedAtMs - 2000))
+    return {
+      ok: false,
+      reason:
+        `the file at the output path is OLDER than this run (mtime ${new Date(mtimeMs).toISOString()}) — ` +
+        `the export wrote somewhere else (check the preset's export_path for a drifted '_2' target) and ` +
+        `this is a stale decoy, not the build you just made`,
+    };
+  return { ok: true, reason: "written by this run" };
+}
+
+// Pure: did jarsigner confirm the bundle is signed? An .aab is JAR-signed (v1) and apksigner cannot
+// read a bundle, so release AAB verification uses `jarsigner -verify`, which prints "jar verified."
+// on success. (Play App Signing later re-signs the app; this only proves the UPLOAD key signed it.)
+export function parseJarsignerVerify(stdout) {
+  return /(^|\n)\s*jar verified\.?/i.test(stdout || "");
+}
+
+// Pure: should the run exit 0? --no-verify waives the check; otherwise the apk must be CONFIRMED
+// signed — which requires apksigner present (can't verify without it) AND a v2/v3 signature. So a
+// missing apksigner is a failure under the default contract ("green exit == signed"), not a pass.
+export function isSignedOk({ verify, apksignerPresent, v2, v3 }) {
+  if (!verify) return true;
+  if (!apksignerPresent) return false;
+  return !!(v2 || v3);
+}
+
+// Pure: read display/window/handheld/orientation out of project.godot text. Godot 4.x
+// expects an INTEGER enum (0=Landscape, 1=Portrait, ...). A legacy Godot-3 STRING value
+// ("portrait") is silently cast to int 0 == Landscape by the Android exporter — so the
+// apk ships LANDSCAPE while project.godot "looks" correct. Flag that trap.
+export function checkOrientation(projectGodotText) {
+  const m = /display\/window\/handheld\/orientation\s*=\s*(.+)/.exec(projectGodotText || "");
+  if (!m) return { present: false };
+  const raw = m[1].trim();
+  const isString = /^["']/.test(raw);
+  return { present: true, raw, isString, isPortrait: !isString && Number(raw) === 1 };
+}
+
+const entry = process.argv[1];
+if (entry && import.meta.url === pathToFileURL(entry).href) {
+  await withPipelineEvent(
+    "export-android",
+    async () => {
+      const { project, preset, release, verify, verifyManifest, verifyEngine, track, out, ...a } =
+        parseArgs(process.argv.slice(2), ownProj);
+      mkdirSync(path.dirname(out), { recursive: true });
+
+      // GODOT_BIN comes from the harness project's .env; the local .env wins over a global OS var.
+      // The .env lives at the repo root, not inside the game subdir.
+      loadEnvOrExit(repoRoot);
+
+      // Resolve the engine BEFORE anything else: a version disagreement makes every later step
+      // meaningless, and Godot's own error for it names the templates rather than the binary.
+      const projectGodotPath = path.join(project, "project.godot");
+      const projectGodotText = existsSync(projectGodotPath)
+        ? readFileSync(projectGodotPath, "utf8")
+        : "";
+      const projectMajorMinor = projectEngineVersion(projectGodotText);
+      const picked = pickGodotBin({ projectMajorMinor, env: process.env });
+      const godot = picked.bin;
+      // `versionFromBin` needs a real path — a bare `godot` off PATH resolves to null, which reads as
+      // "unknown" and never blocks.
+      const binVersion = versionFromBin(godot);
+      const compat = engineVersionCompat({
+        projectMajorMinor,
+        binMajorMinor: binVersion?.majorMinor ?? null,
+      });
+      console.log(
+        `[export-android] engine ${binVersion?.majorMinor ?? "?"} (${picked.source}: ${godot}) vs project ${projectMajorMinor ?? "?"} — ${compat.status}`,
+      );
+      if (!compat.ok) {
+        if (verifyEngine) {
+          console.error(`[export-android] ENGINE MISMATCH: ${compat.reason}`);
+          process.exit(1);
+        }
+        console.warn(`[export-android] WARNING (--no-verify-engine): ${compat.reason}`);
+      }
+
+      const tools = resolveAndroid(process.env);
+      if (!tools.jdk)
+        console.warn(
+          "[export-android] WARNING: no JDK found — Godot can't sign; output will be UNSIGNED. Run android-doctor.",
+        );
+      if (!release && !tools.keystore)
+        console.warn(
+          "[export-android] WARNING: no debug keystore found — run `android-doctor --fix` to generate one.",
+        );
+      if (release && !tools.releaseKeystore)
+        console.warn(
+          "[export-android] WARNING: --release but no RELEASE (upload) keystore — set GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD} in .env (android-doctor manages only the DEBUG keystore). The AAB will be UNSIGNED.",
+        );
+      const env = signingEnv(process.env, tools, { release });
+
+      const relKeystore = release ? tools.releaseKeystore : tools.keystore;
+      console.log(`[export-android] project ${project}`);
+      console.log(
+        `[export-android] -> ${out}  (${release ? "release AAB" : "debug APK"}, jdk=${tools.jdk ? "yes" : "NO"}, keystore=${relKeystore ? "yes" : "NO"})`,
+      );
+
+      // Orientation trap: a STRING orientation in project.godot casts to 0=Landscape on export.
+      if (projectGodotText) {
+        const ori = checkOrientation(projectGodotText);
+        if (ori.present && ori.isString)
+          console.warn(
+            `[export-android] WARNING: display/window/handheld/orientation is a STRING (${ori.raw}); Godot 4.x expects an INT enum (1=portrait). The exporter casts the string to 0=LANDSCAPE — the apk will ship landscape. Set it to the integer 1 for portrait.`,
+          );
+      }
+
+      // Research-derived (reference-teardown) assets: a --release build is REFUSED, a debug build warns.
+      const leak = exportLeakCheck(repoRoot, { release });
+      if (leak)
+        console.error(`[export-android] ${leak.block ? "BLOCKED" : "WARNING"}: ${leak.message}`);
+      if (leak?.block) process.exit(1);
+      // Feature checks + accepted work on this snapshot (build-verify.mjs): a --release build that
+      // fails is REFUSED before Godot runs; a debug build is labelled DIAGNOSTIC, never blocked.
+      const featureGate = await exportGate({
+        repoRoot,
+        project,
+        preset,
+        distribution: release,
+        track: release ? track : null,
+        godotBin: godot,
+      });
+      if (featureGate.refused) process.exit(1);
+      const flag = release ? "--export-release" : "--export-debug";
+      const exportStartedAtMs = Date.now();
+      const tpl = templateStep({
+        requested: a.installTemplate,
+        installed: templateInstalled(project),
+      });
+      if (tpl.note) console.log(`[export-android] ${tpl.note}`);
+      const godotArgs = ["--headless", "--path", project, flag, preset, out];
+      if (tpl.install) godotArgs.splice(3, 0, TEMPLATE_FLAG);
+      const afterExport = async (code) => {
+        if (code !== 0) {
+          console.error(`[export-android] godot exited ${code}`);
+          process.exit(code ?? 1);
+        }
+
+        // Prove the bytes we are about to sign-verify were written by THIS run. A green exit over a stale
+        // decoy is how "we fixed the wrong apk" survived several rounds.
+        const fresh = outputIsFresh({
+          exists: existsSync(out),
+          mtimeMs: existsSync(out) ? statSync(out).mtimeMs : 0,
+          startedAtMs: exportStartedAtMs,
+        });
+        if (!fresh.ok) {
+          console.error(`[export-android] OUTPUT NOT FRESH: ${fresh.reason}`);
+          process.exit(1);
+        }
+        // Re-snapshot (nothing may have changed mid-export) and record the artifact's build.
+        if (featureGate.post(out).blocked) process.exit(1);
+
+        let signedOk;
+        if (release) {
+          // AAB: apksigner can't read a bundle — verify the JAR (v1) signature with jarsigner.
+          if (verify && tools.jarsigner) {
+            const v = spawnSyncCmd(tools.jarsigner.path, ["-verify", "-verbose", out], {
+              encoding: "utf8",
+              env,
+            });
+            signedOk = parseJarsignerVerify(v.stdout);
+            console.log(
+              `[export-android] aab signature (jarsigner): ${signedOk ? "verified" : "NOT verified"}`,
+            );
+          } else if (verify) {
+            console.error(
+              "[export-android] cannot verify .aab signature — jarsigner not found (needs a JDK, or pass --no-verify to waive). Treating as UNSIGNED.",
+            );
+            signedOk = false;
+          } else {
+            console.log("[export-android] (--no-verify: skipped .aab signature verify)");
+            signedOk = true;
+          }
+          console.log(
+            `[export-android] upload: node .playdreams/scripts/store-deploy.mjs bundle --store play --release update --project "${project}" --artifact "${out}"`,
+          );
+        } else {
+          // APK: confirm the v2/v3 signature with apksigner (the debug path).
+          let v2 = false,
+            v3 = false;
+          if (verify && tools.apksigner) {
+            // Confirm the apk actually came out signed — stdout, stderr AND exit status (I041).
+            const av = apksignerVerdict(
+              spawnSyncCmd(tools.apksigner.path, ["verify", "--verbose", out], {
+                encoding: "utf8",
+                env,
+              }),
+            );
+            ({ v2, v3 } = av);
+            console.log(`[export-android] signature: ${av.status.toUpperCase()} — ${av.reason}`);
+            if (av.status === "unverifiable") process.exit(EXIT.unverifiable);
+          } else if (verify) {
+            console.error(
+              "[export-android] cannot verify signature — apksigner not found (install SDK build-tools, or pass --no-verify to waive). Treating as UNSIGNED.",
+            );
+          } else {
+            console.log("[export-android] (--no-verify: skipped signature verify)");
+          }
+          signedOk = isSignedOk({ verify, apksignerPresent: !!tools.apksigner, v2, v3 });
+          console.log(`[export-android] install: adb install -r "${out}"`);
+        }
+
+        // A --release AAB that signed OK must additionally clear the Tier-0 manifest gate + the Tier-0.5
+        // package audit before the export is allowed to succeed — three unlaunchable AABs shipped because
+        // only the signature was ever checked. FAIL the export (non-zero) on any violation.
+        if (signedOk && release) {
+          try {
+            const gate = await runReleaseGates(out, project, { verifyManifest, track });
+            if (!gate.pass) {
+              console.error(
+                `[export-android] RELEASE BLOCKED — ${gate.reason}. See the checks above.`,
+              );
+              process.exit(1);
+            }
+            console.log(
+              "[export-android] release gates: PASS (manifest + package audit + placeholder provenance)",
+            );
+          } catch (e) {
+            console.error(
+              `[export-android] release verification errored: ${String(e?.stack ?? e)}`,
+            );
+            process.exit(1);
+          }
+        }
+        process.exit(signedOk ? 0 : 1);
+      };
+      const spawnOpts = { env, keepEnv: GODOT_EXPORT_KEEP };
+      if (tpl.install) {
+        // Template install is timeout-supervised: headless, Godot can hang in a headless editor (I042).
+        const r = await runTemplateExport({
+          cmd: godot,
+          args: godotArgs,
+          project,
+          timeoutMs: a.templateTimeoutMs,
+          spawnOpts,
+        });
+        if (!r.ok) {
+          console.error(`[export-android] ${r.status.toUpperCase()}: ${r.reason}`);
+          process.exit(1);
+        }
+        await afterExport(0);
+      } else {
+        const child = spawn(godot, godotArgs, { stdio: "inherit", ...spawnOpts });
+        child.on("error", (e) => {
+          console.error("[export-android] spawn failed:", String(e));
+          process.exit(1);
+        });
+        child.on("close", afterExport);
+      }
+    },
+    { untilExit: true },
+  );
+}

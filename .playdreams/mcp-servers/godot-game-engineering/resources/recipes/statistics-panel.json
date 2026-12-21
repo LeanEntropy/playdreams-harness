@@ -1,0 +1,91 @@
+{
+  "id": "statistics-panel",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/ui/statistics_panel.gd",
+    "scene": "scenes/ui/statistics_panel.tscn"
+  },
+  "scene_tree": {
+    "type": "PanelContainer",
+    "name": "StatisticsPanel",
+    "properties": {
+      "anchors_preset": "PRESET_CENTER",
+      "custom_minimum_size": "Vector2(400, 350)"
+    },
+    "children": [
+      {
+        "type": "VBoxContainer",
+        "name": "VBox",
+        "children": [
+          { "type": "Label", "name": "ResultLabel", "properties": { "text": "Game Over" } },
+          {
+            "type": "GridContainer",
+            "name": "StatsGrid",
+            "properties": { "columns": 2 },
+            "children": [
+              { "type": "Label", "name": "PlaytimeTitle", "properties": { "text": "Playtime" } },
+              { "type": "Label", "name": "PlaytimeValue", "properties": { "text": "00:00:00" } },
+              { "type": "Label", "name": "ScoreTitle", "properties": { "text": "Score" } },
+              { "type": "Label", "name": "ScoreValue", "properties": { "text": "0" } },
+              { "type": "Label", "name": "BestRoundTitle", "properties": { "text": "Best Round" } },
+              { "type": "Label", "name": "BestRoundValue", "properties": { "text": "0" } },
+              { "type": "Label", "name": "TotalActionsTitle", "properties": { "text": "Total Actions" } },
+              { "type": "Label", "name": "TotalActionsValue", "properties": { "text": "0" } }
+            ]
+          },
+          { "type": "Button", "name": "RetryButton", "properties": { "text": "Play Again" } }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/ui/statistics_panel.gd\" id=\"1\"]\n\n[node name=\"StatisticsPanel\" type=\"PanelContainer\"]\nanchors_preset = 8\nanchor_left = 0.5\nanchor_top = 0.5\nanchor_right = 0.5\nanchor_bottom = 0.5\noffset_left = -200.0\noffset_top = -175.0\noffset_right = 200.0\noffset_bottom = 175.0\ncustom_minimum_size = Vector2(400, 350)\nscript = ExtResource(\"1\")\n\n[node name=\"VBox\" type=\"VBoxContainer\" parent=\".\"]\nlayout_mode = 2\nalignment = 1\n\n[node name=\"ResultLabel\" type=\"Label\" parent=\"VBox\"]\nlayout_mode = 2\ntext = \"Game Over\"\nhorizontal_alignment = 1\n\n[node name=\"StatsGrid\" type=\"GridContainer\" parent=\"VBox\"]\nlayout_mode = 2\ncolumns = 2\n\n[node name=\"PlaytimeTitle\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"Playtime\"\nsize_flags_horizontal = 3\n\n[node name=\"PlaytimeValue\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"00:00:00\"\nhorizontal_alignment = 2\n\n[node name=\"ScoreTitle\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"Score\"\nsize_flags_horizontal = 3\n\n[node name=\"ScoreValue\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"0\"\nhorizontal_alignment = 2\n\n[node name=\"BestRoundTitle\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"Best Round\"\nsize_flags_horizontal = 3\n\n[node name=\"BestRoundValue\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"0\"\nhorizontal_alignment = 2\n\n[node name=\"TotalActionsTitle\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"Total Actions\"\nsize_flags_horizontal = 3\n\n[node name=\"TotalActionsValue\" type=\"Label\" parent=\"VBox/StatsGrid\"]\ntext = \"0\"\nhorizontal_alignment = 2\n\n[node name=\"RetryButton\" type=\"Button\" parent=\"VBox\"]\nlayout_mode = 2\ntext = \"Play Again\"",
+  "gdscript": "# statistics_panel.gd - End-of-game statistics display panel\nextends PanelContainer\n\nsignal retry_pressed()\n\n@onready var result_label: Label = $VBox/ResultLabel\n@onready var playtime_value: Label = $VBox/StatsGrid/PlaytimeValue\n@onready var score_value: Label = $VBox/StatsGrid/ScoreValue\n@onready var best_round_value: Label = $VBox/StatsGrid/BestRoundValue\n@onready var total_actions_value: Label = $VBox/StatsGrid/TotalActionsValue\n@onready var retry_button: Button = $VBox/RetryButton\n\n\nfunc _ready() -> void:\n\tretry_button.pressed.connect(func(): retry_pressed.emit())\n\n\n## Update the panel with session data\n## session_data expects: { playtime: String, score: int, best_round: int, total_actions: int, result: String }\nfunc update_stats(session_data: Dictionary) -> void:\n\tresult_label.text = session_data.get(\"result\", \"Game Over\")\n\tplaytime_value.text = session_data.get(\"playtime\", \"00:00:00\")\n\tscore_value.text = str(session_data.get(\"score\", 0))\n\tbest_round_value.text = str(session_data.get(\"best_round\", 0))\n\ttotal_actions_value.text = str(session_data.get(\"total_actions\", 0))\n\n\n## Helper to format unix time difference as HH:MM:SS\nstatic func format_playtime(start_time: int, end_time: int) -> String:\n\tvar elapsed := end_time - start_time\n\tvar dt := Time.get_datetime_dict_from_unix_time(elapsed)\n\treturn \"%02d:%02d:%02d\" % [dt.hour, dt.minute, dt.second]\n\n\n# ============================================================\n# game_session.gd - Tracks stats during a game session\n# ============================================================\n# extends Node\n#\n# var start_time: int = 0\n# var end_time: int = 0\n# var total_score: int = 0\n# var best_round_score: int = 0\n# var total_actions: int = 0\n# var result: String = \"Game Over\"\n#\n# func start() -> void:\n#     start_time = int(Time.get_unix_time_from_system())\n#\n# func stop() -> void:\n#     end_time = int(Time.get_unix_time_from_system())\n#\n# func record_action(score: int) -> void:\n#     total_actions += 1\n#     total_score += score\n#     if score > best_round_score:\n#         best_round_score = score\n#\n# func to_display_data() -> Dictionary:\n#     return {\n#         \"playtime\": StatisticsPanel.format_playtime(start_time, end_time),\n#         \"score\": total_score,\n#         \"best_round\": best_round_score,\n#         \"total_actions\": total_actions,\n#         \"result\": result\n#     }",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "retry_pressed",
+      "from": "StatisticsPanel",
+      "to": "GameManager / Main",
+      "method_signature": "func _on_retry_pressed() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Panel uses default theme. Stats are displayed as text Labels in a 2-column GridContainer.",
+  "common_mistakes": [
+    "Stats show default values because update_stats() was not called after the game session ends",
+    "Playtime shows wrong value because start_time was not recorded at the beginning of the session",
+    "Panel appears behind game elements - wrap in a CanvasLayer or ensure it is added last in the scene tree",
+    "Retry button does not work because retry_pressed signal is not connected to the game restart logic"
+  ],
+  "verification": {
+    "scene_checks": [
+      "StatisticsPanel has StatsGrid with 2 columns",
+      "All stat value Labels are right-aligned",
+      "RetryButton is at the bottom of the VBox"
+    ],
+    "behavior_checks": [
+      "update_stats with session data correctly populates all Labels",
+      "format_playtime converts seconds to HH:MM:SS format",
+      "Clicking Retry emits retry_pressed signal"
+    ],
+    "integration_checks": [
+      "GameSession tracks all stats during gameplay",
+      "Game over state calls statistics_panel.update_stats(session.to_display_data())",
+      "retry_pressed signal is connected to restart the game"
+    ]
+  },
+  "error_recovery": {
+    "Stats all show 0": "Ensure the GameSession is recording actions during gameplay. Check that to_display_data() returns the correct values.",
+    "Playtime shows negative or huge numbers": "Verify start() is called when gameplay begins and stop() when it ends. Both must use Time.get_unix_time_from_system().",
+    "Panel does not appear on game over": "Ensure the panel's visible property is set to true when the game ends. Check it is not hidden by a parent node."
+  },
+  "adaptation_guide": [
+    "Add more stats: Add new title/value Label pairs to the StatsGrid. Update the session_data dictionary with additional keys.",
+    "Add animated counter: Instead of setting text directly, use a tween to count up from 0 to the final value over 1 second for each stat.",
+    "Add result icon: Show a different icon or color for win/lose/draw. Add a TextureRect next to ResultLabel and set its texture based on the result string."
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "note": "The WEB TRACK: near-vanilla Claude Code. Read by scripts/lib/engine-track.mjs at install, update, /select-engine web and projection time. Godot and Unity ship no track.json, so they compose exactly as before. Hooks kept: block-secret-reads (PreToolUse), the telemetry loggers (PostToolUse) and the memory pair (SessionStart session-memory, PreCompact precompact-save) and the Art Studio wake (studio-rewake: Stop and SessionStart clear|resume, asyncRewake). MCP (mcp.json base): pd-game-design-knowledge, pd-asset-bank (asset packs for placeholder art) and context7. No gates.",
+  "seeds": {
+    "CLAUDE.md": "CLAUDE.md",
+    "AGENTS.md": "AGENTS.md",
+    ".claude/settings.json": "settings.json",
+    ".claude/commands/civi.md": "commands/civi.md",
+    ".claude/commands/jen.md": "commands/jen.md",
+    ".claude/commands/new-game.md": "commands/new-game.md"
+  },
+  "commands": [
+    "civi.md",
+    "jen.md",
+    "new-game.md",
+    "promote.md",
+    "save-context.md",
+    "save-context-with-prompt.md",
+    "update-playdreams-harness.md",
+    "eject-harness.md",
+    "playdreams-keys.md"
+  ],
+  "skills": ["brainstorm", "web-smoke", "web-capture", "web-validate", "world-taste", "world-taste-threejs"],
+  "agents": ["civi", "jen"],
+  "contexts": [],
+  "dropPlugins": ["superpowers@claude-plugins-official", "figma@claude-plugins-official"]
+}

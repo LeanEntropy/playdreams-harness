@@ -1,0 +1,52 @@
+{
+  "id": "compile-time-theme-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/theme_config.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# theme_config.gd - Compile-time theme system with static dictionary lookup\n# Switch visual themes by changing a single constant. All color and style lookups\n# go through get_theme(). Static var aliases provide quick access to common values.\n#\n# Usage: Change ACTIVE_THEME to switch the entire game's visual style.\nclass_name ThemeConfig\nextends RefCounted\n\n# =============================================================================\n# Active theme (compile-time constant — change this to switch themes)\n# =============================================================================\n\nconst ACTIVE_THEME: String = \"light\"\n\n# =============================================================================\n# Theme definitions\n# =============================================================================\n\nconst THEMES: Dictionary = {\n\t\"light\": {\n\t\t\"bg\": Color.WHITE,\n\t\t\"primary\": Color(\"#1B2A4A\"),\n\t\t\"accent\": Color(\"#7B8CDE\"),\n\t\t\"text\": Color(\"#1B2A4A\"),\n\t\t\"text_secondary\": Color(\"#8E95A9\"),\n\t\t\"surface\": Color(\"#F0F2F8\"),\n\t\t\"error\": Color(\"#E53935\"),\n\t\t\"success\": Color(\"#4CAF50\"),\n\t\t# Rendering dispatch\n\t\t\"style\": \"flat\",\n\t\t\"shadow_enabled\": false,\n\t\t\"shadow_offset\": Vector2.ZERO,\n\t\t\"shadow_darken\": 0.0,\n\t\t\"corner_radius\": 0,\n\t},\n\t\"dark\": {\n\t\t\"bg\": Color(\"#2B2D3A\"),\n\t\t\"primary\": Color.WHITE,\n\t\t\"accent\": Color(\"#BFEF45\"),\n\t\t\"text\": Color.WHITE,\n\t\t\"text_secondary\": Color(\"#A0A4B8\"),\n\t\t\"surface\": Color(\"#3A3D4A\"),\n\t\t\"error\": Color(\"#D44A3A\"),\n\t\t\"success\": Color(\"#4CAF50\"),\n\t\t# Rendering dispatch\n\t\t\"style\": \"rounded\",\n\t\t\"shadow_enabled\": true,\n\t\t\"shadow_offset\": Vector2(0, 6),\n\t\t\"shadow_darken\": 0.3,\n\t\t\"corner_radius\": 12,\n\t},\n}\n\n# =============================================================================\n# Theme accessor\n# =============================================================================\n\nstatic func get_theme() -> Dictionary:\n\treturn THEMES[ACTIVE_THEME]\n\n# =============================================================================\n# Static var aliases for quick access (read from active theme at load time)\n# =============================================================================\n\nstatic var COLOR_BG: Color = THEMES[ACTIVE_THEME][\"bg\"]\nstatic var COLOR_PRIMARY: Color = THEMES[ACTIVE_THEME][\"primary\"]\nstatic var COLOR_ACCENT: Color = THEMES[ACTIVE_THEME][\"accent\"]\nstatic var COLOR_TEXT: Color = THEMES[ACTIVE_THEME][\"text\"]\nstatic var COLOR_TEXT_SECONDARY: Color = THEMES[ACTIVE_THEME][\"text_secondary\"]\nstatic var COLOR_SURFACE: Color = THEMES[ACTIVE_THEME][\"surface\"]\nstatic var COLOR_ERROR: Color = THEMES[ACTIVE_THEME][\"error\"]\nstatic var COLOR_SUCCESS: Color = THEMES[ACTIVE_THEME][\"success\"]\n\n# =============================================================================\n# Helpers\n# =============================================================================\n\nstatic func set_corner_radius(style: StyleBoxFlat, radius: int) -> void:\n\tstyle.corner_radius_top_left = radius\n\tstyle.corner_radius_top_right = radius\n\tstyle.corner_radius_bottom_left = radius\n\tstyle.corner_radius_bottom_right = radius\n\n\nstatic func create_panel_style(bg_color: Color, radius: int = -1) -> StyleBoxFlat:\n\tvar style := StyleBoxFlat.new()\n\tstyle.bg_color = bg_color\n\tvar r: int = radius if radius >= 0 else int(get_theme()[\"corner_radius\"])\n\tset_corner_radius(style, r)\n\treturn style\n\n\n# =============================================================================\n# Dual rendering dispatch example\n# =============================================================================\n#\n# func _draw() -> void:\n#     var theme := ThemeConfig.get_theme()\n#     if theme[\"style\"] == \"rounded\":\n#         _draw_rounded(theme)\n#     else:\n#         _draw_flat(theme)\n#\n# This pattern lets you have completely different visual implementations\n# per theme without runtime theme-switching overhead.",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Themes are defined as color dictionaries. Add texture paths to theme dictionaries for image-based theming.",
+  "common_mistakes": [
+    "Hardcoding colors instead of reading from ThemeConfig - any direct Color() usage bypasses the theme system",
+    "Assuming themes can be switched at runtime - static var aliases are set once at load time. For runtime switching, use signals to refresh all UI.",
+    "Adding a new theme without all required keys - every theme must have the same key set or get_theme()[key] will error",
+    "Using the wrong theme key name - dictionary keys are case-sensitive and not autocompleted by the editor"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ThemeConfig is available as a class_name, not added to scene tree"
+    ],
+    "behavior_checks": [
+      "get_theme() returns the correct dictionary for the active theme",
+      "Static var aliases match the active theme values",
+      "create_panel_style returns a StyleBoxFlat with correct bg_color and corner radius",
+      "Changing ACTIVE_THEME constant switches all colors on next build"
+    ],
+    "integration_checks": [
+      "All UI scripts reference ThemeConfig.COLOR_* instead of hardcoded colors",
+      "RenderingServer.set_default_clear_color uses ThemeConfig.COLOR_BG in _ready()",
+      "Draw functions dispatch to different implementations based on theme[\"style\"]"
+    ]
+  },
+  "error_recovery": {
+    "Colors do not change when switching theme": "Static var aliases are evaluated once at class load time. After changing ACTIVE_THEME, rebuild the project. For runtime switching, replace static vars with get_theme() calls.",
+    "Key not found error": "Ensure every theme dictionary has the exact same keys. Add missing keys to all themes when introducing new properties.",
+    "UI elements use wrong colors": "Search for direct Color() usage in scripts and replace with ThemeConfig references."
+  },
+  "adaptation_guide": [
+    "Add runtime theme switching: Replace the const ACTIVE_THEME with a static var. Add a theme_changed signal. All UI nodes connect to it and re-read colors from get_theme().",
+    "Add per-element palette: Extend theme dictionaries with element-specific arrays (e.g., 'piece_palette': [Color, ...]) for games that assign unique colors to different game pieces.",
+    "Add font configuration: Include font_size and font_family paths in theme dictionaries for complete visual customization beyond colors.",
+    "Save theme preference: Store the active theme name in a user settings file and load it at startup before any UI is created."
+  ]
+}

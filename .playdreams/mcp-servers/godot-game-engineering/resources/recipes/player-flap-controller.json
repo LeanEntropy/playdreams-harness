@@ -1,0 +1,126 @@
+{
+  "id": "player-flap-controller",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "player_controller",
+  "genre_id": "endless_runner_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/bird.gd",
+    "scene": "scenes/bird.tscn"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Bird",
+    "properties": {
+      "z_index": 1
+    },
+    "children": [
+      {
+        "type": "AnimatedSprite2D",
+        "name": "AnimatedSprite2D",
+        "properties": {
+          "unique_name_in_owner": true,
+          "autoplay": "default"
+        }
+      },
+      {
+        "type": "CollisionShape2D",
+        "name": "CollisionShape2D",
+        "properties": {
+          "rotation": 1.5708,
+          "scale": "Vector2(5, 5)",
+          "shape": "CapsuleShape2D(radius=2.4, height=7.2)"
+        }
+      },
+      {
+        "type": "AudioStreamPlayer",
+        "name": "WingSFX",
+        "properties": {
+          "unique_name_in_owner": true
+        }
+      },
+      {
+        "type": "AudioStreamPlayer",
+        "name": "DieSFX",
+        "properties": {
+          "unique_name_in_owner": true
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/bird.gd\" id=\"1_bird\"]\n\n[sub_resource type=\"SpriteFrames\" id=\"SpriteFrames_1\"]\nanimations = [{\n\"frames\": [],\n\"loop\": true,\n\"name\": &\"default\",\n\"speed\": 8.0\n}]\n\n[sub_resource type=\"CapsuleShape2D\" id=\"CapsuleShape2D_1\"]\nradius = 2.4\nheight = 7.2\n\n[node name=\"Bird\" type=\"CharacterBody2D\"]\nz_index = 1\nscript = ExtResource(\"1_bird\")\n\n[node name=\"AnimatedSprite2D\" type=\"AnimatedSprite2D\" parent=\".\"]\nunique_name_in_owner = true\nsprite_frames = SubResource(\"SpriteFrames_1\")\nautoplay = \"default\"\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nrotation = 1.5708\nscale = Vector2(5, 5)\nshape = SubResource(\"CapsuleShape2D_1\")\n\n[node name=\"WingSFX\" type=\"AudioStreamPlayer\" parent=\".\"]\nunique_name_in_owner = true\n\n[node name=\"DieSFX\" type=\"AudioStreamPlayer\" parent=\".\"]\nunique_name_in_owner = true",
+  "gdscript": "class_name Bird extends CharacterBody2D\n\n\nsignal request_start\nsignal request_restart\nsignal died\n\n@export var jump_velocity: float = 300.0\n@export var gravity: float = 1000.0\n\nvar dead: bool = false\nvar is_gravity_on: bool = false\nvar can_request_start: bool = true\n\n@onready var sprite: AnimatedSprite2D = %AnimatedSprite2D\n@onready var wing_sfx: AudioStreamPlayer = %WingSFX\n@onready var die_sfx: AudioStreamPlayer = %DieSFX\n\n\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif event.is_action_pressed(\"tap\") and position.y > 0:\n\t\tif not dead:\n\t\t\tvelocity.y = -jump_velocity\n\n\t\t\tif can_request_start:\n\t\t\t\trequest_start.emit()\n\t\t\t\tcan_request_start = false\n\n\t\t\twing_sfx.play()\n\t\telse:\n\t\t\trequest_restart.emit()\n\n\nfunc _physics_process(delta: float) -> void:\n\tif is_gravity_on:\n\t\tvelocity.y += gravity * delta\n\tmove_and_slide()\n\n\nfunc _process(_delta: float) -> void:\n\tsprite.rotation_degrees = remap(velocity.y, -200.0, 400.0, -20.0, 20.0)\n\n\nfunc die() -> void:\n\tdead = true\n\tsprite.stop()\n\tdie_sfx.play()\n\tdied.emit()",
+  "project_godot_config": {
+    "input": {
+      "tap": {
+        "keyboard": "Space",
+        "mouse": "Left Click"
+      }
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "request_start",
+      "from": "Bird",
+      "to": "Main",
+      "method_signature": "func on_start_requested() -> void"
+    },
+    {
+      "signal": "request_restart",
+      "from": "Bird",
+      "to": "Main",
+      "method_signature": "func on_restart_requested() -> void"
+    },
+    {
+      "signal": "died",
+      "from": "Bird",
+      "to": "Main",
+      "method_signature": "func on_bird_died() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [
+    "assets/bird/bird-downflap.png",
+    "assets/bird/bird-midflap.png",
+    "assets/bird/bird-upflap.png",
+    "assets/sfx/wing.ogg",
+    "assets/sfx/die.ogg"
+  ],
+  "asset_fallback": "Use any small character art with 3 frames for the flap animation (down, mid, up), at whatever size suits your viewport. SFX can be short blip sounds.",
+  "common_mistakes": [
+    "Forgetting move_and_slide() after setting velocity - the bird will not move without it even if velocity is set",
+    "Using _process() instead of _physics_process() for gravity and movement - causes inconsistent physics at varying framerates",
+    "Not checking position.y > 0 before allowing flap - the bird can fly off-screen above the viewport with no upper boundary",
+    "Calling die() multiple times because collision detection fires again before dead flag is checked in environment"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Bird scene root is CharacterBody2D with script attached",
+      "AnimatedSprite2D has at least one SpriteFrames animation",
+      "CollisionShape2D has a valid shape assigned (CapsuleShape2D or CircleShape2D)"
+    ],
+    "behavior_checks": [
+      "Pressing tap action sets negative velocity.y (bird jumps up)",
+      "Gravity accumulates in _physics_process when is_gravity_on is true",
+      "First tap emits request_start signal exactly once (can_request_start flag)",
+      "die() stops sprite animation and emits died signal"
+    ],
+    "integration_checks": [
+      "Main scene connects bird.request_start to start game loop",
+      "Environment calls bird.die() on collision",
+      "Bird sprite rotates based on velocity for visual feedback"
+    ]
+  },
+  "error_recovery": {
+    "Bird falls through floor": "Ensure Environment has StaticBody2D with WorldBoundaryShape2D collision. Verify Bird collision layer matches Environment collision mask.",
+    "Bird does not respond to input": "Check that the 'tap' input action is defined in project.godot. Verify _unhandled_input is not blocked by a UI element consuming input.",
+    "Bird keeps flapping after death": "Verify dead flag is set to true before checking input. The _unhandled_input checks 'not dead' before processing tap.",
+    "Bird teleports instead of smooth movement": "Ensure gravity is applied in _physics_process (not _process) and delta is used. Check that move_and_slide() is called every physics frame."
+  },
+  "adaptation_guide": [
+    "Change from flap to auto-run: Remove tap-to-flap, add constant horizontal velocity, use tap for jump instead. Keep gravity and move_and_slide() logic.",
+    "Add double-jump: Track jump_count, allow tap up to 2 times before requiring ground contact. Reset jump_count in a ground detection callback.",
+    "Replace bird with any character: Swap AnimatedSprite2D frames, adjust CollisionShape2D size. The physics (gravity, jump_velocity) remain the same."
+  ]
+}

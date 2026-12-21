@@ -1,0 +1,6 @@
+{
+  "name": "playdreams-mcp-external",
+  "private": true,
+  "description": "PROJECT-OWNED external MCP servers and CLIs (context7, gopeak, figma-developer-mcp, unity-mcp-cli). The harness ships no versions: run `node .playdreams/scripts/tool-currency.mjs install` once — it uses what you already have, installs the newest release past the release age for the rest, and records what it resolved to. Harness updates never write this tree.",
+  "dependencies": {}
+}

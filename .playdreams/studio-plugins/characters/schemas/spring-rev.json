@@ -1,0 +1,11 @@
+{
+  "type":"object","additionalProperties":false,
+  "required":["id","parent","glb","createdAt","settings"],
+  "properties":{
+    "id":{"type":"string","pattern":"^r2-[a-f0-9]{64}$"},
+    "parent":{"type":"string","pattern":"^r1-[a-f0-9]{64}$"},
+    "glb":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"},
+    "createdAt":{"type":"string","maxLength":24},
+    "settings":{"$ref":"spring.json"}
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "featureId": "rewarded-ads",
+  "title": "Rewarded ads (watch-to-earn)",
+  "aliases": ["w2e", "rewarded-video", "ad-boost", "watch-to-earn"],
+  "matchTerms": ["rewarded ad", "watch ad", "ad reward", "free gems", "video reward", "w2e"],
+  "intent": [
+    { "behaviour": "opt into a 30s ad at a pinch point, converting attention into ad revenue", "framing": "gain", "strength": "soft", "kpi": ["monetization"], "lever": "variable-reward" },
+    { "behaviour": "use the free top-up to finish the almost-done level instead of quitting", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" }
+  ],
+  "adds": {
+    "faucets": [
+      { "id": { "$param": "id" }, "currency": { "$param": "currency" }, "amount": { "$param": "amount" }, "per": "session_start", "capPerDay": { "$param": "capPerDay" }, "rewardedAd": true, "adoption": { "$param": "adoption" }, "role": "rewarded-ad" }
+    ]
+  },
+  "params": {
+    "default": {
+      "id": "rewarded-ad",
+      "currency": "@soft",
+      "amount": 30,
+      "capPerDay": 3,
+      "adoption": {
+        "f2p": { "value": 0.6, "source": "genre-guide", "note": "match-3 guide: F2P rewarded adoption" },
+        "minnow": { "value": 0.4, "source": "genre-guide" },
+        "dolphin": { "value": 0.2, "source": "genre-guide" },
+        "whale": { "value": 0.1, "source": "genre-guide" }
+      }
+    },
+    "byGenre": {
+      "casual/hyper-casual": {
+        "amount": 20,
+        "capPerDay": 4,
+        "adoption": {
+          "f2p": { "value": 0.5, "source": "genre-guide", "note": "hyper-casual: ads ARE the F2P economy" },
+          "minnow": { "value": 0.4, "source": "genre-guide" }
+        }
+      },
+      "casual/simulation": {
+        "id": "ad-boost",
+        "amount": 200,
+        "adoption": {
+          "f2p": { "value": 0.6, "source": "genre-guide", "note": "idle: rewarded boosts are core loop" },
+          "minnow": { "value": 0.5, "source": "genre-guide" },
+          "dolphin": { "value": 0.3, "source": "genre-guide" },
+          "whale": { "value": 0.1, "source": "genre-guide" }
+        }
+      },
+      "casino": {
+        "id": "rewarded-chips",
+        "amount": 300,
+        "capPerDay": 2,
+        "adoption": {
+          "f2p": { "value": 0.5, "source": "genre-guide", "note": "social casino rewarded adoption" },
+          "minnow": { "value": 0.4, "source": "genre-guide" },
+          "dolphin": { "value": 0.3, "source": "genre-guide" },
+          "whale": { "value": 0.15, "source": "genre-guide" }
+        }
+      },
+      "mid-core": {
+        "id": "rewarded-crystals",
+        "currency": "@hard",
+        "amount": 10,
+        "capPerDay": 2,
+        "adoption": {
+          "f2p": { "value": 0.5, "source": "genre-guide", "note": "mid-core rewarded adoption" },
+          "minnow": { "value": 0.4, "source": "genre-guide" },
+          "dolphin": { "value": 0.25, "source": "genre-guide" },
+          "whale": { "value": 0.1, "source": "genre-guide" }
+        }
+      }
+    }
+  },
+  "ranges": {
+    "rewardedEcpmUsd": { "low": 15, "high": 25, "source": "genre-guide", "note": "preset band: hyper/idle 15, casual 18, mid-core 20, casino 25" },
+    "capPerDay": { "low": 2, "high": 4, "source": "genre-guide", "note": "hard-currency payouts cap lower (2/day) than soft (3-4/day)" }
+  },
+  "provenance": { "source": "direct", "note": "methodology sheet: watch-to-earn is its own faucet line, some games run TWO W2E types; mid-core variant pays hard currency" }
+}

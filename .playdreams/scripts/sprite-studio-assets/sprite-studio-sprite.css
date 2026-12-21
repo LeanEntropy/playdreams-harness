@@ -1,0 +1,24 @@
+/* The sprite workspace and the adopt form (plan 2026-11-20 §6.5). Theme tokens only. */
+body.sprite-studio .sprite-view, body.sprite-studio .sprite-adopt { padding: 0 16px 24px; }
+body.sprite-studio .sv-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+body.sprite-studio .sv-note { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 8px; color: var(--warn); }
+body.sprite-studio .sv-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0 12px; font-size: 12px; }
+body.sprite-studio .sv-facts dt { color: var(--dim); }
+body.sprite-studio .sv-facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+body.sprite-studio .sv-sheet img { max-width: 100%; image-rendering: pixelated; }
+body.sprite-studio .sv-state { margin: 16px 0; padding: 12px; border: 1px solid var(--line, var(--dim)); border-radius: 10px; }
+body.sprite-studio .sv-state.sel { border-color: var(--accent); }
+body.sprite-studio .sv-state-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+body.sprite-studio .sv-state-head h3 { margin: 0; }
+body.sprite-studio .sv-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+body.sprite-studio .sv-frame { margin: 0; width: 72px; text-align: center; font-size: 11px; }
+body.sprite-studio .sv-frame .art { height: 64px; display: flex; align-items: center; justify-content: center; }
+body.sprite-studio .sv-frame img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+body.sprite-studio .sv-list-head { margin: 16px 16px 4px; font-size: 14px; }
+body.sprite-studio .ad-states { margin: 4px 0 8px; padding-left: 18px; font-size: 12px; }
+/* The picker's tile-anchored modal (S8): inside the picker, at the tapped tile; the list never scrolls. */
+body.sprite-studio .op-modal { position: relative; }
+body.sprite-studio .op-anchor { position: absolute; z-index: 5; width: min(340px, calc(100% - 16px)); background: var(--panel); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
+body.sprite-studio .op-anchor .op-load { margin: 0; }
+body.sprite-studio .sv-rs { display: inline-flex; gap: 6px; align-items: center; }
+body.sprite-studio .sv-rs .num-in { width: 4.5em; }

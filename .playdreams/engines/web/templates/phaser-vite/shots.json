@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "shots": [
+    {
+      "id": "hero",
+      "doc": "The review framing at the design resolution. This 2D template has a fixed camera and no __GAME_TEST__.applyShot, so shots here are camera-INDEPENDENT: viewport, DPR and sim time only.",
+      "viewport": { "width": 720, "height": 1280 },
+      "dpr": 1,
+      "simTimeMs": 1000,
+      "input": "frozen"
+    },
+    {
+      "id": "mobile",
+      "doc": "The same framing at a real phone viewport and DPR.",
+      "viewport": { "width": 390, "height": 844 },
+      "dpr": 3,
+      "simTimeMs": 1000,
+      "input": "frozen"
+    }
+  ]
+}

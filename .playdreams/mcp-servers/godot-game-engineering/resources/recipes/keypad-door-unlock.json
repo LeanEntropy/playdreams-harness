@@ -1,0 +1,88 @@
+{
+  "id": "keypad-door-unlock",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_keypad": "scripts/interactable/keypad_controller.gd",
+    "script_door_manager": "scripts/autoload/door_manager.gd"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "KeypadController",
+    "children": [
+      { "type": "SubViewport", "name": "KeypadSubViewport" },
+      { "type": "MeshInstance3D", "name": "KeypadMesh" },
+      { "type": "Marker3D", "name": "InteractionMarker" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# keypad_controller.gd - Keypad + door unlock system\n# Player enters a code on a keypad UI. Codes are validated against\n# a central DoorManager. Correct codes trigger door open animations.\n# Supports rotating doors and sliding (elevator) doors.\n\nclass_name KeypadController\nextends Node3D\n\nsignal code_validated(is_correct: bool)\nsignal door_opened\n\nenum DoorType { ROTATING, SLIDING }\n\n@export var door_id: int = 1  ## Which door this keypad unlocks\n@export var door_type: DoorType = DoorType.ROTATING\n@export var door_node_path: NodePath  ## Path to the door node\n@export var target_rotation_y: float = 90.0  ## Degrees (for ROTATING)\n@export var slide_distance: float = 0.7  ## Meters (for SLIDING)\n@export var animation_duration: float = 1.5\n\n@onready var keypad_viewport: SubViewport = $KeypadSubViewport\nvar is_door_open: bool = false\n\n\nfunc _ready() -> void:\n\t# Find the keypad input UI inside the viewport\n\tvar keypad_input := _find_keypad_input()\n\tif keypad_input and keypad_input.has_signal(\"code_entered\"):\n\t\tkeypad_input.code_entered.connect(_on_code_entered)\n\n\nfunc _find_keypad_input() -> Node:\n\tfor child in keypad_viewport.get_children():\n\t\tif child.has_signal(\"code_entered\"):\n\t\t\treturn child\n\treturn null\n\n\n## Called when the player submits a code\nfunc _on_code_entered(entered_code: String) -> void:\n\tvar is_valid: bool = DoorManager.validate_code(door_id, entered_code)\n\tcode_validated.emit(is_valid)\n\n\tif is_valid:\n\t\t_open_door()\n\t\tDoorManager.unlock_stage(door_id)\n\n\n## Animate the door opening\nfunc _open_door() -> void:\n\tif is_door_open:\n\t\treturn\n\tis_door_open = true\n\n\tvar door := get_node_or_null(door_node_path)\n\tif not door:\n\t\tpush_error(\"Door node not found at: \" + str(door_node_path))\n\t\treturn\n\n\tvar tween := create_tween()\n\ttween.set_ease(Tween.EASE_IN_OUT)\n\ttween.set_trans(Tween.TRANS_CUBIC)\n\n\tmatch door_type:\n\t\tDoorType.ROTATING:\n\t\t\ttween.tween_property(door, \"rotation:y\",\n\t\t\t\tdeg_to_rad(target_rotation_y), animation_duration)\n\t\tDoorType.SLIDING:\n\t\t\ttween.tween_property(door, \"position:x\",\n\t\t\t\tdoor.position.x + slide_distance, animation_duration)\n\n\tdoor_opened.emit()\n\n\n# ============================================================\n# door_manager.gd - Central code validation authority (Autoload)\n# ============================================================\n# extends Node\n#\n# signal stage_unlocked(stage_number: int)\n#\n# var stage_codes: Dictionary = {}  ## { door_id: code_string }\n# var unlocked_stages: Array[int] = []\n#\n#\n# ## Set the required code for a door\n# func set_code(door_id: int, code: String) -> void:\n# \tstage_codes[door_id] = code\n#\n#\n# ## Validate an entered code against the stored code\n# func validate_code(door_id: int, entered_code: String) -> bool:\n# \tif not stage_codes.has(door_id):\n# \t\treturn false\n# \treturn entered_code == stage_codes[door_id]\n#\n#\n# ## Mark a door as permanently unlocked\n# func unlock_stage(door_id: int) -> void:\n# \tif door_id not in unlocked_stages:\n# \t\tunlocked_stages.append(door_id)\n# \t\tstage_unlocked.emit(door_id)\n#\n#\n# ## Check if a door is unlocked\n# func is_unlocked(door_id: int) -> bool:\n# \treturn door_id in unlocked_stages\n#\n#\n# ## Reset all progress\n# func reset() -> void:\n# \tstage_codes.clear()\n# \tunlocked_stages.clear()\n\n\n# ============================================================\n# keypad_input.gd - Keypad UI (inside SubViewport)\n# ============================================================\n# extends Control\n#\n# signal code_entered(code: String)\n#\n# var current_code: String = \"\"\n# @onready var display_label: Label = $DisplayLabel\n#\n# func _on_number_button_pressed(number: String) -> void:\n# \tif current_code.length() >= 4:\n# \t\treturn\n# \tcurrent_code += number\n# \tdisplay_label.text = current_code\n#\n# func _on_submit_pressed() -> void:\n# \tcode_entered.emit(current_code)\n# \tcurrent_code = \"\"\n# \tdisplay_label.text = \"\"\n#\n# func show_success() -> void:\n# \tdisplay_label.text = \"ACCESS GRANTED\"\n# \tdisplay_label.add_theme_color_override(\"font_color\", Color.GREEN)\n#\n# func show_error() -> void:\n# \tdisplay_label.text = \"ACCESS DENIED\"\n# \tdisplay_label.add_theme_color_override(\"font_color\", Color.RED)\n# \tawait get_tree().create_timer(1.0).timeout\n# \tdisplay_label.text = \"\"\n# \tdisplay_label.remove_theme_color_override(\"font_color\")",
+  "project_godot_config": {
+    "autoloads": {
+      "DoorManager": "res://scripts/autoload/door_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "code_entered",
+      "from": "KeypadInput",
+      "to": "KeypadController._on_code_entered",
+      "method_signature": "func _on_code_entered(code: String) -> void"
+    },
+    {
+      "signal": "code_validated",
+      "from": "KeypadController",
+      "to": "Game state / audio feedback",
+      "method_signature": "func _on_code_validated(is_correct: bool) -> void"
+    },
+    {
+      "signal": "stage_unlocked",
+      "from": "DoorManager",
+      "to": "Progression / save system",
+      "method_signature": "func _on_stage_unlocked(stage_number: int) -> void"
+    }
+  ],
+  "depends_on": ["viewport-2d-in-3d"],
+  "required_assets": [],
+  "asset_fallback": "The keypad UI is a Control scene with 10 number buttons (0-9), a submit button, and a display label. Render it in a SubViewport onto a QuadMesh. No external textures needed.",
+  "common_mistakes": [
+    "Code validation happens client-side allowing easy cheating - for single-player this is fine, but for multiplayer validate on the server",
+    "Door animation plays but the collision shape does not move - animate the parent Node3D that contains both the mesh and collision shape",
+    "Keypad accepts input while door is already open - check is_door_open before processing new codes",
+    "SubViewport keypad does not receive input because forward_input is not called - ensure the player state manager forwards events to keypad_viewport.push_input()",
+    "Code display shows plain text revealing the code - use asterisks (*) for each digit in the display"
+  ],
+  "verification": {
+    "scene_checks": [
+      "KeypadController has a SubViewport with KeypadInput child",
+      "Door node path correctly references the door to open",
+      "DoorManager is registered as an Autoload",
+      "InteractionMarker positioned where player stands to use keypad"
+    ],
+    "behavior_checks": [
+      "Number buttons append digits to the display",
+      "Submit sends the code to KeypadController",
+      "Correct code opens the door with animation",
+      "Wrong code shows error and allows retry",
+      "Door stays open permanently after unlocking"
+    ],
+    "integration_checks": [
+      "Player approaches keypad and presses interact to start using it",
+      "Player state manager freezes movement and forwards input to keypad",
+      "Codes are set dynamically by the game (from puzzles, clues, etc.)",
+      "Progress persists across save/load"
+    ]
+  },
+  "error_recovery": {
+    "Door does not animate": "Check that door_node_path is valid. Print get_node_or_null(door_node_path) to verify. Check that the door's rotation/position property exists.",
+    "Keypad UI is not visible on the 3D mesh": "Verify SubViewport has content and render_target_update_mode is UPDATE_ALWAYS. Check the mesh material uses the viewport texture.",
+    "Code is never accepted": "Print the stored code and entered code in validate_code to compare. Check for trailing spaces or case sensitivity issues."
+  },
+  "adaptation_guide": [
+    "Add code hints: Place clue objects in the environment. When examined, they reveal partial codes (first 2 digits). The player must find all clues to complete the code.",
+    "Add lockout timer: After 3 wrong attempts, disable the keypad for 30 seconds. Display a countdown. Adds tension to puzzle-solving.",
+    "Add multi-lock doors: Require multiple keypads to be solved in sequence. DoorManager tracks partial unlocks. The door only opens when all codes are entered."
+  ]
+}

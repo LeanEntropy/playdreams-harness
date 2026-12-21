@@ -1,0 +1,72 @@
+{
+  "id": "room-stack-navigation",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoload/room_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# room_manager.gd - Stack-based room/scene navigation with transitions\n# Maintains a history stack of visited rooms. Entering a room pushes it;\n# exiting pops back to the previous room. Supports screen-capture\n# transitions between rooms.\n# Register as an Autoload singleton.\n\nextends Node\n\nsignal room_changed(room_path: String)\nsignal stack_updated(stack_size: int)\n\nvar _current_room: Node = null\nvar _room_stack: Array[String] = []\nvar _transitioning: bool = false\n\n@export var default_room: String = \"\"  ## Starting room scene path\n\n\n## Enter a new room (pushes to stack)\nfunc enter_room(scene_path: String) -> void:\n\tif _transitioning:\n\t\treturn\n\n\t_transitioning = true\n\n\t# Capture current screen for transition\n\tvar old_texture: ImageTexture = null\n\tif _current_room and is_instance_valid(_current_room):\n\t\told_texture = _capture_screen()\n\n\t# Remove current room\n\tif _current_room and is_instance_valid(_current_room):\n\t\t_current_room.queue_free()\n\n\t# Load and add new room\n\tvar scene := load(scene_path) as PackedScene\n\t_current_room = scene.instantiate()\n\tadd_child(_current_room)\n\n\t# Push to stack\n\t_room_stack.push_front(scene_path)\n\tstack_updated.emit(_room_stack.size())\n\troom_changed.emit(scene_path)\n\n\t# Play transition (or just finish immediately)\n\tawait _play_transition(old_texture)\n\t_transitioning = false\n\n\n## Exit current room and return to previous\nfunc exit_room() -> void:\n\tif _transitioning or _room_stack.size() <= 1:\n\t\treturn\n\n\t_transitioning = true\n\n\tvar old_texture: ImageTexture = null\n\tif _current_room and is_instance_valid(_current_room):\n\t\told_texture = _capture_screen()\n\n\t# Pop current room\n\t_room_stack.pop_front()\n\tvar previous_path: String = _room_stack[0]\n\n\t# Remove current and load previous\n\tif _current_room and is_instance_valid(_current_room):\n\t\t_current_room.queue_free()\n\n\tvar scene := load(previous_path) as PackedScene\n\t_current_room = scene.instantiate()\n\tadd_child(_current_room)\n\n\tstack_updated.emit(_room_stack.size())\n\troom_changed.emit(previous_path)\n\n\tawait _play_transition(old_texture)\n\t_transitioning = false\n\n\n## Clear the entire room stack and start fresh\nfunc clear_rooms() -> void:\n\tif _current_room and is_instance_valid(_current_room):\n\t\t_current_room.queue_free()\n\t_current_room = null\n\t_room_stack.clear()\n\t_transitioning = false\n\n\n## Get the current stack depth (1 = at root room)\nfunc get_stack_depth() -> int:\n\treturn _room_stack.size()\n\n\n## Check if we can go back\nfunc can_exit() -> bool:\n\treturn _room_stack.size() > 1\n\n\nfunc _capture_screen() -> ImageTexture:\n\tvar image := get_viewport().get_texture().get_image()\n\treturn ImageTexture.create_from_image(image)\n\n\nfunc _play_transition(_old_texture: ImageTexture) -> void:\n\t# Simple fade transition (replace with custom animation)\n\tawait get_tree().create_timer(0.1).timeout\n\n\n# ============================================================\n# Usage in door/trigger scripts:\n# ============================================================\n# func _on_door_entered() -> void:\n#     RoomManager.enter_room(\"res://scenes/rooms/kitchen.tscn\")\n#\n# func _on_back_button_pressed() -> void:\n#     RoomManager.exit_room()",
+  "project_godot_config": {
+    "autoloads": {
+      "RoomManager": "res://scripts/autoload/room_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "room_changed",
+      "from": "RoomManager",
+      "to": "Audio / UI systems",
+      "method_signature": "func _on_room_changed(room_path: String) -> void"
+    },
+    {
+      "signal": "stack_updated",
+      "from": "RoomManager",
+      "to": "Back button UI",
+      "method_signature": "func _on_stack_updated(stack_size: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No visual assets needed for the manager itself. Transitions can use a simple ColorRect fade or the viewport capture technique for more advanced effects.",
+  "common_mistakes": [
+    "Calling enter_room during a transition causes duplicate rooms - always check _transitioning at the start",
+    "exit_room when stack has only 1 entry removes the last room leaving a blank screen - guard with stack_size > 1",
+    "Room state is lost when exiting and re-entering because rooms are fully unloaded - persist state in a save system or signal bus before unloading",
+    "Viewport capture is blank because it is called before the room renders - the capture works on the current frame's rendered content; call before queue_free",
+    "Memory leak from never freeing old rooms - queue_free must be called on the current room before loading the new one"
+  ],
+  "verification": {
+    "scene_checks": [
+      "RoomManager is registered as an Autoload",
+      "Room scenes are PackedScene files that can be instantiated independently"
+    ],
+    "behavior_checks": [
+      "enter_room pushes to the stack and loads the new scene",
+      "exit_room pops the stack and loads the previous scene",
+      "Cannot enter a room while transitioning",
+      "Cannot exit when at the root room (stack size 1)",
+      "clear_rooms resets the entire navigation state"
+    ],
+    "integration_checks": [
+      "Door interactions call RoomManager.enter_room(target_path)",
+      "Back button visibility binds to stack_updated (hide when size <= 1)",
+      "Music changes when room_changed fires (e.g., combat music in dungeon rooms)",
+      "Save system persists data before room transitions"
+    ]
+  },
+  "error_recovery": {
+    "Blank screen after exit_room": "The stack was empty. Ensure enter_room is called for the starting room during initialization.",
+    "Room loads but nothing is visible": "The instantiated scene may need to be added to a specific parent. Verify the room's root node type is compatible.",
+    "Transition hangs and never completes": "The _play_transition await may be stuck. Check that the timer or animation signal fires. Add a timeout safety."
+  },
+  "adaptation_guide": [
+    "Add screen capture transition: Show the captured ImageTexture as a Sprite2D over the new room, then animate it (fade, wipe, circle reveal) before removing it.",
+    "Add room persistence: Before queue_free, serialize the room's state to a Dictionary. On re-entry, check the cache and restore state instead of loading fresh.",
+    "Add breadcrumb UI: Connect to stack_updated and display the room names as clickable breadcrumbs. Clicking a breadcrumb pops the stack to that depth."
+  ]
+}

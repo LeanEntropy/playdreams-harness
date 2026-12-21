@@ -1,0 +1,123 @@
+{
+  "id": "particle-combat-impact",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/impact_emitter.gd",
+    "scene": "scenes/effects/combat_impact.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "CombatImpactEffects",
+    "children": [
+      {
+        "type": "CPUParticles2D",
+        "name": "CombatParticle",
+        "properties": {
+          "one_shot": true,
+          "explosiveness": 1.0,
+          "lifetime": 0.6,
+          "amount": 15,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "EnergyBurst",
+        "properties": {
+          "one_shot": true,
+          "explosiveness": 0.8,
+          "lifetime": 0.8,
+          "amount": 30,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "BloodSplash",
+        "properties": {
+          "one_shot": true,
+          "explosiveness": 1.0,
+          "lifetime": 0.4,
+          "amount": 20,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "ComboRing",
+        "properties": {
+          "one_shot": true,
+          "explosiveness": 0.5,
+          "lifetime": 0.5,
+          "amount": 20,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "ShieldBreak",
+        "properties": {
+          "one_shot": true,
+          "explosiveness": 1.0,
+          "lifetime": 0.6,
+          "amount": 25,
+          "blend_mode": "ADD"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# impact_emitter.gd\n# Manages all combat impact particle effects via the VFX autoload singleton.\n# Depends on: vfx-manager recipe (VFX autoload must be registered).\n# All effects are one-shot and auto-free after their lifetime.\n#\n# USAGE:\n#   VFX.spawn_particles(global_position, Color(0.784, 0.238, 0), 15)  # physical hit\n#   VFX.spawn_energy_burst(global_position, Color(0.5, 0.8, 1.0))    # magic hit\n#   VFX.spawn_blood_splash(global_position)                           # damage\n#   VFX.spawn_combo_ring(global_position)                             # multi-hit\n#   VFX.spawn_shield_break(global_position)                           # shield shatters\n\nclass_name ImpactEmitter\nextends Node2D\n\n## Element color presets matching the VFX library demo\nconst COLOR_FIRE := Color(0.784, 0.238, 0.0)\nconst COLOR_ICE := Color(0.5, 0.8, 1.0)\nconst COLOR_POISON := Color(0.3, 1.0, 0.3)\nconst COLOR_LIGHTNING := Color(1.0, 1.0, 0.3)\nconst COLOR_SHADOW := Color(0.7, 0.3, 1.0)\nconst COLOR_PHYSICAL := Color(1.0, 0.85, 0.6)\n\n@export var damage_type: String = \"physical\"\n@export var screen_shake_on_hit: bool = true\n\n\n## Spawn the appropriate impact effect at a world position.\n## damage_amount scales particle count (1-100 clamped internally).\nfunc play_impact(pos: Vector2, damage_amount: int = 10, element: String = \"\") -> void:\n\tvar color := _get_element_color(element if element != \"\" else damage_type)\n\tvar count := clampi(damage_amount, 3, 30)\n\n\t# Primary hit particles (colored by damage type)\n\tVFX.spawn_particles(pos, color, count)\n\n\t# Screen shake proportional to damage\n\tif screen_shake_on_hit:\n\t\tvar intensity := clampf(damage_amount * 0.5, 2.0, 15.0)\n\t\tVFX.screen_shake(intensity, 0.15)\n\n\nfunc play_energy_impact(pos: Vector2, element: String = \"magic\") -> void:\n\t## Stronger hit: energy burst (30 particles, 0.8s)\n\tvar color := _get_element_color(element)\n\tVFX.spawn_energy_burst(pos, color)\n\n\nfunc play_blood_splash(pos: Vector2) -> void:\n\t## Physical damage blood effect (20 particles, 0.4s, red gradient)\n\tVFX.spawn_blood_splash(pos)\n\n\nfunc play_combo_ring(pos: Vector2) -> void:\n\t## Multi-hit shockwave ring (20 particles orbiting inward, 0.5s gold)\n\tVFX.spawn_combo_ring(pos)\n\n\nfunc play_shield_break(pos: Vector2) -> void:\n\t## Shield destruction burst (25 blue-white shards, 0.6s)\n\tVFX.spawn_shield_break(pos)\n\tVFX.screen_shake(10.0, 0.2)\n\n\nfunc _get_element_color(element: String) -> Color:\n\tmatch element:\n\t\t\"fire\": return COLOR_FIRE\n\t\t\"ice\", \"frost\", \"cold\": return COLOR_ICE\n\t\t\"poison\": return COLOR_POISON\n\t\t\"lightning\", \"electric\": return COLOR_LIGHTNING\n\t\t\"shadow\", \"dark\": return COLOR_SHADOW\n\t\t_: return COLOR_PHYSICAL\n\n\n# ============================================================\n# PROGRAMMATIC FALLBACK\n# If the VFX autoload is not available, create effects directly.\n# Use this pattern when not using the full vfx-manager recipe.\n# ============================================================\n\n## Fallback: spawn a generic combat hit burst without VFX singleton.\n## Creates CPUParticles2D programmatically, auto-frees after lifetime.\nfunc spawn_hit_fallback(pos: Vector2, hit_color: Color = Color.WHITE) -> void:\n\t# Web alpha fix: CPUParticles2D is web-safe, no extra fix needed\n\tvar particles := CPUParticles2D.new()\n\tget_tree().current_scene.add_child(particles)\n\tparticles.global_position = pos\n\n\t# Match combat_particle.tscn parameters exactly\n\tparticles.emitting = true\n\tparticles.one_shot = true\n\tparticles.explosiveness = 1.0\n\tparticles.amount = 15\n\tparticles.lifetime = 0.6\n\tparticles.direction = Vector2(0, 0)\n\tparticles.spread = 180.0\n\tparticles.gravity = Vector2(0, 500)\n\tparticles.initial_velocity_min = 100.0\n\tparticles.initial_velocity_max = 200.0\n\tparticles.scale_amount_min = 4.0\n\tparticles.scale_amount_max = 8.0\n\n\t# Additive blend via CanvasItemMaterial\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\t# Color gradient: hit_color -> dimmed -> transparent\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\thit_color,\n\t\tColor(hit_color.r * 0.8, hit_color.g * 0.6, hit_color.b * 0.4, 0.8),\n\t\tColor(hit_color.r * 0.3, hit_color.g * 0.3, hit_color.b * 0.3, 0.0)\n\t])\n\tparticles.color_ramp = gradient\n\n\t# Auto-free after lifetime completes\n\tawait get_tree().create_timer(particles.lifetime + 0.1).timeout\n\tif is_instance_valid(particles):\n\t\tparticles.queue_free()\n\n\n## Fallback: energy burst without VFX singleton.\nfunc spawn_energy_burst_fallback(pos: Vector2, burst_color: Color = Color(0.5, 0.8, 1.0)) -> void:\n\tvar particles := CPUParticles2D.new()\n\tget_tree().current_scene.add_child(particles)\n\tparticles.global_position = pos\n\n\t# Match energy_burst.tscn parameters exactly\n\tparticles.emitting = true\n\tparticles.one_shot = true\n\tparticles.explosiveness = 0.8\n\tparticles.randomness = 0.4\n\tparticles.amount = 30\n\tparticles.lifetime = 0.8\n\tparticles.direction = Vector2(0, 0)\n\tparticles.spread = 180.0\n\tparticles.gravity = Vector2(0, 0)\n\tparticles.initial_velocity_min = 50.0\n\tparticles.initial_velocity_max = 120.0\n\tparticles.angular_velocity_min = -180.0\n\tparticles.angular_velocity_max = 180.0\n\tparticles.damping_min = 50.0\n\tparticles.damping_max = 100.0\n\tparticles.scale_amount_min = 3.0\n\tparticles.scale_amount_max = 7.0\n\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\t# scale curve: zero -> peak -> zero\n\tvar scale_curve := Curve.new()\n\tscale_curve.add_point(Vector2(0.0, 0.0))\n\tscale_curve.add_point(Vector2(0.3, 1.0))\n\tscale_curve.add_point(Vector2(1.0, 0.0))\n\tparticles.scale_amount_curve = scale_curve\n\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.4, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tColor.WHITE,\n\t\tburst_color,\n\t\tColor(burst_color.r * 0.3, burst_color.g * 0.3, burst_color.b * 0.3, 0.0)\n\t])\n\tparticles.color_ramp = gradient\n\n\tawait get_tree().create_timer(particles.lifetime + 0.1).timeout\n\tif is_instance_valid(particles):\n\t\tparticles.queue_free()",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": ["vfx-manager"],
+  "required_assets": [
+    "spark_01.png through spark_07.png from kenney_particle_pack (for textured hit effects, optional)",
+    "slash_01.png through slash_04.png from kenney_particle_pack (for blade hit effects, optional)"
+  ],
+  "asset_fallback": "All five effects (combat_particle, energy_burst, blood_splash, combo_ring, shield_break) use no external textures by default. They render as colored pixel squares via CPUParticles2D with additive blend (CanvasItemMaterial.BLEND_MODE_ADD). The kenney_particle_pack textures are purely optional upgrades - assign them to CPUParticles2D.texture to get shaped sparks or slash streaks instead of square pixels.",
+  "common_mistakes": [
+    "Calling VFX.spawn_* before the VFX autoload is registered - add VFX and EnvVFX to Project > Project Settings > Globals > Autoload pointing to addons/vfx_library/vfx.gd and addons/vfx_library/env_vfx.gd",
+    "One-shot effects not triggering because emitting was already true in the scene - the VFX singleton calls emitting=true explicitly after adding to the scene tree; always do the same in fallback code",
+    "Effects accumulating in the scene tree because queue_free is never called - every one-shot effect needs auto-cleanup: await get_tree().create_timer(lifetime + 0.1).timeout; queue_free()",
+    "Blood splash appearing too dark on light backgrounds - blood uses additive blend mode which is brightest on dark backgrounds; for light backgrounds consider switching blend_mode to MIX",
+    "Combo ring appears as a dot not a ring - combo_ring spawns particles from a 25px radius sphere (emission_sphere_radius = 25.0), not from the center; if emission_sphere_radius is 0 the ring shape is lost",
+    "Shield break fragments clump together - ensure explosiveness is 1.0 (all particles emit simultaneously) and spread is 180.0 (omnidirectional); lower explosiveness creates a staggered drip not a burst"
+  ],
+  "verification": {
+    "scene_checks": [
+      "CPUParticles2D nodes have CanvasItemMaterial with blend_mode = BLEND_MODE_ADD attached",
+      "one_shot = true and explosiveness >= 0.5 on all combat impact effects",
+      "color_ramp Gradient fades to alpha=0 at offset 1.0 (particles disappear cleanly)"
+    ],
+    "behavior_checks": [
+      "spawn_particles() with color=Color(1,0,0) shows red particles arcing downward under gravity",
+      "spawn_energy_burst() shows white-to-cyan particles that stop quickly due to damping",
+      "spawn_blood_splash() shows 20 red particles bursting omnidirectionally and falling",
+      "spawn_combo_ring() shows a golden ring expanding outward from a 25px radius",
+      "spawn_shield_break() shows 25 blue-white spinning shards flying in all directions"
+    ],
+    "integration_checks": [
+      "Effects spawn at global_position of the hit target, not at the attacker position",
+      "Multiple simultaneous effects do not interfere with each other",
+      "All effects are removed from the scene tree within 2 seconds of spawning",
+      "screen_shake works alongside particle effects without causing camera jitter"
+    ]
+  },
+  "error_recovery": {
+    "VFX singleton not found": "Open Project > Project Settings > Globals > Autoload. Add two entries: name=VFX path=res://addons/vfx_library/vfx.gd and name=EnvVFX path=res://addons/vfx_library/env_vfx.gd. Enable the plugin in Project > Project Settings > Plugins.",
+    "Particles appear but no color / all white": "The CanvasItemMaterial must be set to blend_mode = BLEND_MODE_ADD. Without additive blend, overlapping particles look flat. Create a CanvasItemMaterial resource and assign it to the particles.material property.",
+    "Effects do not auto-free / scene fills up with nodes": "The VFX._cleanup_particle_delayed() uses await get_tree().create_timer(delay).timeout. If the VFX node is freed before the timer fires, the callback is orphaned. Add a safety timer directly on the spawned particle: get_tree().create_timer(2.0).timeout.connect(particle.queue_free).",
+    "Combo ring is invisible": "ComboRing uses emission_sphere_radius=25.0 - particles spawn on a 25px circle, not at the center. If scale_amount is too small (< 2.0) the particles may be invisible. Set scale_amount_min=2.0 and scale_amount_max=4.0."
+  },
+  "adaptation_guide": [
+    "Color by damage type: pass the element as a string to play_impact() - fire/ice/poison/lightning/shadow are built in. For custom elements, call VFX.spawn_particles(pos, your_color, count) directly.",
+    "Scale by damage amount: VFX.spawn_particles() accepts a count parameter. Map damage to count: var count = clampi(damage / 5, 3, 30). Higher damage = more particles = more visual weight.",
+    "Add screen shake signal: emit a signal from the hit handler (signal hit_landed(pos, damage)) and connect it to VFX.screen_shake(damage * 0.5, 0.15) in your game manager. This keeps VFX calls decoupled from combat logic.",
+    "Critical hit combo: call all three in sequence - VFX.critical_hit(pos) (built into VFX: shake + freeze + gold particles), then play_energy_impact() for the secondary burst, then play_combo_ring() for the ring confirmation.",
+    "Blade hit with slash texture: assign kenney_particle_pack slash_01.png to particles.texture, reduce spread to 45 degrees, increase initial_velocity_min to 150. Point direction perpendicular to the blade swing direction."
+  ]
+}

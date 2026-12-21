@@ -1,0 +1,72 @@
+{
+  "id": "responsive-ui-scaling",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/responsive_layout.gd"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "ResponsiveLayout",
+    "properties": {
+      "script": "responsive_layout.gd"
+    }
+  },
+  "tscn_snippet": ";; ResponsiveLayout is attached to any Node2D that needs dynamic sizing.\n;; The pattern can also be used as a utility class.",
+  "gdscript": "extends Node2D\n\n## Responsive layout that adapts grid/content to viewport size.\n## Derived from match3 GameBoard._calculate_layout pattern.\n\nsignal layout_changed\n\n@export var grid_width: int = 8\n@export var grid_height: int = 8\n@export var margin_sides: float = 20.0\n@export var margin_top: float = 120.0\n@export var margin_bottom: float = 200.0\n@export var min_tile_size: float = 32.0\n@export var max_tile_size: float = 96.0\n\nvar tile_size: float = 64.0\nvar grid_offset: Vector2 = Vector2.ZERO\nvar _last_viewport_size: Vector2 = Vector2.ZERO\n\n\nfunc _ready() -> void:\n\tawait get_tree().process_frame\n\tcalculate_layout()\n\tget_tree().root.size_changed.connect(_on_viewport_size_changed)\n\t_last_viewport_size = get_viewport_rect().size\n\n\nfunc _on_viewport_size_changed() -> void:\n\tvar new_size := get_viewport_rect().size\n\tif (new_size - _last_viewport_size).abs().length() > 50:\n\t\t_last_viewport_size = new_size\n\t\tcalculate_layout()\n\n\nfunc calculate_layout() -> void:\n\tvar viewport_size := get_viewport_rect().size\n\tvar available_width: float = viewport_size.x - margin_sides * 2\n\tvar available_height: float = viewport_size.y - margin_top - margin_bottom\n\ttile_size = min(available_width / grid_width, available_height / grid_height)\n\ttile_size = clamp(tile_size, min_tile_size, max_tile_size)\n\tvar board_size := Vector2(tile_size * grid_width, tile_size * grid_height)\n\tgrid_offset = Vector2(\n\t\t(viewport_size.x - board_size.x) / 2.0,\n\t\tmargin_top + (available_height - board_size.y) / 2.0\n\t)\n\tlayout_changed.emit()\n\n\nfunc grid_to_world(grid_pos: Vector2i) -> Vector2:\n\treturn grid_offset + Vector2(grid_pos.x, grid_pos.y) * tile_size + Vector2(tile_size, tile_size) / 2.0\n\n\nfunc world_to_grid(world_pos: Vector2) -> Vector2i:\n\tvar local_pos: Vector2 = world_pos - grid_offset\n\treturn Vector2i(int(local_pos.x / tile_size), int(local_pos.y / tile_size))\n\n\nfunc get_scale_factor(base_size: float) -> float:\n\treturn tile_size / base_size",
+  "project_godot_config": {
+    "display": {
+      "window/stretch/mode": "canvas_items",
+      "window/stretch/aspect": "expand"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "layout_changed",
+      "from": "ResponsiveLayout",
+      "to": "GameBoard / UI",
+      "method_signature": "func _on_layout_changed() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Pure layout calculation logic.",
+  "common_mistakes": [
+    "CAVEAT (verified 2026-07): under stretch mode='canvas_items' + aspect='expand', get_viewport_rect().size / get_visible_rect() report the BASE design size (e.g. 720x1280), NOT the live window - the expand space is a canvas transform and does not widen the reported rect. This gdscript reads get_viewport_rect().size, so on a real device/browser the layout is computed against the fixed base and _on_viewport_size_changed never sees a change (never recalculates on resize). Derive the logical size from the window instead: win = Vector2(get_window().size); sc = min(win.x/720.0, win.y/1280.0); logical = win / sc. Full recipe + the three per-element rules: engines/godot/agent-extensions/_godot-responsive-layout.md",
+    "Not using stretch_mode='canvas_items' with stretch_aspect='expand' in project.godot - without this, viewport size does not change on window resize (NOTE: even WITH these settings, get_viewport_rect() does not follow the window - see the CAVEAT above)",
+    "Recalculating layout every frame instead of only on viewport resize - use size_changed signal with a threshold check to avoid unnecessary recalculation",
+    "Forgetting to update child positions after layout change - connect to layout_changed signal and reposition all children using grid_to_world()",
+    "Not waiting one frame in _ready() before calculating layout - viewport size may not be final during _ready(), await process_frame first"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ResponsiveLayout has @export vars for grid dimensions and margins",
+      "Stretch mode and aspect are set in project.godot display settings"
+    ],
+    "behavior_checks": [
+      "calculate_layout() produces tile_size that fits grid within viewport minus margins",
+      "tile_size is clamped between min_tile_size and max_tile_size",
+      "grid_offset centers the board horizontally and positions it below margin_top",
+      "Resizing the viewport triggers recalculation with 50px threshold"
+    ],
+    "integration_checks": [
+      "Game board repositions all tiles after layout_changed signal",
+      "Sprites scale to tile_size using get_scale_factor(base_sprite_size)",
+      "Input converts click positions to grid coordinates via world_to_grid()"
+    ]
+  },
+  "error_recovery": {
+    "Board too small on large screen": "Increase max_tile_size. The clamp prevents tiles from growing beyond this limit even when viewport has space.",
+    "Board overflows screen": "Check margin values. Reduce margin_top or margin_bottom. Verify min_tile_size is not forcing the board larger than available space.",
+    "Layout jitters on resize": "The 50px threshold prevents recalculation on sub-pixel changes. Increase threshold if jitter persists. Consider debouncing with a Timer.",
+    "grid_to_world returns wrong positions": "Verify grid_offset is up to date (calculate_layout was called). Check that grid_pos is within valid range (0 to grid_width-1).",
+    "Layout never updates on resize, or board is sized for the base resolution only": "Under canvas_items+expand, get_viewport_rect().size returns the fixed base size, so viewport_size never changes and the >50px threshold never fires. Replace get_viewport_rect().size with a window-derived logical size: win = Vector2(get_window().size); sc = min(win.x/720.0, win.y/1280.0); logical = win / sc. See engines/godot/agent-extensions/_godot-responsive-layout.md."
+  },
+  "adaptation_guide": [
+    "Adapt for hex grids: Modify grid_to_world to offset every other row by tile_size/2 for hex packing. Adjust available_height calculation for hex row spacing (0.866 factor).",
+    "Add orientation support: Detect portrait vs landscape with viewport_size.x < viewport_size.y. Swap margin_top/margin_sides for landscape. Recalculate on orientation change.",
+    "Add safe area insets: On mobile, account for notch/home indicator with DisplayServer.get_display_safe_area(). Add inset values to margins."
+  ]
+}

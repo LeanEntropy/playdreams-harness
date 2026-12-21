@@ -1,0 +1,75 @@
+{
+  "id": "shadertoy-iq-utilities",
+  "source": "iquilezles.org",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-04-14",
+  "license": "MIT",
+  "license_text_excerpt": "The MIT License - Copyright (c) Inigo Quilez - iquilezles.org/articles/ (palettes, smoothsteps, sigmoids, functions) + Shadertoy view/MsSBRh (inverse smoothstep)",
+  "license_verified_date": "2026-04-14",
+  "original_author": "Inigo Quilez",
+  "shadertoy_url": "https://iquilezles.org/articles/palettes/ + /smoothsteps/ + /sigmoids/ + /functions/",
+  "port_notes": "Math utilities and curve functions. Includes a visualization shader (renders any curve as a graph) AND a pure-GDScript class exposing the cosine palette for use in tweens/code without a shader. Both web-safe.",
+  "file_paths": {
+    "shader": "shaders/iq_curves.gdshader",
+    "script": "scripts/visual/iq_palette.gd"
+  },
+  "scene_tree": {
+    "type": "ColorRect",
+    "name": "CurveViz",
+    "properties": {
+      "anchors_preset": 15,
+      "mouse_filter": 2
+    },
+    "notes": "The shader renders curves as graphs — useful for visualizing easing or previewing palette presets. The GDScript class is used standalone (no shader needed) for generating Colors in tweens, procedural theming, and enemy variant coloring."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# iq_curves.gdshader - Inigo Quilez curve and palette reference\n# Source: iquilezles.org/articles/ + Shadertoy MsSBRh (inverse smoothstep)\n# License: MIT - Copyright (c) Inigo Quilez\n#\n# 8 curves selectable via curve_type uniform:\n#   0 = cosine palette      (https://iquilezles.org/articles/palettes/)\n#   1 = smoothstep          (GLSL built-in, shown for reference)\n#   2 = smootherstep        (Ken Perlin's 6t^5-15t^4+10t^3)\n#   3 = gain                (https://iquilezles.org/articles/functions/)\n#   4 = inverse smoothstep  (https://www.shadertoy.com/view/MsSBRh, 2017 iq)\n#   5 = cubic pulse         (https://iquilezles.org/articles/functions/)\n#   6 = parabola            (https://iquilezles.org/articles/functions/)\n#   7 = expStep             (https://iquilezles.org/articles/functions/)\n#\n# Visualization: renders as a graph — X axis is input 0..1, Y axis is output.\n# Palette (type 0) renders as horizontal color bar (RGB output, no line).\n#\n# --- SHADER CODE (save as iq_curves.gdshader) ---\n# shader_type canvas_item;\n#\n# // ============================================================\n# // Curve utilities by Inigo Quilez (MIT License)\n# // Per-function source URLs preserved below.\n# // ============================================================\n#\n# uniform int curve_type : hint_range(0, 7) = 0;\n# uniform float shape_param : hint_range(0.0, 1.0) = 0.5; // gain pivot / curve shape\n# uniform float width_param : hint_range(0.01, 1.0) = 0.3; // pulse/parabola width\n# // Cosine palette coefficients (iq): col = a + b * cos(2pi*(c*t + d))\n# uniform vec3 palette_a = vec3(0.5, 0.5, 0.5);\n# uniform vec3 palette_b = vec3(0.5, 0.5, 0.5);\n# uniform vec3 palette_c = vec3(1.0, 1.0, 1.0);\n# uniform vec3 palette_d = vec3(0.0, 0.33, 0.67);\n#\n# // Cosine palette - https://iquilezles.org/articles/palettes/\n# vec3 palette(float t, vec3 a, vec3 b, vec3 c, vec3 d) {\n#     return a + b * cos(6.28318 * (c * t + d));\n# }\n#\n# // Smootherstep - https://iquilezles.org/articles/smoothsteps/\n# float smootherstep(float t) {\n#     t = clamp(t, 0.0, 1.0);\n#     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);\n# }\n#\n# // Gain - https://iquilezles.org/articles/functions/\n# // k pivots the sigmoid: k=0.5 is identity, k<0.5 S-curve, k>0.5 inverse-S\n# float gain(float x, float k) {\n#     float a = 0.5 * pow(2.0 * ((x < 0.5) ? x : 1.0 - x), 1.0 / max(k, 0.001));\n#     return (x < 0.5) ? a : 1.0 - a;\n# }\n#\n# // Inverse smoothstep - https://www.shadertoy.com/view/MsSBRh\n# // Copyright (c) 2017 Inigo Quilez - MIT\n# float inv_smoothstep(float x) {\n#     return 0.5 - sin(asin(1.0 - 2.0 * clamp(x, 0.0, 1.0)) / 3.0);\n# }\n#\n# // Cubic pulse - https://iquilezles.org/articles/functions/\n# // Window function centered at c with half-width w. 1 at x=c, 0 outside [c-w, c+w]\n# float cubic_pulse(float c, float w, float x) {\n#     x = abs(x - c);\n#     if (x > w) return 0.0;\n#     x /= w;\n#     return 1.0 - x * x * (3.0 - 2.0 * x);\n# }\n#\n# // Parabola - https://iquilezles.org/articles/functions/\n# // Peaks at 1 when x=0.5, 0 at x=0 and x=1. k controls sharpness.\n# float parabola(float x, float k) {\n#     return pow(4.0 * x * (1.0 - x), k);\n# }\n#\n# // Exponential step - https://iquilezles.org/articles/functions/\n# // Smooth step-like transition using exp. n controls sharpness.\n# float exp_step(float x, float k, float n) {\n#     return exp(-k * pow(x, n));\n# }\n#\n# float curve_sample(float x) {\n#     if (curve_type == 1) return smoothstep(0.0, 1.0, x);\n#     if (curve_type == 2) return smootherstep(x);\n#     if (curve_type == 3) return gain(x, shape_param);\n#     if (curve_type == 4) return inv_smoothstep(x);\n#     if (curve_type == 5) return cubic_pulse(0.5, width_param, x);\n#     if (curve_type == 6) return parabola(x, shape_param * 4.0 + 0.5);\n#     if (curve_type == 7) return exp_step(x, shape_param * 10.0 + 0.5, 2.0);\n#     return x;\n# }\n#\n# void fragment() {\n#     float x = UV.x;\n#     float y_screen = 1.0 - UV.y;\n#     if (curve_type == 0) {\n#         COLOR = vec4(palette(x, palette_a, palette_b, palette_c, palette_d), 1.0);\n#     } else {\n#         float y_curve = curve_sample(x);\n#         float line = 1.0 - smoothstep(0.008, 0.014, abs(y_screen - y_curve));\n#         float fill = smoothstep(0.0, 0.01, y_curve - y_screen) * 0.3;\n#         vec3 col = vec3(0.15, 0.12, 0.2);\n#         col = mix(col, vec3(1.0, 0.7, 0.2) * 0.4, fill);\n#         col = mix(col, vec3(1.0, 0.7, 0.2), line);\n#         COLOR = vec4(col, 1.0);\n#     }\n# }\n# --- END SHADER CODE ---\n\n# --- GDScript helper ---\n# iq_palette.gd - Pure-GDScript iq cosine palette (no shader required)\n# Use for tweening colors, enemy variant tints, procedural theme generation.\n\nclass_name IqPalette\nextends RefCounted\n\n# Cosine palette coefficients: col = a + b * cos(2pi * (c * t + d))\nvar a: Vector3 = Vector3(0.5, 0.5, 0.5)\nvar b: Vector3 = Vector3(0.5, 0.5, 0.5)\nvar c: Vector3 = Vector3(1.0, 1.0, 1.0)\nvar d: Vector3 = Vector3(0.0, 0.33, 0.67)\n\n\n## Sample the palette at t (0..1 cycles through full palette).\nfunc sample(t: float) -> Color:\n\tvar two_pi := TAU\n\tvar r := a.x + b.x * cos(two_pi * (c.x * t + d.x))\n\tvar g := a.y + b.y * cos(two_pi * (c.y * t + d.y))\n\tvar bl := a.z + b.z * cos(two_pi * (c.z * t + d.z))\n\treturn Color(\n\t\tclampf(r, 0.0, 1.0),\n\t\tclampf(g, 0.0, 1.0),\n\t\tclampf(bl, 0.0, 1.0),\n\t\t1.0\n\t)\n\n\n## Named presets from iq's palette article examples.\nstatic func rainbow() -> IqPalette:\n\tvar p := IqPalette.new()\n\tp.d = Vector3(0.0, 0.33, 0.67)\n\treturn p\n\n\nstatic func sunset() -> IqPalette:\n\tvar p := IqPalette.new()\n\tp.a = Vector3(0.5, 0.5, 0.5)\n\tp.b = Vector3(0.5, 0.5, 0.5)\n\tp.c = Vector3(1.0, 1.0, 0.5)\n\tp.d = Vector3(0.8, 0.9, 0.3)\n\treturn p\n\n\nstatic func ocean() -> IqPalette:\n\tvar p := IqPalette.new()\n\tp.a = Vector3(0.5, 0.5, 0.5)\n\tp.b = Vector3(0.5, 0.5, 0.5)\n\tp.c = Vector3(1.0, 1.0, 1.0)\n\tp.d = Vector3(0.3, 0.2, 0.2)\n\treturn p\n\n\nstatic func fire() -> IqPalette:\n\tvar p := IqPalette.new()\n\tp.a = Vector3(0.5, 0.5, 0.5)\n\tp.b = Vector3(0.5, 0.5, 0.5)\n\tp.c = Vector3(2.0, 1.0, 0.0)\n\tp.d = Vector3(0.5, 0.2, 0.25)\n\treturn p\n\n\nstatic func forest() -> IqPalette:\n\tvar p := IqPalette.new()\n\tp.a = Vector3(0.3, 0.5, 0.3)\n\tp.b = Vector3(0.3, 0.5, 0.3)\n\tp.c = Vector3(1.0, 1.0, 1.0)\n\tp.d = Vector3(0.2, 0.1, 0.0)\n\treturn p\n\n\n## Easing curves (pure GDScript ports of shader versions). Clamp t to 0..1.\nstatic func smootherstep(t: float) -> float:\n\tt = clampf(t, 0.0, 1.0)\n\treturn t * t * t * (t * (t * 6.0 - 15.0) + 10.0)\n\n\nstatic func gain(x: float, k: float) -> float:\n\tvar a := 0.5 * pow(2.0 * (x if x < 0.5 else 1.0 - x), 1.0 / maxf(k, 0.001))\n\treturn a if x < 0.5 else 1.0 - a\n\n\nstatic func inv_smoothstep(x: float) -> float:\n\treturn 0.5 - sin(asin(1.0 - 2.0 * clampf(x, 0.0, 1.0)) / 3.0)\n\n\nstatic func parabola(x: float, k: float) -> float:\n\treturn pow(4.0 * x * (1.0 - x), k)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "No textures or assets needed."
+  ],
+  "asset_fallback": "All utilities are pure math.",
+  "common_mistakes": [
+    "Calling IqPalette.sample() every frame in _process without caching — fine for a few calls, but for hundreds of sprites prefer caching the Color at setup time since palette coefficients rarely change.",
+    "Treating curve_type=0 as a curve graph — it renders as a color bar, not a line. The other 7 types render as line graphs.",
+    "Using gain(x, 0) — divides by zero internally. The function clamps k >= 0.001, so it won't crash, but output is a hard step. Use k=0.1 for near-step, k=0.5 for identity, k=0.9 for near-inverse-step.",
+    "Expecting parabola(x, 1) to match smoothstep — it doesn't. parabola peaks at x=0.5 with value 1 and reaches 0 at both ends. Use k to control sharpness.",
+    "Confusing cubic_pulse width with smoothstep edges — cubic_pulse is a window (nonzero only inside [c-w, c+w]), smoothstep is a transition (0 below edge0, 1 above edge1)."
+  ],
+  "verification": {
+    "scene_checks": [
+      "curve_type uniform in [0, 7]",
+      "For curve_type 0 (palette), the palette_a/b/c/d uniforms produce valid colors (a+b should roughly span 0..1)",
+      "IqPalette.new() can be instantiated from GDScript without errors"
+    ],
+    "behavior_checks": [
+      "Each curve_type shows a distinct graph shape when cycled",
+      "shape_param affects gain, parabola, and expStep visibly",
+      "IqPalette.sample(t) returns distinct colors for t=0, 0.25, 0.5, 0.75",
+      "IqPalette.fire() at t=0 is reddish, at t=0.5 is yellowish (sanity check)"
+    ],
+    "integration_checks": [
+      "Enemy variant coloring: instantiate IqPalette.fire() and sample by enemy_id / total_enemies",
+      "Tween callback modulate color via palette.sample(tween_progress) for smooth multi-hue transitions",
+      "Menu theme: use palette.sample() to generate button hover/active/disabled colors from a single coefficient set",
+      "Curve shader used in animation tool to preview easing visually before committing to a Tween EaseType"
+    ]
+  },
+  "error_recovery": {
+    "Palette output looks washed out or clipped": "a + b should be in 0..1 for each channel. If a+b > 1, the cosine can exceed 1 and clip. If a+b < 0, it can go negative and clamp to 0. Halve b if colors look saturated.",
+    "IqPalette.sample returns the same color at all t": "c (frequency) is (0,0,0), so cos(0)=1 constant. Set c to (1,1,1) or higher for a cycling palette.",
+    "Gain produces NaN": "x was outside 0..1. Clamp input before calling: gain(clampf(x, 0.0, 1.0), 0.5).",
+    "Curve graph shows nothing visible": "curve_color alpha is 0 or shape_param extreme. Reset to shape_param=0.5, curve_color=Color(1,0.7,0.2,1)."
+  },
+  "adaptation_guide": [
+    "Procedural theming: compute a full UI color scheme from one IqPalette — button=sample(0.2), hover=sample(0.25), text=sample(0.95).",
+    "Enemy waves: IqPalette.fire() sampled by wave_index / max_waves gives a visually cohesive 'heat ramping' progression.",
+    "Damage numbers: interpolate text color from yellow to red using IqPalette.sunset() as damage.value / max_damage.",
+    "Tween polish: replace linear modulate.tween with tween_method(func(t): sprite.modulate = palette.sample(t), 0, 1, duration) for richer animated transitions.",
+    "Integrate with noise recipe: pass noise_sample(p) as t to palette to get procedural animated gradient backgrounds with zero texture import.",
+    "Extending: other iq curves like almost-identity, almost-unit-identity, quadratic-through-three-points can be added following the same pattern. See iquilezles.org/articles/functions/ for the full list (all MIT)."
+  ]
+}

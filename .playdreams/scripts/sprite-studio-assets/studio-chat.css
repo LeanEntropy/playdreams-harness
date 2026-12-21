@@ -1,0 +1,81 @@
+/* Studio chat sidebar frame (studio-chat-view.js): docked in the page grid (column 3, after the
+   Gallery detail panel; the content column shrinks), collapsible to a slim strip, never floating
+   (a page-grid column at every width). Quiet chrome in the Claude chat pattern, scaled to the panel: a light header, a
+   rounded composer, a muted status row. Design tokens only, so both themes follow the token block.
+   The conversation itself is styled in studio-chat-log.css. */
+.sc-panel{grid-column: 3;grid-row: 2;width: min(var(--w-chat, 380px), 50vw);min-width: 0;min-height: 0;display: flex;background: var(--surface);color: var(--ink);border-left: 1px solid var(--line);overflow: hidden;font-size: 14px;}
+.sc-panel.sc-collapsed{width: 44px;}
+.sc-body{position: relative;flex: 1;min-width: 0;min-height: 0;display: flex;flex-direction: column;}
+.sc-collapsed .sc-body,.sc-panel:not(.sc-collapsed) .sc-tab{display: none;}
+.sc-panel :focus-visible{outline: 2px solid var(--focus);outline-offset: 2px;}
+.sc-tab{flex: 1;display: flex;flex-direction: column;align-items: center;gap: 8px;padding: 14px 0;border: 0;background: transparent;color: var(--ink-2);font: inherit;cursor: pointer;}
+.sc-tab:hover{background: var(--paper);color: var(--ink);}
+.sc-tab-arrow{font-size: 20px;line-height: 1;color: var(--accent);}
+.sc-tab-label{writing-mode: vertical-rl;font-weight: 600;font-size: 13px;letter-spacing: 0.04em;}
+.sc-unread{min-width: 18px;padding: 1px 5px;border-radius: 999px;background: var(--accent);color: var(--on-accent);font-size: 11px;font-weight: 700;text-align: center;}
+.sc-panel select,.sc-panel input{min-width: 0;background: var(--paper);color: var(--ink);border: 1px solid var(--line);border-radius: 8px;font: inherit;font-size: 13px;}
+
+/* Header: the chat title and the connection dot; settings and collapse are icon buttons. */
+.sc-head{display: flex;align-items: center;gap: 8px;padding: 8px 8px 8px 16px;}
+.sc-dot{width: 7px;height: 7px;flex: none;border-radius: 50%;background: var(--dim);}
+.sc-dot[data-state="on"]{background: var(--good);}
+.sc-dot[data-state="retry"]{background: var(--warn);}
+.sc-dot[data-state="off"]{background: var(--bad);}
+.sc-title{flex: 1;min-width: 0;margin: 0;font-size: 14px;font-weight: 600;overflow: hidden;white-space: nowrap;text-overflow: ellipsis;}
+.sc-icon{width: 30px;height: 30px;flex: none;display: grid;place-items: center;border: 0;border-radius: 8px;background: transparent;color: var(--dim);font-size: 16px;cursor: pointer;}
+.sc-icon:hover,.sc-icon[aria-expanded="true"]{background: var(--paper);color: var(--ink);}
+
+/* Settings menu: auto-approve cap and "send to another session". */
+.sc-menu{display: grid;gap: 12px;margin: 0 12px 8px;padding: 12px 14px;border: 1px solid var(--line);border-radius: 12px;background: var(--paper);font-size: 12.5px;}
+.sc-menu[hidden]{display: none;}
+.sc-menu-sec{display: grid;gap: 6px;min-width: 0;}
+.sc-menu-sec h3{margin: 0;font-size: 12px;font-weight: 600;}
+.sc-menu-sec p{margin: 0;}
+.sc-sub,.sc-hint{color: var(--dim);}
+.sc-cap,.sc-move-row{display: grid;grid-template-columns: minmax(0, 1fr);gap: 6px;min-width: 0;}
+/* Long session labels ellipsize inside the panel; the full value is on the title tooltip. */
+.sc-cap-link,.sc-move-link{width: 100%;min-width: 0;max-width: 100%;overflow: hidden;white-space: nowrap;text-overflow: ellipsis;padding: 6px 8px;}
+.sc-cap-amount{display: flex;flex-wrap: wrap;align-items: center;gap: 6px;min-width: 0;}
+.sc-cap-input{width: 80px;padding: 5px 8px;}
+.sc-menu .btn{padding: 7px 12px;font-size: 12.5px;justify-self: start;}
+
+/* Composer: one rounded box, auto-growing text, a round send button. */
+.sc-alert{padding: 0 16px 6px;font-size: 12px;color: var(--bad);}
+.sc-alert:empty{display: none;}
+.sc-composer{display: flex;align-items: flex-end;gap: 6px;margin: 4px 12px 0;padding: 6px 6px 6px 14px;border: 1px solid var(--line);border-radius: 20px;background: var(--paper);box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px -6px rgb(0 0 0 / 0.18);}
+.sc-composer:focus-within{border-color: var(--border-2);}
+.sc-input{flex: 1;min-width: 0;max-height: 160px;padding: 6px 0;border: 0;outline: 0;resize: none;background: transparent;color: var(--ink);font: inherit;font-size: 14px;line-height: 1.45;}
+.sc-panel .sc-input:focus-visible{outline: 0;}
+.sc-input::placeholder{color: var(--dim);}
+.sc-send{width: 30px;height: 30px;flex: none;display: grid;place-items: center;border: 0;border-radius: 50%;background: var(--accent);color: var(--on-accent);font-size: 16px;font-weight: 700;cursor: pointer;}
+.sc-send:disabled{background: var(--raise);color: var(--dim);cursor: default;}
+
+/* Status row under the composer: who the session is, the approval mode, a working spinner. */
+.sc-statusbar{display: flex;align-items: center;justify-content: flex-end;gap: 10px;min-width: 0;padding: 6px 16px 10px;font-size: 11.5px;color: var(--dim);}
+.sc-ident{min-width: 0;overflow: hidden;white-space: nowrap;text-overflow: ellipsis;}
+.sc-mode{flex: none;border: 0;padding: 0;background: none;color: var(--ink-2);font: inherit;cursor: pointer;}
+.sc-mode:hover{color: var(--ink);text-decoration: underline;}
+.sc-spin{width: 12px;height: 12px;flex: none;border: 2px solid var(--line);border-top-color: var(--accent);border-radius: 50%;animation: sc-rot 0.9s linear infinite;}
+.sc-spin[hidden]{display: none;}
+@keyframes sc-rot{to{transform: rotate(360deg);}}
+.sc-banner{padding: 10px 16px;background: var(--warn);color: var(--ink);font-weight: 600;}
+
+/* Phone: still a column of the page grid, never a drawer over it. Open, it takes the row and the
+   content column shrinks to nothing (the detail panel has already closed: they take turns); folded,
+   it is the same slim strip as on desktop. */
+/* Pane dividers (studio-dividers.js): a thin focusable strip in the same grid cell as the pane it
+   resizes, pinned to the shared edge (justify-self), never positioned or floating. Widths come in as
+   --w-chat / --w-detail and are min()-capped by the viewport, so a resize never pushes
+   the page wide. Hidden below 760px, where the panes take turns at full width. */
+.pane-divider{grid-row: 2;justify-self: start;align-self: stretch;width: 7px;margin-left: -3px;cursor: col-resize;touch-action: none;background: transparent;border-radius: 4px;}
+.pane-divider[hidden]{display: none;}
+.pane-divider[data-pane="detail"]{grid-column: 2;}
+.pane-divider[data-pane="chat"]{grid-column: 3;}
+.pane-divider:hover{background: var(--line);}
+.pane-divider.dragging,.pane-divider:active{background: var(--accent);}
+.pane-divider:focus-visible{outline: 2px solid var(--focus);outline-offset: 0;background: var(--line);}
+@media (max-width: 760px){.pane-divider{display: none;}}
+
+@media (max-width: 760px){.sc-panel:not(.sc-collapsed){width: 100vw;border-left: 0;}
+  .sc-input{font-size: 16px; /* no iOS zoom on focus */}}
+@media (prefers-reduced-motion: reduce){.sc-spin{animation-duration: 3s;}}

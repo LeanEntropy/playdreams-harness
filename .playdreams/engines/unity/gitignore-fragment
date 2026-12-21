@@ -1,0 +1,35 @@
+# --- Unity engine (appended by install-into.mjs when engine == unity) ---
+# Unity regenerates all of these per-machine or per-build; none belong in git, and one blind
+# `git add` over a fresh Unity install would otherwise stage ~140 untracked editor/import artifacts.
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+sysinfo.txt
+# Generated C#/IDE project files — Unity, Rider and Visual Studio recreate them on demand.
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.unityproj
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+# Unity MCP (Ivan Murzak, com.ivanmurzak.unity.mcp) — the per-machine relay config holds the bearer
+# TOKEN/credential for the hosted bridge. UserSettings/ (above) covers the editor's own settings
+# store; these globs also catch the stand-alone client config the plugin can write beside the
+# project, so a blind `git add` can never stage the credential.
+mcpServer.json
+mcp-server.json
+**/mcpServer.json
+**/mcp-server.json

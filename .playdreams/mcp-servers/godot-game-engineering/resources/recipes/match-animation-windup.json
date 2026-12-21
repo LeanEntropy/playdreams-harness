@@ -1,0 +1,67 @@
+{
+  "id": "match-animation-windup",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "animation_manager",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-03-13",
+  "file_paths": {
+    "script": "scripts/effects/MatchAnimator.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends Node\nclass_name MatchAnimator\n## Orchestrates the match animation sequence for mahjong tile pairs.\n## Uses a windup-release pattern: tiles pull toward each other, pause,\n## then fly together to a meeting point and vanish.\n\nsignal match_animation_started(tile_a: MahjongTile, tile_b: MahjongTile)\nsignal match_animation_completed(tile_a: MahjongTile, tile_b: MahjongTile)\n\n@export var windup_duration: float = 0.15\n@export var windup_distance: float = 8.0\n@export var pause_duration: float = 0.05\n@export var fly_duration: float = 0.25\n@export var vanish_duration: float = 0.15\n@export var scale_punch: float = 1.15\n@export var rotation_wiggle_deg: float = 3.0\n@export var particle_color: Color = Color(1.0, 0.95, 0.7, 1.0)\n\nvar _active_animations: int = 0\n\nfunc is_animating() -> bool:\n\treturn _active_animations > 0\n\nfunc play_match(tile_a: MahjongTile, tile_b: MahjongTile) -> void:\n\t\"\"\"Play the full windup-fly-vanish match animation for a tile pair.\"\"\"\n\tif tile_a == null or tile_b == null:\n\t\treturn\n\tif not tile_a.is_inside_tree() or not tile_b.is_inside_tree():\n\t\treturn\n\t\n\t_active_animations += 1\n\tmatch_animation_started.emit(tile_a, tile_b)\n\t\n\tvar meet_point := (tile_a.global_position + tile_b.global_position) / 2.0\n\t\n\t# Phase 1: Windup - tiles pull back away from each other with a scale punch\n\tvar dir_a := (tile_a.global_position - meet_point).normalized()\n\tvar dir_b := (tile_b.global_position - meet_point).normalized()\n\tvar windup_pos_a := tile_a.position + dir_a * windup_distance\n\tvar windup_pos_b := tile_b.position + dir_b * windup_distance\n\t\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\t\n\t# Windup pull-back\n\ttween.tween_property(tile_a, \"position\", windup_pos_a, windup_duration) \\\n\t\t.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\ttween.tween_property(tile_b, \"position\", windup_pos_b, windup_duration) \\\n\t\t.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\t\n\t# Scale punch during windup\n\ttween.tween_property(tile_a, \"scale\", tile_a.scale * scale_punch, windup_duration) \\\n\t\t.set_ease(Tween.EASE_OUT)\n\ttween.tween_property(tile_b, \"scale\", tile_b.scale * scale_punch, windup_duration) \\\n\t\t.set_ease(Tween.EASE_OUT)\n\t\n\t# Slight rotation wiggle\n\tvar wiggle_rad := deg_to_rad(rotation_wiggle_deg)\n\ttween.tween_property(tile_a, \"rotation\", wiggle_rad, windup_duration * 0.5)\n\ttween.tween_property(tile_b, \"rotation\", -wiggle_rad, windup_duration * 0.5)\n\t\n\t# Phase 2: Brief pause at apex\n\ttween.chain()\n\ttween.tween_interval(pause_duration)\n\t\n\t# Phase 3: Fly together to meeting point\n\ttween.set_parallel(true)\n\ttween.tween_property(tile_a, \"position\", meet_point, fly_duration) \\\n\t\t.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)\n\ttween.tween_property(tile_b, \"position\", meet_point, fly_duration) \\\n\t\t.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)\n\ttween.tween_property(tile_a, \"rotation\", 0.0, fly_duration * 0.5)\n\ttween.tween_property(tile_b, \"rotation\", 0.0, fly_duration * 0.5)\n\ttween.tween_property(tile_a, \"scale\", Vector2.ONE, fly_duration)\n\ttween.tween_property(tile_b, \"scale\", Vector2.ONE, fly_duration)\n\t\n\t# Phase 4: Vanish with scale-down and fade\n\ttween.chain()\n\ttween.set_parallel(true)\n\ttween.tween_property(tile_a, \"scale\", Vector2.ZERO, vanish_duration) \\\n\t\t.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)\n\ttween.tween_property(tile_b, \"scale\", Vector2.ZERO, vanish_duration) \\\n\t\t.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)\n\ttween.tween_property(tile_a, \"modulate:a\", 0.0, vanish_duration * 0.8)\n\ttween.tween_property(tile_b, \"modulate:a\", 0.0, vanish_duration * 0.8)\n\t\n\t# Callback on completion\n\ttween.chain()\n\ttween.tween_callback(func():\n\t\t_active_animations -= 1\n\t\tmatch_animation_completed.emit(tile_a, tile_b)\n\t)\n\nfunc play_match_with_particles(tile_a: MahjongTile, tile_b: MahjongTile, parent: Node2D) -> void:\n\t\"\"\"Play match animation with a burst of particles at the meeting point.\"\"\"\n\tvar meet_point := (tile_a.global_position + tile_b.global_position) / 2.0\n\t\n\t# Start the core animation\n\tplay_match(tile_a, tile_b)\n\t\n\t# Spawn particles after fly phase completes\n\tvar particle_delay := windup_duration + pause_duration + fly_duration\n\tvar timer := get_tree().create_timer(particle_delay)\n\ttimer.timeout.connect(func():\n\t\t_spawn_match_particles(meet_point, parent)\n\t)\n\nfunc play_combo_match(tile_a: MahjongTile, tile_b: MahjongTile, combo_count: int) -> void:\n\t\"\"\"Play match animation with intensity scaling based on combo count.\"\"\"\n\tvar intensity := clampf(1.0 + combo_count * 0.15, 1.0, 2.0)\n\tvar saved_windup := windup_distance\n\tvar saved_scale := scale_punch\n\tvar saved_wiggle := rotation_wiggle_deg\n\t\n\twindup_distance *= intensity\n\tscale_punch = 1.0 + (scale_punch - 1.0) * intensity\n\trotation_wiggle_deg *= intensity\n\t\n\tplay_match(tile_a, tile_b)\n\t\n\t# Restore defaults\n\twindup_distance = saved_windup\n\tscale_punch = saved_scale\n\trotation_wiggle_deg = saved_wiggle\n\nfunc _spawn_match_particles(pos: Vector2, parent: Node2D) -> void:\n\tvar particles := GPUParticles2D.new()\n\tvar material := ParticleProcessMaterial.new()\n\tmaterial.direction = Vector3(0, -1, 0)\n\tmaterial.spread = 180.0\n\tmaterial.initial_velocity_min = 80.0\n\tmaterial.initial_velocity_max = 160.0\n\tmaterial.gravity = Vector3(0, 200, 0)\n\tmaterial.scale_min = 0.5\n\tmaterial.scale_max = 1.5\n\tmaterial.color = particle_color\n\t\n\tparticles.process_material = material\n\tparticles.amount = 12\n\tparticles.lifetime = 0.6\n\tparticles.one_shot = true\n\tparticles.explosiveness = 0.9\n\tparticles.global_position = pos\n\t\n\tparent.add_child(particles)\n\tparticles.emitting = true\n\t\n\t# Auto-cleanup after emission\n\tvar cleanup_timer := get_tree().create_timer(particles.lifetime + 0.1)\n\tcleanup_timer.timeout.connect(func():\n\t\tif is_instance_valid(particles):\n\t\t\tparticles.queue_free()\n\t)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "match_animation_started",
+      "from": "MatchAnimator",
+      "to": "GameManager",
+      "method_signature": "func _on_match_animation_started(tile_a: MahjongTile, tile_b: MahjongTile) -> void"
+    },
+    {
+      "signal": "match_animation_completed",
+      "from": "MatchAnimator",
+      "to": "GameManager",
+      "method_signature": "func _on_match_animation_completed(tile_a: MahjongTile, tile_b: MahjongTile) -> void"
+    }
+  ],
+  "depends_on": [
+    "mahjong-tile-entity"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. All animations are tween-based and particles use procedural ParticleProcessMaterial. Fully functional without any texture files.",
+  "common_mistakes": [
+    "Starting a new match animation before the previous one completes - check is_animating() before calling play_match() or queue animations",
+    "Not guarding against freed tiles mid-animation - tiles may be removed from tree during async operations; check is_instance_valid() and is_inside_tree()",
+    "Using global_position for tween targets when tiles are children of a moving parent - convert to local coordinates relative to the tile's parent node",
+    "Forgetting to emit match_animation_completed when skipping animation (e.g., for fast-forward mode) - game logic depends on this signal to proceed"
+  ],
+  "verification": {
+    "scene_checks": [
+      "MatchAnimator.gd exists at scripts/effects/MatchAnimator.gd with class_name MatchAnimator"
+    ],
+    "behavior_checks": [
+      "play_match() animates both tiles through windup -> pause -> fly -> vanish phases",
+      "is_animating() returns true during animation and false after completion",
+      "match_animation_completed fires after the vanish phase finishes",
+      "play_combo_match() increases windup distance and scale based on combo count",
+      "Particles auto-cleanup after one_shot emission completes"
+    ],
+    "integration_checks": [
+      "GameManager waits for match_animation_completed before updating board state",
+      "BoardManager disables input during is_animating() to prevent clicking new tiles mid-match",
+      "Scoring system uses match_animation_started to trigger score popup display"
+    ]
+  },
+  "error_recovery": {
+    "Animation hangs and never completes": "The tween may have been interrupted by tile removal. Add a safety timeout that emits match_animation_completed and decrements _active_animations after max expected duration (windup + pause + fly + vanish + 0.5s buffer).",
+    "Tiles fly to wrong position": "Verify meet_point calculation uses global_position, not position. If tiles are in different parent nodes, convert to a common coordinate space before computing the midpoint.",
+    "Particles spawn at wrong location": "Ensure the parent Node2D parameter is the correct coordinate space. Use global_position for the particle emitter and add as child of the board's effect layer."
+  },
+  "adaptation_guide": [
+    "Add screen shake on match by calling a camera shake function from the match_animation_completed handler. Scale shake intensity with combo count for escalating feedback.",
+    "Replace tween-based animation with AnimationPlayer for designer-friendly timeline editing. Create an AnimationPlayer node, define the windup-fly-vanish sequence as keyframes, and trigger via play().",
+    "Add sound effects by playing audio in each phase: a subtle whoosh for windup, a rising pitch for fly, and a satisfying pop/chime for vanish. Vary pitch by combo count."
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "_what": "A LEDGER AS IT LOOKED BEFORE THIS CHANGE — one record of every measurement kind, plus the two orthogonal fields that already existed, and NOT ONE `visualReference` or `animation` anywhere. This is the shape the additive guarantee is about: both new fields are checked only when declared, so an existing project's ledger keeps validating and nobody's in-flight work breaks mid-session. Frozen deliberately. The live ledger cannot serve this purpose — it moves under the test every time anyone measures anything, and a test that goes red on ordinary work is a test people learn to ignore.",
+  "schemaVersion": 1,
+  "measurements": [
+    {
+      "id": "M-800",
+      "what": "board left margin",
+      "value": 48,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/board.png"
+    },
+    {
+      "id": "M-801",
+      "what": "tiles on the board at level start",
+      "value": 42,
+      "kind": "structure",
+      "temporalProperty": "initial-count",
+      "startAnchored": true,
+      "progressReadout": "Matches 0",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00040.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/start.png"
+    },
+    {
+      "id": "M-802",
+      "what": "tray backdrop fill colour",
+      "value": "#2e8b57",
+      "kind": "colour",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/tray.png"
+    },
+    {
+      "id": "M-803",
+      "what": "tile flight duration from board to tray",
+      "value": 560,
+      "unit": "ms",
+      "kind": "timing",
+      "sourceRegion": { "x": 60, "y": 900, "w": 600, "h": 400, "of": "the tile in flight" },
+      "eventEdges": {
+        "start": "the tile leaves its board slot",
+        "end": "the tile comes to rest in the tray"
+      },
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/flight.png"
+    },
+    {
+      "id": "M-804",
+      "what": "tray slot count",
+      "value": 7,
+      "kind": "count",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/tray.png"
+    },
+    {
+      "id": "M-805",
+      "what": "Refill button box on the More Lives! popup",
+      "kind": "ui-element",
+      "screen": "P1",
+      "element": "Refill button",
+      "role": "button",
+      "box": { "x": 120, "y": 980, "w": 480, "h": 132 },
+      "resolution": "720x1558",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-05",
+        "frame": "clip-05__native117__f_00120.png",
+        "extraction": "clip-05@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/popups/more-lives.png"
+    },
+    {
+      "id": "M-806",
+      "what": "cannon muzzle centre x across the shot cycle",
+      "value": [268, 448],
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00100.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "behavioural": {
+        "claim": "the barrel takes different aim positions between shots",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 1500,
+        "cycleTimescaleMs": 1650,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00100.png",
+          "clip-01__native29p6__f_00120.png",
+          "clip-01__native29p6__f_00140.png",
+          "clip-01__native29p6__f_00160.png",
+          "clip-01__native29p6__f_00180.png",
+          "clip-01__native29p6__f_00200.png"
+        ],
+        "spanMs": 3375.41,
+        "intervalMs": 675.082
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png"
+    }
+  ]
+}

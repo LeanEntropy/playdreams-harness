@@ -1,0 +1,284 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Growth Model",
+  "description": "Dani's AUTHORED growth model (.playdreams/var/dani/growth-model.json — Dani single-writes it). Positioning (audience, hook, promise, evidence-backed differentiators, a storefront/locale/date-scoped competitive set), per-store keyword strategy, and the UA acquisition assumptions the LTV→CPI→ROAS engine (growth-review.mjs) joins against Civi's economy model. Benchmark-class fields (targetRoasAtEvaluationDay, netRevenueShare, organicInstallShare, retentionBands, each channel's cpiUsd) accept a bare number OR {value, source, asOf} with source ∈ assumption | research | direct; a bare (or unlabeled) value defaults to 'assumption' and the validator warns — provenance is the epistemology layer, and assumptionShare over verdictThresholds.maxAssumptionShare degrades the UA verdict to 'unmeasured'. budget/killThresholds are bare OPERATIONAL floors and caps, NOT researched benchmarks — they are deliberately outside the provenance set. Everything under acquisition except evaluationDay is optional: an absent or empty channels list is a valid model the engine judges 'unmeasured' (no positive paid CPI basis), never a schema rejection.",
+  "type": "object",
+  "required": ["meta", "positioning", "storeStrategies", "acquisition", "verdictThresholds"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["schemaVersion"],
+      "additionalProperties": false,
+      "description": "Model provenance. growth-validate hard-errors on a schemaVersion mismatch with the harness's expected version.",
+      "properties": {
+        "schemaVersion": { "type": "integer", "minimum": 1 },
+        "genreId": {
+          "type": "string",
+          "description": "Taxonomy genre id (e.g. casual/puzzle/match-3) — the join key to genre benchmarks."
+        },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "positioning": {
+      "type": "object",
+      "required": ["audience", "hook", "promise", "differentiators"],
+      "additionalProperties": false,
+      "description": "Who the game is for and why they pick it. Every differentiator carries evidence; every competitor carries a storefront/locale/date-scoped source (a listing claim is only true somewhere, for someone, on a date).",
+      "properties": {
+        "audience": {
+          "type": "object",
+          "required": ["primary"],
+          "additionalProperties": false,
+          "properties": {
+            "primary": { "type": "string" },
+            "secondary": { "type": "string" }
+          }
+        },
+        "hook": { "type": "string", "description": "The one-line reason to install." },
+        "promise": { "type": "string", "description": "What the player gets, kept by the game itself." },
+        "differentiators": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/differentiator" }
+        },
+        "competitiveSet": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/competitor" }
+        },
+        "approvedClaims": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "required": ["claim", "source"],
+                "additionalProperties": false,
+                "properties": {
+                  "claim": { "type": "string" },
+                  "source": {
+                    "type": "string",
+                    "description": "The citation: GDD §<section>, docs/features/<file>.md, feature: <ID>, or a decision id D-<n> / DL-<n>."
+                  }
+                }
+              }
+            ]
+          },
+          "description": "Claims cleared for store copy — each cites its source (a GDD section, a feature file/id or a decision id), as {claim, source} or inline in the string. growth-validate warns on an uncited claim (A33)."
+        },
+        "prohibitedClaims": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Claims the listing must never make (untrue, unverifiable, or store-policy-violating)."
+        }
+      }
+    },
+    "storeStrategies": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Per-store keyword and copy hypotheses. Both stores are optional — declare only the ones the project targets.",
+      "properties": {
+        "play": { "$ref": "#/definitions/storeStrategy" },
+        "apple": { "$ref": "#/definitions/storeStrategy" }
+      }
+    },
+    "acquisition": {
+      "type": "object",
+      "required": ["evaluationDay"],
+      "additionalProperties": false,
+      "description": "The UA economics the review engine reads. Only evaluationDay is required — a positioning-only model (no channels yet) is valid and simply reviews as 'unmeasured'.",
+      "properties": {
+        "evaluationDay": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The day ROAS is judged at (D7 is the casual-mobile convention). Capped at the economy sim's horizonDays by the join."
+        },
+        "targetRoasAtEvaluationDay": { "$ref": "#/definitions/benchmark" },
+        "netRevenueShare": {
+          "$ref": "#/definitions/benchmark",
+          "description": "Fraction of gross revenue kept after the store cut. Applied ONLY when the economy model's monetization.ltvBasis is 'gross' — applying it to an already-net LTV double-discounts."
+        },
+        "organicInstallShare": {
+          "$ref": "#/definitions/benchmark",
+          "description": "Organic share of total installs. Reported separately and NEVER folded into the paid blended CPI."
+        },
+        "channels": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/channel" },
+          "description": "Paid channels. installShare sums to 1 across them (paid share); each needs a positive cpiUsd."
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Operational spend caps — bare numbers, not researched benchmarks.",
+          "properties": {
+            "scoutUsd": { "type": "number", "minimum": 0 },
+            "scoutDailyCapUsd": { "type": "number", "minimum": 0 },
+            "conquestDailyUsd": { "type": "number", "minimum": 0 }
+          }
+        },
+        "killThresholds": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Operational stop-the-spend floors — bare numbers, not researched benchmarks.",
+          "properties": {
+            "maxCpiUsd": { "type": "number", "minimum": 0 },
+            "minD1": { "type": "number", "minimum": 0, "maximum": 1 },
+            "minD7": { "type": "number", "minimum": 0, "maximum": 1 },
+            "minRoasAtEvaluationDay": { "type": "number", "minimum": 0 }
+          }
+        },
+        "retentionBands": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Expected [lo, hi] retention bands a measured cohort must land inside for the conquest gate. A researched BENCHMARK — provenance rides at the object level (source/asOf), so an unlabeled band counts as an assumption.",
+          "properties": {
+            "d1": { "$ref": "#/definitions/band" },
+            "d7": { "$ref": "#/definitions/band" },
+            "source": { "enum": ["assumption", "research", "direct"] },
+            "asOf": { "type": "string" }
+          }
+        },
+        "conquestGate": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Optional overrides for the measured-cohort conquest gate. Absent fields fall back to the engine's defaults (minSpendUsd → budget.scoutUsd, minInstalls 30, freshnessDays 30, requireRevenue true).",
+          "properties": {
+            "minSpendUsd": { "type": "number", "minimum": 0 },
+            "minInstalls": { "type": "integer", "minimum": 0 },
+            "freshnessDays": { "type": "number", "minimum": 0 },
+            "requireRevenue": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "verdictThresholds": {
+      "type": "object",
+      "required": ["scalableRoas", "marginalRoas"],
+      "additionalProperties": false,
+      "description": "Advisory verdict knobs — per-project / per-genre tunable, never doctrine. marginalRoas must be <= scalableRoas.",
+      "properties": {
+        "scalableRoas": { "type": "number", "minimum": 0 },
+        "marginalRoas": { "type": "number", "minimum": 0 },
+        "maxAssumptionShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Above this share of assumed benchmarks the UA verdict degrades to 'unmeasured' — the model is guessing, not measuring."
+        }
+      }
+    },
+    "experiments": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/experiment" },
+      "description": "Store-surface experiments: one hypothesis, one metric, one stop rule each."
+    }
+  },
+  "definitions": {
+    "benchmark": {
+      "description": "A benchmark-class number: bare number (treated as source 'assumption' — the validator warns) or an explicit provenance-labeled value.",
+      "oneOf": [{ "type": "number" }, { "$ref": "#/definitions/benchmarkObject" }]
+    },
+    "benchmarkObject": {
+      "type": "object",
+      "required": ["value", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number" },
+        "source": { "enum": ["assumption", "research", "direct"] },
+        "asOf": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "band": {
+      "type": "array",
+      "description": "An inclusive [lo, hi] retention band; lo must be < hi (checked by growth-validate).",
+      "items": { "type": "number", "minimum": 0, "maximum": 1 }
+    },
+    "differentiator": {
+      "type": "object",
+      "required": ["claim", "evidence"],
+      "additionalProperties": false,
+      "description": "A claim plus the artifact it traces to (GDD section, feature doc, measured number). Evidence is REQUIRED — an unevidenced claim never reaches store copy.",
+      "properties": {
+        "claim": { "type": "string" },
+        "evidence": {
+          "type": "string",
+          "description": "Must cite a GDD section (GDD §4.2), a feature (docs/features/<file>.md or feature: <ID>) or a decision id (D-<n> / DL-<n>); growth-validate warns when it cites none (A33)."
+        }
+      }
+    },
+    "competitor": {
+      "type": "object",
+      "required": ["name", "store", "storefront", "locale", "sourceUrl", "accessedAt"],
+      "additionalProperties": false,
+      "description": "A competitive-set entry. Store listings differ by storefront, locale, and date — all three are part of the evidence, never optional.",
+      "properties": {
+        "name": { "type": "string" },
+        "store": { "enum": ["play", "apple"] },
+        "storefront": { "type": "string", "description": "Country storefront the listing was read in (e.g. US)." },
+        "locale": { "type": "string", "description": "Listing locale (e.g. en-US)." },
+        "sourceUrl": { "type": "string" },
+        "accessedAt": { "type": "string", "description": "YYYY-MM-DD the listing was read." },
+        "note": { "type": "string" }
+      }
+    },
+    "storeStrategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Keyword and copy hypotheses for one store. Every field is optional — an empty object is a valid 'not yet formed' strategy.",
+      "properties": {
+        "primaryCategory": { "type": "string" },
+        "keywordHypotheses": { "type": "array", "items": { "type": "string" } },
+        "titlePattern": { "type": "string" },
+        "subtitlePattern": { "type": "string" },
+        "shortDescriptionAngle": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "channel": {
+      "type": "object",
+      "required": ["id", "installShare", "cpiUsd"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "installShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "This channel's share of PAID installs. Sums to 1 across channels (organic is tracked separately)."
+        },
+        "cpiUsd": {
+          "$ref": "#/definitions/benchmark",
+          "description": "Cost per paid install. Must resolve to > 0 — a paid channel without a positive CPI basis has no ROAS."
+        },
+        "scalingPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How this channel scales up: the spend multiple that counts as a budget step and the minimum days between steps (the conquest gate needs a genuine over-time scale-up, not two same-day cohorts). OPTIONAL so a positioning-only model stays valid, but the conquest gate NEVER defaults the temporal guard: a channel without an authored minDaysBetweenSteps governs no budget step, so its cohorts carry no scale-up evidence and the gate names it in blockedBy (a withheld verdict, not a validation error). An explicit 0 is an authored choice; an absent one is a gap.",
+          "properties": {
+            "budgetStepFactor": { "type": "number", "minimum": 1 },
+            "minDaysBetweenSteps": { "type": "number", "minimum": 0 }
+          }
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "experiment": {
+      "type": "object",
+      "required": ["id", "surface", "hypothesis", "metric", "stopRule", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "surface": { "enum": ["icon", "screenshots", "shortDescription"] },
+        "hypothesis": { "type": "string" },
+        "metric": { "type": "string" },
+        "stopRule": { "type": "string" },
+        "status": { "enum": ["planned", "running", "won", "killed"] },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

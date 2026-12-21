@@ -1,0 +1,61 @@
+{
+  "store": "apple",
+  "displayName": "Apple App Store",
+  "backbone": "fastlane deliver (metadata + screenshots + submit), pilot (TestFlight), precheck (pre-submit validation)",
+  "api": "App Store Connect API (REST, ES256 JWT signed with the .p8 key)",
+  "artifact": ".ipa — BUILDING/SIGNING requires macOS + Xcode (hard external constraint); .ipa UPLOAD can run off-Mac via iTMSTransporter",
+  "auth": {
+    "method": "App Store Connect API key (.p8 + Key ID + Issuer ID), ES256 JWT per request",
+    "role": "Admin or App Manager key for full metadata + submit",
+    "twoFactor": "avoided — API-key auth bypasses the Apple ID 2FA that interactive altool/Transporter would trigger",
+    "requiredEnv": ["APPLE_ASC_KEY_ID", "APPLE_ASC_ISSUER_ID", "APPLE_ASC_KEY_P8", "APPLE_APP_BUNDLE_ID"],
+    "optionalEnv": ["APPLE_TEAM_ID"],
+    "note": "APPLE_ASC_KEY_P8 is a PATH to the .p8, never the contents; keep it and the key outside the repo."
+  },
+  "metadataDir": "fastlane/metadata",
+  "screenshotsDir": "fastlane/screenshots",
+  "localeLayout": "fastlane/metadata/<locale>/*.txt (description.txt, keywords.txt, name.txt, subtitle.txt, promotional_text.txt, release_notes.txt, support_url.txt, marketing_url.txt, privacy_url.txt) and fastlane/screenshots/<locale>/<deviceClass>/ (iphone69/, ipad13/, iphone65/, appPreview/ — one subfolder per device class)",
+  "charLimitsVerify": true,
+  "charLimitsNote": "Apple field char limits are NOT cited in the research report; the values below are Apple's widely-known limits, carried as [verify] — confirm against the ASC UI before relying on them.",
+  "fields": [
+    { "key": "name", "label": "Name", "file": "name.txt", "maxChars": 30, "verify": true, "perLocale": true, "required": true, "flows": ["new", "update"], "api": "appInfoLocalizations name", "fastlaneStep": "deliver (metadata/<locale>/name.txt)" },
+    { "key": "subtitle", "label": "Subtitle", "file": "subtitle.txt", "maxChars": 30, "verify": true, "perLocale": true, "required": false, "flows": ["new", "update"], "api": "appInfoLocalizations subtitle", "fastlaneStep": "deliver" },
+    { "key": "description", "label": "Description", "file": "description.txt", "maxChars": 4000, "verify": true, "perLocale": true, "required": true, "flows": ["new", "update"], "api": "appStoreVersionLocalizations description", "fastlaneStep": "deliver" },
+    { "key": "keywords", "label": "Keywords", "file": "keywords.txt", "maxChars": 100, "verify": true, "perLocale": true, "required": false, "flows": ["new", "update"], "api": "appStoreVersionLocalizations keywords", "fastlaneStep": "deliver", "note": "Comma-separated, 100 chars total [verify]." },
+    { "key": "whatsNew", "label": "What's New", "file": "release_notes.txt", "maxChars": 4000, "verify": true, "perLocale": true, "required": false, "recommended": true, "flows": ["update"], "api": "appStoreVersionLocalizations whatsNew", "fastlaneStep": "deliver", "note": "Required for a version update review [verify]." },
+    { "key": "promotionalText", "label": "Promotional Text", "file": "promotional_text.txt", "maxChars": 170, "verify": true, "perLocale": true, "required": false, "flows": ["new", "update"], "api": "appStoreVersionLocalizations promotionalText", "fastlaneStep": "deliver", "note": "Editable without a new build [verify]." },
+    { "key": "supportUrl", "label": "Support URL", "file": "support_url.txt", "isUrl": true, "perLocale": true, "required": true, "flows": ["new", "update"], "api": "appStoreVersionLocalizations supportUrl", "fastlaneStep": "deliver" },
+    { "key": "marketingUrl", "label": "Marketing URL", "file": "marketing_url.txt", "isUrl": true, "perLocale": true, "required": false, "flows": ["new", "update"], "api": "appStoreVersionLocalizations marketingUrl", "fastlaneStep": "deliver" },
+    { "key": "privacyPolicyUrl", "label": "Privacy Policy URL", "file": "privacy_url.txt", "isUrl": true, "perLocale": true, "required": true, "flows": ["new"], "api": "appInfoLocalizations privacyPolicyUrl", "fastlaneStep": "deliver" }
+  ],
+  "assets": [
+    { "key": "appIcon", "inBinary": true, "format": "1024x1024 opaque PNG (no alpha)", "width": 1024, "height": 1024, "alpha": false, "required": true, "flows": ["new", "update"], "api": "ships in the app binary's asset catalog (ios-marketing idiom), NOT an ASC upload", "note": "A missing marketing icon fails upload with ITMS-90704. Verify it exists in the Xcode asset catalog; it is NOT a deliver upload." },
+    { "key": "iphone69", "dir": "iphone69", "label": "iPhone 6.9\" screenshots", "sizes": [[1320, 2868], [1290, 2796], [1260, 2736]], "captureSize": [1320, 2868], "format": "PNG or JPEG", "count": [1, 10], "required": true, "flows": ["new", "update"], "api": "appScreenshotSets (reserve -> chunked upload -> commit w/ MD5)", "fastlaneStep": "deliver (screenshots/<locale>/)", "note": "REQUIRED if the app runs on iPhone. Apple accepts all three sizes; capture at 1320x2868 (iPhone 17/16 Pro Max native) — smaller iPhone classes auto-scale server-side. Landscape = transposed dims. 1-10 per localization." },
+    { "key": "ipad13", "dir": "ipad13", "label": "iPad 13\" screenshots", "sizes": [[2064, 2752], [2048, 2732]], "captureSize": [2064, 2752], "format": "PNG or JPEG", "tablet": true, "count": [1, 10], "required": true, "flows": ["new", "update"], "api": "appScreenshotSets", "fastlaneStep": "deliver", "note": "REQUIRED if the app runs on iPad (a tablet slot, but a REQUIRED one with fixed sizes — captured at its own dims, never reused from phone). Both sizes are accepted; capture at 2064x2752. The 12.9\" and 11\" iPad classes are SEPARATE optional classes that fall back to this one. Landscape = transposed dims." },
+    { "key": "iphone65", "dir": "iphone65", "label": "iPhone 6.5\" screenshots (fallback)", "sizes": [[1284, 2778], [1242, 2688]], "captureSize": [1284, 2778], "format": "PNG or JPEG", "count": [0, 10], "required": false, "flows": ["new", "update"], "api": "appScreenshotSets", "note": "Required ONLY if 6.9\" is not provided. Both sizes accepted; capture at 1284x2778. Smaller classes (6.3/6.1/5.5) are optional (auto-scaled)." },
+    { "key": "appPreview", "dir": "appPreview", "label": "App preview video", "format": ".mov/.mp4/.m4v, 15-30s, <=500MB, <=30fps", "count": [0, 3], "required": false, "flows": ["new", "update"], "api": "appPreviewSets + appPreviews", "note": "Up to 3 per localization; resolution matches the device class; stereo audio required even if silent. Apple expects real device/in-app footage — keep it genuine." }
+  ],
+  "screenshotColorSpace": { "verify": true, "note": "No explicit sRGB / no-alpha SCREENSHOT mandate found on Apple's official page; flatten to RGB as best practice [verify]." },
+  "build": {
+    "artifact": ".ipa (macOS + Xcode to build/sign)",
+    "upload": "xcrun altool --upload-app, Transporter, or iTMSTransporter (cross-platform)",
+    "processing": "async — an uploaded build is not immediately attachable to a version; poll the builds resource until processed (minutes)",
+    "phasedRelease": "appStoreVersions releaseType (7-day phased release)",
+    "exportCompliance": "set ITSAppUsesNonExemptEncryption in Info.plist (or declare via version flags) so a manual prompt doesn't block headless submission",
+    "fastlaneStep": "pilot upload (TestFlight) / deliver --submit_for_review true",
+    "validateStep": "precheck + deliver --verify_only true",
+    "submitFlow": "reviewSubmissions + reviewSubmissionItems (3-step; the old appStoreVersionSubmissions was removed in API 4.0)"
+  },
+  "ratings": [
+    { "key": "ageRating", "label": "Age/content rating", "automatable": true, "api": "ageRatingDeclarations (PATCH /v1/ageRatingDeclarations/{id}) — settable via API", "flows": ["new"] },
+    { "key": "pricing", "label": "Pricing", "automatable": true, "api": "appPriceSchedules", "flows": ["new"] }
+  ],
+  "consoleOnly": [
+    { "key": "appPrivacy", "label": "App Privacy 'nutrition labels'", "automatable": false, "flows": ["new"], "verify": true, "note": "NOT settable with the ASC API key. Apple's appDataUsages resource exists, but the only working tooling (fastlane upload_app_privacy_details_to_app_store) drives Spaceship over an authenticated Apple-ID web session (owner/admin) — where 2FA still bites. Whether an API-key appDataUsages flow has since shipped is unconfirmed; treat as no [verify]." },
+    { "key": "appShell", "label": "Create the app record", "automatable": false, "flows": ["new"], "note": "No POST /v1/apps. Made in the ASC UI; fastlane produce can create one via a Spaceship web session (Apple-ID auth, 2FA-prone) — prefer manual once." },
+    { "key": "bundleId", "label": "Register the bundle ID", "automatable": false, "flows": ["new"], "note": "Apple Developer portal." },
+    { "key": "agreements", "label": "Agreements, Tax & Banking", "automatable": false, "flows": ["new"], "note": "Manual in App Store Connect, one-time + on changes." },
+    { "key": "enrollment", "label": "Apple Developer Program enrollment ($99/yr)", "automatable": false, "flows": ["new"], "note": "Manual." },
+    { "key": "appReview", "label": "Human App Review", "automatable": false, "flows": ["new", "update"], "note": "Applies to EVERY submission incl. updates (updates typically clear ~24-48h). You can submit via API; you cannot approve." }
+  ]
+}

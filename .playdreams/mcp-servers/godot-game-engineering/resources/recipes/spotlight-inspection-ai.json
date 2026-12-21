@@ -1,0 +1,72 @@
+{
+  "id": "spotlight-inspection-ai",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/ai/spotlight_inspector.gd"
+  },
+  "scene_tree": {
+    "type": "SpotLight3D",
+    "name": "SearchSpotlight",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# spotlight_inspector.gd - AI spotlight that searches predefined targets\n# Smoothly rotates a SpotLight3D between target positions with\n# small random inspection movements at each target. Used for\n# security cameras, monster search patterns, and stealth gameplay.\n\nclass_name SpotlightInspector\nextends SpotLight3D\n\nsignal search_started\nsignal search_completed\nsignal target_inspected(target: Node3D)\n\n@export var targets: Array[Node3D] = []  ## Points to inspect in order\n@export var move_speed: float = 1.0  ## Seconds to rotate to each target\n@export var inspect_duration: float = 0.5  ## Seconds per random inspection move\n@export var inspect_steps: int = 3  ## Number of random offset moves per target\n@export var pause_at_target: float = 1.0  ## Seconds to pause at each target\n@export var inspect_offset: float = 0.2  ## Random offset range for inspection\n\nvar is_searching: bool = false\nvar _original_rotation: Vector3\n\n\nfunc _ready() -> void:\n\t_original_rotation = global_rotation\n\n\n## Start searching through all targets\nfunc start_search() -> void:\n\tif is_searching:\n\t\treturn\n\n\tis_searching = true\n\tvisible = true\n\tsearch_started.emit()\n\n\tfor target in targets:\n\t\tif not is_searching:\n\t\t\tbreak\n\n\t\t# Rotate toward the target\n\t\tawait _smooth_look_at(target.global_position, move_speed)\n\n\t\t# Small random inspection movements\n\t\tawait _inspect_around(target.global_position)\n\n\t\ttarget_inspected.emit(target)\n\t\tawait get_tree().create_timer(pause_at_target).timeout\n\n\tstop_search()\n\tsearch_completed.emit()\n\n\n## Stop the search and hide the spotlight\nfunc stop_search() -> void:\n\tis_searching = false\n\tvisible = false\n\tglobal_rotation = _original_rotation\n\n\n## Smoothly rotate to look at a position\nfunc _smooth_look_at(target_pos: Vector3, duration: float) -> void:\n\tvar start_rot := global_rotation\n\tlook_at(target_pos, Vector3.UP)\n\tvar end_rot := global_rotation\n\tglobal_rotation = start_rot\n\n\tvar tween := create_tween()\n\ttween.tween_property(self, \"global_rotation\", end_rot, duration)\n\ttween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)\n\tawait tween.finished\n\n\n## Make small random look-around movements near a target\nfunc _inspect_around(target_pos: Vector3) -> void:\n\tfor _i in range(inspect_steps):\n\t\tvar offset := Vector3(\n\t\t\trandf_range(-inspect_offset, inspect_offset),\n\t\t\trandf_range(-inspect_offset * 0.5, inspect_offset * 0.5),\n\t\t\trandf_range(-inspect_offset, inspect_offset)\n\t\t)\n\t\tawait _smooth_look_at(target_pos + offset, inspect_duration)\n\n\n# ============================================================\n# Signal-reactive spotlight (on/off via event bus):\n# ============================================================\n# extends SpotLight3D\n# class_name SignalSpotLight\n#\n# @export var signal_id: int = 0\n#\n# func _ready() -> void:\n# \tEventBus.switch_changed.connect(_on_switch_changed)\n#\n# func _on_switch_changed(id: int, state: bool) -> void:\n# \tif id == signal_id:\n# \t\tvisible = state\n\n\n# ============================================================\n# Usage with monster AI:\n# ============================================================\n# func _search_area() -> void:\n# \tspotlight.start_search()\n# \tawait spotlight.search_completed\n# \t# Monster decides next action based on search results",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "search_completed",
+      "from": "SpotlightInspector",
+      "to": "Monster AI / game logic",
+      "method_signature": "func _on_search_completed() -> void"
+    },
+    {
+      "signal": "target_inspected",
+      "from": "SpotlightInspector",
+      "to": "Player detection / alert system",
+      "method_signature": "func _on_target_inspected(target: Node3D) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No external assets needed. Uses Godot's built-in SpotLight3D. Targets are Marker3D nodes placed in the editor at locations to inspect. The spotlight cone and range are configured in the Inspector.",
+  "common_mistakes": [
+    "Spotlight snaps between targets because look_at is called without interpolation - save start rotation, compute end rotation via look_at, reset, then tween between them",
+    "Inspection moves are too large making the spotlight fly wildly - keep inspect_offset small (0.1-0.3 meters). Scale offset relative to the distance from the spotlight to the target.",
+    "Spotlight remains visible after search ends because visible is not reset - always set visible = false in stop_search()",
+    "Search can be started multiple times simultaneously - guard start_search with if is_searching: return",
+    "Rotation tweens fight each other because a new tween starts before the previous finishes - each tween call awaits its own finished signal before proceeding"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SpotlightInspector is a SpotLight3D with appropriate cone angle and range",
+      "Targets array has Marker3D nodes at inspection positions",
+      "Spotlight starts hidden (visible = false)"
+    ],
+    "behavior_checks": [
+      "start_search makes the spotlight visible and begins rotation",
+      "Spotlight smoothly rotates to each target in sequence",
+      "Small random inspection movements create a searching feel",
+      "stop_search hides the spotlight and resets rotation",
+      "Signals fire at appropriate moments"
+    ],
+    "integration_checks": [
+      "Monster AI awaits search_completed before next action",
+      "Player detection uses spotlight cone overlap (Area3D inside the cone)",
+      "Signal-reactive spotlights toggle with game events (power switches)",
+      "Multiple spotlights can search independently"
+    ]
+  },
+  "error_recovery": {
+    "Spotlight does not move at all": "Check that targets array is not empty. Verify global_position of targets is different from the spotlight. Print start_rot and end_rot in _smooth_look_at to debug.",
+    "Search never completes": "A tween may be stuck. Add timeout guards around each await. Check that is_searching is not set to false prematurely by another system.",
+    "Spotlight points in wrong direction after search": "Ensure _original_rotation is saved in _ready (not in start_search). stop_search must restore this rotation."
+  },
+  "adaptation_guide": [
+    "Add player detection cone: Overlap an Area3D shaped like the spotlight cone. When the player enters the area during search, trigger an alert. Use signal target_inspected to check if the player is near the current target.",
+    "Add patrol mode: Instead of searching once, loop through targets continuously. Add a patrol_speed and ping-pong direction. Stop patrol and switch to alert mode when the player is detected.",
+    "Add spotlight color change: Change the SpotLight3D color based on state: white for idle, yellow for searching, red for alert/detected. Tween the color for smooth transitions."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "owner": "civi",
+  "note": "FROZEN CLASSIFIER CORPUS. Every row below reaches one rule in work-priority.mjs classifyWork(). `_expectLayer` and `_why` are the frozen expectation the test asserts against; the production schema carries neither.",
+  "mechanics": [
+    {
+      "id": "ball-trajectory",
+      "mechanic": "the ball travels the reference's flat arc, not a lob",
+      "source": "docs/GDD.md#pieces",
+      "layer": "gameplay",
+      "satisfiedBy": [{ "file": "scripts/ball.gd", "contains": "func launch" }],
+      "_expectLayer": "gameplay",
+      "_expectBasis": "declared",
+      "_why": "the one word the designer declares. This is the mechanic the director found by playing while screen work proceeded — it is the whole rule, in one row."
+    },
+    {
+      "id": "shop-open",
+      "mechanic": "the shop card slides in from the coin badge",
+      "source": "docs/screens-flowchart.md#P1",
+      "layer": "screen",
+      "satisfiedBy": [{ "file": "screens/shop.tscn", "contains": "BuyButton" }],
+      "_expectLayer": "screen",
+      "_expectBasis": "declared",
+      "_why": "declared screen. The declaration wins over the pointer inference below it, so a designer can override a scene-file heuristic that reads the wrong way."
+    },
+    {
+      "id": "home-layout",
+      "mechanic": "the home screen carries its play button where the reference does",
+      "source": "docs/screens-flowchart.md#S1",
+      "satisfiedBy": [{ "file": "screens/home.tscn", "contains": "PlayButton" }],
+      "_expectLayer": "screen",
+      "_expectBasis": "pointer-in-screen-scene",
+      "_why": "NO declared layer, and every pointer lands in a scene materiality already matched to a named screen. The only inference this module offers, and it is exact rather than a guess."
+    },
+    {
+      "id": "continue-offer",
+      "mechanic": "a continue is offered when the ball budget runs out",
+      "source": "docs/GDD.md#progression",
+      "satisfiedBy": [{ "file": "scripts/continue.gd", "contains": "func offer_continue" }],
+      "_expectLayer": "unclassified",
+      "_expectBasis": "undeclared",
+      "_why": "THE HONEST CASE. Is a continue offer gameplay or a popup? Its own sentence does not settle it and no keyword rule got it right on the real corpus. Undeclared means undetermined, and undetermined makes the ordering verdict `unknown` — never a clean bill."
+    },
+    {
+      "id": "bogus-layer",
+      "mechanic": "a row whose author typed something that is not a layer",
+      "source": "docs/GDD.md#pieces",
+      "layer": "ui",
+      "satisfiedBy": [{ "file": "scripts/ball.gd", "contains": "func launch" }],
+      "_expectLayer": "unclassified",
+      "_expectBasis": "declared",
+      "_why": "an unrecognised `layer` value must NOT be silently coerced to the nearest real one — a typo that reads as a valid declaration is how a partition goes quietly wrong."
+    }
+  ]
+}

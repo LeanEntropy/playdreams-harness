@@ -1,0 +1,76 @@
+{
+  "id": "wave-spawn-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/level/wave_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# wave_structure.gd - Resource defining a single wave\nclass_name WaveStructure\nextends Resource\n\n@export var wave_sections: Array[WaveSection] = []\n\n\n# wave_section.gd - Resource defining a section within a wave\nclass_name WaveSection\nextends Resource\n\n## Enemy types to spawn in this section (in order)\n@export var enemies: Array[String] = []  ## e.g. [\"bird\", \"bird\", \"snail\", \"frog\"]\n## Delay between each enemy spawn in this section\n@export var spawn_interval: float = 3.0\n\n\n# ============================================================\n# wave_manager.gd - Manages wave progression and enemy spawning\n# ============================================================\n# Attach to the Level node. Configure wave_structures in the inspector.\n# Sections within a wave play sequentially. Enemies within a section\n# spawn with a delay between each. The wave ends when all enemies die.\n\nclass_name WaveManager\nextends Node\n\nsignal wave_started(wave_index: int)\nsignal wave_ended(wave_index: int)\nsignal section_started(section: WaveSection)\nsignal section_ended\nsignal all_waves_complete\n\n@export var wave_structures: Array[WaveStructure] = []\n@export var enemy_scenes: Dictionary = {}  ## { \"bird\": PackedScene, \"snail\": PackedScene }\n\nvar current_wave: int = 0\nvar between_waves: bool = true\nvar _enemies_alive: int = 0\nvar _wave_spawn_complete: bool = false\n\n@onready var enemy_container: Node2D = $EnemyContainer\n\n\n## Call to begin the next wave (e.g., from a Start Wave button)\nfunc start_next_wave() -> void:\n\tif not between_waves:\n\t\treturn\n\tif current_wave >= wave_structures.size():\n\t\tall_waves_complete.emit()\n\t\treturn\n\n\tbetween_waves = false\n\t_wave_spawn_complete = false\n\t_enemies_alive = 0\n\twave_started.emit(current_wave)\n\n\tvar structure := wave_structures[current_wave]\n\tfor section: WaveSection in structure.wave_sections:\n\t\tsection_started.emit(section)\n\t\t# Spawn each enemy in the section with a delay\n\t\tfor enemy_key: String in section.enemies:\n\t\t\t_spawn_enemy(enemy_key)\n\t\t\tawait get_tree().create_timer(section.spawn_interval).timeout\n\t\tsection_ended.emit()\n\n\t_wave_spawn_complete = true\n\t_check_wave_complete()\n\n\nfunc _spawn_enemy(enemy_key: String) -> void:\n\tvar scene: PackedScene = enemy_scenes.get(enemy_key)\n\tif not scene:\n\t\tpush_warning(\"No scene for enemy key: \" + enemy_key)\n\t\treturn\n\n\tvar enemy: Node2D = scene.instantiate()\n\tenemy_container.add_child(enemy)\n\t_enemies_alive += 1\n\n\t# Connect death signal - enemy must emit a 'killed' signal\n\tif enemy.has_signal(\"killed\"):\n\t\tenemy.killed.connect(_on_enemy_killed)\n\n\nfunc _on_enemy_killed() -> void:\n\t_enemies_alive -= 1\n\t_check_wave_complete()\n\n\nfunc _check_wave_complete() -> void:\n\tif _wave_spawn_complete and _enemies_alive <= 0:\n\t\twave_ended.emit(current_wave)\n\t\tbetween_waves = true\n\t\tcurrent_wave += 1\n\n\t\tif current_wave >= wave_structures.size():\n\t\t\tall_waves_complete.emit()\n\n\nfunc reset() -> void:\n\tcurrent_wave = 0\n\tbetween_waves = true\n\t_enemies_alive = 0\n\t_wave_spawn_complete = false",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "wave_started",
+      "from": "WaveManager",
+      "to": "HUD / Audio",
+      "method_signature": "func _on_wave_started(wave_index: int) -> void"
+    },
+    {
+      "signal": "wave_ended",
+      "from": "WaveManager",
+      "to": "HUD / Economy (rewards)",
+      "method_signature": "func _on_wave_ended(wave_index: int) -> void"
+    },
+    {
+      "signal": "all_waves_complete",
+      "from": "WaveManager",
+      "to": "GameManager (level complete)",
+      "method_signature": "func _on_all_waves_complete() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Create WaveStructure and WaveSection resources in the inspector. Each WaveSection has an array of enemy type strings matching keys in the enemy_scenes dictionary. No art needed for the system itself.",
+  "common_mistakes": [
+    "Wave never ends because _enemies_alive count is wrong - ensure every spawned enemy connects its killed signal and the count decrements correctly",
+    "Enemies spawn all at once because section_interval is 0 - default to 1-3 seconds between spawns",
+    "Next wave starts immediately because between_waves is not set properly - wave_ended sets between_waves = true, start_next_wave checks it",
+    "Enemy key not found in enemy_scenes dictionary - ensure the string keys in WaveSection.enemies match the dictionary keys exactly",
+    "Wave spawning continues after level fails because there is no early exit - add a level_failed check before each await"
+  ],
+  "verification": {
+    "scene_checks": [
+      "WaveManager node exists in the level scene",
+      "EnemyContainer child node exists for spawned enemies",
+      "enemy_scenes dictionary is populated with PackedScene values",
+      "wave_structures array has at least one WaveStructure resource"
+    ],
+    "behavior_checks": [
+      "Calling start_next_wave spawns enemies from the first wave's sections",
+      "Enemies spawn with the configured interval between them",
+      "When all enemies from a wave are killed, wave_ended fires",
+      "After the last wave, all_waves_complete fires",
+      "Cannot start a new wave while one is in progress"
+    ],
+    "integration_checks": [
+      "Start Wave button calls wave_manager.start_next_wave()",
+      "HUD displays current wave number (wave_started signal)",
+      "Economy system grants rewards on wave_ended",
+      "Level complete screen shows on all_waves_complete"
+    ]
+  },
+  "error_recovery": {
+    "Enemies never spawn": "Check that enemy_scenes dictionary has entries. Verify the keys match the strings in WaveSection.enemies.",
+    "Wave never ends": "Print _enemies_alive to debug. Ensure every enemy emits a 'killed' signal when destroyed. Check that the signal connection is established.",
+    "All waves complete immediately": "Check that wave_structures array is populated. An empty array causes all_waves_complete to fire on the first start_next_wave call."
+  },
+  "adaptation_guide": [
+    "Add wave countdown timer: Before spawning, show a 3-2-1 countdown. Use await get_tree().create_timer(1.0).timeout three times before the spawn loop.",
+    "Add bonus waves: After all_waves_complete, optionally start an endless bonus wave that generates random WaveSections with increasing enemy counts.",
+    "Add wave difficulty info: Extend WaveStructure with a display_name and difficulty rating. Show these in the HUD so the player knows what is coming."
+  ]
+}

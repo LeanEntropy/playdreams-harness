@@ -1,0 +1,248 @@
+// Shared helpers for the web-lane runners (run-web-smoke.mjs, run-web-capture.mjs):
+// loading Playwright FROM THE PROTOTYPE (the harness itself stays zero-dependency),
+// building/booting a `dist` preview server, and driving a page through the
+// window.__GAME_TEST__ contract (normative doc: engines/web/agent-extensions/
+// _web-template-contract.md). Both runners "boot the game" the same way, so that
+// logic lives here once instead of twice.
+
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { spawnSyncCmd } from "./lib/env-child.mjs";
+import { clientGuard, scanBuildOutput } from "./lib/env-client-guard.mjs";
+import {
+  forcedPortArgs,
+  killTree,
+  pickFreePort,
+  probeCommonPorts,
+  slugForDir,
+  spawnNpmScriptDetached,
+  waitForLogUrl,
+  waitHealthy,
+} from "./web-dev-server.mjs";
+
+// The design's mandated mobile smoke pass (touch, 3x DPR).
+export const MOBILE_VIEWPORT = {
+  width: 390,
+  height: 844,
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+};
+
+// Tiny `--flag value` / `--boolFlag` parser shared by both runner CLIs.
+export function parseFlags(argv, boolFlags = []) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith("--")) continue;
+    const name = a.slice(2);
+    if (boolFlags.includes(name)) {
+      out[name] = true;
+      continue;
+    }
+    out[name] = argv[++i];
+  }
+  return out;
+}
+
+// Resolve Playwright (or @playwright/test) from the PROTOTYPE's own node_modules —
+// never the harness's. Errors clearly if neither is installed there.
+export function loadPlaywright(dir) {
+  const pkgPath = path.join(path.resolve(dir), "package.json");
+  if (!existsSync(pkgPath))
+    throw new Error(`no package.json at ${dir} — expected a web-lane prototype (Vite app)`);
+  const req = createRequire(pkgPath);
+  const tried = [];
+  for (const name of ["playwright", "@playwright/test"]) {
+    try {
+      return req(name);
+    } catch (e) {
+      tried.push(`${name}: ${e.message}`);
+    }
+  }
+  throw new Error(
+    `Playwright not found in ${dir}'s node_modules (tried playwright, @playwright/test). ` +
+      `Add one as a devDependency and \`npm install\` in the prototype (the harness stays zero-dependency; ` +
+      `Playwright must live in the prototype). ${tried.join("; ")}`,
+  );
+}
+
+export function runNpmScriptSync(dir, args, scrub = []) {
+  const r = spawnSyncCmd("npm", args, { cwd: dir, encoding: "utf8", scrub });
+  return { ok: r.status === 0, exitCode: r.status, output: (r.stdout || "") + (r.stderr || "") };
+}
+
+// `npm run build` -> dist/, between the client-exposure pre-check and the build-output secret scan.
+// Fails clearly (caller surfaces `output` on error), naming keys and files — never values.
+export function buildDist(
+  dir,
+  { guard = clientGuard, scan = scanBuildOutput, run = runNpmScriptSync } = {},
+) {
+  const g = guard(dir, { command: "build", mode: "production" });
+  if (!g.ok) return { ok: false, exitCode: null, output: g.error };
+  const r = run(dir, ["run", "build"], g.result?.scrub);
+  if (!r.ok) return r;
+  const s = scan({ result: g.result, outDir: path.join(dir, "dist") });
+  if (!s.findings.length) return r;
+  return {
+    ...r,
+    ok: false,
+    output: `${r.output}\n[env] SECRET VALUE IN BUILD OUTPUT: ${s.findings.map((f) => `${f.key} in ${f.file}`).join(", ")}`,
+  };
+}
+
+// Boot `npm run preview` against the just-built dist/, detect its port, health-check
+// it, and hand back a `stop()` to kill it when the caller is done. Ephemeral — NOT
+// registered in web-dev-server's dev-servers.json (that registry is for `dev` mode
+// reuse only; a dist-mode preview is one-shot per smoke/capture run).
+export async function bootPreview(dir, opts = {}) {
+  const guard = clientGuard(dir, { command: "serve", mode: "production" }); // vite preview
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const label = `${slugForDir(dir)}-preview-${process.pid}`;
+  const port = await pickFreePort();
+  const forcedUrl = `http://127.0.0.1:${port}/`;
+  const { pid, logPath } = spawnNpmScriptDetached(
+    dir,
+    "preview",
+    label,
+    forcedPortArgs(port),
+    null,
+    guard.result?.scrub,
+  );
+
+  let url = (await waitHealthy(forcedUrl, opts)) ? forcedUrl : null;
+  if (!url) {
+    // Rare: the preview script didn't honor --port/--host/--strictPort — fall
+    // back to log-scraping / probing Vite preview's default range (4173+).
+    url =
+      (await waitForLogUrl(logPath, opts)) ?? (await probeCommonPorts({ basePort: 4173, ...opts }));
+  }
+  if (!url) {
+    killTree(pid);
+    return {
+      ok: false,
+      error: `preview server did not become reachable within timeout (see ${logPath})`,
+    };
+  }
+  return { ok: true, url, pid, logPath, stop: () => killTree(pid) };
+}
+
+// Launch headless chromium, navigate to `<url>?testMode=1`, and wrap the page with
+// the __GAME_TEST__ contract calls. Collects console errors + pageerrors as they
+// happen (not just at the end) so a transient error during boot is never missed.
+export async function launchGameTestPage({ playwright, url, viewport = null, timeoutMs = 15000 }) {
+  const browser = await playwright.chromium.launch({ headless: true });
+  let context;
+  // Anything that throws after the browser exists (newContext, newPage, goto — the
+  // primary path a FAILING run takes) must close it before rethrowing, or every
+  // failed smoke/capture leaks an orphaned headless chromium.
+  try {
+    const contextOpts = viewport
+      ? {
+          viewport: { width: viewport.width, height: viewport.height },
+          deviceScaleFactor: viewport.deviceScaleFactor ?? 1,
+          isMobile: !!viewport.isMobile,
+          hasTouch: !!viewport.hasTouch,
+        }
+      : {};
+    context = await browser.newContext(contextOpts);
+    const page = await context.newPage();
+    const consoleErrors = [];
+    const pageErrors = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => pageErrors.push(String(err?.message || err)));
+
+    const target = url.includes("?") ? `${url}&testMode=1` : `${url}?testMode=1`;
+    await page.goto(target, { waitUntil: "load", timeout: timeoutMs });
+
+    let hasGameTest = true;
+    try {
+      await page.waitForFunction(() => !!window.__GAME_TEST__, null, { timeout: timeoutMs });
+    } catch {
+      hasGameTest = false;
+    }
+
+    return buildHandle({ page, context, browser, consoleErrors, pageErrors, hasGameTest });
+  } catch (e) {
+    if (context) {
+      try {
+        await context.close();
+      } catch {
+        /* already gone */
+      }
+    }
+    try {
+      await browser.close();
+    } catch {
+      /* already gone */
+    }
+    throw e;
+  }
+}
+
+function buildHandle({ page, context, browser, consoleErrors, pageErrors, hasGameTest }) {
+  return {
+    page,
+    context,
+    browser,
+    consoleErrors,
+    pageErrors,
+    hasGameTest,
+    async renderGameToText() {
+      const raw = await page.evaluate(() => window.__GAME_TEST__.renderGameToText());
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return { raw };
+      }
+    },
+    async advanceTime(ms) {
+      return page.evaluate((m) => window.__GAME_TEST__.advanceTime(m), ms);
+    },
+    async injectInput(action, opts) {
+      return page.evaluate(({ a, o }) => window.__GAME_TEST__.injectInput(a, o), {
+        a: action,
+        o: opts,
+      });
+    },
+    async setSeed(seed) {
+      return page.evaluate((s) => window.__GAME_TEST__.setSeed(s), seed);
+    },
+    async getErrors() {
+      return page.evaluate(() => (window.__GAME_TEST__ ? window.__GAME_TEST__.getErrors() : []));
+    },
+    // Real touchscreen tap (needs a hasTouch context, e.g. MOBILE_VIEWPORT) —
+    // drives the browser's touch pipeline, not the semantic injectInput path,
+    // so touch double-fire bugs (touch + emulated mouse) are reachable.
+    async tap(x, y) {
+      return page.touchscreen.tap(x, y);
+    },
+    // Burst capture for the motion/feel channel (B1): interleave screenshots
+    // with advanceTime steps. Returns PNG Buffers — feed them (written to
+    // disk) to motion-verdict.mjs for the static/motion/flicker verdict +
+    // contact sheet.
+    async captureBurst({ frames = 6, stepMs = 100 } = {}) {
+      const out = [];
+      for (let i = 0; i < frames; i++) {
+        if (i > 0) await page.evaluate((m) => window.__GAME_TEST__.advanceTime(m), stepMs);
+        out.push(await page.screenshot({ type: "png" }));
+      }
+      return out;
+    },
+    async close() {
+      try {
+        await context.close();
+      } catch {
+        /* already gone */
+      }
+      try {
+        await browser.close();
+      } catch {
+        /* already gone */
+      }
+    },
+  };
+}

@@ -1,0 +1,28 @@
+{
+  "featureId": "daily-bonus",
+  "title": "Daily bonus / login reward",
+  "aliases": ["daily-login", "login-bonus", "daily-gift", "daily-reward", "daily-chips"],
+  "matchTerms": ["daily bonus", "login reward", "daily gift", "login calendar", "daily chest"],
+  "intent": [
+    { "behaviour": "open the app every day to claim the bonus before the day rolls over", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "fomo" },
+    { "behaviour": "come back tomorrow for the escalating calendar reward", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" }
+  ],
+  "adds": {
+    "faucets": [
+      { "id": { "$param": "id" }, "currency": "@soft", "amount": { "$param": "amount" }, "per": "day", "role": "daily-grant" }
+    ]
+  },
+  "params": {
+    "default": { "id": "daily-bonus", "amount": 100 },
+    "byGenre": {
+      "casual/simulation": { "amount": 200 },
+      "casino": { "id": "daily-chips", "amount": 400 },
+      "mid-core": { "id": "daily-login", "amount": 150 }
+    }
+  },
+  "ranges": {
+    "collectionRate": { "low": 0.5, "high": 0.7, "source": "assumption", "note": "Illustrative range: players collect well under 100% of periodic bonuses; derive collected/potential from played hours — model adoption < 1, never 100%" },
+    "dailyValueUsd": { "low": 1.2, "high": 5.07, "source": "direct", "note": "Candy Crush Soda day-2 daily bonus: $1.20 typical vs $5.07 jackpot — even the daily login is a distribution, not a scalar" }
+  },
+  "provenance": { "source": "direct", "note": "methodology sheet samples every daily bonus 5x and averages; presets model it EV-collapsed at implicit full collection (tune adoption down per the collectionRate range)" }
+}

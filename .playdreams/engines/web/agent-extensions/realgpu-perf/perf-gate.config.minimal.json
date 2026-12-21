@@ -1,0 +1,6 @@
+{
+  "doc": "Minimal config for any WebGL2 game (three.js, Phaser, Babylon). The adapter is read from the largest WebGL context the page creates; set rendererExpr or canvasSelector if there is more than one.",
+  "url": "http://127.0.0.1:5173/?testMode=1",
+  "readyExpr": "!!window.__GAME_TEST__",
+  "views": [{ "id": "boot", "setupExpr": null }]
+}

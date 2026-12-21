@@ -1,0 +1,170 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams UI Pattern Spec",
+  "description": "One screen's pattern, extracted from reference screens before any concept is drawn: what the screen must do (layout, hierarchy, states, entry/exit, presentation, monetization hook, UI patterns) and what is borrowed as pattern versus what must differ. Field names and enums match a pd-gdk screen-flow screen (gdk_get_screen_flows), so a spec can be seeded from one (gdk-reference-screens.mjs --seed). Jen single-writes it at .playdreams/var/jen/ui-patterns/<screen>.json; pattern-check.mjs screen validates it.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "screen",
+    "presentation",
+    "layout",
+    "hierarchy",
+    "states",
+    "entry",
+    "exit",
+    "monetization_hook",
+    "pattern_not_pixels",
+    "sources"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1, "maximum": 1 },
+    "screen": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "description": "The ui-spec screen id (ui-done-check finds this spec by it); a seed starts with the pd-gdk screen id"
+    },
+    "genre": { "type": "string", "description": "pd-gdk genre id the reference screens came from, when any" },
+    "screen_type": {
+      "type": "string",
+      "enum": [
+        "home",
+        "gameplay",
+        "level-select",
+        "pre-level",
+        "results",
+        "shop",
+        "offer",
+        "daily-reward",
+        "battle-pass",
+        "onboarding",
+        "collection",
+        "inventory",
+        "upgrade",
+        "gacha",
+        "lobby",
+        "matchmaking",
+        "event",
+        "social",
+        "settings",
+        "loading",
+        "store-art"
+      ]
+    },
+    "presentation": { "type": "string", "enum": ["page", "modal", "sheet"] },
+    "layout": { "type": "string", "description": "The zones, top to bottom (or left to right), in one or two sentences" },
+    "hierarchy": {
+      "type": "array",
+      "description": "What the eye reads first, in order; the first entry is the primary action or read",
+      "items": { "type": "string" }
+    },
+    "states": {
+      "type": "array",
+      "description": "Every state the screen has; loading, empty and error must each be decided (required or n/a)",
+      "items": {
+        "type": "object",
+        "required": ["id", "need"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "default",
+              "loading",
+              "empty",
+              "locked",
+              "claimed",
+              "error",
+              "offline",
+              "insufficient-funds",
+              "cooldown",
+              "completed"
+            ]
+          },
+          "need": { "type": "string", "enum": ["required", "n/a"] },
+          "shows": { "type": "string" },
+          "why": { "type": "string" },
+          "elements": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "entry": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "trigger"],
+        "additionalProperties": false,
+        "properties": { "from": { "type": "string" }, "trigger": { "type": "string" } }
+      }
+    },
+    "exit": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["to", "trigger"],
+        "additionalProperties": false,
+        "properties": { "to": { "type": "string" }, "trigger": { "type": "string" } }
+      }
+    },
+    "monetization_hook": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "none",
+            "iap",
+            "rewarded-ad",
+            "interstitial",
+            "soft-currency-sink",
+            "hard-currency-sink",
+            "subscription",
+            "pass"
+          ]
+        },
+        "note": { "type": "string", "description": "Where and how the hook appears; required unless type is none" }
+      }
+    },
+    "patterns": {
+      "type": "array",
+      "description": "pd-gdk UI pattern ids the screen uses; checked against a vocabulary when pattern-check is given one",
+      "items": { "type": "string" }
+    },
+    "pattern_not_pixels": {
+      "type": "object",
+      "required": ["borrowed", "must_differ"],
+      "additionalProperties": false,
+      "properties": {
+        "borrowed": { "type": "array", "items": { "type": "string" } },
+        "must_differ": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^(gdk:[a-z0-9/_-]+#[0-9]+|refs:.+|user:.+)$" },
+          "path": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "seeded_from": {
+      "type": "object",
+      "description": "The pd-gdk flow screen this spec was seeded from (gdk-reference-screens.mjs --seed)",
+      "additionalProperties": false,
+      "properties": {
+        "genre_id": { "type": "string" },
+        "content_version": { "type": "string" },
+        "flow": { "type": "string" },
+        "screen": { "type": "string" },
+        "pattern_not_pixels": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "procedural-corridor-generator",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/level/level_generator.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# level_generator.gd - Procedural corridor/dungeon generator using branching paths\n# Generates terrain on a TileMapLayer by carving rectangular corridors.\n# Starts from the origin, randomly changes direction, and spawns branch points.\n# Second pass places ore, enemies, and decorations.\n\nclass_name LevelGenerator\nextends Resource\n\nclass BranchPoint:\n\tvar tile: Vector2i\n\tvar direction: Vector2i\n\tvar length: int\n\tvar width: int\n\n\tfunc _init(t: Vector2i, dir: Vector2i, l: int, w: int) -> void:\n\t\ttile = t\n\t\tdirection = dir\n\t\tlength = l\n\t\twidth = w\n\nconst DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]\n\n@export var main_branch_length: int = 200\n@export var main_branch_width: int = 20\n@export var direction_change_chance: float = 30.0  ## Percent chance to turn\n@export var branch_chance: float = 50.0  ## Percent chance to spawn a sub-branch\n@export var min_width_for_branch: int = 9  ## Branches only spawn if width >= this\n\n\n## First pass: Generate the corridor layout\nfunc generate(tile_map: TileMapLayer) -> Array[Vector2i]:\n\ttile_map.clear()\n\n\tvar branch_queue: Array[BranchPoint] = []\n\tvar all_cells: Array[Vector2i] = []\n\n\t# Start with the main branch in a random direction\n\tvar start_dir: Vector2i = DIRECTIONS.pick_random()\n\tall_cells.append_array(\n\t\t_generate_branch(Vector2i.ZERO, start_dir, main_branch_length, main_branch_width, branch_queue)\n\t)\n\n\t# Process all branch points\n\twhile not branch_queue.is_empty():\n\t\tvar point: BranchPoint = branch_queue.pop_front()\n\t\tall_cells.append_array(\n\t\t\t_generate_branch(point.tile, point.direction, point.length, point.width, branch_queue)\n\t\t)\n\n\t# Paint tiles using terrain connections for natural edges\n\ttile_map.set_cells_terrain_connect(all_cells, 0, 0, false)\n\treturn all_cells\n\n\nfunc _generate_branch(\n\tfrom: Vector2i, direction: Vector2i, length: int, width: int,\n\tbranch_queue: Array[BranchPoint]\n) -> Array[Vector2i]:\n\tvar cells: Array[Vector2i] = []\n\tvar can_turn := false\n\n\tfor i in range(0, length, width):\n\t\t# Carve a square room at this point\n\t\tcells.append_array(_create_rect(from, width + 2))\n\n\t\t# Random direction change (90 degrees only)\n\t\tif can_turn and randf() * 100.0 < direction_change_chance:\n\t\t\tdirection = _get_perpendicular_direction(direction)\n\t\telse:\n\t\t\tcan_turn = true\n\n\t\t# Random branch spawn\n\t\tif width >= min_width_for_branch and randf() * 100.0 < branch_chance:\n\t\t\tvar branch_dir := _get_perpendicular_direction(direction)\n\t\t\tbranch_queue.append(BranchPoint.new(from, branch_dir, length / 2, width / 2))\n\n\t\t# Advance position\n\t\tfrom += direction * width\n\n\treturn cells\n\n\nfunc _create_rect(center: Vector2i, size: int) -> Array[Vector2i]:\n\tvar cells: Array[Vector2i] = []\n\tvar half := size / 2\n\tfor x in size:\n\t\tfor y in size:\n\t\t\tcells.append(Vector2i(x, y) + center - Vector2i.ONE * half)\n\treturn cells\n\n\nfunc _get_perpendicular_direction(direction: Vector2i) -> Vector2i:\n\tvar idx := DIRECTIONS.find(direction)\n\tvar offset: int = [-1, 1].pick_random()\n\treturn DIRECTIONS[wrapi(idx + offset, 0, DIRECTIONS.size())]\n\n\n## Second pass: Populate with objects (ore, enemies, decorations)\nfunc populate(tile_map: TileMapLayer, floor_cells: Array[Vector2i]) -> void:\n\tfor cell in floor_cells:\n\t\t# Skip cells near the spawn point\n\t\tif cell.length_squared() <= 100:\n\t\t\tcontinue\n\t\t# Add ore, enemies, etc. based on distance and randomness\n\t\t# Example: if randf() < 0.02: place_ore(cell)\n\t\tpass",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Requires a TileSet resource with terrain connections configured. The generator writes tile indices; the TileSet provides the visuals. Use a simple 3x3 bitmask tileset for corridors with floor + wall tiles.",
+  "common_mistakes": [
+    "Generated level is too small because main_branch_length is not large enough relative to main_branch_width - length should be 5-10x the width",
+    "Corridors go in circles because direction changes can reverse - only allow perpendicular turns, not 180-degree reversals",
+    "Branches overlap the main corridor causing visual artifacts - overlap is intentional and creates wider areas at junctions",
+    "set_cells_terrain_connect throws errors because the TileSet terrain is not configured - ensure terrain set index 0 has terrain index 0 with connected tiles",
+    "Everything spawns at the origin because branch_queue processes BranchPoints from the same starting tile - each BranchPoint stores its own tile position"
+  ],
+  "verification": {
+    "scene_checks": [
+      "TileMapLayer exists with a configured TileSet that has terrain autotiling",
+      "LevelGenerator resource is assigned to the level node"
+    ],
+    "behavior_checks": [
+      "Calling generate() produces a connected corridor system",
+      "Corridors branch at perpendicular angles",
+      "Sub-branches are smaller than their parent branch",
+      "The origin area (near Vector2i.ZERO) is always accessible",
+      "Multiple calls produce different layouts (random seed)"
+    ],
+    "integration_checks": [
+      "Level _ready calls generator.generate(tile_map) to build terrain",
+      "Second pass populates the level with objects after terrain is generated",
+      "Player spawns near Vector2i.ZERO (the start of the main branch)"
+    ]
+  },
+  "error_recovery": {
+    "Level looks empty": "Check that the TileSet terrain is configured correctly. Print all_cells.size() to verify tiles were generated.",
+    "Level is too uniform": "Increase direction_change_chance and branch_chance for more variety. Decrease min_width_for_branch to allow more sub-branches.",
+    "Performance is slow for large levels": "Reduce main_branch_length. The generator creates width*width tiles per step, so large widths create many tiles."
+  },
+  "adaptation_guide": [
+    "Add rooms: At random intervals, carve a larger rectangular room (3-5x the corridor width). Place special content in rooms (chests, bosses).",
+    "Add a goal/exit: After generation, find the tile farthest from the origin and place the level exit there. Use cells.max() by distance.",
+    "Add difficulty zones: Cells farther from the origin get harder enemies and richer ore. Use cell.length() as a difficulty multiplier."
+  ]
+}

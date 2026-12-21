@@ -1,0 +1,78 @@
+{
+  "id": "shadertoy-iq-sdf-2d",
+  "source": "iquilezles.org",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-04-14",
+  "license": "MIT",
+  "license_text_excerpt": "The MIT License - Copyright (c) Inigo Quilez - https://iquilezles.org/articles/distfunctions2d/",
+  "license_verified_date": "2026-04-14",
+  "original_author": "Inigo Quilez",
+  "shadertoy_url": "https://iquilezles.org/articles/distfunctions2d/",
+  "port_notes": "GLSL primitives translated to Godot 4.6 canvas_item shader. Single shader file with shape_type uniform selects between 12 most game-useful primitives. iResolution -> 1.0/SCREEN_PIXEL_SIZE not needed since UV is already 0..1. fragCoord/iResolution -> centered_uv = (UV - 0.5) * 2.0 with aspect correction.",
+  "file_paths": {
+    "shader": "shaders/iq_sdf_2d.gdshader",
+    "script": "scripts/visual/sdf_2d_rect.gd"
+  },
+  "scene_tree": {
+    "type": "ColorRect",
+    "name": "SdfRect",
+    "properties": {
+      "anchors_preset": 15,
+      "mouse_filter": 2
+    },
+    "notes": "Use as full-screen overlay (anchors_preset=15) or sized rect (anchors_preset=0 with custom_minimum_size). Shape rendered procedurally — no texture needed."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# iq_sdf_2d.gdshader - Inigo Quilez 2D Signed Distance Functions\n# Source: https://iquilezles.org/articles/distfunctions2d/\n# License: MIT - Copyright (c) Inigo Quilez\n#\n# Procedural 2D shape primitives. Use for UI shapes, HUD elements,\n# vector-style icons, masks, and any case where you'd rather draw\n# a shape than import a texture.\n#\n# 12 shapes selectable via shape_type uniform:\n#   0 = circle           (size = radius)\n#   1 = rounded box      (size = half-extent, roundness = corner radius)\n#   2 = heart            (size = scale)\n#   3 = star (5-point)   (size = outer radius, roundness = inner radius ratio 0..1)\n#   4 = hexagon          (size = circumradius)\n#   5 = ring (annulus)   (size = outer radius, roundness = thickness)\n#   6 = moon (crescent)  (size = radius, roundness = offset 0..1)\n#   7 = cross (plus)     (size = arm length, roundness = arm thickness)\n#   8 = pie slice        (size = radius, roundness = half-angle in radians)\n#   9 = vesica (lens)    (size = radius, roundness = separation)\n#  10 = egg              (size = radius, roundness = stretch 0..1)\n#  11 = segment          (size = length, roundness = thickness)\n#\n# --- SHADER CODE (save as iq_sdf_2d.gdshader) ---\n# shader_type canvas_item;\n#\n# // ============================================================\n# // 2D Signed Distance Functions by Inigo Quilez (MIT License)\n# // https://iquilezles.org/articles/distfunctions2d/\n# // Copyright (c) Inigo Quilez\n# // ============================================================\n#\n# uniform int shape_type : hint_range(0, 11) = 0;\n# uniform float size : hint_range(0.0, 1.0) = 0.5;\n# uniform float roundness : hint_range(0.0, 1.0) = 0.1;\n# uniform vec4 fill_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);\n# uniform vec4 outline_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);\n# uniform float outline_width : hint_range(0.0, 0.1) = 0.0;\n# uniform float softness : hint_range(0.0, 0.05) = 0.005;\n# uniform vec2 offset = vec2(0.0, 0.0);\n# uniform float rotation = 0.0;\n#\n# float sd_circle(vec2 p, float r) {\n#     return length(p) - r;\n# }\n#\n# float sd_rounded_box(vec2 p, vec2 b, float r) {\n#     vec2 q = abs(p) - b + r;\n#     return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;\n# }\n#\n# float sd_heart(vec2 p, float s) {\n#     p /= s;\n#     p.x = abs(p.x);\n#     if (p.y + p.x > 1.0)\n#         return (sqrt(dot(p - vec2(0.25, 0.75), p - vec2(0.25, 0.75))) - sqrt(2.0) / 4.0) * s;\n#     return (sqrt(min(dot(p - vec2(0.0, 1.0), p - vec2(0.0, 1.0)),\n#                      dot(p - 0.5 * max(p.x + p.y, 0.0), p - 0.5 * max(p.x + p.y, 0.0))))\n#             * sign(p.x - p.y)) * s;\n# }\n#\n# float sd_star_5(vec2 p, float r, float rf) {\n#     const vec2 k1 = vec2(0.809016994375, -0.587785252292);\n#     const vec2 k2 = vec2(-k1.x, k1.y);\n#     p.x = abs(p.x);\n#     p -= 2.0 * max(dot(k1, p), 0.0) * k1;\n#     p -= 2.0 * max(dot(k2, p), 0.0) * k2;\n#     p.x = abs(p.x);\n#     p.y -= r;\n#     vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);\n#     float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);\n#     return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);\n# }\n#\n# float sd_hexagon(vec2 p, float r) {\n#     const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);\n#     p = abs(p);\n#     p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;\n#     p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);\n#     return length(p) * sign(p.y);\n# }\n#\n# float sd_ring(vec2 p, float r, float th) {\n#     return abs(length(p) - r) - th * 0.5;\n# }\n#\n# float sd_moon(vec2 p, float d, float ra, float rb) {\n#     p.y = abs(p.y);\n#     float a = (ra * ra - rb * rb + d * d) / (2.0 * d);\n#     float b = sqrt(max(ra * ra - a * a, 0.0));\n#     if (d * (p.x * b - p.y * a) > d * d * max(b - p.y, 0.0))\n#         return length(p - vec2(a, b));\n#     return max(length(p) - ra, -(length(p - vec2(d, 0.0)) - rb));\n# }\n#\n# float sd_cross(vec2 p, vec2 b, float r) {\n#     p = abs(p);\n#     p = (p.y > p.x) ? p.yx : p.xy;\n#     vec2 q = p - b;\n#     float k = max(q.y, q.x);\n#     vec2 w = (k > 0.0) ? q : vec2(b.y - p.x, -k);\n#     return sign(k) * length(max(w, 0.0)) + r;\n# }\n#\n# float sd_pie(vec2 p, vec2 c, float r) {\n#     p.x = abs(p.x);\n#     float l = length(p) - r;\n#     float m = length(p - c * clamp(dot(p, c), 0.0, r));\n#     return max(l, m * sign(c.y * p.x - c.x * p.y));\n# }\n#\n# float sd_vesica(vec2 p, float r, float d) {\n#     p = abs(p);\n#     float b = sqrt(r * r - d * d);\n#     return ((p.y - b) * d > p.x * b)\n#         ? length(p - vec2(0.0, b))\n#         : length(p - vec2(-d, 0.0)) - r;\n# }\n#\n# float sd_egg(vec2 p, float ra, float rb) {\n#     const float k = sqrt(3.0);\n#     p.x = abs(p.x);\n#     float r = ra - rb;\n#     return ((p.y < 0.0) ? length(vec2(p.x, p.y)) - r :\n#             (k * (p.x + r) < p.y) ? length(vec2(p.x, p.y - k * r)) :\n#             length(vec2(p.x + r, p.y)) - 2.0 * r) - rb;\n# }\n#\n# float sd_segment(vec2 p, vec2 a, vec2 b, float r) {\n#     vec2 pa = p - a;\n#     vec2 ba = b - a;\n#     float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);\n#     return length(pa - ba * h) - r;\n# }\n#\n# float sd_dispatch(vec2 p) {\n#     if (shape_type == 0)  return sd_circle(p, size);\n#     if (shape_type == 1)  return sd_rounded_box(p, vec2(size), roundness);\n#     if (shape_type == 2)  return sd_heart(vec2(p.x, -p.y), size);\n#     if (shape_type == 3)  return sd_star_5(p, size, mix(0.3, 0.9, roundness));\n#     if (shape_type == 4)  return sd_hexagon(p, size);\n#     if (shape_type == 5)  return sd_ring(p, size, roundness);\n#     if (shape_type == 6)  return sd_moon(p, mix(0.1, 0.7, roundness), size, size * 0.85);\n#     if (shape_type == 7)  return sd_cross(p, vec2(size, size * 0.3), 0.0);\n#     if (shape_type == 8)  return sd_pie(p, vec2(sin(roundness * 3.14159), cos(roundness * 3.14159)), size);\n#     if (shape_type == 9)  return sd_vesica(p.yx, size, mix(0.0, size * 0.6, roundness));\n#     if (shape_type == 10) return sd_egg(p, size, size * mix(0.3, 0.9, 1.0 - roundness));\n#     if (shape_type == 11) return sd_segment(p, vec2(-size, 0.0), vec2(size, 0.0), roundness * 0.3);\n#     return 1.0;\n# }\n#\n# void fragment() {\n#     vec2 p = (UV - 0.5) * 2.0 - offset;\n#     float c = cos(rotation);\n#     float s = sin(rotation);\n#     p = mat2(vec2(c, -s), vec2(s, c)) * p;\n#     float d = sd_dispatch(p);\n#     float fill_alpha = 1.0 - smoothstep(0.0, softness, d);\n#     vec4 col = fill_color;\n#     if (outline_width > 0.0) {\n#         float outline_alpha = 1.0 - smoothstep(outline_width, outline_width + softness, abs(d));\n#         col = mix(col, outline_color, outline_alpha);\n#     }\n#     COLOR = vec4(col.rgb, col.a * fill_alpha);\n# }\n# --- END SHADER CODE ---\n\n# --- GDScript helper ---\n# sdf_2d_rect.gd - Convenience wrapper for the iq SDF shader\n\nclass_name Sdf2DRect\nextends ColorRect\n\nenum Shape {\n\tCIRCLE = 0,\n\tROUNDED_BOX = 1,\n\tHEART = 2,\n\tSTAR_5 = 3,\n\tHEXAGON = 4,\n\tRING = 5,\n\tMOON = 6,\n\tCROSS = 7,\n\tPIE = 8,\n\tVESICA = 9,\n\tEGG = 10,\n\tSEGMENT = 11,\n}\n\nvar _mat: ShaderMaterial\n\n\nfunc _ready() -> void:\n\t_mat = ShaderMaterial.new()\n\t_mat.shader = preload(\"res://shaders/iq_sdf_2d.gdshader\")\n\tmaterial = _mat\n\tmouse_filter = MOUSE_FILTER_IGNORE\n\n\n## Configure shape and parameters in one call.\nfunc set_shape(\n\tshape: Shape,\n\tsize: float = 0.5,\n\troundness: float = 0.1,\n\tfill: Color = Color.WHITE,\n\toutline: Color = Color.BLACK,\n\toutline_width: float = 0.0\n) -> void:\n\t_mat.set_shader_parameter(\"shape_type\", int(shape))\n\t_mat.set_shader_parameter(\"size\", size)\n\t_mat.set_shader_parameter(\"roundness\", roundness)\n\t_mat.set_shader_parameter(\"fill_color\", fill)\n\t_mat.set_shader_parameter(\"outline_color\", outline)\n\t_mat.set_shader_parameter(\"outline_width\", outline_width)\n\n\nfunc set_shape_offset(offset: Vector2) -> void:\n\t_mat.set_shader_parameter(\"offset\", offset)\n\n\nfunc set_shape_rotation(rad: float) -> void:\n\t_mat.set_shader_parameter(\"rotation\", rad)\n\n\nfunc set_softness(softness: float) -> void:\n\t_mat.set_shader_parameter(\"softness\", softness)\n\n\n## Animate to a different shape via tween (size/roundness only — shape_type swaps instantly).\nfunc tween_to(target_size: float, target_roundness: float, duration: float = 0.3) -> void:\n\tvar tween := create_tween()\n\ttween.parallel().tween_method(\n\t\tfunc(v: float): _mat.set_shader_parameter(\"size\", v),\n\t\t_mat.get_shader_parameter(\"size\"), target_size, duration\n\t)\n\ttween.parallel().tween_method(\n\t\tfunc(v: float): _mat.set_shader_parameter(\"roundness\", v),\n\t\t_mat.get_shader_parameter(\"roundness\"), target_roundness, duration\n\t)\n\n\n## Pulse the shape (e.g. for hit feedback or button hover).\nfunc pulse(scale: float = 1.2, duration: float = 0.15) -> void:\n\tvar base_size: float = _mat.get_shader_parameter(\"size\")\n\tvar tween := create_tween()\n\ttween.tween_method(\n\t\tfunc(v: float): _mat.set_shader_parameter(\"size\", v),\n\t\tbase_size, base_size * scale, duration * 0.5\n\t)\n\ttween.tween_method(\n\t\tfunc(v: float): _mat.set_shader_parameter(\"size\", v),\n\t\tbase_size * scale, base_size, duration * 0.5\n\t)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "No textures or assets needed — shapes are generated procedurally in the shader."
+  ],
+  "asset_fallback": "All shapes are mathematical primitives. No fallback needed.",
+  "common_mistakes": [
+    "Shape appears stretched or off-center — the shader normalizes UV to a [-1, 1] square but ColorRect aspect ratio is not 1:1. Either use a square ColorRect (custom_minimum_size = Vector2(N, N)) or wrap in an AspectRatioContainer set to 1:1.",
+    "Edges look pixelated/aliased — increase the softness uniform from 0.005 to 0.01 or higher. Softness controls the smoothstep blur at the shape edge.",
+    "Shape disappears at small ColorRect sizes — softness is in normalized units, so on a tiny rect the soft edge may consume the whole shape. Reduce softness for small rects.",
+    "Outline doesn't show — outline_width must be > 0 AND outline_color alpha must be > 0. Both default to 0.",
+    "Star shape has wrong number of points — this recipe ships only the 5-point star (sd_star_5). For arbitrary N-point stars, see the full sdStar function on iquilezles.org.",
+    "Multiple SdfRects share the same material and overwrite each other's parameters — _ready() creates a unique material per instance, but only if the node enters the tree fresh. If you duplicate a node, call .duplicate(true) or recreate the material in a setup function."
+  ],
+  "verification": {
+    "scene_checks": [
+      "ColorRect has a ShaderMaterial assigned at runtime (check after _ready)",
+      "shape_type uniform value matches the Shape enum index intended",
+      "ColorRect aspect ratio is 1:1 OR contained in an AspectRatioContainer for non-circular shapes that should look symmetric"
+    ],
+    "behavior_checks": [
+      "set_shape() updates the visible shape immediately on the next frame",
+      "Outline appears as a band around the shape edge when outline_width > 0",
+      "pulse() animates size up and back down without leaving the shape resized",
+      "set_shape_rotation() rotates non-radial shapes (heart, cross, segment) around the rect center"
+    ],
+    "integration_checks": [
+      "HUD elements (HP bar caps, ammo icons) render as crisp shapes at any resolution without texture import",
+      "Damage flash on enemies uses pulse() on a shape overlay tinted red",
+      "Menu buttons use rounded_box with hover-driven outline_width animation",
+      "Achievement icons use star_5, heart, hexagon as background shape with a sprite or label centered on top"
+    ]
+  },
+  "error_recovery": {
+    "Star looks wrong (concave or inverted)": "The roundness parameter for STAR_5 controls inner-to-outer ratio, mapped to 0.3-0.9. Values near 0 make a degenerate spike pattern. Try roundness=0.5 for a balanced 5-point star.",
+    "Heart shape orientation quirk": "The shader pre-flips y for sd_heart so it renders upright (point-down) by default. If you want point-up, call set_shape_rotation(PI).",
+    "Pie slice angle wrong": "The roundness parameter for PIE encodes half-angle as a 0..1 fraction of PI. roundness=0.5 gives a half-circle (90deg half-angle). For specific angles, set roundness = angle_radians / PI.",
+    "Vesica is horizontal not vertical": "The dispatch swaps p.yx for vesica to make it vertical by default. To get horizontal, modify the dispatch line or rotate by PI/2.",
+    "Antialiasing breaks at high zoom": "The softness uniform is in normalized shader space. For very large rects (full-screen shapes), reduce softness to 0.001. For tiny rects (icons), increase to 0.02."
+  },
+  "adaptation_guide": [
+    "HUD/UI: Use Sdf2DRect for HP bars (rounded_box), ammo icons (hexagon), buff indicators (star_5), and circular cooldown overlays (pie slice with animated roundness for sweeping effect).",
+    "Menu navigation: Use ring shape with outline_width pulsing for selected button highlights. The shape stays sharp at any UI scale.",
+    "Damage feedback: Overlay an SdfRect with a heart shape on the player; pulse() it with red fill_color when hit.",
+    "Mini-map markers: Use cross, star_5, and hexagon as faction/enemy/objective markers — single shader, single texture-free node per marker.",
+    "Achievement popups: Use the SdfRect as the medal background (hexagon or star_5) with a sprite inside.",
+    "Animated transitions: Tween shape size from 0 to full to grow icons in. Tween roundness on rounded_box for morph between square and circle.",
+    "Extending: To add more iq SDF shapes (octogon, polygon, bezier, etc.), add the function from iquilezles.org/articles/distfunctions2d/ (preserve MIT header) and add a new branch to sd_dispatch() with the next shape_type integer."
+  ]
+}

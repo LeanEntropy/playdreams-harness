@@ -1,0 +1,142 @@
+{
+  "id": "particle-movement-trail",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/movement_vfx_controller.gd",
+    "scene": "scenes/effects/movement_trails.tscn"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Player",
+    "children": [
+      {
+        "type": "AnimatedSprite2D",
+        "name": "Sprite"
+      },
+      {
+        "type": "Node2D",
+        "name": "VFXRoot",
+        "children": [
+          {
+            "type": "CPUParticles2D",
+            "name": "DashTrail",
+            "properties": {
+              "amount": 12,
+              "lifetime": 0.3,
+              "emitting": false,
+              "blend_mode": "ADD"
+            }
+          },
+          {
+            "type": "CPUParticles2D",
+            "name": "JumpDust",
+            "properties": {
+              "amount": 10,
+              "lifetime": 0.4,
+              "one_shot": true,
+              "emitting": false
+            }
+          },
+          {
+            "type": "CPUParticles2D",
+            "name": "WallSlideSpark",
+            "properties": {
+              "amount": 8,
+              "lifetime": 0.3,
+              "emitting": false,
+              "blend_mode": "ADD"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# movement_vfx_controller.gd\n# Attaches to a CharacterBody2D and drives movement particle effects.\n# Depends on: vfx-manager recipe (VFX autoload must be registered).\n#\n# These are gameplay-feedback effects - they are critical for game feel.\n# Dash trail: afterimage glow trail while dashing.\n# Jump dust: ground puff on takeoff and landing.\n# Wall slide spark: sparks on wall contact while sliding.\n#\n# ATTACH THIS SCRIPT to your CharacterBody2D (Player node).\n# OR call the static VFX singleton methods from your existing player script.\n\nclass_name MovementVFXController\nextends Node\n\n## If true, use VFX singleton (requires vfx-manager autoloads).\n## If false, create particles programmatically (no dependency).\n@export var use_vfx_singleton: bool = true\n\n## Color of the dash trail. Override per character.\n@export var dash_trail_color: Color = Color(0.8, 0.9, 1.0, 0.6)  # Default: blue-white\n\n## Minimum speed before speed trails increase particle count.\n@export var speed_trail_threshold: float = 200.0\n\n# References to active continuous effect nodes\nvar _dash_trail: CPUParticles2D = null\nvar _wall_spark: CPUParticles2D = null\nvar _player: CharacterBody2D = null\n\n# Track floor state for landing detection\nvar _was_on_floor: bool = false\n\n\nfunc _ready() -> void:\n\t_player = get_parent() as CharacterBody2D\n\tif not _player:\n\t\tpush_error(\"MovementVFXController: Must be a child of CharacterBody2D\")\n\n\n## Call from player's _physics_process to automatically drive all VFX.\nfunc update_movement_vfx(delta: float) -> void:\n\tif not is_instance_valid(_player):\n\t\treturn\n\n\t# Landing dust: detect transition from airborne to grounded\n\tvar is_on_floor := _player.is_on_floor()\n\tif is_on_floor and not _was_on_floor:\n\t\t_on_land()\n\t_was_on_floor = is_on_floor\n\n\t# Speed trail: increase dash trail amount with player speed\n\tif is_instance_valid(_dash_trail) and _dash_trail.emitting:\n\t\tvar speed := _player.velocity.length()\n\t\tif speed > speed_trail_threshold:\n\t\t\t_dash_trail.amount = int(clampf(speed / 50.0, 8, 30))\n\t\telse:\n\t\t\t_dash_trail.amount = 12  # Default dash trail amount\n\n\n# ===== DASH TRAIL =====\n\n## Start the dash trail effect. Call when dash begins.\n## Returns the CPUParticles2D node so you can stop it manually.\nfunc start_dash_trail() -> CPUParticles2D:\n\tif use_vfx_singleton:\n\t\t_dash_trail = VFX.create_dash_trail(_player, Vector2.ZERO)\n\telse:\n\t\t_dash_trail = _create_dash_trail_fallback()\n\n\t# Apply character-specific color via modulate on the gradient\n\tif is_instance_valid(_dash_trail):\n\t\tvar gradient := Gradient.new()\n\t\tgradient.offsets = PackedFloat32Array([0.0, 0.6, 1.0])\n\t\tgradient.colors = PackedColorArray([\n\t\t\tdash_trail_color,\n\t\t\tColor(dash_trail_color.r * 0.7, dash_trail_color.g * 0.8, dash_trail_color.b, 0.4),\n\t\t\tColor(dash_trail_color.r * 0.4, dash_trail_color.g * 0.6, dash_trail_color.b, 0.0)\n\t\t])\n\t\t_dash_trail.color_ramp = gradient\n\n\treturn _dash_trail\n\n\n## Stop the dash trail. Call when dash ends.\nfunc stop_dash_trail() -> void:\n\tif is_instance_valid(_dash_trail):\n\t\t_dash_trail.emitting = false\n\t\t# Queue free after particles finish fading (lifetime = 0.3s)\n\t\tawait get_tree().create_timer(0.35).timeout\n\t\tif is_instance_valid(_dash_trail):\n\t\t\t_dash_trail.queue_free()\n\t_dash_trail = null\n\n\n# ===== JUMP DUST =====\n\n## Spawn a ground dust puff at the player's feet. Call on jump or landing.\nfunc spawn_jump_dust(pos: Vector2 = Vector2.ZERO) -> void:\n\tvar spawn_pos := _player.global_position + pos if is_instance_valid(_player) else pos\n\tif use_vfx_singleton:\n\t\tVFX.spawn_jump_dust(spawn_pos)\n\telse:\n\t\t_spawn_jump_dust_fallback(spawn_pos)\n\n\nfunc _on_land() -> void:\n\t## Automatically called when player lands (is_on_floor transition).\n\t## Spawn landing dust at feet position.\n\tspawn_jump_dust(Vector2(0, 8))  # Slight downward offset to feet level\n\n\n# ===== WALL SLIDE SPARK =====\n\n## Start wall slide sparks. Call when player begins sliding on wall.\n## Pass offset to position sparks at the wall contact point.\nfunc start_wall_slide_spark(wall_normal: Vector2 = Vector2.LEFT) -> CPUParticles2D:\n\t# Position sparks at wall contact point (opposite to wall normal)\n\tvar offset := -wall_normal * 8.0  # 8px toward the wall\n\n\tif use_vfx_singleton:\n\t\t_wall_spark = VFX.create_wall_slide_spark(_player, offset)\n\telse:\n\t\t_wall_spark = _create_wall_spark_fallback(offset)\n\n\t# Orient sparks to fall downward along wall direction\n\t# wall_normal.x = 1 means right wall, -1 means left wall\n\tif is_instance_valid(_wall_spark):\n\t\t_wall_spark.direction = Vector2(-wall_normal.x, 0.5)  # Downward + away from wall\n\n\treturn _wall_spark\n\n\n## Stop wall slide sparks. Call when player leaves wall.\nfunc stop_wall_slide_spark() -> void:\n\tif is_instance_valid(_wall_spark):\n\t\t_wall_spark.emitting = false\n\t\tawait get_tree().create_timer(0.35).timeout\n\t\tif is_instance_valid(_wall_spark):\n\t\t\t_wall_spark.queue_free()\n\t_wall_spark = null\n\n\n# ============================================================\n# PROGRAMMATIC FALLBACKS (no VFX singleton needed)\n# Parameters match the original .tscn files exactly.\n# ============================================================\n\nfunc _create_dash_trail_fallback() -> CPUParticles2D:\n\t# Web alpha fix: CPUParticles2D is web-safe, no extra fix needed\n\tvar particles := CPUParticles2D.new()\n\t_player.add_child(particles)\n\tparticles.position = Vector2.ZERO\n\n\t# Match dash_trail.tscn parameters exactly\n\tparticles.amount = 12\n\tparticles.lifetime = 0.3\n\tparticles.explosiveness = 0.3\n\tparticles.randomness = 0.3\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\tparticles.emission_sphere_radius = 8.0\n\tparticles.direction = Vector2(0, 0)\n\tparticles.spread = 40.0\n\tparticles.gravity = Vector2(0, 0)  # No gravity - particles float\n\tparticles.initial_velocity_min = 10.0\n\tparticles.initial_velocity_max = 30.0\n\tparticles.scale_amount_min = 4.0\n\tparticles.scale_amount_max = 8.0\n\n\t# Additive blend for glowing afterimage look\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\t# Default blue-white gradient (overridden by start_dash_trail color logic)\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.6, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tColor(0.8, 0.9, 1.0, 0.6),\n\t\tColor(0.5, 0.7, 1.0, 0.4),\n\t\tColor(0.3, 0.5, 0.8, 0.0)\n\t])\n\tparticles.color_ramp = gradient\n\tparticles.emitting = true\n\treturn particles\n\n\nfunc _spawn_jump_dust_fallback(pos: Vector2) -> void:\n\tvar particles := CPUParticles2D.new()\n\tget_tree().current_scene.add_child(particles)\n\tparticles.global_position = pos\n\n\t# Match jump_dust.tscn parameters exactly\n\tparticles.emitting = true\n\tparticles.one_shot = true\n\tparticles.explosiveness = 1.0\n\tparticles.randomness = 0.4\n\tparticles.amount = 10\n\tparticles.lifetime = 0.4\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\tparticles.emission_sphere_radius = 12.0\n\tparticles.direction = Vector2(0, -1)  # Upward burst\n\tparticles.spread = 60.0\n\tparticles.gravity = Vector2(0, 50)  # Falls back down\n\tparticles.initial_velocity_min = 30.0\n\tparticles.initial_velocity_max = 60.0\n\tparticles.scale_amount_min = 3.0\n\tparticles.scale_amount_max = 6.0\n\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tColor(0.7, 0.6, 0.5, 0.7),\n\t\tColor(0.8, 0.7, 0.6, 0.5),\n\t\tColor(0.9, 0.8, 0.7, 0.0)\n\t])\n\tparticles.color_ramp = gradient\n\n\t# Auto-free after effect completes\n\tawait get_tree().create_timer(particles.lifetime + 0.1).timeout\n\tif is_instance_valid(particles):\n\t\tparticles.queue_free()\n\n\nfunc _create_wall_spark_fallback(offset: Vector2) -> CPUParticles2D:\n\tvar particles := CPUParticles2D.new()\n\t_player.add_child(particles)\n\tparticles.position = offset\n\n\t# Match wall_slide_spark.tscn parameters exactly\n\t# Note: amount is not set in tscn (defaults to 8)\n\tparticles.amount = 8\n\tparticles.lifetime = 0.3\n\tparticles.randomness = 0.5\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\tparticles.emission_sphere_radius = 5.0\n\tparticles.spread = 30.0\n\tparticles.gravity = Vector2(0, 300)  # Sparks fall downward\n\tparticles.initial_velocity_min = 40.0\n\tparticles.initial_velocity_max = 80.0\n\tparticles.scale_amount_min = 2.0\n\tparticles.scale_amount_max = 4.0\n\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.4, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tColor(1.0, 0.9, 0.5, 1.0),   # Bright yellow-white\n\t\tColor(1.0, 0.6, 0.2, 0.8),   # Orange\n\t\tColor(1.0, 0.3, 0.0, 0.0)    # Dark orange, fully transparent\n\t])\n\tparticles.color_ramp = gradient\n\tparticles.emitting = true\n\treturn particles",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "from": "Player",
+      "signal": "jumped",
+      "to": "MovementVFXController",
+      "method": "spawn_jump_dust",
+      "note": "Emit this signal from your player script when jump begins"
+    },
+    {
+      "from": "Player",
+      "signal": "dash_started",
+      "to": "MovementVFXController",
+      "method": "start_dash_trail",
+      "note": "Emit when dash state begins"
+    },
+    {
+      "from": "Player",
+      "signal": "dash_ended",
+      "to": "MovementVFXController",
+      "method": "stop_dash_trail",
+      "note": "Emit when dash state ends"
+    },
+    {
+      "from": "Player",
+      "signal": "wall_slide_started",
+      "to": "MovementVFXController",
+      "method": "start_wall_slide_spark",
+      "note": "Emit with wall_normal parameter when wall contact begins while falling"
+    },
+    {
+      "from": "Player",
+      "signal": "wall_slide_ended",
+      "to": "MovementVFXController",
+      "method": "stop_wall_slide_spark",
+      "note": "Emit when player leaves wall"
+    }
+  ],
+  "depends_on": ["vfx-manager"],
+  "required_assets": [],
+  "asset_fallback": "All three movement effects (dash_trail, jump_dust, wall_slide_spark) use no external textures. They render as colored pixel squares with additive blend (dash and wall sparks) or normal blend (jump dust). No kenney_particle_pack assets are required.",
+  "common_mistakes": [
+    "Dash trail not following the player - DashTrail is added as a child of the player via create_dash_trail(parent); it automatically follows the player. Do not use global_position; use local position offset instead",
+    "Jump dust spawning at wrong position - spawn_jump_dust uses player.global_position + offset; pass Vector2(0, 8) to push dust to feet level. If spawning at Vector2.ZERO the dust appears at the player origin (usually center body)",
+    "Wall slide sparks facing wrong direction - WallSlideSpark direction defaults to horizontal (1,0); call _wall_spark.direction = Vector2(-wall_normal.x, 0.5) after creation to aim sparks away from the wall and downward",
+    "Landing dust not triggering - _on_land() requires update_movement_vfx(delta) to be called from _physics_process every frame to track the floor state transition. Without the update call, _was_on_floor never updates",
+    "Multiple dash trails accumulating - always call stop_dash_trail() before starting a new dash. If dash can chain immediately, call stop_dash_trail() synchronously (just set emitting=false) then start_dash_trail() again",
+    "Wall sparks continue after leaving wall - must call stop_wall_slide_spark() explicitly; the particles emit continuously with no one_shot or auto-cleanup"
+  ],
+  "verification": {
+    "scene_checks": [
+      "DashTrail CPUParticles2D is a child of the player node (or VFXRoot), not a child of the scene root",
+      "JumpDust CPUParticles2D has one_shot=true and emitting=false initially (triggered on demand)",
+      "WallSlideSpark CPUParticles2D has emitting=false initially and no one_shot (continuous emitter)",
+      "MovementVFXController node is a child of the CharacterBody2D and its _player reference resolves correctly"
+    ],
+    "behavior_checks": [
+      "Dash trail appears behind player as a glowing blue-white afterimage during dash state",
+      "Jump dust puffs appear at player feet on jump takeoff AND on landing (is_on_floor transition)",
+      "Wall slide sparks appear at wall contact point and fall downward while player slides",
+      "Dash trail stops (and fades within 0.3s) when dash ends",
+      "Speed trails scale up in particle count as player velocity increases above threshold"
+    ],
+    "integration_checks": [
+      "All three effects work simultaneously without performance issues",
+      "Effects attach correctly to player and follow movement without lag or offset",
+      "Dash color override works - different characters show different trail colors",
+      "Wall sparks appear on left wall and right wall with correct orientation"
+    ]
+  },
+  "error_recovery": {
+    "Dash trail does not follow player": "Verify the CPUParticles2D is added via parent.add_child(trail) where parent is the CharacterBody2D. If added to the scene root with global_position it will stay at spawn point. The trail must be a child node.",
+    "Jump dust disappears immediately": "JumpDust uses one_shot=true with very short lifetime (0.4s). If not visible, increase scale_amount_min/max (default 3-6) or increase amount (default 10). Also check that the spawn position is not offscreen.",
+    "Wall sparks do not stop": "WallSlideSpark has no auto-cleanup - it emits continuously. Call stop_wall_slide_spark() explicitly in your wall-leave logic. Check that is_on_wall() returns false before stopping, as the transition signal may fire before physics resolves.",
+    "Multiple CPUParticles2D nodes accumulate in scene tree": "Each call to start_dash_trail() or start_wall_slide_spark() creates a new node. Always call the matching stop_ method before starting again. Add a guard: if is_instance_valid(_dash_trail): stop_dash_trail() before creating a new one."
+  },
+  "adaptation_guide": [
+    "Dash color per character: set dash_trail_color on the MovementVFXController. Blue-white for ice character, red-orange for fire character, green for nature character. The color is applied to the gradient in start_dash_trail().",
+    "Speed trails: update_movement_vfx() already scales dash_trail.amount with player speed above speed_trail_threshold. Lower the threshold (e.g. 100) for faster-feeling movement. The amount scales from 8 to 30 particles based on velocity.",
+    "Landing dust intensity: in _on_land(), check _player.velocity.y to determine fall speed. Hard landing (velocity.y > 400): call EnvVFX.create_dust_cloud(pos, 2.0) for a larger puff. Soft landing: VFX.spawn_jump_dust(pos) for the standard small puff.",
+    "Double jump puff: connect your player's double_jumped signal to spawn_jump_dust() with a small upward offset (0, -20) so the puff appears above the player (they are in mid-air). Modulate with a different color (white or gold) to distinguish from ground dust.",
+    "Platformer feel tuning: for snappier feel, increase explosiveness on jump_dust to 1.0 and reduce lifetime to 0.2s. For floatier feel, increase lifetime to 0.6s and reduce explosiveness to 0.5."
+  ]
+}

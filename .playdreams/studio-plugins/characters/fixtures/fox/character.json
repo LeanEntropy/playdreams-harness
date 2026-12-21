@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "fox",
+  "name": "Fox",
+  "role": "creature",
+  "kind": "quadruped",
+  "sourceArtIds": [],
+  "workspaceRev": "r0-legacy",
+  "tags": [
+    "CC0",
+    "fixture"
+  ]
+}

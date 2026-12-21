@@ -1,0 +1,408 @@
+/* The ONE owned Companion stylesheet. Every page (index, authored pages, decision
+   rounds) is rendered against it so the whole site stays visually consistent.
+   LIGHT-first, a Claude-like warm neutral: Pampas ground, white cards, near-black
+   ink, Cloudy lines, a Crail accent deepened to #A9502E for WCAG AA text contrast
+   (--crail keeps the brand value for marks and the focus ring). Hanken Grotesk UI +
+   Geist Mono labels. Dark is a `body.dark` remap. Edit here. */
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap');
+:root{
+  --bg:#F4F3EE; --surface:#FFFFFF; --panel:#FFFFFF; --paper:#FFFFFF; --raise:#FFFFFF;
+  --ink:#141413; --ink-2:#4A4740; --dim:#6B675E;
+  --line:#E6E4DE; --border-2:#D3D0C8;
+  --accent:#A9502E; --accent-hover:#9A4729; --crail:#C15F3C; --clay-soft:#E9C7B9; --clay-tint:#F7ECE6;
+  --core:#6E5AA6; --core-tint:#EEEBF6; --on-accent:#FFFFFF; --focus:rgba(193,95,60,.45);
+  --good:#46774E; --good-tint:#E8EFE6; --warn:#8A6414; --bad:#A3402B; --bad-tint:#F6E6E1;
+  --shadow:0 1px 2px rgba(20,20,19,.05),0 8px 24px -12px rgba(20,20,19,.16);
+  --shadow-lg:0 2px 6px rgba(20,20,19,.06),0 30px 60px -24px rgba(20,20,19,.26);
+  color-scheme:light;
+}
+body.dark{
+  --bg:#1A1917; --surface:#232220; --panel:#232220; --paper:#2A2825; --raise:#302E2A;
+  --ink:#F3F0E8; --ink-2:#BBB5A8; --dim:#847F73;
+  --line:#35332E; --border-2:#413E38;
+  --accent:#D98A66; --accent-hover:#E39A78; --clay-soft:#5A3E30; --clay-tint:#2E2620;
+  --on-accent:#1A1917; --focus:rgba(217,138,102,.55);
+  --core:#A99AD8; --core-tint:#2B2540;
+  --good:#74A87E; --good-tint:#2A352B; --warn:#D6AB5B; --bad:#D77559; --bad-tint:#3A2622;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{font:14.5px/1.55 'Hanken Grotesk',system-ui,sans-serif;margin:0;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.sub,.meta,.badge,.nav-group>h3,.inbox-h,.status,.src-badge,.brand-sub{font-family:'Geist Mono',monospace}
+img,video{max-width:100%}
+h1{font-size:20px;margin:0} h2{font-size:16px;margin:0} h3{font-size:13px;margin:0}
+.sub,.meta{color:var(--dim);font-size:12px}
+
+/* ---- app shell: ONE header line on EVERY page (brand, the studio nav, crumb, theme), no left
+   sidebar. The entries browser lives in the Home page's content (.browse). ---- */
+.app{display:grid;grid-template-columns:minmax(0,1fr);height:100vh;width:100%;overflow:hidden}
+.brand{display:flex;align-items:center;gap:9px;flex:none}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--accent);flex:none;display:grid;place-items:center;color:#fff;font:800 12.5px/1 'Hanken Grotesk',system-ui,sans-serif;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.brand-text{display:flex;flex-direction:row;align-items:baseline;gap:6px;line-height:1.12}
+.brand-name{font-weight:700;font-size:15.5px;letter-spacing:-.01em}
+.brand-sub{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.filter{width:100%;margin:0 0 8px;padding:7px 9px;background:var(--paper);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px}
+.nav-label{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:12px 10px 6px;white-space:nowrap}
+.nav-tree{display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;color:var(--ink-2);font-size:13.5px;font-weight:500;white-space:nowrap;position:relative;transition:background .12s,color .12s}
+.nav-item:hover{background:var(--clay-tint);color:var(--ink);text-decoration:none}
+.nav-item.active{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.nav-item.active::before{content:'';position:absolute;left:-12px;top:50%;transform:translateY(-50%);width:3px;height:16px;border-radius:0 3px 3px 0;background:var(--accent)}
+.nav-item .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-item .badge{flex:none;font-size:9px;padding:1px 6px}
+.nav-folder>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;cursor:pointer;color:var(--ink);font-weight:600;font-size:13.5px;list-style:none;white-space:nowrap}
+.nav-folder>summary::-webkit-details-marker{display:none}
+.nav-folder>summary::after{content:'⌄';margin-left:auto;color:var(--ink-3);font-size:12px;transition:transform .15s}
+.nav-folder[open]>summary::after{transform:rotate(180deg)}
+.nav-folder>summary:hover{background:var(--clay-tint)}
+.nav-folder .nav-item{margin-left:13px} .nav-folder.sub{margin-left:13px}
+.nav-folder.sub>summary{font-weight:500;color:var(--ink-2)}
+.nav-folder .nav-count{font-family:'Geist Mono',monospace;font-size:10px;color:var(--ink-3);margin-left:auto}
+.nav-folder.sub>summary::after{margin-left:8px}
+.nav-av{width:20px;height:20px;border-radius:6px;flex:none;display:grid;place-items:center;font:700 10px/1 'Hanken Grotesk',system-ui;color:#fff}
+.main{display:flex;flex-direction:column;overflow:hidden;min-width:0;background:var(--bg)}
+.topbar{height:56px;flex:none;display:flex;flex-wrap:nowrap;align-items:center;gap:12px;padding:0 22px;min-width:0;border-bottom:1px solid var(--line);background:var(--surface)}
+/* The studio nav: one row in the header, never a menu; it scrolls sideways when narrow. */
+.top-nav{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:2px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
+.top-nav::-webkit-scrollbar{display:none} .top-nav .nav-item{flex:none;padding:6px 11px} .topbar .crumbs{min-width:0;overflow:hidden}
+.top-nav .nav-item.active::before{left:11px;right:11px;top:auto;bottom:2px;transform:none;width:auto;height:2px;border-radius:2px}
+/* The Settings gear: an icon link at the row's end; its label stays for screen readers, unseen. */
+.top-nav .nav-gear{gap:0} .top-nav .nav-gear .nav-icon{font-size:16px;line-height:1}
+.top-nav .nav-gear .t{flex:0 0 0;width:0;overflow:hidden;opacity:0}
+@media(max-width:760px){.topbar{gap:8px;padding:0 12px}.topbar .brand-text,.topbar .crumbs{display:none}.top-nav .nav-item{padding:6px 8px}}
+/* Home's entries browser (filter, workspace links, entries by author) */
+.browse{margin:0 0 22px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)} .browse .nav-item.active::before{display:none}
+.browse-tree{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px;align-items:start} .browse-ws{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+.topbar .icon-btn{width:32px;height:32px;border-radius:8px;border:1px solid transparent;display:grid;place-items:center;color:var(--ink-2);cursor:pointer;background:transparent;font-size:17px}
+.topbar .icon-btn:hover{background:var(--paper);border-color:var(--line);color:var(--ink)}
+.crumbs{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--ink-3);white-space:nowrap}
+.crumbs a{color:var(--ink-3)} .crumbs b{color:var(--ink);font-weight:600} .crumbs .sep{color:var(--border-2)}
+.topbar-spacer{flex:1}
+.theme-toggle{display:flex;align-items:center;gap:4px;padding:4px;border-radius:9px;border:1px solid var(--line);background:var(--paper)}
+.tt-opt{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--ink-3);cursor:pointer;border:0;background:transparent;font-size:13px}
+.tt-opt.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.content{flex:1;overflow:auto;padding:26px 32px}
+.content>*{max-width:1040px;margin-inline:auto}
+.stage-head{margin-bottom:10px} .stage-title{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+/* file:// "not saving" banner — injected by companion.js when opened without the server */
+.offline-banner{position:sticky;top:0;z-index:60;background:var(--bad);color:#fff;padding:9px 16px;font-size:13px;font-weight:600;text-align:center;box-shadow:var(--shadow)}
+.feed{display:flex;flex-direction:column;gap:16px;margin-top:8px}
+.entry{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+.entry-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.entry-head h2{flex:0 1 auto} .entry .summary{color:var(--ink-2);margin:8px 0 0}
+.entry-thumbs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.entry-thumbs img{height:72px;width:auto;border-radius:6px;border:1px solid var(--line);background:var(--raise)}
+.new{font-size:10px;color:var(--bg);background:var(--accent);padding:1px 7px;border-radius:999px;font-weight:600}
+
+/* ---- badges (status) ---- */
+.badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid var(--dim);color:var(--dim);white-space:nowrap}
+.badge.b-approved{color:var(--good);border-color:var(--good)}
+.badge.b-review{color:var(--accent);border-color:var(--accent)}
+.badge.b-changes{color:var(--warn);border-color:var(--warn)}
+
+/* ---- page detail (now inside .content of the app shell) ---- */
+.page-head{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:22px}
+.page-head h1{margin:0 0 6px;font-size:24px;letter-spacing:-.01em}
+.page-head .summary{color:var(--ink);margin:8px 0 0}
+.page-head .lead{margin-top:10px}
+.block{margin:0 0 26px}
+.block.prose :where(h1,h2,h3){margin:18px 0 8px}
+.block.prose p{margin:8px 0} .block.prose code{background:var(--raise);padding:1px 5px;border-radius:4px}
+.block.prose pre{background:var(--raise);padding:12px;border-radius:8px;overflow:auto}
+.block.prose blockquote{border-left:3px solid var(--line);padding:2px 12px;margin:1em 0;color:var(--dim)}
+.block.prose hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+.block.prose ol{margin:8px 0;padding-left:1.5em}
+.block.prose table{border-collapse:collapse;width:100%;margin:1em 0}
+.block.prose th,.block.prose td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+.block.prose th{background:var(--panel)}
+figure{margin:0} figcaption{color:var(--ink-2);font-size:13px;margin-top:8px}
+
+/* ---- document block: forced HIGH-CONTRAST "paper" surface, theme-independent.
+   A design doc must read clearly whether the site is dark or the warm session
+   palette — so this block sets its OWN colors and never inherits the theme. ---- */
+.block.document{
+  background:#FFFFFF;color:#141413;border:1px solid #E6E4DE;border-radius:12px;
+  padding:28px 34px;font:15px/1.62 'Hanken Grotesk',system-ui,sans-serif;overflow-wrap:break-word;
+  box-shadow:0 1px 2px rgba(40,30,20,.05),0 8px 24px -12px rgba(60,42,28,.18);
+}
+.block.document :where(h1,h2,h3,h4){color:#141413;margin:1.4em 0 .5em;line-height:1.25;letter-spacing:-.01em}
+.block.document h1{font-size:26px;border-bottom:1px solid #E6E4DE;padding-bottom:.3em}
+.block.document h2{font-size:20px} .block.document h3{font-size:16px} .block.document h4{font-size:14px}
+.block.document p{margin:.7em 0} .block.document strong{color:#000}
+.block.document a{color:#A9502E;text-decoration:underline}
+.block.document code{background:#F7ECE6;color:#A23A1F;padding:1px 5px;border-radius:4px;font-size:.92em;font-family:'Geist Mono',monospace}
+.block.document pre{background:#FAF9F7;color:#141413;padding:14px;border-radius:8px;overflow:auto;border:1px solid #E6E4DE;font-family:'Geist Mono',monospace}
+.block.document pre code{background:none;color:inherit;padding:0}
+.block.document blockquote{margin:1em 0;padding:.4em 1em;border-left:4px solid #E9C7B9;background:#FAF9F7;color:#4A4740}
+.block.document hr{border:0;border-top:1px solid #E6E4DE;margin:1.6em 0}
+.block.document ul,.block.document ol{margin:.6em 0;padding-left:1.6em} .block.document li{margin:.3em 0}
+.block.document img{border-radius:8px;border:1px solid #E6E4DE;background:#fff}
+.block.document table{border-collapse:collapse;width:100%;margin:1.1em 0;font-size:.95em}
+.block.document th,.block.document td{border:1px solid #D3D0C8;padding:7px 11px;text-align:left}
+.block.document th{background:#F4F3EE;color:#141413;font-weight:650}
+.block.document tbody tr:nth-child(even){background:#FAF9F7}
+
+/* art-version */
+.block.art .art-img{display:block;width:100%;border-radius:8px;background:#EFEEEA;cursor:zoom-in}
+.block.art figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.oid{font-weight:600;color:var(--ink)}
+.ver{font-size:12px;color:var(--dim)} .cur{color:var(--good);font-style:normal}
+.history{margin-top:10px} .history summary{cursor:pointer;color:var(--dim);font-size:12px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px}
+.hgrid img.thumb{width:100%;border-radius:6px;background:#EFEEEA;cursor:zoom-in}
+
+/* compare */
+.cmp{position:relative;border-radius:8px;overflow:hidden;background:var(--raise)}
+.cmp .c-img{display:block;width:100%;cursor:zoom-in}
+.cmp .lab{position:absolute;top:8px;z-index:2;font-size:11px;background:#0009;padding:2px 8px;border-radius:999px}
+.cmp.sbs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:none}
+.cmp.sbs .c-a .lab{left:8px} .cmp.sbs .c-b .lab{left:8px}
+.cmp.slider .c-a,.cmp.slider .c-b{position:relative}
+.cmp.slider .c-b{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+.cmp.slider .c-a .lab{left:8px} .cmp.slider .c-b .lab{right:8px;left:auto}
+.c-range{position:absolute;bottom:10px;left:8%;width:84%;z-index:3}
+
+/* gallery — the grid rule MUST stay scoped to `.block.gallery`.
+   A bare `.gallery` also matched the standalone Gallery page's <body class="gallery">
+   (render-companion-site shells it with shell("gallery", …)), turning the whole
+   document into a 3-column grid: .app got 1 of 3 columns and the page rendered at
+   ~1/3 viewport width. companion-blocks always emits `class="block gallery"`, so
+   scoping loses nothing. Same for the @media sibling at the bottom of this file. */
+.block.gallery{display:grid;grid-template-columns:repeat(var(--cols,3),1fr);gap:12px}
+/* Size by NATURAL width capped by a viewport height, never width:100% — a 1-column
+   gallery (the screen-review layout) used to blow a 720x1280 portrait capture up to
+   the full desktop column width so it read as "stretched". max-width still shrinks
+   anything wider than its cell, so multi-column contact sheets are unaffected. */
+.g-item .g-img{display:block;width:auto;height:auto;max-width:100%;max-height:70vh;margin-inline:auto;border-radius:6px;background:#EFEEEA;cursor:zoom-in}
+/* The standalone Gallery PAGE is a contact sheet, not a reading column: lift the
+   1040px measure and reflow on width instead of honouring a fixed --cols. */
+body.gallery .content>*{max-width:none}
+body.gallery .block.gallery{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+
+/* media + diagram */
+.media-vid{width:100%;border-radius:8px;background:var(--raise)}
+.block.diagram{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;text-align:center;box-shadow:var(--shadow)}
+.block.diagram .dia{max-width:100%}
+.mermaid-src{text-align:left;background:#EFEEEA;padding:12px;border-radius:8px;overflow:auto}
+.block.unknown{color:var(--warn);font-size:12px}
+
+/* review (write-back) controls — buttons match the reference: neutral chip default,
+   SOLID sage approve, OUTLINED brick reject, SOLID clay send. */
+.review{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.review .rv{font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:background .12s,border-color .12s,filter .12s}
+.review .rv:hover{background:var(--surface);border-color:var(--border-2)}
+.review .rv[data-v="approve"],.review .rv[data-v="choose"],.review .rv[data-v="keep"],.review .rv[data-v="pick"]{background:var(--good);color:#fff;border-color:transparent}
+.review .rv[data-v="approve"]:hover,.review .rv[data-v="choose"]:hover,.review .rv[data-v="keep"]:hover,.review .rv[data-v="pick"]:hover{background:var(--good);filter:brightness(1.06)}
+.review .rv[data-v="changes"],.review .rv[data-v="reject"],.review .rv[data-v="neither"]{background:var(--paper);color:var(--bad);border-color:var(--bad)}
+.review .rv[data-v="changes"]:hover,.review .rv[data-v="reject"]:hover,.review .rv[data-v="neither"]:hover{background:var(--bad-tint);filter:none}
+.review:has(.rv.on) .rv:not(.on){opacity:.4}
+.review .rv.on{box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--ink)}  /* selected ring */
+/* .cm is an always-full-width multi-line box: flex-basis:100% makes it wrap onto its
+   own row, and (since .review is flex-wrap:wrap) pushes .send/.sent onto a 3rd row —
+   the intentional 3-row control (verdict buttons / textarea / send+status). */
+.review .cm{flex:1;flex-basis:100%;resize:vertical;min-height:60px;line-height:1.45;padding:8px 11px;background:var(--paper);border:1px solid var(--line);border-radius:9px;color:var(--ink);font-family:inherit;font-size:13px}
+.review .send{font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:9px;border:1px solid transparent;background:var(--accent);color:#fff;cursor:pointer}
+.review .send:hover{filter:brightness(1.06)}
+.review .send:disabled{opacity:.4;cursor:not-allowed}
+.review .sent{font-size:12px;color:var(--good)}
+/* row 3 (send + status) reads as a designed action row under the textarea, not a stray button */
+.review .send,.review .sent{margin-top:2px}
+.review .rv,.review .send{display:inline-flex;align-items:center;gap:6px}
+.ico{width:15px;height:15px;flex:none}
+.topbar .icon-btn .ico{width:18px;height:18px} .tt-opt .ico{width:15px;height:15px}
+
+/* "Your feedback" page — the aggregated pending-feedback surface. Reuses the
+   .review write-back controls; these rules only frame the grouping + composer. */
+.fb-composer{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);margin-bottom:20px}
+.fb-h{font-size:14px;font-weight:700;margin:0}
+.fb-group{margin-bottom:22px}
+.fb-group-h{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);margin:0 0 10px}
+.fb-item{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:12px}
+.fb-item.readonly{opacity:.75}
+.fb-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin-bottom:6px}
+.fb-ref{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--ink)}
+.fb-at{margin-left:auto}
+.fb-ro{margin:0;color:var(--ink)}
+.fb-ro-note{margin:4px 0 0;font-size:11.5px;color:var(--dim)}
+.fb-withdraw{font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:9px;border:1px solid var(--bad);background:var(--paper);color:var(--bad);cursor:pointer;margin-top:2px}
+.fb-withdraw:hover{background:var(--bad-tint)}
+.fb-withdraw:disabled{opacity:.4;cursor:not-allowed}
+.fb-empty{margin-top:20px}
+.nav-item.feedback-nav .nav-count{margin-left:auto}
+
+/* decision-round grid — options shown LARGE, side by side (screens, A/B/C) */
+.round-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+.card{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:var(--shadow)}
+.card img{display:block;width:auto;max-width:100%;margin:0 auto;border-radius:8px;background:var(--raise);cursor:zoom-in}
+.card.chosen{border-color:var(--good);box-shadow:0 0 0 1px var(--good) inset}
+.card.superseded{opacity:.5}
+.card figcaption{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #555;color:var(--ink-2)}
+.pill.ok{color:var(--good);border-color:var(--good)} .pill.old{color:var(--warn);border-color:var(--warn)}
+.pill.bad{color:var(--bad);border-color:var(--bad)}  /* reject = red, by convention */
+
+/* lightbox */
+.lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}
+.lb.on{display:flex} .lb img{max-width:94vw;max-height:94vh;border-radius:8px}
+
+/* offline (file://) hint */
+/* offline: send still works (copies reply to clipboard) — mute it but keep it
+   readable (dim text on the clay fill is unreadable; use a ghost button instead). */
+.offline .review .send{background:var(--surface);color:var(--ink-2);border-color:var(--line)}
+@media(max-width:720px){body.index{grid-template-columns:1fr}.nav{position:static;height:auto}}
+
+/* --- play block (embedded Godot web export) + question block ----------------- */
+.play-frame{display:block;width:100%;max-width:100%;border:0;border-radius:8px;background:#000}
+/* 16:9 only when the block gave no height — a sized frame (portrait picker) keeps its height attr */
+.play-frame:not([height]){height:auto;aspect-ratio:16/9}
+.play-offline{display:none;opacity:.7;font-size:.9em;margin:.4em 0 0}
+.offline .play-frame{display:none}
+.offline .play-offline{display:block}
+.question{margin:1em 0}
+.question .q{font-weight:600;margin:0 0 .4em}
+.question .review .rv{min-width:2.2em}
+.decision-table{margin:1em 0}
+.decision-table .dt-row{padding:.6em 0;border-top:1px solid var(--line)}
+.decision-table .dt-proposal{margin:0 0 .4em}
+.decision-table .dt-change-label{margin:0 0 .2em;font-weight:700;color:var(--bad);letter-spacing:.02em}
+.decision-table .dt-change-clauses{margin:0 0 .4em;font-size:12.5px;color:var(--ink)}
+.card-body{text-align:left;padding:.6em .8em}
+
+/* --- v2 review sessions: decision-first layout. Palette inherits the global
+   design tokens (light-first clay/sage/brick) — no separate session theme. --- */
+body.session .content{ font-size:15.5px; }
+/* session review buttons use the unified .review .rv styles above (choose=sage,
+   neither=outlined brick) — no session-specific overrides needed. */
+.s-head{border-bottom:1px solid var(--line)}
+.status{font-size:12px;letter-spacing:.08em;font-weight:700;margin:14px 0 4px}
+.status.st-awaiting-review{color:var(--accent)} .status.st-agent-working{color:var(--dim)} .status.st-done{color:var(--good)}
+.updated{font-family:'Geist Mono',monospace;font-size:11px;color:var(--dim);margin:4px 0 0}
+.big-q{font-size:30px;line-height:1.25;font-weight:650;margin:6px 0 4px;max-width:21em}
+/* title/question overflow + context = decision content the reviewer MUST read:
+   FULL contrast, never muted. (Optional asides like "Why these options?" stay dim.) */
+.lead{color:var(--ink);font-size:16px;line-height:1.55;margin:8px 0 0;max-width:46em}
+.q-detail{color:var(--ink);font-size:15.5px;line-height:1.55;margin:8px 0 0;max-width:46em}
+.ctx{color:var(--ink);font-size:15px;line-height:1.5;margin:10px 0 0;padding-left:20px}
+.ctx li{margin:4px 0}
+.ack{color:var(--good);font-weight:600;background:#4f796322;padding:8px 12px;border-radius:8px}
+.options{display:grid;gap:22px;margin:8px 0 10px}
+.options.o-2{grid-template-columns:1fr 1fr}
+.options.o-3{grid-template-columns:repeat(3,1fr)}
+.option{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0}
+/* clear A vs B distinction: a solid clay option tag + a full-contrast label */
+.option figcaption{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.opt-tag{flex:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:7px;background:var(--accent);color:#fff;font:800 13px/1 'Hanken Grotesk',system-ui;letter-spacing:.02em}
+.opt-label{color:var(--ink);font-weight:700}
+.opt-img{display:block;width:100%;border-radius:10px;background:#dcd5c9;cursor:crosshair}
+.opt-missing{padding:40px;text-align:center;color:var(--bad);border:1px dashed var(--bad);border-radius:10px}
+.pinwrap{position:relative;display:block}
+.pin{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font:700 12px/22px system-ui;text-align:center;box-shadow:0 1px 4px #0006;pointer-events:none}
+.pin.draft{background:var(--ink)}
+.src-badge{font-size:10px;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--dim);color:var(--dim);border-radius:999px;padding:1px 8px;margin-left:8px}
+.src-badge.st-mockup,.src-badge.st-generated-concept{border-color:var(--warn);color:var(--warn)}
+.src-badge.st-godot-capture,.src-badge.st-production-asset{border-color:var(--good);color:var(--good)}
+/* human comments: their OWN tinted container under the asset, with timestamps */
+.fb-wrap{margin:8px 0 0;background:var(--clay-tint);border:1px solid var(--clay-soft);border-radius:10px;padding:8px 12px}
+.fb-h{font-family:'Geist Mono',monospace;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+.fb{margin:0;padding-left:20px;font-size:14px}
+.fb li{margin:4px 0}
+.fb-at{display:block;font-family:'Geist Mono',monospace;font-size:11px;color:var(--dim);margin-top:2px}
+.pin-n{display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font:700 11px/18px system-ui;text-align:center}
+/* folded long text inside a comment: first 300 chars inline, rest behind a toggle */
+details.more{display:inline}
+details.more>summary{display:inline;cursor:pointer;color:var(--accent);font-weight:600;list-style:none}
+details.more>summary::-webkit-details-marker{display:none}
+/* generation prompt: its OWN foldable container (collapsed by default) under the asset */
+details.gen-prompt{margin:8px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+details.gen-prompt>summary{cursor:pointer;font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.gp-body{margin-top:6px;font-size:13px;color:var(--ink-2);white-space:pre-wrap}
+/* "generated <date time>" stamp on each asset */
+.gen-at{display:inline-block;margin-left:8px;font-family:'Geist Mono',monospace;font-size:11px;color:var(--dim)}
+/* "in context": the target screen with the asset placed, shown under the candidate */
+.in-context{margin:8px 0 0}
+.ctx-img{display:block;width:100%;border-radius:8px;border:1px solid var(--line);cursor:zoom-in}
+.block.media .media-img{cursor:zoom-in}
+.in-context figcaption{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin-top:4px}
+/* agent note under a round card (a div so it can hold the fold) */
+.card .summary,.option .summary{color:var(--ink-2);margin:8px 0 0;font-size:14px}
+details.why,details.rec{margin:14px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+details.why summary,details.rec summary{cursor:pointer;color:var(--dim);font-weight:600}
+.qa{list-style:none;margin:16px 0 4px;padding:0}
+.qa li{margin:6px 0;padding:8px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.qa .q-h{font-weight:600}
+.review.ask{border-top:1px solid var(--line);margin-top:14px}
+@media(max-width:900px){.options.o-2,.options.o-3{grid-template-columns:1fr}}
+/* review-inbox section headers on the index */
+.inbox-h{margin:22px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+
+/* ---- entry management actions (archive / unarchive / delete) ---- */
+.entry-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+.ea-state{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.ea-btn{font-size:11.5px;font-weight:600;padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink-2);cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.ea-btn:hover{background:var(--surface);border-color:var(--border-2);color:var(--ink)}
+.ea-delete{color:var(--bad);border-color:var(--clay-soft)}
+.ea-delete:hover{background:var(--bad-tint);border-color:var(--bad);color:var(--bad)}
+.ea-btn:disabled{opacity:.4;cursor:not-allowed}
+.page-head .entry-actions{margin-top:8px;justify-content:flex-start}
+
+/* ---- Latest Build: home button (centered) + the Home browser's workspace link ---- */
+.home-build{display:flex;justify-content:center;margin:6px 0 18px}
+.build-link{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:14px;padding:10px 20px;border-radius:10px;background:var(--accent);color:#fff;border:1px solid transparent;box-shadow:var(--shadow)}
+.build-link:hover{filter:brightness(1.06);text-decoration:none}
+.build-link .ico{width:16px;height:16px}
+.build-link.disabled{background:var(--surface);color:var(--dim);border-color:var(--line);box-shadow:none;cursor:not-allowed}
+.nav-item.build-nav{color:var(--accent);font-weight:600}
+.nav-item.build-nav:hover{background:var(--clay-tint)}
+.nav-item.build-nav.disabled{color:var(--dim);cursor:not-allowed}
+.nav-item.build-nav.disabled:hover{background:none}
+
+/* ---- Recent Pages: home quick-access strip ---- */
+.recent{margin:0 0 18px}
+.recent-h{font-family:'Geist Mono',monospace;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+.recent-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.recent-card{display:flex;flex-direction:column;gap:3px;padding:11px 13px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);color:var(--ink)}
+.recent-card:hover{border-color:var(--border-2);text-decoration:none}
+.rc-title{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-meta{font-family:'Geist Mono',monospace;font-size:11px;color:var(--dim)}
+
+/* ---- Archived folder (Home browser): muted so it sinks below active work ---- */
+.nav-folder.archived{margin-left:13px;opacity:.85}
+.nav-folder.archived>summary{color:var(--dim);font-weight:500}
+.nav-folder.archived>summary .t{font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+
+/* ---- AGENT CORE files: canonical contract docs, pinned + a special (violet) tag ---- */
+.badge.b-core{color:var(--core);border-color:var(--core);font-size:9px;letter-spacing:.06em}
+.nav-item.core{color:var(--core);font-weight:600}
+.nav-item.core:hover{background:var(--core-tint)}
+.nav-item.core.active{box-shadow:var(--shadow)}
+.nav-item.core.active::before{background:var(--core)}
+.nav-item.core .badge.b-core{flex:none}
+.nav-item.hub{font-weight:600}
+
+/* ---- Game Design home strip (reuses the recent-card grid) ---- */
+.gamedesign{margin:0 0 18px}
+.gamedesign .recent-h a{color:var(--ink)}
+.gamedesign .recent-card{border-left:3px solid var(--core)}
+
+/* ---- mobile / touch pass (phones): bigger tap targets, single-column grids ----
+   Source order last + inside the media query => these win over the desktop rules
+   above at <=600px. Targets the controls a phone reviewer actually uses. */
+@media (max-width:600px){
+  .content{padding:16px}
+  .review{gap:10px}
+  .review .rv,.review .send{padding:11px 16px;font-size:14px;min-height:44px}
+  .review .cm{flex-basis:100%;min-width:0;padding:11px;font-size:16px;min-height:44px} /* 16px stops iOS zoom-on-focus */
+  .review .sent{flex-basis:100%}
+  .topbar .icon-btn{width:40px;height:40px}
+  .theme-toggle .tt-opt{width:40px;height:40px}
+  .block.gallery,body.gallery .block.gallery{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .cmp.sbs{grid-template-columns:1fr}
+  .round-grid{grid-template-columns:1fr}
+  .options.o-2,.options.o-3{grid-template-columns:1fr}
+  .big-q{font-size:24px}
+}
+/* touch devices have no hover: make the "tap image to pin a note" affordance visible */
+@media (hover:none) and (pointer:coarse){
+  .opt-img,.pin-target{outline:1px dashed var(--clay-soft);outline-offset:-4px}
+}

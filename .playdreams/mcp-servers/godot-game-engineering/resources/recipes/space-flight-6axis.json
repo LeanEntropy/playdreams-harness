@@ -1,0 +1,88 @@
+{
+  "id": "space-flight-6axis",
+  "source": "godot_open_star_fighter",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_ship_controller": "scripts/player/ship_controller.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody3D",
+    "name": "Ship",
+    "children": [
+      { "type": "Node3D", "name": "Model" },
+      { "type": "CollisionShape3D", "name": "CollisionShape" },
+      { "type": "Camera3D", "name": "ShipCamera" },
+      { "type": "RayCast3D", "name": "AimRaycast" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# ship_controller.gd - 6-axis space flight controller\n# Full 3D movement: pitch, yaw, roll, thrust, strafe, and vertical.\n# No gravity - the ship maintains velocity until counter-thrust.\n# Supports both keyboard/gamepad and mouse aim modes.\n# Inspired by Open Star Fighter's flight model.\n\nclass_name ShipController\nextends CharacterBody3D\n\nsignal speed_changed(speed: float)\nsignal boost_activated\nsignal weapon_fired\n\n@export var max_speed: float = 50.0\n@export var thrust_force: float = 20.0\n@export var strafe_force: float = 15.0\n@export var brake_force: float = 10.0\n@export var pitch_speed: float = 2.0\n@export var yaw_speed: float = 2.0\n@export var roll_speed: float = 3.0\n@export var boost_multiplier: float = 2.0\n@export var boost_duration: float = 2.0\n@export var mouse_sensitivity: float = 0.003\n\n@onready var ship_camera: Camera3D = $ShipCamera\n@onready var aim_raycast: RayCast3D = $AimRaycast\n\nvar _velocity: Vector3 = Vector3.ZERO\nvar _angular_input: Vector3 = Vector3.ZERO  ## pitch, yaw, roll\nvar _is_boosting: bool = false\nvar _boost_timer: float = 0.0\nvar _mouse_aim: bool = false\n\n\nfunc _ready() -> void:\n\tInput.mouse_mode = Input.MOUSE_MODE_CAPTURED\n\n\nfunc _input(event: InputEvent) -> void:\n\tif event is InputEventMouseMotion and _mouse_aim:\n\t\t_angular_input.x -= event.relative.y * mouse_sensitivity  # Pitch\n\t\t_angular_input.y -= event.relative.x * mouse_sensitivity  # Yaw\n\n\nfunc _physics_process(delta: float) -> void:\n\t_read_input(delta)\n\t_apply_rotation(delta)\n\t_apply_thrust(delta)\n\t_apply_boost(delta)\n\t_clamp_speed()\n\n\tvelocity = _velocity\n\tmove_and_slide()\n\tspeed_changed.emit(_velocity.length())\n\n\nfunc _read_input(delta: float) -> void:\n\tif not _mouse_aim:\n\t\t_angular_input.x = Input.get_axis(\"pitch_down\", \"pitch_up\")\n\t\t_angular_input.y = Input.get_axis(\"yaw_right\", \"yaw_left\")\n\t_angular_input.z = Input.get_axis(\"roll_right\", \"roll_left\")\n\n\tif Input.is_action_just_pressed(\"toggle_mouse_aim\"):\n\t\t_mouse_aim = not _mouse_aim\n\n\tif Input.is_action_just_pressed(\"boost\") and not _is_boosting:\n\t\t_is_boosting = true\n\t\t_boost_timer = boost_duration\n\t\tboost_activated.emit()\n\n\tif Input.is_action_just_pressed(\"fire\"):\n\t\tweapon_fired.emit()\n\n\nfunc _apply_rotation(delta: float) -> void:\n\tvar pitch := _angular_input.x * pitch_speed * delta\n\tvar yaw := _angular_input.y * yaw_speed * delta\n\tvar roll := _angular_input.z * roll_speed * delta\n\n\trotate_object_local(Vector3.RIGHT, pitch)\n\trotate_object_local(Vector3.UP, yaw)\n\trotate_object_local(Vector3.FORWARD, roll)\n\n\t# Reset mouse angular input each frame (keyboard input is read fresh)\n\tif _mouse_aim:\n\t\t_angular_input.x = 0.0\n\t\t_angular_input.y = 0.0\n\n\nfunc _apply_thrust(delta: float) -> void:\n\t# Forward/backward thrust\n\tvar throttle := Input.get_axis(\"thrust_backward\", \"thrust_forward\")\n\t_velocity += -global_basis.z * throttle * thrust_force * delta\n\n\t# Strafe (lateral movement)\n\tvar strafe_h := Input.get_axis(\"strafe_left\", \"strafe_right\")\n\tvar strafe_v := Input.get_axis(\"strafe_down\", \"strafe_up\")\n\t_velocity += global_basis.x * strafe_h * strafe_force * delta\n\t_velocity += global_basis.y * strafe_v * strafe_force * delta\n\n\t# Brake (reduce velocity toward zero)\n\tif Input.is_action_pressed(\"brake\"):\n\t\t_velocity = _velocity.move_toward(Vector3.ZERO, brake_force * delta)\n\n\nfunc _apply_boost(delta: float) -> void:\n\tif _is_boosting:\n\t\t_velocity += -global_basis.z * thrust_force * boost_multiplier * delta\n\t\t_boost_timer -= delta\n\t\tif _boost_timer <= 0.0:\n\t\t\t_is_boosting = false\n\n\nfunc _clamp_speed() -> void:\n\tvar max_spd := max_speed * (boost_multiplier if _is_boosting else 1.0)\n\tif _velocity.length() > max_spd:\n\t\t_velocity = _velocity.normalized() * max_spd\n\n\n## Get the aim target position from the raycast.\nfunc get_aim_target() -> Vector3:\n\tif aim_raycast.is_colliding():\n\t\treturn aim_raycast.get_collision_point()\n\treturn global_position + (-global_basis.z * 1000.0)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "speed_changed",
+      "from": "ShipController",
+      "to": "HUD speedometer",
+      "method_signature": "func _on_speed_changed(speed: float) -> void"
+    },
+    {
+      "signal": "boost_activated",
+      "from": "ShipController",
+      "to": "VFX / Camera FOV effect",
+      "method_signature": "func _on_boost_activated() -> void"
+    },
+    {
+      "signal": "weapon_fired",
+      "from": "ShipController",
+      "to": "Weapon system",
+      "method_signature": "func _on_weapon_fired() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [
+    "Ship 3D model"
+  ],
+  "asset_fallback": "Use a CSGCombiner3D with a CSGBox3D body and CSGPolygon3D wings as a placeholder ship. Add a MeshInstance3D arrow for the forward direction.",
+  "common_mistakes": [
+    "Using global rotation instead of local - rotate_object_local is essential for space flight. Global rotation causes unintuitive gimbal-like behavior.",
+    "Velocity persists forever in space - this is correct (no air resistance). Add brake_force so the player can manually slow down.",
+    "Mouse aim accumulates rotation - reset _angular_input.x and .y to 0 after applying rotation each frame, so mouse deltas don't stack.",
+    "Camera inside the ship clips geometry - offset ShipCamera behind and above the model, or use a spring arm for third-person view.",
+    "Boost has no cooldown - add a boost_cooldown timer or fuel meter to prevent infinite boosting."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Ship is a CharacterBody3D with CollisionShape3D",
+      "Camera3D is a child of the ship (moves with it)",
+      "RayCast3D points forward for aim targeting",
+      "Input actions mapped: thrust_forward, thrust_backward, pitch_up, pitch_down, yaw_left, yaw_right, roll_left, roll_right, strafe_left, strafe_right, strafe_up, strafe_down, brake, boost, fire"
+    ],
+    "behavior_checks": [
+      "Thrust accelerates the ship forward along its local -Z axis",
+      "Pitch rotates the ship up/down (nose up/down)",
+      "Yaw rotates the ship left/right (turn)",
+      "Roll rotates the ship around its forward axis",
+      "Strafe moves the ship sideways/vertically without rotating",
+      "Brake reduces velocity toward zero",
+      "Boost temporarily increases thrust and max speed"
+    ],
+    "integration_checks": [
+      "HUD displays current speed from speed_changed signal",
+      "Weapon system fires projectiles from ship's forward direction",
+      "Camera FOV increases during boost for speed effect",
+      "Enemy AI ships use the same controller for consistent flight model"
+    ]
+  },
+  "error_recovery": {
+    "Ship spins uncontrollably": "Check that angular_input is clamped to [-1, 1] range. If using mouse aim, ensure mouse_sensitivity is low enough.",
+    "Ship passes through objects": "CharacterBody3D with move_and_slide should prevent this. If at high speed, reduce max_speed or use multiple raycasts for collision prediction.",
+    "Camera makes the player dizzy": "Add a slight delay to camera following the ship rotation. Use a spring arm or lerp camera rotation separately from ship rotation."
+  },
+  "adaptation_guide": [
+    "Add Newtonian flight: Remove _clamp_speed and let velocity grow. The ship can only change direction by thrusting in the opposite direction. More realistic but harder to control.",
+    "Add flight assist toggle: When flight assist is ON (default), brake_force applies automatically and pitch/yaw input maps to target orientation. When OFF, raw thruster control only.",
+    "Add docking: When near a station, reduce speed and align the ship with a docking port using a guided approach. Snap to the docking position when close enough."
+  ]
+}

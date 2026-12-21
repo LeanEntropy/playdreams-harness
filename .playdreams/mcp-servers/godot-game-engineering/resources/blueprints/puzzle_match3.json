@@ -1,0 +1,71 @@
+{
+  "genre_id": "puzzle_match3",
+  "source": "PlayDreams template: match3-classic",
+  "game_design_genre_id": "casual/puzzle/match-3",
+  "scope": "first_playable",
+  "systems": [
+    "shared_enums",
+    "config_system",
+    "game_manager",
+    "game_board_setup",
+    "game_board_interaction",
+    "gem_entity",
+    "special_combinations",
+    "booster_system",
+    "ui_dialog"
+  ],
+  "collision_layers": {
+    "1": "gems"
+  },
+  "input_actions": {
+    "click": {
+      "events": [
+        "InputEventMouseButton(button_index=MOUSE_BUTTON_LEFT)"
+      ],
+      "description": "Primary interaction for selecting/swapping gems and activating boosters"
+    }
+  },
+  "physics": {},
+  "autoloads": {
+    "ConfigManager": "*res://scripts/autoload/ConfigManager.gd",
+    "GameManager": "*res://scripts/autoload/GameManager.gd",
+    "BoosterManager": "*res://scripts/autoload/BoosterManager.gd",
+    "SoundManager": "*res://scripts/autoload/SoundManager.gd"
+  },
+  "build_order": [
+    "enums-shared-match3",
+    "config-system-match3",
+    "game-manager-match3",
+    "gem-entity-match3",
+    "grid-board-setup-match3",
+    "special-gems-match3",
+    "grid-board-interaction-match3",
+    "booster-system-match3",
+    "base-dialog-match3"
+  ],
+  "display": {
+    "viewport_width": 720,
+    "viewport_height": 1280,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "keep_width",
+    "orientation": "portrait",
+    "rendering_method": "mobile"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/Main.tscn",
+    "main_scene_script": "extends Node2D\n## Main game controller - handles UI updates and game flow\n\n@onready var game_board: GameBoard = $BoardContainer/GameBoard\n@onready var score_value: Label = $UI/TopBarContainer/TargetPanel/ScoreValue\n@onready var target_value: Label = $UI/TopBarContainer/TargetPanel/TargetValue\n@onready var target_header: Label = $UI/TopBarContainer/TargetPanel/TargetHeader\n@onready var moves_value: Label = $UI/TopBarContainer/MovesPanel/MovesValue\n@onready var combo_text: Label = $ComboTextLayer/ComboText\n@onready var booster_panel: PanelContainer = $UI/BottomBarContainer/BoosterPanel\n\nvar _pre_level_dialog: PreLevelDialog\nvar _level_complete_dialog: LevelCompleteDialog\nvar _level_failed_dialog: LevelFailedDialog\nvar _pause_dialog: PauseDialog\nvar combo_text_tween: Tween\nvar _current_level: int = 1\nvar _game_active: bool = false\n\nfunc _ready() -> void:\n\tGameManager.score_changed.connect(_on_score_changed)\n\tGameManager.moves_changed.connect(_on_moves_changed)\n\tGameManager.combo_changed.connect(_on_combo_changed)\n\tGameManager.game_over.connect(_on_game_over)\n\tGameManager.level_won.connect(_on_level_won)\n\tGameManager.goal_progress_changed.connect(_on_goal_progress_changed)\n\tBoosterManager.inventory_changed.connect(_update_booster_ui)\n\tBoosterManager.booster_activated.connect(_on_booster_activated)\n\tBoosterManager.booster_used.connect(_on_booster_used)\n\tBoosterManager.booster_cancelled.connect(_on_booster_cancelled)\n\tbooster_panel.visible = ConfigManager.are_boosters_enabled()\n\t_setup_dialogs()\n\tcall_deferred(\"_show_pre_level\")\n\nfunc _setup_dialogs() -> void:\n\tvar dialog_layer := CanvasLayer.new()\n\tdialog_layer.name = \"DialogLayer\"\n\tdialog_layer.layer = 100\n\tadd_child(dialog_layer)\n\t_pre_level_dialog = PreLevelDialog.new()\n\t_pre_level_dialog.play_pressed.connect(_on_pre_level_play)\n\tdialog_layer.add_child(_pre_level_dialog)\n\t_level_complete_dialog = LevelCompleteDialog.new()\n\t_level_complete_dialog.next_level_pressed.connect(_on_next_level)\n\t_level_complete_dialog.replay_pressed.connect(_on_replay_level)\n\tdialog_layer.add_child(_level_complete_dialog)\n\t_level_failed_dialog = LevelFailedDialog.new()\n\t_level_failed_dialog.retry_pressed.connect(_on_retry_level)\n\t_level_failed_dialog.quit_pressed.connect(_on_quit_to_menu)\n\tdialog_layer.add_child(_level_failed_dialog)\n\t_pause_dialog = PauseDialog.new()\n\t_pause_dialog.resume_pressed.connect(_on_resume_game)\n\t_pause_dialog.restart_pressed.connect(_on_restart_level)\n\t_pause_dialog.quit_pressed.connect(_on_quit_to_menu)\n\tdialog_layer.add_child(_pause_dialog)\n\nfunc _on_score_changed(_new_score: int) -> void:\n\tpass\n\nfunc _on_moves_changed(moves_left: int) -> void:\n\tmoves_value.text = str(moves_left)\n\tmoves_value.modulate = Color(0.9, 0.3, 0.3) if moves_left <= 5 else Color(0.25, 0.2, 0.15)\n\nfunc _on_combo_changed(combo: int) -> void:\n\tif combo >= 2:\n\t\t_show_combo_text(combo + 1)\n\nfunc _show_combo_text(combo_level: int) -> void:\n\tvar message := ConfigManager.get_combo_message(combo_level)\n\tif message.is_empty():\n\t\treturn\n\tif combo_text_tween and combo_text_tween.is_valid():\n\t\tcombo_text_tween.kill()\n\tcombo_text.text = message\n\tcombo_text.modulate = Color.WHITE\n\tcombo_text.scale = Vector2(0.5, 0.5)\n\tvar duration := ConfigManager.get_combo_text_duration()\n\tcombo_text_tween = create_tween()\n\tcombo_text_tween.tween_property(combo_text, \"scale\", Vector2(1.2, 1.2), duration * 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\tcombo_text_tween.tween_property(combo_text, \"scale\", Vector2.ONE, duration * 0.15 * 0.5)\n\tcombo_text_tween.tween_interval(duration * 0.5)\n\tcombo_text_tween.tween_property(combo_text, \"modulate:a\", 0.0, duration * 0.35)\n\tcombo_text_tween.tween_callback(func(): combo_text.text = \"\")\n\nfunc _on_game_over() -> void:\n\t_game_active = false\n\tgame_board.set_input_enabled(false)\n\t_level_failed_dialog.setup(GameManager.score, GameManager.target_score)\n\t_level_failed_dialog.show_dialog()\n\nfunc _on_level_won() -> void:\n\t_game_active = false\n\tgame_board.set_input_enabled(false)\n\tvar stars := GameManager.calculate_stars(GameManager.score)\n\t_level_complete_dialog.setup(GameManager.score, stars)\n\t_level_complete_dialog.show_dialog()\n\nfunc _on_goal_progress_changed(current: int, target: int, label: String) -> void:\n\tscore_value.text = _format_number(current)\n\ttarget_value.text = \"/ \" + _format_number(target)\n\ttarget_header.text = label.to_upper()\n\nfunc _show_pre_level() -> void:\n\tgame_board.set_input_enabled(false)\n\tvar level := ConfigManager.load_level(_current_level)\n\tvar goal_desc := level.goal_description if level else \"Reach the target score\"\n\tvar moves := level.max_moves if level else ConfigManager.get_starting_moves()\n\tvar target := level.target_score if level else ConfigManager.get_target_score()\n\t_pre_level_dialog.setup(_current_level, goal_desc, moves, target)\n\t_pre_level_dialog.show_dialog()\n\nfunc _on_pre_level_play() -> void:\n\t_game_active = true\n\tgame_board.set_input_enabled(true)\n\tBoosterManager.reset_inventory()\n\tgame_board.initialize_board()\n\t_update_booster_ui()\n\nfunc _on_next_level() -> void:\n\t_current_level += 1\n\tif _current_level > ConfigManager.get_max_levels():\n\t\t_current_level = 1\n\t_show_pre_level()\n\nfunc _on_replay_level() -> void:\n\t_show_pre_level()\n\nfunc _on_retry_level() -> void:\n\t_show_pre_level()\n\nfunc _on_restart_level() -> void:\n\t_show_pre_level()\n\nfunc _on_quit_to_menu() -> void:\n\t_current_level = 1\n\t_show_pre_level()\n\nfunc _on_resume_game() -> void:\n\tgame_board.set_input_enabled(true)\n\nfunc _update_booster_ui() -> void:\n\tpass\n\nfunc _on_booster_activated(_booster_type: Enums.BoosterType) -> void:\n\tpass\n\nfunc _on_booster_used(_booster_type: Enums.BoosterType) -> void:\n\t_update_booster_ui()\n\nfunc _on_booster_cancelled() -> void:\n\tpass\n\nfunc _format_number(num: int) -> String:\n\tvar str_num := str(num)\n\tvar formatted := \"\"\n\tfor i in range(str_num.length()):\n\t\tif i > 0 and (str_num.length() - i) % 3 == 0:\n\t\t\tformatted += \",\"\n\t\tformatted += str_num[i]\n\treturn formatted",
+    "scene_hierarchy": {
+      "Main (Node2D)": [
+        "Background (TextureRect)",
+        "BoardContainer (Node2D) -> [GridBackground (TextureRect), GameBoard (instance)]",
+        "UI (CanvasLayer) -> [TopBarContainer (Control) -> [TargetPanel, MovesPanel], BottomBarContainer (Control) -> [BoosterPanel -> BoosterContainer (HBoxContainer)]]",
+        "ComboTextLayer (CanvasLayer, layer=10) -> [ComboText (Label)]",
+        "DialogLayer (CanvasLayer, layer=100) -> [PreLevelDialog, LevelCompleteDialog, LevelFailedDialog, PauseDialog]"
+      ]
+    }
+  },
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

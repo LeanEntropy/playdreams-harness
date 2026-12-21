@@ -1,0 +1,68 @@
+{
+  "permissions": {
+    "allow": ["mcp__playdreams__*"],
+    "deny": ["Read(./.env)", "Read(./.env.local)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|NotebookEdit|Read|Bash|PowerShell|Grep|WebFetch|mcp__playdreams__art_(?!(?:list|show|lineage)$).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/art-pretool-dispatch.mjs\"",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/prompt-record.mjs\"",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/studio-rewake.mjs\"",
+            "asyncRewake": true,
+            "timeout": 43260
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "clear|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/studio-rewake.mjs\"",
+            "asyncRewake": true,
+            "timeout": 43260
+          }
+        ]
+      },
+      {
+        "matcher": "startup|clear|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/studio-session.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

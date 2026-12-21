@@ -1,0 +1,153 @@
+{
+  "genre_id": "tabletop_sandbox_3d",
+  "game_design_genre_id": "casual/simulation/sandbox",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "piece-hierarchy-3d",
+      "role": "Physics-driven RigidBody3D pieces (tokens, dice, cards) with hover-pick, drop, flip, and container/stacking support"
+    },
+    {
+      "id": "webrtc-peer-multiplayer",
+      "role": "WebRTC peer-to-peer lobby with room codes, signaling handshake, and state synchronization for up to 8 players"
+    },
+    {
+      "id": "asset-database-ugc",
+      "role": "User-generated content loader that scans directories for images, models, and audio and provides search/filter access"
+    },
+    {
+      "id": "signal-bus-architecture",
+      "role": "Global signal bus for piece_moved, piece_flipped, player_joined, player_left, room_created, asset_loaded events"
+    }
+  ],
+  "collision_layers": {
+    "table": 1,
+    "pieces": 2,
+    "containers": 3,
+    "player_cursor": 4,
+    "hidden_zones": 5
+  },
+  "input_actions": {
+    "left_click": {
+      "mouse": "Left Click",
+      "description": "Pick up / drop piece, interact with UI"
+    },
+    "right_click": {
+      "mouse": "Right Click",
+      "description": "Flip piece, open context menu"
+    },
+    "scroll_up": {
+      "mouse": "Scroll Up",
+      "description": "Zoom camera in"
+    },
+    "scroll_down": {
+      "mouse": "Scroll Down",
+      "description": "Zoom camera out"
+    },
+    "middle_click": {
+      "mouse": "Middle Click + Drag",
+      "description": "Pan camera"
+    },
+    "rotate_cw": {
+      "keyboard": "Q",
+      "description": "Rotate held piece clockwise"
+    },
+    "rotate_ccw": {
+      "keyboard": "E",
+      "description": "Rotate held piece counter-clockwise"
+    },
+    "lock_piece": {
+      "keyboard": "L",
+      "description": "Lock/unlock piece in place"
+    },
+    "dice_roll": {
+      "keyboard": "R",
+      "description": "Roll selected dice"
+    },
+    "menu": {
+      "keyboard": "Escape",
+      "description": "Open menu / leave room"
+    }
+  },
+  "physics": {
+    "gravity": 9.81,
+    "notes": "3D tabletop with physics. Pieces are RigidBody3D that collide with the table and each other. When hovering (picked up), pieces freeze physics and lerp to cursor position. Dice rolls apply random angular_velocity and let physics settle. Table is a large StaticBody3D. Camera orbits above the table with pan/zoom."
+  },
+  "autoloads": {
+    "SignalBus": {
+      "path": "*res://autoloads/signal_bus.gd",
+      "purpose": "Global signals: piece_moved, piece_flipped, player_joined, player_left, room_created, asset_loaded, dice_rolled"
+    },
+    "Lobby": {
+      "path": "*res://autoloads/lobby.gd",
+      "purpose": "WebRTC multiplayer lobby: create_room, join_room, leave_room, player connection management"
+    },
+    "AssetDB": {
+      "path": "*res://autoloads/asset_db.gd",
+      "purpose": "User-generated content database: scans asset directories, provides search/filter, loads textures and models"
+    },
+    "TableState": {
+      "path": "*res://autoloads/table_state.gd",
+      "purpose": "Synchronized table state: piece positions, ownership, lock status. Serializable for save/load."
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "piece-hierarchy-3d",
+    "asset-database-ugc",
+    "webrtc-peer-multiplayer"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "canvas_items",
+    "renderer": "forward_plus",
+    "notes": "forward_plus renderer for 3D shadows and lighting on the table surface. Table environment should have warm lighting for a cozy tabletop feel."
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node\n\nfunc _ready() -> void:\n\tSignalBus.room_created.connect(_on_room_created)\n\tSignalBus.player_left.connect(_on_player_left)\n\t_show_main_menu()\n\nfunc _show_main_menu() -> void:\n\t_clear_scene()\n\tvar menu := preload(\"res://scenes/ui/main_menu.tscn\").instantiate()\n\tadd_child(menu)\n\nfunc host_room() -> void:\n\tLobby.create_room()\n\nfunc join_room(code: String) -> void:\n\tLobby.join_room(code)\n\nfunc _on_room_created(_code: String) -> void:\n\t_load_table()\n\nfunc _load_table() -> void:\n\t_clear_scene()\n\tvar table := preload(\"res://scenes/table/tabletop.tscn\").instantiate()\n\tadd_child(table)\n\nfunc _on_player_left(peer_id: int) -> void:\n\tif multiplayer.get_peers().is_empty():\n\t\tLobby.leave_room()\n\t\t_show_main_menu()\n\nfunc _clear_scene() -> void:\n\tfor child in get_children():\n\t\tchild.queue_free()",
+    "scene_hierarchy": {
+      "Tabletop (Node3D)": [
+        "Environment (WorldEnvironment) -> warm ambient, soft shadows",
+        "DirectionalLight3D (overhead table lamp)",
+        "Table (StaticBody3D) -> MeshInstance3D (table surface), CollisionShape3D",
+        "Pieces (Node3D) -> Piece instances (RigidBody3D), spawned and synchronized",
+        "Containers (Node3D) -> PieceContainer instances (bags, boxes)",
+        "HiddenZones (Node3D) -> per-player private hand areas (Area3D, only visible to owner)",
+        "CameraPivot (Node3D) -> Camera3D (orbit, pan, zoom above table)",
+        "CursorRaycast (RayCast3D) -> detects piece under mouse",
+        "CanvasLayer -> HUD (room code, player list, piece context menu, chat)"
+      ],
+      "Piece (RigidBody3D)": [
+        "MeshInstance3D (piece visual, supports user textures)",
+        "CollisionShape3D (physics collision with table and other pieces)",
+        "Script: hover, drop, flip, rotate, lock/unlock"
+      ],
+      "PieceContainer (RigidBody3D)": [
+        "MeshInstance3D (bag/box visual)",
+        "CollisionShape3D",
+        "Script: add_piece(), remove_piece(), remove_random() for blind draws"
+      ],
+      "LobbyUI (Control)": [
+        "HostButton (Button) -> create room",
+        "JoinPanel (Control) -> RoomCodeInput (LineEdit), JoinButton",
+        "RoomCodeDisplay (Label) -> shown after hosting",
+        "PlayerList (VBoxContainer) -> connected player names"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Piece physics not synchronized over network - use RPC or MultiplayerSynchronizer for position/rotation",
+    "All players can move any piece simultaneously - implement ownership locks (only hovering player controls a piece)",
+    "Dice rolling through the table - ensure table CollisionShape3D has sufficient thickness and dice have correct collision margin",
+    "Camera controls conflicting with piece interaction - disable camera pan while hovering a piece",
+    "User assets not validating file types - only load known safe extensions; reject unknown files",
+    "Hidden zones visible to all players - filter rendering so only the zone owner sees their hidden pieces"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic",
+    "save-load-json"
+  ]
+}

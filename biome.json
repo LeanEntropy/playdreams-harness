@@ -1,0 +1,28 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.2/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      ".playdreams/scripts/**/*.mjs",
+      ".playdreams/hooks/**/*.mjs",
+      "harness-dev/scripts/**/*.mjs",
+      "harness-dev/mcp-servers/pd-auth/**/*.mjs",
+      "harness-dev/private-overlay/.playdreams/scripts/studio-plugins/**/*.mjs",
+      "!**/node_modules/**"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "double", "semicolons": "always" }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": { "recommended": true }
+  },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+}

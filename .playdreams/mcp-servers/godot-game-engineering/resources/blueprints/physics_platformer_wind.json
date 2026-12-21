@@ -1,0 +1,120 @@
+{
+  "genre_id": "physics_platformer_wind",
+  "game_design_genre_id": "casual/arcade/platformer",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "wind-physics-noise-field",
+      "role": "FastNoiseLite wind field system applying variable force to player and particles based on spatial noise sampling"
+    },
+    {
+      "id": "platformer-movement-velocity",
+      "role": "Physics-based CharacterBody2D with air control, damping, and external force accumulation from wind"
+    }
+  ],
+  "collision_layers": {
+    "player": 1,
+    "ground": 2,
+    "platforms": 3,
+    "pickups": 4,
+    "hazards": 5
+  },
+  "input_actions": {
+    "left": {
+      "keyboard": "A, Left Arrow",
+      "description": "Move left"
+    },
+    "right": {
+      "keyboard": "D, Right Arrow",
+      "description": "Move right"
+    },
+    "up": {
+      "keyboard": "W, Up Arrow",
+      "description": "Look up"
+    },
+    "down": {
+      "keyboard": "S, Down Arrow",
+      "description": "Drop through one-way platform / fast fall"
+    }
+  },
+  "physics": {
+    "gravity": 980.0,
+    "move_speed": 300.0,
+    "jump_velocity": -500.0,
+    "air_control": 0.6,
+    "air_damping": 0.98,
+    "wind_strength_range": [
+      50.0,
+      200.0
+    ],
+    "notes": "Vertical climber with wind as core mechanic. FastNoiseLite generates spatial wind field. Player velocity modified by wind force each frame. Cloud platforms fade when stood on. MultiMesh renders 1200+ particle instances for wind visualization."
+  },
+  "autoloads": {
+    "Global": {
+      "path": "*res://global/global.gd",
+      "purpose": "Score tracking, run state, best height reached"
+    },
+    "SceneLoader": {
+      "path": "*res://global/scene_loader.tscn",
+      "purpose": "Animated scene transitions between menu and gameplay"
+    },
+    "SaveManager": {
+      "path": "*res://global/save_manager.gd",
+      "purpose": "Persistent save: best score, unlocked upgrades, settings"
+    },
+    "GameSettings": {
+      "path": "*res://global/game_settings.gd",
+      "purpose": "Volume, screen shake toggle, particle density settings"
+    }
+  },
+  "build_order": [
+    "platformer-movement-velocity",
+    "wind-physics-noise-field"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "window_width_override": 960,
+    "window_height_override": 560,
+    "stretch_mode": "viewport",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/game.tscn",
+    "main_scene_script": "extends Node2D\n\n@onready var player: CharacterBody2D = $Player\n@onready var wind_system: Node2D = $WindSystem\n@onready var cloud_container: Node2D = $Clouds\n@onready var particle_system: Node2D = $WindParticles\n@onready var height_label: Label = $HUD/HeightLabel\n@onready var camera: Camera2D = $Player/Camera2D\n\nvar max_height: float = 0.0\nvar wind_noise: FastNoiseLite\n\nfunc _ready() -> void:\n\twind_noise = FastNoiseLite.new()\n\twind_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX\n\twind_noise.frequency = 0.01\n\twind_noise.fractal_octaves = 3\n\nfunc _physics_process(delta: float) -> void:\n\t# Sample wind at player position\n\tvar wind_force := _get_wind_at(player.global_position)\n\tplayer.apply_wind(wind_force, delta)\n\t\n\t# Update particles\n\tparticle_system.update_wind(wind_noise, camera.get_screen_center_position())\n\t\n\t# Track height\n\tvar height := -player.global_position.y\n\tif height > max_height:\n\t\tmax_height = height\n\theight_label.text = str(int(max_height)) + \"m\"\n\nfunc _get_wind_at(pos: Vector2) -> Vector2:\n\tvar noise_x := wind_noise.get_noise_2d(pos.x * 0.5, pos.y * 0.5 + Time.get_ticks_msec() * 0.001)\n\tvar noise_y := wind_noise.get_noise_2d(pos.x * 0.5 + 1000.0, pos.y * 0.5 + Time.get_ticks_msec() * 0.001)\n\treturn Vector2(noise_x, noise_y * 0.3) * lerp(50.0, 200.0, (-pos.y) / 10000.0)",
+    "scene_hierarchy": {
+      "Game (Node2D)": [
+        "Background (ParallaxBackground) -> layers with sky gradient",
+        "Clouds (Node2D) -> CloudPlatform instances (fade on stand)",
+        "Player (CharacterBody2D) -> AnimatedSprite2D, CollisionShape2D, Camera2D",
+        "WindSystem (Node2D) - manages FastNoiseLite field",
+        "WindParticles (Node2D) - MultiMesh renderer for 1200+ wind particles",
+        "Pickups (Node2D) -> UpgradePickup instances",
+        "HUD (CanvasLayer) -> HeightLabel, WindIndicator"
+      ],
+      "CloudPlatform (StaticBody2D)": [
+        "Sprite2D (cloud visual with alpha fade)",
+        "CollisionShape2D (one-way collision)",
+        "Timer (fade timer when player stands on it)",
+        "Fades alpha and disables collision, then respawns after delay"
+      ],
+      "WindParticles (MultiMeshInstance2D)": [
+        "MultiMesh with 1200 instances",
+        "Each instance positioned by noise field",
+        "Color modulated by wind strength at position",
+        "Updates in _process for smooth visual"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Wind force too strong at low altitude - scale wind strength with height",
+    "FastNoiseLite seed not set - wind pattern identical every run, set random seed",
+    "Cloud platform collision not re-enabling after fade - use a timer to restore",
+    "MultiMesh instance count too low for screen size - scale with viewport area",
+    "Player getting stuck between two opposing wind zones - add minimum player input override"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "pause-menu"
+  ]
+}

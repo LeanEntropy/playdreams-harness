@@ -1,0 +1,86 @@
+{
+  "genre_id": "tank_combat_3d",
+  "source": "PlayDreams template: tanks-3d",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "vehicle-controller-3d",
+      "role": "Player tank with hull movement, independent turret, terrain following, and dual camera system"
+    },
+    {
+      "id": "shooting-component-3d",
+      "role": "Fires projectiles from barrel tip with screen-center aiming, ammo system, and shooting feedback"
+    },
+    {
+      "id": "projectile-3d",
+      "role": "Physics-based projectile with collision damage and hit effect particles"
+    },
+    {
+      "id": "config-ini-3d",
+      "role": "INI-file configuration autoload for designer-tweakable game values"
+    },
+    {
+      "id": "ui-layer-3d",
+      "role": "HUD with crosshair, pause system, and title screen"
+    },
+    {
+      "id": "mobile-controls-3d",
+      "role": "Virtual joystick and fire button for touch devices with auto-detection"
+    }
+  ],
+  "collision_layers": {
+    "layer_1": "Terrain and static environment",
+    "layer_2": "Player tank",
+    "layer_3": "Enemy tanks and destructible objects",
+    "layer_4": "Projectiles"
+  },
+  "input_actions": {
+    "forward": { "keyboard": "W, Up", "description": "Move tank forward" },
+    "backward": { "keyboard": "S, Down", "description": "Move tank backward" },
+    "left": { "keyboard": "A, Left", "description": "Turn hull left" },
+    "right": { "keyboard": "D, Right", "description": "Turn hull right" },
+    "shoot": { "mouse": "Left Click", "keyboard": "Space", "description": "Fire projectile" },
+    "switch_camera": { "keyboard": "C", "description": "Toggle turret/isometric camera" },
+    "ui_cancel": { "keyboard": "Escape", "description": "Toggle mouse capture" }
+  },
+  "physics": {
+    "gravity": 9.8,
+    "physics_fps": 60,
+    "notes": "3D physics with CharacterBody3D for player, RigidBody3D for projectiles. Terrain following uses raycasts."
+  },
+  "autoloads": {
+    "GameConfig": {
+      "path": "*res://code/game_config.gd",
+      "purpose": "ConfigFile-based settings loaded from res://game_config.cfg"
+    }
+  },
+  "build_order": [
+    "config-ini-3d",
+    "vehicle-controller-3d",
+    "projectile-3d",
+    "shooting-component-3d",
+    "ui-layer-3d",
+    "mobile-controls-3d"
+  ],
+  "display": {
+    "viewport_width": 1280,
+    "viewport_height": 720,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "expand"
+  },
+  "project_structure": {
+    "main_scene": "main.tscn",
+    "main_scene_script": "extends Node3D\n\n@onready var title_screen: CanvasLayer = $TitleScreen\n@onready var ui_layer: CanvasLayer = $UILayer\n@onready var player: CharacterBody3D = $Player\n\nvar game_started: bool = false\n\nfunc _ready() -> void:\n\tif not GameConfig.is_loaded:\n\t\tawait GameConfig.config_loaded\n\t_setup_mobile_controls()\n\tvar show_title: bool = GameConfig.get_value(\"title_screen\", \"show_title_screen\", false)\n\tif show_title and title_screen:\n\t\ttitle_screen.show_title_screen()\n\t\ttitle_screen.play_pressed.connect(_on_play_pressed)\n\t\tget_tree().paused = true\n\t\tif ui_layer:\n\t\t\tui_layer.visible = false\n\t\tif player:\n\t\t\tplayer.set_process_input(false)\n\t\t\tplayer.set_physics_process(false)\n\t\tInput.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)\n\telse:\n\t\tif title_screen:\n\t\t\ttitle_screen.visible = false\n\t\t_start_game()\n\nfunc _on_play_pressed() -> void:\n\tget_tree().paused = false\n\tif ui_layer:\n\t\tui_layer.visible = true\n\tif player:\n\t\tplayer.set_process_input(true)\n\t\tplayer.set_physics_process(true)\n\t_start_game()\n\nfunc _setup_mobile_controls() -> void:\n\tvar scene: PackedScene = load(\"res://assets/UI/mobile_controls.tscn\")\n\tif scene:\n\t\tadd_child(scene.instantiate())\n\nfunc _start_game() -> void:\n\tgame_started = true\n\tif not MobileControls.detect_mobile():\n\t\tInput.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)",
+    "scene_hierarchy": {
+      "Main (Node3D)": [
+        "Player (CharacterBody3D) [vehicle-controller-3d]",
+        "  ShootingComponent (Node) [shooting-component-3d]",
+        "  ShootingFeedback (Node) [shooting-component-3d]",
+        "TitleScreen (CanvasLayer) [ui-layer-3d]",
+        "UILayer (CanvasLayer) [ui-layer-3d]",
+        "Environment (Node3D) - terrain, lights, skybox"
+      ]
+    }
+  },
+  "universal_dependencies": ["pause-menu"]
+}

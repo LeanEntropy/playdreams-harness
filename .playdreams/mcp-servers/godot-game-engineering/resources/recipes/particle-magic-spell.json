@@ -1,0 +1,135 @@
+{
+  "id": "particle-magic-spell",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/magic_spell_emitter.gd",
+    "scene": "scenes/effects/magic_spell_effects.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "MagicSpellEffects",
+    "children": [
+      {
+        "type": "GPUParticles2D",
+        "name": "MagicAura",
+        "note": "DESKTOP ONLY - GPUParticles2D with ParticleProcessMaterial ring emission. 444 particles orbiting. See CPUParticles2D fallback below.",
+        "properties": {
+          "amount": 444,
+          "lifetime": 2.0,
+          "emission_shape": "RING",
+          "ring_radius": 60,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "MagicAuraFallback",
+        "note": "WEB FALLBACK - CPUParticles2D ring approximation, enabled on web export",
+        "properties": {
+          "amount": 60,
+          "lifetime": 2.0,
+          "emission_sphere_radius": 60,
+          "spread": 360,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "SummonCircle",
+        "properties": {
+          "amount": 25,
+          "lifetime": 1.5,
+          "continuous": true,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "PortalVortex",
+        "properties": {
+          "amount": 200,
+          "lifetime": 1.5,
+          "orbit_velocity": "0.3-0.6",
+          "radial_accel": -120,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "HealParticles",
+        "properties": {
+          "amount": 15,
+          "lifetime": 1.2,
+          "direction": "up",
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "IceFrost",
+        "properties": {
+          "one_shot": true,
+          "explosiveness": 0.7,
+          "lifetime": 0.8,
+          "amount": 20,
+          "blend_mode": "ADD"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# magic_spell_emitter.gd\n# Manages magic and spell particle effects via VFX/EnvVFX autoload singletons.\n# Depends on: vfx-manager recipe (VFX and EnvVFX autoloads must be registered).\n#\n# IMPORTANT: magic_aura uses GPUParticles2D (desktop) and requires a CPUParticles2D\n# fallback for web export. This script handles the detection automatically.\n#\n# USAGE:\n#   EnvVFX.create_magic_aura(parent_node, Color(0.5, 0.3, 1.0), 60.0)\n#   EnvVFX.create_summon_circle(parent_node, Vector2.ZERO, 50.0)\n#   EnvVFX.create_portal(parent_node, Vector2.ZERO)\n#   VFX.spawn_heal_effect(global_position)\n#   EnvVFX.spawn_ice_frost(global_position)\n\nclass_name MagicSpellEmitter\nextends Node2D\n\n@export var default_radius: float = 60.0\n@export var default_color: Color = Color(0.5, 0.3, 1.0)\n\n# Active continuous effects (call .queue_free() to stop them)\nvar _active_aura: Node = null\nvar _active_portal: CPUParticles2D = null\nvar _active_summon: CPUParticles2D = null\n\n\nfunc _ready() -> void:\n\t# On web, GPU particles may not render correctly.\n\t# The spawn_magic_aura() method handles this automatically.\n\tpass\n\n\n## Spawn a magic aura ring around a parent node.\n## Automatically uses CPUParticles2D fallback on web.\nfunc spawn_magic_aura(parent: Node2D, color: Color = default_color, radius: float = default_radius) -> Node:\n\tif OS.has_feature(\"web\"):\n\t\t# Web fallback: CPUParticles2D approximation of the GPU ring\n\t\t_active_aura = _create_cpu_magic_aura(parent, color, radius)\n\telse:\n\t\t# Desktop: full GPUParticles2D via EnvVFX singleton (444 particles)\n\t\t_active_aura = EnvVFX.create_magic_aura(parent, color, radius)\n\treturn _active_aura\n\n\nfunc stop_magic_aura() -> void:\n\tif is_instance_valid(_active_aura):\n\t\t_active_aura.queue_free()\n\t_active_aura = null\n\n\n## Spawn a summon circle ritual effect (continuous golden sparkles rising from floor).\nfunc spawn_summon_circle(parent: Node2D, offset: Vector2 = Vector2.ZERO, radius: float = 50.0) -> CPUParticles2D:\n\t_active_summon = EnvVFX.create_summon_circle(parent, offset, radius)\n\treturn _active_summon\n\n\n## Spawn a portal vortex (continuous swirling purple vortex).\nfunc spawn_portal_vortex(parent: Node2D, offset: Vector2 = Vector2.ZERO) -> CPUParticles2D:\n\t_active_portal = EnvVFX.create_portal(parent, offset)\n\treturn _active_portal\n\n\nfunc stop_portal_vortex() -> void:\n\tif is_instance_valid(_active_portal):\n\t\t_active_portal.queue_free()\n\t_active_portal = null\n\n\n## One-shot healing sparkle burst (auto-frees after 2.0s).\nfunc spawn_heal_burst(pos: Vector2) -> void:\n\tVFX.spawn_heal_effect(pos)\n\n\n## One-shot ice frost shards (auto-frees after 1.0s).\nfunc spawn_ice_frost(pos: Vector2) -> void:\n\tEnvVFX.spawn_ice_frost(pos)\n\n\n## Combined summon sequence: summon_circle + portal_vortex on same parent.\n## Call stop_portal_vortex() and stop_magic_aura() when summon completes.\nfunc play_summon_sequence(parent: Node2D, summon_radius: float = 50.0) -> void:\n\tspawn_summon_circle(parent, Vector2.ZERO, summon_radius)\n\t# Stagger portal start by 0.5s for buildup feel\n\tawait get_tree().create_timer(0.5).timeout\n\tspawn_portal_vortex(parent, Vector2.ZERO)\n\n\n# ============================================================\n# MAGIC AURA CPUParticles2D FALLBACK (for web export)\n# Approximates the GPUParticles2D ring using CPUParticles2D.\n# GPU: 444 particles, ring emission, tangential orbit.\n# CPU: 60 particles, sphere emission at ring radius, orbit velocity.\n# The visual is similar but not identical - fewer particles, slightly\n# less smooth orbit. This is acceptable for web performance.\n# ============================================================\n\nfunc _create_cpu_magic_aura(parent: Node2D, color: Color, radius: float) -> CPUParticles2D:\n\t# Web alpha fix: CPUParticles2D has no alpha=0 bug on web (that bug is GPUParticles2D only)\n\tvar particles := CPUParticles2D.new()\n\tparent.add_child(particles)\n\n\t# Approximate ring emission by using sphere with radius matching the ring\n\tparticles.amount = 60\n\tparticles.lifetime = 2.0\n\tparticles.preprocess = 2.0  # Start already running\n\tparticles.randomness = 0.4\n\n\t# Emission: sphere at ring radius approximates ring emission\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\tparticles.emission_sphere_radius = radius\n\n\t# Orbital motion via orbit_velocity (CPUParticles2D has this property)\n\tparticles.direction = Vector2(0, 0)\n\tparticles.spread = 180.0  # Omnidirectional from ring\n\tparticles.gravity = Vector2(0, 0)  # No gravity - floating ring\n\tparticles.initial_velocity_min = 5.0\n\tparticles.initial_velocity_max = 15.0\n\tparticles.orbit_velocity_min = 0.3\n\tparticles.orbit_velocity_max = 0.5\n\tparticles.radial_accel_min = -15.0  # Slight inward pull (like GPU version)\n\tparticles.radial_accel_max = -13.0\n\tparticles.scale_amount_min = 3.0\n\tparticles.scale_amount_max = 5.0\n\n\t# Scale curve: starts full, fades to 0 at end of life\n\tvar scale_curve := Curve.new()\n\tscale_curve.add_point(Vector2(0.02, 1.0))\n\tscale_curve.add_point(Vector2(0.99, 0.0))\n\tparticles.scale_amount_curve = scale_curve\n\n\t# Additive blend for glowing aura look\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\t# Color gradient matching GPU version: red -> orange -> green -> blue -> purple\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.27, 0.42, 0.60, 0.97])\n\tif color.is_equal_approx(Color(0.5, 0.3, 1.0)):\n\t\t# Default rainbow spectrum (matches GPU scene file)\n\t\tgradient.colors = PackedColorArray([\n\t\t\tColor(0.877, 0.159, 0.159, 1.0),\n\t\t\tColor(0.685, 0.512, 0.172, 1.0),\n\t\t\tColor(0.208, 0.921, 0.197, 1.0),\n\t\t\tColor(0.343, 0.197, 0.921, 1.0),\n\t\t\tColor(0.492, 0.197, 0.921, 1.0)\n\t\t])\n\telse:\n\t\t# Custom color: build a 5-stop gradient around the provided color\n\t\tgradient.colors = PackedColorArray([\n\t\t\tColor(color.r * 0.6, color.g * 0.3, color.b * 0.8, 0.0),\n\t\t\tColor(color.r, color.g * 0.8, color.b, 0.9),\n\t\t\tColor(color.r, color.g, color.b, 1.0),\n\t\t\tColor(minf(color.r * 1.2, 1.0), minf(color.g * 1.2, 1.0), color.b, 0.7),\n\t\t\tColor(1.0, 0.9, 1.0, 0.0)\n\t\t])\n\tparticles.color_ramp = gradient\n\tparticles.emitting = true\n\treturn particles\n\n\n# ============================================================\n# FULL FALLBACK (no VFX singleton at all)\n# Use these if you cannot use the vfx-manager recipe.\n# ============================================================\n\n## Standalone healing rain: position this above the player then call.\nfunc spawn_heal_rain_fallback(pos: Vector2) -> void:\n\tvar particles := CPUParticles2D.new()\n\tget_tree().current_scene.add_child(particles)\n\t# Position above character so particles fall down onto them\n\tparticles.global_position = pos + Vector2(0, -60)\n\n\t# Match heal_particles.tscn parameters\n\tparticles.emitting = true\n\tparticles.amount = 15\n\tparticles.lifetime = 1.2\n\tparticles.preprocess = 0.5\n\tparticles.randomness = 0.5\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\tparticles.emission_sphere_radius = 20.0\n\tparticles.direction = Vector2(0, -1)  # Rise upward\n\tparticles.spread = 30.0\n\tparticles.gravity = Vector2(0, -80)  # Float upward\n\tparticles.initial_velocity_min = 20.0\n\tparticles.initial_velocity_max = 50.0\n\tparticles.scale_amount_min = 2.0\n\tparticles.scale_amount_max = 5.0\n\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\tvar scale_curve := Curve.new()\n\tscale_curve.add_point(Vector2(0.0, 0.5))\n\tscale_curve.add_point(Vector2(0.5, 1.0))\n\tscale_curve.add_point(Vector2(1.0, 0.0))\n\tparticles.scale_amount_curve = scale_curve\n\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tColor(0.3, 1.0, 0.3, 1.0),\n\t\tColor(0.5, 1.0, 0.7, 1.0),\n\t\tColor(0.7, 1.0, 0.9, 0.0)\n\t])\n\tparticles.color_ramp = gradient\n\n\t# Auto-free after 2.0s (longer than lifetime for fade)\n\tawait get_tree().create_timer(2.0).timeout\n\tif is_instance_valid(particles):\n\t\tparticles.queue_free()",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": ["vfx-manager"],
+  "required_assets": [
+    "magic_01.png through magic_05.png from kenney_particle_pack (optional texture for magic particles)",
+    "star_01.png through star_09.png from kenney_particle_pack (optional texture for sparkle effects)"
+  ],
+  "asset_fallback": "All five effects work without any external textures. magic_aura and portal_vortex render as colored pixel squares with additive blend. summon_circle renders as golden pixel squares. heal_particles renders as green pixel squares. ice_frost renders as blue-white pixel squares. Assign kenney_particle_pack magic_01.png to CPUParticles2D.texture for a shaped magic glyph appearance, or star_01.png for classic sparkles.",
+  "common_mistakes": [
+    "Using GPUParticles2D magic_aura on web export without a fallback - GPUParticles2D rendering is broken on some web backends; always check OS.has_feature('web') and swap to the CPUParticles2D fallback",
+    "Summon effect not forming a circle - summon_circle uses emission_rect_extents not emission_sphere_radius for its ring area; EnvVFX.create_summon_circle() sets emission_rect_extents = Vector2(radius, 5.0) which creates a flat horizontal spread",
+    "Portal vortex not swirling - orbit_velocity_min/max must be > 0 for orbital motion; if both are 0, particles just fly outward radially with no swirl",
+    "Heal particles appearing below the character - heal_particles.tscn emits upward (direction = Vector2(0,-1)); position the emitter at the character's feet so particles rise through their body",
+    "Ice frost not firing on web - ice_frost.tscn uses emitting=false and requires restart() to trigger the one_shot; EnvVFX.spawn_ice_frost() calls restart() correctly; if calling directly always use restart() not emitting=true for one_shot effects",
+    "Magic aura color has no effect - EnvVFX.create_magic_aura() only modifies color_ramp when the passed color differs from the default Color(0.5,0.3,1.0); for the default purple it uses the scene file's built-in rainbow gradient"
+  ],
+  "verification": {
+    "scene_checks": [
+      "magic_aura GPUParticles2D has ParticleProcessMaterial with emission_shape=6 (RING) and emission_ring_radius=60",
+      "portal_vortex CPUParticles2D has orbit_velocity_min > 0 and radial_accel < 0 (inward pull)",
+      "heal_particles CPUParticles2D has direction=Vector2(0,-1) and gravity=Vector2(0,-80) so particles rise",
+      "CPUParticles2D fallback for magic_aura exists and is activated when OS.has_feature('web') is true"
+    ],
+    "behavior_checks": [
+      "magic_aura shows a ring of colored particles orbiting continuously around a point",
+      "summon_circle shows gold sparkles rising from a horizontal line matching the ritual radius",
+      "portal_vortex shows purple particles spiraling inward toward a central vortex point",
+      "heal_particles shows green sparkles rising upward through the character model",
+      "ice_frost triggers as a one-shot fan of blue-white spinning shards upward"
+    ],
+    "integration_checks": [
+      "magic_aura can be stopped cleanly by calling queue_free() on the returned node",
+      "summon sequence (summon_circle + portal_vortex) layers correctly without z-fighting",
+      "heal effect triggers on health regeneration events and times out before next heal cycle",
+      "ice_frost freeze hit pairs with the frozen.gdshader status effect on the target sprite"
+    ]
+  },
+  "error_recovery": {
+    "GPUParticles2D invisible on web": "Add OS.has_feature('web') check before creating magic_aura. If true, create the CPUParticles2D fallback using _create_cpu_magic_aura(). The fallback uses emission_sphere_radius=60 to approximate the ring with 60 particles instead of 444.",
+    "Portal vortex spawns particles but no swirl": "Verify orbit_velocity_min and orbit_velocity_max are both > 0.0 on the CPUParticles2D. Also verify radial_accel_min/max are negative (e.g. -120) for inward pull. Without these two forces the particles just drift outward.",
+    "Summon circle appears as a line not a circle": "SummonCircle uses emission_rect_extents for a flat ground spread - this is correct behavior. The ritual circle visual comes from the ground sprite/shader, not the particles. The particles are the rising energy above the circle.",
+    "Heal effect fires once then stops": "heal_particles.tscn has no one_shot property - it emits continuously. VFX.spawn_heal_effect() uses a 2.0s cleanup timer. For looping heal-over-time, create the particles manually via _create_cpu_magic_aura equivalent and control emitting yourself."
+  },
+  "adaptation_guide": [
+    "Summon effect: call play_summon_sequence(parent, radius) for the full cinematic. The method staggers summon_circle (0s) then portal_vortex (0.5s). When the creature appears, call stop_portal_vortex() and optionally spawn_magic_aura() on the summoned entity.",
+    "Healing rain: position heal_particles 60px above the player (offset = Vector2(0, -60)) so the upward-rising particles appear to fall through the character. Use spawn_heal_rain_fallback() for web or VFX.spawn_heal_effect() with the VFX singleton.",
+    "Freeze spell: spawn ice_frost at impact position then immediately apply the frozen.gdshader to the target sprite via a ShaderMaterial. The shader creates the ice crystal overlay while the particles handle the impact burst.",
+    "Elemental portal: change portal_vortex color by modifying its color_ramp before emitting. Fire portal = red-orange gradient. Ice portal = blue-white gradient. Void portal = dark purple (default).",
+    "Magic aura radius scaling: EnvVFX.create_magic_aura(parent, color, radius) accepts any radius. Scale by spell tier: tier1=40, tier2=60, tier3=80. The inner radius is automatically set to radius-7 to maintain the thin ring band."
+  ]
+}

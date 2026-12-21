@@ -1,0 +1,116 @@
+/* The Settings page: the spend-limit table, spend so far, pending budget requests and the change
+   log. A plain content column (grid column 1 of the shell) with no overlay; every selector is scoped
+   to body.sprite-studio and every colour is a token. */
+body.sprite-studio .st-section{border:1px solid var(--line);border-radius:14px;background:var(--raise);padding:16px 18px;margin:0 0 16px}
+body.sprite-studio .st-section h2{font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin:0 0 12px}
+body.sprite-studio .st-limits{width:100%;border-collapse:collapse;font-size:13.5px}
+body.sprite-studio .st-limits th{text-align:left;font:600 11.5px/1.2 var(--mono);color:var(--ink-2);padding:6px 8px;border-bottom:1px solid var(--line)}
+body.sprite-studio .st-limits td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+body.sprite-studio .st-limits tr:last-child td{border-bottom:0}
+body.sprite-studio .st-limits input[type=number]{width:110px;font:13px/1 var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 8px}
+body.sprite-studio .st-val{font-family:var(--mono)}
+body.sprite-studio .st-src{display:inline-block;font:600 11px/1 var(--mono);color:var(--ink-2);border:1px solid var(--line);border-radius:999px;padding:4px 8px;margin-left:6px}
+body.sprite-studio .st-src-env{color:var(--accent);border-color:var(--accent)}
+body.sprite-studio .st-off{display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:12.5px;color:var(--ink-2)}
+body.sprite-studio .st-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+body.sprite-studio .st-msg{font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
+body.sprite-studio .st-msg.bad{color:var(--bad)}
+body.sprite-studio .st-confirm{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+body.sprite-studio .st-spend{display:flex;flex-wrap:wrap;gap:24px;font-size:14px}
+body.sprite-studio .st-spend b{font-family:var(--mono)}
+body.sprite-studio .st-req{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+body.sprite-studio .st-req:first-of-type{border-top:0}
+body.sprite-studio .st-req .st-what{min-width:0;flex:1 1 280px;overflow-wrap:anywhere}
+body.sprite-studio .st-log{font:12.5px/1.6 var(--mono);color:var(--ink-2);margin:0;padding:0;list-style:none;overflow-wrap:anywhere}
+/* The per-model monthly budgets: the same table, compact (one model per short row). */
+body.sprite-studio .st-h3{font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin:18px 0 6px}
+body.sprite-studio .st-models td{padding:5px 8px;font-size:13px}
+body.sprite-studio .st-models td:nth-child(2){font-family:var(--mono)}
+body.sprite-studio .st-models input[type=number]{width:90px;padding:5px 7px}
+/* The Keys page: one row per env key; values only for registered non-secret keys. */
+body.sprite-studio .st-env td{vertical-align:top}
+body.sprite-studio .st-badge{display:inline-block;font:600 10.5px/1 var(--mono);color:var(--ink-2);border:1px solid var(--line);border-radius:999px;padding:3px 7px;margin-left:4px}
+body.sprite-studio .st-badge-warn{color:var(--accent);border-color:var(--accent)}
+body.sprite-studio .st-env-val{font:12px/1.4 var(--mono);overflow-wrap:anywhere}
+body.sprite-studio .st-env input[type=text],body.sprite-studio .st-env input[type=password],body.sprite-studio #st-env input[type=text],body.sprite-studio #st-env input[type=password],body.sprite-studio #st-env input[type=search]{min-width:0;width:min(320px,100%);font:13px/1 var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:7px 8px}
+/* A typed secret: a text input (never type=password, so no password manager offers to generate or
+   save it) masked as discs; without -webkit-text-security the typed text is hidden outright. */
+body.sprite-studio input.kp-mask{-webkit-text-security:disc}
+@supports not (-webkit-text-security:disc){body.sprite-studio input.kp-mask{color:transparent;caret-color:var(--ink)}}
+/* The Keys page: sign in to PlayDreams and the trial banner. Calm by default; the banner's edge
+   turns amber, then red, only near the end of the trial. */
+body.sprite-studio .st-pd[aria-busy="true"] .btn{pointer-events:none;opacity:.6}
+body.sprite-studio .st-pd-who{font-size:14.5px;margin:0 0 4px}
+body.sprite-studio .st-consent{font-size:12.5px;color:var(--dim)}
+body.sprite-studio .st-env-note{border-left:3px solid var(--accent);padding:2px 0 2px 10px}
+body.sprite-studio .st-trial{border:1px solid var(--line);border-left:3px solid var(--border-2);border-radius:10px;background:var(--paper);padding:12px 14px}
+body.sprite-studio .st-trial-text{margin:0 0 8px;font-size:14.5px;color:var(--ink)}
+body.sprite-studio .st-trial-bar{height:6px;border-radius:999px;background:var(--raise);overflow:hidden}
+body.sprite-studio .st-trial-bar span{display:block;height:100%;border-radius:999px;background:var(--ink-2)}
+body.sprite-studio .st-trial-amber{border-left-color:var(--warn)}
+body.sprite-studio .st-trial-amber .st-trial-bar span{background:var(--warn)}
+body.sprite-studio .st-trial-red,body.sprite-studio .st-trial-ended{border-left-color:var(--bad)}
+body.sprite-studio .st-trial-red .st-trial-bar span{background:var(--bad)}
+body.sprite-studio .st-why-h{margin:12px 0 4px;font-weight:600}
+body.sprite-studio .st-why{margin:0;padding-left:18px;font-size:13px;color:var(--ink-2);line-height:1.6}
+/* Keys page, compact (one dense row per key, like a variables table): NAME + one-line note, the
+   masked value with its source, a ⋮ menu. The PlayDreams key sits in its own framed card on top. */
+body.sprite-studio .kp-subnav{display:flex;gap:8px;align-items:center;margin:0 0 12px;font-size:13.5px}
+body.sprite-studio .kp-muted{color:var(--dim);font-size:12.5px}
+body.sprite-studio .kp-card{border:1px solid var(--accent);border-left-width:4px;border-radius:12px;background:var(--raise);padding:12px 14px;margin:0 0 14px}
+body.sprite-studio .kp-card-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0 0 4px;font-size:14px}
+body.sprite-studio .kp-card .kp-row{border-top:0}
+body.sprite-studio .kp-card .st-actions{margin-top:6px}
+body.sprite-studio .kp-adv{margin-top:6px}
+body.sprite-studio .kp-adv>summary{cursor:pointer;font-size:12.5px;color:var(--ink-2)}
+body.sprite-studio .kp-files{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;font-size:12.5px;color:var(--ink-2);margin:0 0 12px}
+body.sprite-studio .kp-files .kp-adv{flex-basis:100%;margin:0}
+body.sprite-studio .kp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 6px}
+body.sprite-studio .kp-total{font:600 12px/1 var(--mono);color:var(--ink-2);margin-right:auto}
+body.sprite-studio .kp-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+body.sprite-studio .kp-list{border:1px solid var(--line);border-radius:12px;background:var(--raise);overflow:hidden}
+body.sprite-studio .kp-group{border-top:1px solid var(--line)}
+body.sprite-studio .kp-group:first-child{border-top:0}
+body.sprite-studio .kp-group>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:13px;background:var(--paper)}
+body.sprite-studio .kp-count{font:600 11px/1 var(--mono);color:var(--dim)}
+body.sprite-studio .kp-dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+body.sprite-studio .kp-sub{font:600 10.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:8px 12px 2px}
+body.sprite-studio .kp-detect{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px}
+body.sprite-studio .kp-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(32px,auto);align-items:center;gap:4px 12px;padding:5px 12px;border-top:1px solid var(--line);min-height:34px}
+body.sprite-studio .kp-group .kp-sub+.kp-row{border-top:0}
+body.sprite-studio .kp-name{min-width:0;display:flex;flex-direction:column;gap:1px}
+body.sprite-studio .kp-key{font:600 12.5px/1.3 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+body.sprite-studio .kp-desc{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.sprite-studio .kp-name .st-badge{align-self:flex-start;margin:2px 0 0}
+body.sprite-studio .kp-val{min-width:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+body.sprite-studio .kp-v{display:inline-flex;align-items:center;gap:6px;min-width:0}
+body.sprite-studio .kp-src{font:600 10.5px/1 var(--mono);color:var(--ink-2);border:1px solid var(--line);border-radius:999px;padding:2px 6px;white-space:nowrap}
+body.sprite-studio .kp-src-warn{color:var(--warn);border-color:var(--warn)}
+body.sprite-studio .kp-act{position:relative;justify-self:end;display:flex;align-items:center;gap:4px}
+body.sprite-studio .kp-more-gap{width:26px;flex:none}
+body.sprite-studio .kp-add-btn{font-size:12px;padding:3px 10px;min-height:0;line-height:1.4}
+body.sprite-studio .kp-default{font:12px/1.4 var(--mono);color:var(--dim);opacity:.75}
+body.sprite-studio .kp-default-tag{font-size:11px;opacity:.8}
+body.sprite-studio .kp-getkey{font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+body.sprite-studio .kp-more>summary{list-style:none;cursor:pointer;width:26px;height:26px;display:grid;place-items:center;border-radius:6px;color:var(--ink-2);font-size:16px;line-height:1}
+body.sprite-studio .kp-more>summary::-webkit-details-marker{display:none}
+body.sprite-studio .kp-more>summary:hover,body.sprite-studio .kp-more[open]>summary{background:var(--paper);color:var(--ink)}
+body.sprite-studio .kp-menu{position:absolute;right:0;top:28px;z-index:5;min-width:200px;display:flex;flex-direction:column;padding:4px;background:var(--surface);border:1px solid var(--border-2);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+body.sprite-studio .kp-menu .btn{justify-content:flex-start;text-align:left;border:0;background:none;color:var(--ink);font-size:13px;padding:7px 10px;border-radius:6px;box-shadow:none}
+body.sprite-studio .kp-menu .btn:hover{background:var(--paper)}
+body.sprite-studio .kp-menu .btn[data-keys-delete]{color:var(--bad)}
+body.sprite-studio .kp-below{grid-column:1/-1;min-width:0}
+body.sprite-studio .kp-below:empty{display:none}
+body.sprite-studio .kp-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
+body.sprite-studio .kp-locked{margin:0 0 16px}
+body.sprite-studio #kp-filter,body.sprite-studio .kp-edit input,body.sprite-studio .kp-add input,body.sprite-studio .kp-add select,body.sprite-studio .kp-files input{min-width:0;width:min(280px,100%);font:13px/1 var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+body.sprite-studio .kp-pick{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;width:100%}
+body.sprite-studio .kp-pick li{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body.sprite-studio .kp-below .st-msg{margin:2px 0}
+@media (max-width:640px){body.sprite-studio .kp-row{grid-template-columns:minmax(0,1fr) minmax(32px,auto)}body.sprite-studio .kp-val{grid-column:1;grid-row:2}body.sprite-studio .kp-act{grid-row:1;grid-column:2}}
+body.sprite-studio .kp-row-off .kp-key{color:var(--dim)}
+body.sprite-studio .kp-off{color:var(--dim)}
+body.sprite-studio .kp-src-off{color:var(--dim);border-style:dashed}
+body.sprite-studio .kp-name .kp-key{align-self:flex-start;background:none;border:0;padding:0}
+body.sprite-studio .kp-val .st-env-val{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+body.sprite-studio .kp-val .st-env-val.kp-off{color:var(--dim)}

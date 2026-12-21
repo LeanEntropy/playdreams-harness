@@ -1,0 +1,5 @@
+{
+  "note": "The ART-ONLY install profile's MCP fragment: only the unified playdreams server (groups pd, chat, studio, art, assets). No pd- servers, no engine fragment, no third-party servers. Composed by mcp-build.mjs when config.json installProfile is \"art\".",
+  "base": ["playdreams"],
+  "mcpServers": {}
+}

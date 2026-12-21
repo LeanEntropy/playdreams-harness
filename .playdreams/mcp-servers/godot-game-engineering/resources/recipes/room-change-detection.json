@@ -1,0 +1,62 @@
+{
+  "id": "room-change-detection",
+  "source": "BewareTheLivingRoom (MIT, https://github.com/100-Devs-1-Game/BewareTheLivingRoom)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/core/room_change_detector.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# room_change_detector.gd - Detects when room objects have been moved\n# Stores baseline transforms for tracked objects at initialization.\n# Compares current transforms against baselines to detect if the\n# player (or another force) has moved, rotated, or scaled objects.\n# Used in horror games to detect poltergeist activity or player tampering.\n\nclass_name RoomChangeDetector\nextends Node\n\nsignal room_changed(changed_objects: Array[Node3D])\nsignal room_unchanged\n\n@export var tracked_objects: Array[Node3D] = []  ## Objects to monitor\n\n@export_group(\"Thresholds\")\n@export var position_threshold: float = 0.02  ## Meters\n@export var rotation_threshold: float = 0.02  ## Radians\n@export var scale_threshold: float = 0.02\n\nvar baseline_transforms: Array[Transform3D] = []\n\n\nfunc _ready() -> void:\n\tsave_baselines()\n\n\n## Save the current transforms as the baseline\nfunc save_baselines() -> void:\n\tbaseline_transforms.clear()\n\tfor obj in tracked_objects:\n\t\tif is_instance_valid(obj):\n\t\t\tbaseline_transforms.append(obj.global_transform)\n\t\telse:\n\t\t\tbaseline_transforms.append(Transform3D.IDENTITY)\n\n\n## Check if any tracked object has moved from its baseline\n## Returns true if changes were detected\nfunc check_for_changes() -> bool:\n\tvar changed_list: Array[Node3D] = []\n\n\tfor i in range(tracked_objects.size()):\n\t\tvar obj := tracked_objects[i]\n\t\tif not is_instance_valid(obj):\n\t\t\tcontinue\n\n\t\tvar baseline := baseline_transforms[i]\n\n\t\t# Position check\n\t\tvar pos_diff: float = obj.global_position.distance_to(baseline.origin)\n\n\t\t# Rotation check (compare Euler angles)\n\t\tvar obj_rot := obj.global_transform.basis.get_euler()\n\t\tvar base_rot := baseline.basis.get_euler()\n\t\tvar rot_diff: float = _max_angle_diff(obj_rot, base_rot)\n\n\t\t# Scale check\n\t\tvar obj_scale := obj.global_transform.basis.get_scale()\n\t\tvar base_scale := baseline.basis.get_scale()\n\t\tvar scale_diff: float = _max_component_diff(obj_scale, base_scale)\n\n\t\tif pos_diff > position_threshold or rot_diff > rotation_threshold or scale_diff > scale_threshold:\n\t\t\tchanged_list.append(obj)\n\n\tif changed_list.size() > 0:\n\t\troom_changed.emit(changed_list)\n\t\treturn true\n\telse:\n\t\troom_unchanged.emit()\n\t\treturn false\n\n\n## Angle difference that wraps correctly around PI\nfunc _angle_diff(a: float, b: float) -> float:\n\tvar diff := a - b\n\twhile diff > PI:\n\t\tdiff -= TAU\n\twhile diff < -PI:\n\t\tdiff += TAU\n\treturn absf(diff)\n\n\n## Get the maximum angle difference across all 3 axes\nfunc _max_angle_diff(a: Vector3, b: Vector3) -> float:\n\treturn maxf(_angle_diff(a.x, b.x), maxf(_angle_diff(a.y, b.y), _angle_diff(a.z, b.z)))\n\n\n## Get the maximum absolute component difference\nfunc _max_component_diff(a: Vector3, b: Vector3) -> float:\n\treturn maxf(absf(a.x - b.x), maxf(absf(a.y - b.y), absf(a.z - b.z)))\n\n\n# ============================================================\n# Usage in a horror game:\n# ============================================================\n# var detector := $RoomChangeDetector\n#\n# # Check when the monster peeks (has the player moved furniture?)\n# func _on_monster_peeked() -> void:\n# \tif detector.check_for_changes():\n# \t\tprint(\"The room has been disturbed! Monster is angry.\")\n# \t\tmonster.become_aggressive()\n\n\n# ============================================================\n# Player room tracking with Area3D:\n# ============================================================\n# @export var room_area: Area3D  ## Covers the main room\n# var player_in_room: bool = true\n#\n# func _on_room_area_body_entered(body: Node3D) -> void:\n# \tif body.is_in_group(\"player\"):\n# \t\tplayer_in_room = true\n#\n# func _on_room_area_body_exited(body: Node3D) -> void:\n# \tif body.is_in_group(\"player\"):\n# \t\tplayer_in_room = false",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "room_changed",
+      "from": "RoomChangeDetector",
+      "to": "Monster AI / game logic",
+      "method_signature": "func _on_room_changed(changed_objects: Array[Node3D]) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. The detector monitors existing scene objects. Tracked objects are any Node3D (furniture, props, doors). Thresholds are configured per game to match physics simulation tolerance.",
+  "common_mistakes": [
+    "Euler angle comparison wraps incorrectly at PI/-PI boundaries causing false positives - use the _angle_diff helper that wraps around TAU before taking the absolute difference",
+    "Physics jitter triggers false changes because thresholds are too tight - set position_threshold to at least 0.02m. Objects at rest may jitter by 0.001-0.01m due to physics simulation.",
+    "Baseline is never saved causing everything to compare against IDENTITY - call save_baselines() in _ready or after the scene fully loads. Do not save during physics settling.",
+    "Freed objects cause null access because is_instance_valid is not checked - always verify the object is valid before accessing its transform",
+    "Scale detection triggers on objects that have not actually changed because the basis includes rotation - extract scale separately with basis.get_scale() and compare component-wise"
+  ],
+  "verification": {
+    "scene_checks": [
+      "tracked_objects array has all important room objects assigned",
+      "Thresholds are tuned to avoid false positives from physics jitter",
+      "Baselines are saved after the scene has fully settled"
+    ],
+    "behavior_checks": [
+      "Moving a tracked object past the threshold triggers room_changed",
+      "Rotating a tracked object past the threshold triggers room_changed",
+      "Objects within threshold do not trigger false positives",
+      "check_for_changes returns correct list of changed objects",
+      "save_baselines captures the current state for future comparison"
+    ],
+    "integration_checks": [
+      "Monster AI checks room state during peek sequence",
+      "Detected changes make the monster more aggressive",
+      "Player room presence is tracked via Area3D overlap",
+      "Debug mode shows which objects have changed"
+    ]
+  },
+  "error_recovery": {
+    "Everything always shows as changed": "Thresholds are too tight. Increase position_threshold to 0.05 and rotation_threshold to 0.05. Print the actual differences to calibrate thresholds.",
+    "Nothing ever shows as changed": "Verify tracked_objects are actually being moved. Print pos_diff for each object to check. Ensure baselines were saved before the objects were moved.",
+    "Performance drops with many tracked objects": "check_for_changes is O(n) in tracked objects. For large rooms (50+ objects), call it infrequently (every 1-2 seconds) rather than every frame."
+  },
+  "adaptation_guide": [
+    "Add change visualization: When room_changed fires, highlight changed objects with an outline shader or glow effect. This helps debugging and can be used as a game mechanic (spot what changed).",
+    "Add progressive detection: Instead of binary changed/unchanged, compute a change score (sum of all differences). Higher scores trigger more severe consequences. Small changes get a warning, large changes are instant danger.",
+    "Add before/after comparison: Store snapshots at multiple points. Compare different baselines to see how the room evolved over time. Useful for detective/investigation gameplay where the player must spot what changed between visits."
+  ]
+}

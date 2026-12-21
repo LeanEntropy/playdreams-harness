@@ -1,0 +1,73 @@
+{
+  "id": "rollback-netcode",
+  "source": "holoVersus",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_netcode": "scripts/netplay/netcode_manager.gd",
+    "script_input_log": "scripts/netplay/input_log.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "NetcodeManager",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# netcode_manager.gd - Rollback netcode for online multiplayer\n# Implements input prediction and rollback for frame-perfect online play.\n# Each frame, local inputs are sent to the opponent. If the opponent's input\n# arrives late, we predict it and correct (rollback + resimulate) when it arrives.\n# Desync detection compares game state hashes periodically.\n\nclass_name NetcodeManager\nextends Node\n\nsignal desync_detected\nsignal lag_spike(frozen_frames: int)\n\n@export var input_delay: int = 2  ## Frames of intentional input delay (reduces rollbacks)\n@export var max_rollback: int = 7  ## Maximum frames to roll back\n\nvar game_ongoing: bool = false\nvar _input_log: InputLog\nvar _state_snapshots: Dictionary = {}  ## { frame: serialized_state }\nvar _local_frame: int = 0\nvar _confirmed_frame: int = 0  ## Last frame with confirmed remote input\nvar _lag_freeze: bool = false\nvar _desync_check_interval: int = 60\nvar _desync_positions: Dictionary = {}  ## { frame: hash }\n\n\nfunc setup(input_log: InputLog) -> void:\n\t_input_log = input_log\n\t_state_snapshots.clear()\n\t_desync_positions.clear()\n\t_local_frame = 0\n\t_confirmed_frame = 0\n\t_lag_freeze = false\n\tgame_ongoing = true\n\n\n## Called each physics frame. Returns the inputs to use for both players.\nfunc advance_frame(local_input: int, game_state: Dictionary) -> Dictionary:\n\tif _lag_freeze:\n\t\treturn {\"frozen\": true}\n\n\t# Save state snapshot for potential rollback\n\t_state_snapshots[_local_frame] = game_state.duplicate(true)\n\t_prune_old_snapshots()\n\n\t# Record local input and send to opponent\n\t_input_log.record_local(_local_frame + input_delay, local_input)\n\t_send_input_to_opponent(_local_frame + input_delay, local_input)\n\n\t# Get remote input (confirmed or predicted)\n\tvar remote_input := _input_log.get_remote_input(_local_frame)\n\tvar is_predicted := not _input_log.has_confirmed_remote(_local_frame)\n\n\t_local_frame += 1\n\n\treturn {\n\t\t\"frozen\": false,\n\t\t\"local_input\": local_input,\n\t\t\"remote_input\": remote_input,\n\t\t\"predicted\": is_predicted,\n\t\t\"frame\": _local_frame - 1\n\t}\n\n\n## Called when remote input arrives (possibly late).\nfunc receive_remote_input(frame: int, input: int) -> void:\n\t_input_log.record_remote(frame, input)\n\n\t# Check if we need to rollback\n\tif frame < _local_frame and _input_log.was_predicted(frame):\n\t\t_rollback_to(frame)\n\n\t_confirmed_frame = maxi(_confirmed_frame, frame)\n\n\tif _lag_freeze:\n\t\t_lag_freeze = false\n\n\n## Rollback: reload state at the mispredicted frame and resimulate forward.\nfunc _rollback_to(frame: int) -> void:\n\tvar rollback_distance := _local_frame - frame\n\tif rollback_distance > max_rollback:\n\t\t_lag_freeze = true\n\t\tlag_spike.emit(rollback_distance)\n\t\treturn\n\n\t# The caller must implement state loading and resimulation.\n\t# This function returns the frame to reload and the number of frames to resimulate.\n\t# The game loop should:\n\t# 1. Load _state_snapshots[frame]\n\t# 2. Resimulate from frame to _local_frame using confirmed + predicted inputs\n\n\nfunc _send_input_to_opponent(frame: int, input: int) -> void:\n\t# Override: Send via your networking layer (ENet, WebRTC, etc.)\n\tpass\n\n\nfunc _prune_old_snapshots() -> void:\n\tvar cutoff := _local_frame - max_rollback - 10\n\tfor frame_key: int in _state_snapshots.keys():\n\t\tif frame_key < cutoff:\n\t\t\t_state_snapshots.erase(frame_key)\n\n\n## Periodic desync check: compare game state hashes with opponent.\nfunc check_desync(frame: int, state_hash: int) -> void:\n\t_desync_positions[frame] = state_hash\n\tif _desync_positions.size() > 10:\n\t\tvar oldest_key: int = _desync_positions.keys().min()\n\t\t_desync_positions.erase(oldest_key)\n\n\n## Called when opponent sends their state hash for comparison.\nfunc receive_desync_check(frame: int, remote_hash: int) -> void:\n\tif frame in _desync_positions:\n\t\tif _desync_positions[frame] != remote_hash:\n\t\t\tdesync_detected.emit()\n\n\n# ============================================================\n# input_log.gd - Frame-indexed input history for both players\n# ============================================================\n# class_name InputLog\n# extends RefCounted\n#\n# var _local_inputs: Dictionary = {}  ## { frame: input_bitfield }\n# var _remote_inputs: Dictionary = {}  ## { frame: input_bitfield }\n# var _predicted_frames: Dictionary = {}  ## { frame: true } if remote was predicted\n# var latest_correct_time: int = 0\n#\n#\n# func record_local(frame: int, input: int) -> void:\n# \t_local_inputs[frame] = input\n#\n#\n# func record_remote(frame: int, input: int) -> void:\n# \t_remote_inputs[frame] = input\n# \t_predicted_frames.erase(frame)\n# \tlatest_correct_time = maxi(latest_correct_time, frame)\n#\n#\n# func get_remote_input(frame: int) -> int:\n# \tif _remote_inputs.has(frame):\n# \t\treturn _remote_inputs[frame]\n# \t# Predict: repeat last known input\n# \t_predicted_frames[frame] = true\n# \tfor f in range(frame - 1, -1, -1):\n# \t\tif _remote_inputs.has(f):\n# \t\t\treturn _remote_inputs[f]\n# \treturn 0  # Neutral input\n#\n#\n# func has_confirmed_remote(frame: int) -> bool:\n# \treturn _remote_inputs.has(frame)\n#\n#\n# func was_predicted(frame: int) -> bool:\n# \treturn _predicted_frames.has(frame)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "desync_detected",
+      "from": "NetcodeManager",
+      "to": "Game manager / Disconnect handler",
+      "method_signature": "func _on_desync_detected() -> void"
+    },
+    {
+      "signal": "lag_spike",
+      "from": "NetcodeManager",
+      "to": "Connection quality indicator",
+      "method_signature": "func _on_lag_spike(frozen_frames: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Rollback netcode is pure logic. The networking transport (ENet, WebRTC) is separate and plugged in via _send_input_to_opponent override.",
+  "common_mistakes": [
+    "Game state is not fully serializable - every piece of game state (positions, HP, timers, RNG seed) must be saveable and restorable for rollback to work",
+    "Rollback causes visual glitches because rendering happens during resimulation - mute audio and skip visual effects during rollback resimulation frames",
+    "Input delay set to 0 causes excessive rollbacks - even 2 frames of delay dramatically reduces rollback frequency on typical connections",
+    "State snapshots grow unbounded - prune snapshots older than max_rollback + buffer frames",
+    "Desync goes undetected because state hash does not include all relevant data - hash every mutable game variable, including RNG state"
+  ],
+  "verification": {
+    "scene_checks": [
+      "NetcodeManager is initialized with an InputLog reference",
+      "Game loop calls advance_frame every physics frame",
+      "Network callbacks call receive_remote_input"
+    ],
+    "behavior_checks": [
+      "Local inputs are delayed by input_delay frames",
+      "Missing remote inputs are predicted by repeating the last known input",
+      "Late remote input triggers rollback and resimulation",
+      "Rollback beyond max_rollback triggers lag freeze instead of deep rollback",
+      "Desync check detects mismatched state hashes"
+    ],
+    "integration_checks": [
+      "Game state is fully serialized and restored during rollback",
+      "Audio and VFX are muted during resimulation",
+      "Connection quality indicator shows rollback frequency and ping",
+      "Lag freeze pauses gameplay instead of allowing unplayable desync"
+    ]
+  },
+  "error_recovery": {
+    "Frequent rollbacks make gameplay jittery": "Increase input_delay from 2 to 3 or 4. This adds latency but reduces prediction errors.",
+    "Desync detected frequently": "A piece of game state is not being serialized during snapshots. Add logging to compare state before and after rollback.",
+    "One-sided lag freeze": "The opponent is not sending inputs fast enough. Implement adaptive input_delay based on round-trip time."
+  },
+  "adaptation_guide": [
+    "Add spectator mode: Forward both players' confirmed inputs to spectators. Spectators run the simulation with no prediction needed.",
+    "Add GGPO-style input encoding: Pack all inputs into a bitfield (up/down/left/right/buttons) for minimal network bandwidth. A single int per frame per player.",
+    "Add adaptive delay: Measure round-trip time and automatically adjust input_delay. Lower delay for LAN, higher for overseas connections."
+  ]
+}

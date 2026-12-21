@@ -1,0 +1,298 @@
+{
+  "claimMax": 300,
+  "agents": [
+    "civi",
+    "jen",
+    "dani",
+    "engineering"
+  ],
+  "engines": [
+    "any",
+    "godot",
+    "unity",
+    "web"
+  ],
+  "kinds": [
+    "rule",
+    "method",
+    "calibration",
+    "pitfall",
+    "benchmark",
+    "finding"
+  ],
+  "scopes": [
+    "universal",
+    "family",
+    "genre"
+  ],
+  "outcomes": [
+    "accepted",
+    "shipped",
+    "measured",
+    "sourced"
+  ],
+  "metaKeys": [
+    "harnessVersion",
+    "nominatedOn",
+    "projectToken",
+    "source"
+  ],
+  "agentMetaKeys": [
+    "harnessVersion",
+    "nominatedOn",
+    "projectToken",
+    "source",
+    "flags",
+    "observedIn",
+    "proof"
+  ],
+  "findingMetaKeys": [
+    "harnessVersion",
+    "nominatedOn",
+    "projectToken",
+    "source",
+    "flags",
+    "observedIn",
+    "proof",
+    "class",
+    "sources"
+  ],
+  "proofClasses": [
+    "unproven",
+    "feature-done",
+    "gate-approved",
+    "verify-smoke",
+    "verify-tests",
+    "verify-capture"
+  ],
+  "findingProof": "sourced",
+  "findingClasses": [
+    "market",
+    "engine",
+    "design"
+  ],
+  "findingSourcesMax": 5,
+  "flags": [
+    "tuned-value",
+    "decision-wording",
+    "unlisted-source"
+  ],
+  "nominationSources": [
+    "lesson",
+    "harvest",
+    "manual",
+    "agent"
+  ],
+  "knowledgeMaxRows": 50,
+  "knowledgeMaxBytes": 65536,
+  "recordKeys": [
+    "agent",
+    "applyWhen",
+    "approvedBy",
+    "approvedVia",
+    "claim",
+    "engine",
+    "evidence",
+    "fingerprint",
+    "genre",
+    "id",
+    "kind",
+    "scope",
+    "status",
+    "supersedes"
+  ],
+  "evidenceKeys": [
+    "hash",
+    "outcome",
+    "ref",
+    "type"
+  ],
+  "evidenceTypes": [
+    "harness-commit",
+    "harness-doc",
+    "lesson",
+    "measurement",
+    "project-log",
+    "project-doc",
+    "source"
+  ],
+  "stages": [
+    "intake",
+    "discovery",
+    "visual-direction",
+    "gdd",
+    "engine-select",
+    "tech-design",
+    "implementation",
+    "reconcile",
+    "done"
+  ],
+  "upgradeKeys": [
+    "fingerprint",
+    "harnessVersion",
+    "kind",
+    "nominatedOn",
+    "projectToken",
+    "proof"
+  ],
+  "evidenceRefPatterns": [
+    "^\\.playdreams/var/lessons/L-\\d{8}-[0-9a-f]{6}\\.json$",
+    "^DL-\\d+$",
+    "^\\.playdreams/var/(?:civi/design-log|jen/art-log|dani/growth-log|engineering/engineering-log)\\.md#lesson-[a-z0-9-]+$"
+  ],
+  "fingerprints": [
+    {
+      "input": {
+        "agent": "engineering",
+        "engine": "godot",
+        "scope": "universal",
+        "genre": null,
+        "kind": "method",
+        "claim": "Pool projectiles instead of instancing them each shot, because allocation spikes stutter."
+      },
+      "fingerprint": "4c7cf039bdd44fb4"
+    },
+    {
+      "input": {
+        "agent": "jen",
+        "engine": "any",
+        "scope": "universal",
+        "genre": null,
+        "kind": "method",
+        "claim": "  A limited color palette keeps sprites READABLE at small sizes. "
+      },
+      "fingerprint": "1f0cf43175dc9c51"
+    },
+    {
+      "input": {
+        "agent": "civi",
+        "engine": "any",
+        "scope": "genre",
+        "genre": "puzzle/match-3",
+        "kind": "rule",
+        "claim": "Keep the core loop to three verbs, because a fourth verb dilutes the first session."
+      },
+      "fingerprint": "26013c6cd3115e44"
+    },
+    {
+      "input": {
+        "agent": "dani",
+        "engine": "any",
+        "scope": "family",
+        "genre": "puzzle",
+        "kind": "benchmark",
+        "claim": "Day-one retention above forty percent is typical for casual puzzle games with short sessions."
+      },
+      "fingerprint": "b7f099c988f1a99e"
+    },
+    {
+      "input": {
+        "agent": "engineering",
+        "engine": "web",
+        "scope": "universal",
+        "genre": null,
+        "kind": "pitfall",
+        "claim": "Phaser 4  minification can blank   the canvas, because renamed shader uniforms no longer bind."
+      },
+      "fingerprint": "e0d61d35451d4d49"
+    }
+  ],
+  "sourceUrls": [
+    {
+      "url": "https://www.gdconf.com/report-2026",
+      "refused": false
+    },
+    {
+      "url": "https://developer.android.com/distribute/best-practices/launch/store-listing",
+      "refused": false
+    },
+    {
+      "url": "http://example.org/state-of-mobile-games-2026",
+      "refused": false
+    },
+    {
+      "url": "https://docs.godotengine.org/en/stable/tutorials/performance/index.html#cpu",
+      "refused": false
+    },
+    {
+      "url": "file:///x",
+      "refused": true
+    },
+    {
+      "url": "ftp://x.com",
+      "refused": true
+    },
+    {
+      "url": "http://localhost:3000",
+      "refused": true
+    },
+    {
+      "url": "http://intranet",
+      "refused": true
+    },
+    {
+      "url": "http://192.168.1.4",
+      "refused": true
+    },
+    {
+      "url": "http://172.16.0.1",
+      "refused": true
+    },
+    {
+      "url": "http://169.254.1.1",
+      "refused": true
+    },
+    {
+      "url": "http://127.0.0.1/report",
+      "refused": true
+    },
+    {
+      "url": "http://10.0.0.5",
+      "refused": true
+    },
+    {
+      "url": "http://[::1]",
+      "refused": true
+    },
+    {
+      "url": "http://[fd00::1]",
+      "refused": true
+    },
+    {
+      "url": "https://u:p@x.com",
+      "refused": true
+    },
+    {
+      "url": "https://user:pw@x.com",
+      "refused": true
+    },
+    {
+      "url": "https://x.com/r?api_key=abc",
+      "refused": true
+    },
+    {
+      "url": "https://x.com/r?token=abc",
+      "refused": true
+    },
+    {
+      "url": "https://x.com/a/0123456789abcdef0123456789abcdef",
+      "refused": true
+    },
+    {
+      "url": "https://x.com/k/AbCdEfGhIjKlMnOpQrStUv12",
+      "refused": true
+    },
+    {
+      "url": "https://x.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "refused": true
+    },
+    {
+      "url": "res://scenes/main",
+      "refused": true
+    },
+    {
+      "url": "data:text/plain,hi",
+      "refused": true
+    }
+  ]
+}

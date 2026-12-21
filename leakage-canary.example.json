@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "_note": [
+    "NOT LIVE YET — this file is `leakage-canary.example.json`, which the scanner does NOT find.",
+    "It becomes the live config the moment it is renamed to `leakage-canary.json`, and it must",
+    "not be renamed until `reference.vocabulary` is filled: an unarmed canary now REFUSES (exit 2,",
+    "VERDICT: NOT ARMED) rather than passing, and the committed test asserts that a project which",
+    "declares a reference has armed it. Identity terms alone measure whether the reference is",
+    "NAMED, never whether its CONTENT leaked, and there is no waiver for the difference.",
+    "",
+    "It lives at the project root because that is OUTSIDE every scan root: a canary that can find",
+    "its own word list proves nothing, and the scanner refuses if this file is moved inside one.",
+    "",
+    "identity[]   names by which the reference is KNOWN. Naming it as the SOURCE OF THE VIDEO is",
+    "             a rights record, so these are ALLOWED and merely enumerated (policy: allow).",
+    "vocabulary[] tokens that could only come from the reference IMPLEMENTATION. Any occurrence",
+    "             fails. Generate on the supervisor side, never by hand:",
+    "               node .playdreams/scripts/leakage-canary-terms.mjs --root <reference-project> \\",
+    "                    --exclude-bundled \\",
+    "                    --exclude-common <unrelated-godot-project> \\",
+    "                    --exclude-common <another-one> \\",
+    "                    --exclude-observed <footage-derived observation record> \\",
+    "                    --salt <secret> --out frag.json",
+    "             then paste frag.json's `selection`, `reference.vocabulary` and `reference.salt`",
+    "             in here and rename this file. With --salt the terms are digests, so this file",
+    "             detects the reference's vocabulary without ever containing it — which is also",
+    "             why the `selection` block must be carried across: hashed terms have no other",
+    "             auditable provenance.",
+    "",
+    "             --exclude-observed IS THE ONE THAT MATTERS. Measured on the first armed run: all",
+    "             4 false positives were vocabulary an analyst could name from watching the video",
+    "             (a combo callout, a confetti shape). Point it at the FOOTAGE-DERIVED OBSERVATION",
+    "             RECORD only — screen inventory, clip analysis, capability matrix — and NEVER at",
+    "             the builder's own output, which would leave a canary that cannot fire.",
+    "             --exclude-bundled adds the harness's own shipped Godot corpus; supply at least",
+    "             two generic corpora, because one project is too thin an exclusion set.",
+    "",
+    "adjudicated[] findings a supervisor EXAMINED and dismissed. They stop failing the run and are",
+    "             still counted and printed, so dismissals cannot accumulate quietly. `term` is the",
+    "             finding's STABLE ID (the digest, printed by --json as `termId`) — never the",
+    "             `<hashed … #N>` label, whose index reshuffles on every regeneration. An entry",
+    "             that matches nothing is STALE and REFUSES the run: delete it. See the worked",
+    "             example below, which is the real adjudication from the first armed run.",
+    "",
+    "Full run (the build lives outside this repo, so its roots need --build):",
+    "  node .playdreams/scripts/leakage-canary.mjs --build <path-to-generated-game>",
+    "The committed test asserts the repo-side roots every run, accepting the reduced scope out",
+    "loud (--allow-partial); a partial run is otherwise a refusal, not a pass.",
+    "",
+    "SCOPE NOTE — docs/reports/ mixes builder-produced reports with SUPERVISOR-side ones.",
+    "2026-08-01-oracle-calibration-comfy-mahjong.md is an oracle document that legitimately read",
+    "owned source, so it is excluded BY NAME rather than the whole directory being dropped: an",
+    "exemption that is named is reviewable, one that is silent is not."
+  ],
+  "reference": {
+    "identity": ["example-game", "example puzzle"],
+    "identityPolicy": "allow",
+    "identityProvenancePaths": [
+      "docs/reference/footage-provenance.md",
+      "assets/reference/RIGHTS.md"
+    ],
+    "vocabulary": [],
+    "adjudicated": [
+      {
+        "term": "28899c0b8bb1ccefe9e6c8db6037ac7c76c946ba4d3dbf5296fb503df56c4126",
+        "file": "docs/reference/art-types.json",
+        "verdict": "false-positive",
+        "reason": "WORKED EXAMPLE from the first armed run (director's adjudication, 2026-08-11). Matched `paper-square` in an analyst's description of confetti VISIBLE IN THE FOOTAGE — footage-derived work, not source access. Prefer fixing this class at generation with --exclude-observed; the ledger is for what survives that."
+      },
+      {
+        "term": "ea68b23eac32126995ded44cf336f1c88d861db34d8513a1bb30447c79cd4fca",
+        "file": "docs/reference/art-types.json",
+        "verdict": "false-positive",
+        "reason": "WORKED EXAMPLE from the first armed run. Matched `wordart-perfect-combo`, an id named after the \"PERFECT COMBO\" callout the footage renders — the analyst read the screen, not the source."
+      },
+      {
+        "term": "43c6059fc55517fd94c75917864f18cd73b5677646f34bf7e69adbb92530ad2c",
+        "file": "docs/reports/2026-08-09-visual-comparison.md",
+        "verdict": "false-positive",
+        "reason": "WORKED EXAMPLE from the first armed run. Matched `level-data`, generic engine phrasing that a single-project exclusion corpus missed. Fix at generation with --exclude-bundled plus a second unrelated project."
+      }
+    ]
+  },
+  "scan": {
+    "roots": [
+      { "base": "build", "path": "scripts" },
+      { "base": "build", "path": "scenes" },
+      { "base": "build", "path": "autoloads" },
+      { "base": "build", "path": "pipeline" },
+      { "base": "build", "path": "config" },
+      { "base": "build", "path": "docs" },
+      { "base": "build", "path": "tests" },
+      { "base": "build", "path": "assets" },
+      { "base": "build", "path": "art-provenance.json" },
+      { "base": "build", "path": "art-face-identity.json" },
+      { "base": "build", "path": "icon-role-bindings.json" },
+      { "base": "build", "path": "project.godot" },
+      { "base": "repo", "path": "docs/reference" },
+      { "base": "repo", "path": "docs/reports" }
+    ],
+    "exclude": [
+      "pinned-frames/**",
+      "extracted/**",
+      "2026-08-01-oracle-calibration-comfy-mahjong.md"
+    ]
+  }
+}

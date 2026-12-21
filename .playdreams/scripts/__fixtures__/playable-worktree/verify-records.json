@@ -1,0 +1,100 @@
+{
+  "note": "FROZEN EVIDENCE CORPUS for playable-worktree.mjs `advance`. Every record below is a real shape a verification ledger can be in. `_expect` is `refuse` or `allow`, and the test asserts each one reaches that answer against a commit whose committer date is `commitIso`. Frozen on disk so a later edit cannot quietly widen what counts as verified — that widening is the failure family this harness keeps producing by accident, and a corpus in a file is harder to relax by hand than a branch in a test.",
+  "commitIso": "2026-08-17T12:00:00Z",
+  "cases": [
+    {
+      "id": "absent",
+      "_expect": "refuse",
+      "_why": "no record at all. The most common state, and the one where a check that fails open would move the director's playable copy onto anything.",
+      "record": null
+    },
+    {
+      "id": "empty",
+      "_expect": "refuse",
+      "_why": "a record file that exists and says nothing. An empty object is how a truncated or freshly-created ledger looks, and it must not read as a pass.",
+      "record": {}
+    },
+    {
+      "id": "smoke-only",
+      "_expect": "refuse",
+      "_why": "boot-smoke passed and nothing ran the tests. Half the gate is not the gate.",
+      "record": { "smoke": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" } }
+    },
+    {
+      "id": "tests-only",
+      "_expect": "refuse",
+      "_why": "the mirror case — green tests over a build that was never booted.",
+      "record": { "tests": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" } }
+    },
+    {
+      "id": "smoke-failed",
+      "_expect": "refuse",
+      "_why": "an explicitly failing section. Recorded honestly by the runner and must be honoured.",
+      "record": {
+        "smoke": { "ok": false, "ranAt": "2026-08-17T12:30:00Z" },
+        "tests": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" }
+      }
+    },
+    {
+      "id": "undated",
+      "_expect": "refuse",
+      "_why": "both sections pass and neither says WHEN. An undated record cannot be shown to have run after the commit, so it is not evidence about that commit — it is evidence about some commit.",
+      "record": { "smoke": { "ok": true }, "tests": { "ok": true } }
+    },
+    {
+      "id": "unparseable-date",
+      "_expect": "refuse",
+      "_why": "a `ranAt` that is not a date. Date.parse returns NaN, and NaN comparisons are false — which would have made the staleness test pass silently.",
+      "record": {
+        "smoke": { "ok": true, "ranAt": "yesterday" },
+        "tests": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" }
+      }
+    },
+    {
+      "id": "stale-both",
+      "_expect": "refuse",
+      "_why": "THE CASE THE WHOLE CHECK EXISTS FOR. Both sections pass, and both ran before the commit was made — so they verified older code. 'There is a green record somewhere' is not 'this commit runs'.",
+      "record": {
+        "smoke": { "ok": true, "ranAt": "2026-08-17T09:00:00Z" },
+        "tests": { "ok": true, "ranAt": "2026-08-17T09:05:00Z" }
+      }
+    },
+    {
+      "id": "stale-tests-fresh-smoke",
+      "_expect": "refuse",
+      "_why": "a fresh smoke beside a stale test suite. The OLDEST section is what vouches for the commit; taking the newest would let one re-run launder the whole record.",
+      "record": {
+        "smoke": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" },
+        "tests": { "ok": true, "ranAt": "2026-08-17T09:05:00Z" }
+      }
+    },
+    {
+      "id": "ok-string-not-boolean",
+      "_expect": "refuse",
+      "_why": "`ok: \"true\"`. A truthy string is not a pass — the runners write a boolean, and anything else came from somewhere else.",
+      "record": {
+        "smoke": { "ok": "true", "ranAt": "2026-08-17T12:30:00Z" },
+        "tests": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" }
+      }
+    },
+    {
+      "id": "fresh-and-green",
+      "_expect": "allow",
+      "_why": "the one honest pass: both sections ok, both dated after the commit. This is what a runner writes on a commit that actually runs.",
+      "record": {
+        "smoke": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" },
+        "tests": { "ok": true, "ranAt": "2026-08-17T12:31:00Z" },
+        "capture": { "pngPath": "C:/tmp/shot.png" }
+      }
+    },
+    {
+      "id": "fresh-and-green-no-capture",
+      "_expect": "allow",
+      "_why": "no capture section. A capture is RECORDED when present and never REQUIRED — a headless box legitimately has none, and demanding one would make this refuse where the rule is not the problem.",
+      "record": {
+        "smoke": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" },
+        "tests": { "ok": true, "ranAt": "2026-08-17T12:30:00Z" }
+      }
+    }
+  ]
+}

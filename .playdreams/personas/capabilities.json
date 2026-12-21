@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "note": "RUNTIME TOOL GRANTS (agent base/role-layer plan D3, D8): which tools a Claude Code subagent of each persona may call — a projection input, read by lib/persona-tools.mjs, never prose. `tools` are named as is. A `server` grant (mode all, non-PlayDreams servers only) emits a glob in both id spellings of the server; `spelling: exact` keeps one spelling. PlayDreams tools are granted only by their unified names. A `groups` grant emits the unified names of those groups (local ones from playdreams-mcp/local-tools.json, hosted ones from playdreams-mcp/pinned-catalogue.json); a `tool` grant names one unified tool. Read-only selects only tools whose readOnlyHint is true.",
+  "skills": {
+    "note": "SKILL OWNERSHIP: every project skill (.playdreams/skills/* and .playdreams/engines/*/skills/*) has exactly one owner. Claude Code cannot scope the skill listing per subagent (agent `skills:` only preloads full bodies), so every skill stays listed and invocable everywhere; the owner's context instead names each of its skills (`namedIn`), pinned by persona-skill-ownership.test.mjs. `shared` = orchestrator/main-session skills, named in no single persona. `optional` = owned skills from an add-on kit that a harness may not carry (absent is not a ghost).",
+    "optional": ["reference-teardown"],
+    "namedIn": {
+      "civi": ".playdreams/personas/civi/agent.md",
+      "jen": ".playdreams/personas/jen/agent.md",
+      "dani": ".playdreams/personas/dani/agent.md",
+      "engineering": ".playdreams/agent-extensions/_dev-story-harness-wrapper.md"
+    },
+    "owners": {
+      "civi": [
+        "brainstorm",
+        "economy-model-generation",
+        "economy-sheets-sync",
+        "gds-create-game-brief",
+        "gds-create-narrative",
+        "gds-document-project",
+        "gds-gdd",
+        "gds-investigate",
+        "reference-gdd-terminus"
+      ],
+      "jen": [
+        "art-investigate",
+        "blender-assets",
+        "character-identity",
+        "figma-screen-sync",
+        "figma-ui-compose",
+        "godot-ui-generation",
+        "inspiration",
+        "mobile-ui-audit",
+        "reference-art-production",
+        "text-overlay",
+        "ui-concept-generation",
+        "ui-mockup-edit",
+        "ui-template-consolidate",
+        "unity-ui-generation",
+        "vfx-plan-generation",
+        "video-to-frames-import",
+        "web-ui-generation",
+        "world-taste",
+        "world-taste-threejs"
+      ],
+      "dani": [
+        "growth-model-generation",
+        "publish-to-mobile-store",
+        "store-image-production",
+        "store-listing-authoring"
+      ],
+      "engineering": [
+        "boot-smoke",
+        "capture-screenshot",
+        "gds-game-architecture",
+        "generate-template-api",
+        "perf-gate",
+        "reference-verification",
+        "unity-capture",
+        "unity-playmode-smoke",
+        "unity-validate",
+        "validate",
+        "web-capture",
+        "web-smoke",
+        "web-validate"
+      ],
+      "shared": [
+        "execute-plan",
+        "gds-check-implementation-readiness",
+        "kpi-dashboard",
+        "reference-absence-list",
+        "reference-game-intake",
+        "reference-measurement-anchoring",
+        "reference-teardown",
+        "skill-authoring",
+        "video-read",
+        "write-plan"
+      ]
+    }
+  },
+  "roles": {
+    "civi": {
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Bash",
+        "Glob",
+        "Grep",
+        "Task",
+        "Skill",
+        "ToolSearch",
+        "WebSearch",
+        "WebFetch",
+        "mcp__framelink-figma__get_figma_data"
+      ],
+      "grants": [
+        { "groups": ["gdk"], "mode": "all" },
+        { "groups": ["godot"], "mode": "read-only" },
+        { "groups": ["civcharts"], "mode": "read-only" }
+      ]
+    },
+    "jen": {
+      "tools": ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "Task", "Skill", "ToolSearch"],
+      "grants": [
+        { "server": "framelink-figma", "mode": "all" },
+        { "server": "plugin_figma_figma", "mode": "all" },
+        { "groups": ["assets"], "mode": "all" },
+        { "groups": ["godot"], "mode": "read-only" },
+        { "groups": ["studio", "art", "chat", "char"], "mode": "all" },
+        { "tool": "pd_status" },
+        { "groups": ["civcharts"], "mode": "read-only" }
+      ],
+      "variants": {
+        "web": {
+          "tools": ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "ToolSearch", "WebFetch"],
+          "grants": [
+            { "groups": ["assets"], "mode": "all" },
+            { "groups": ["civcharts"], "mode": "read-only" }
+          ]
+        },
+        "art": {
+          "tools": ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "Skill", "ToolSearch"],
+          "grants": [
+            { "groups": ["pd", "chat", "studio", "art", "assets"], "mode": "all" },
+            { "groups": ["civcharts"], "mode": "read-only" }
+          ]
+        }
+      }
+    },
+    "dani": {
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Bash",
+        "Glob",
+        "Grep",
+        "Task",
+        "Skill",
+        "ToolSearch",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "grants": [
+        { "groups": ["gdk"], "mode": "all" },
+        { "groups": ["civcharts"], "mode": "read-only" }
+      ]
+    }
+  }
+}

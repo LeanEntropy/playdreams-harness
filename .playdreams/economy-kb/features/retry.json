@@ -1,0 +1,27 @@
+{
+  "featureId": "retry",
+  "title": "Retry / continue on fail",
+  "aliases": ["continue", "revive", "second-chance", "potion"],
+  "matchTerms": ["retry", "continue", "revive", "second chance", "one more try"],
+  "recommends": ["rewarded-ads"],
+  "intent": [
+    { "behaviour": "pay to continue the failed run/attempt instead of restarting from scratch — the generic death-continue/revive, level-model-agnostic", "framing": "loss", "strength": "soft", "kpi": ["monetization", "retention"], "lever": "sunk-cost" },
+    { "behaviour": "finish the level now rather than abandon the almost-complete attempt", "framing": "loss", "strength": "soft", "kpi": ["retention"], "lever": "loss-aversion" }
+  ],
+  "adds": {
+    "drains": [
+      { "id": { "$param": "id" }, "currency": { "$param": "currency" }, "amount": { "$param": "amount" }, "per": "level_fail", "probability": { "$param": "probability" }, "optional": true, "role": "retry" }
+    ]
+  },
+  "params": {
+    "default": { "id": "retry", "currency": "@hard", "amount": 10, "probability": 0.5 },
+    "byGenre": {
+      "casual/hyper-casual": { "id": "continue", "currency": "@soft", "amount": 10, "probability": 0.8 },
+      "mid-core": { "id": "potion", "currency": "@soft", "amount": 60, "probability": 0.5 }
+    }
+  },
+  "ranges": {
+    "takeUpProbability": { "low": 0.5, "high": 0.8, "source": "genre-guide", "note": "share of fails where the player pays to continue; hyper-casual runs highest (the run IS the session)" }
+  },
+  "provenance": { "source": "genre-guide", "note": "the fail-driven spend moment the Dream Blast sheet tracks row by row (lives 5->0 at the difficulty spike); in IAP-first puzzle the near-win version of this moment carries ~70-80% of revenue (match-3 guide, Channel Strategy)" }
+}

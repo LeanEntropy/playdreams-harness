@@ -1,0 +1,36 @@
+{
+  "engine": "web",
+  "engineVersion": "HTML5",
+  "description": "Semantic UI -> web (DOM overlay) mapping for ui-resolve. The ONLY place web specifics live. Target is a plain HTML/CSS overlay a Phaser/three.js prototype drops in front of its canvas (emit-web.mjs) — not a game engine, so `nodes` collapses onto native HTML5 form/structure elements. Several semantic kinds COLLAPSE to the same tag (vstack/hstack/grid/panel/box/scroll/spacer/fill -> div; slider/vslider/toggle/checkbox/input -> input; text/richtext -> span; button/texturebutton -> button) — the emitter recovers intent from the resolver-set `sem_node`, exactly like Unity's UI Toolkit map. Gaps (documented, see emit-web.mjs header): richtext has no markup interpretation (plain text, same as both Unity systems); vslider has no native vertical track (CSS `writing-mode: vertical-lr` fallback); dropdown carries no per-option data (emits an empty <select> with an aria-label); toggle/checkbox get a synthetic wrapping <label> for visible text (mirrors emit-unity-ugui's synthetic button label). `fonts` maps a role -> a font file path/URL (empty here per the built-in-default policy: an unconfigured role resolves to the browser's built-in sans-serif, never a broken @font-face; a project fills this map for a custom typeface). Root type 'section' is deliberately NOT reused by any `nodes` value, preserving the no-root-leak validation guard (a leaked screen root must still fail).",
+  "nodes": {
+    "text": "span",
+    "richtext": "span",
+    "button": "button",
+    "image": "img",
+    "texturebutton": "button",
+    "vstack": "div",
+    "hstack": "div",
+    "grid": "div",
+    "panel": "div",
+    "box": "div",
+    "scroll": "div",
+    "spacer": "div",
+    "fill": "div",
+    "progress": "progress",
+    "slider": "input",
+    "vslider": "input",
+    "toggle": "input",
+    "checkbox": "input",
+    "dropdown": "select",
+    "input": "input"
+  },
+  "styleType": "CSSRule",
+  "fonts": {},
+  "rootByScreenType": {
+    "menu": "section",
+    "overlay": "section",
+    "dialog": "section",
+    "hud": "section",
+    "fullscreen": "section"
+  }
+}

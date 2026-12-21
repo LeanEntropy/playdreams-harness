@@ -1,0 +1,73 @@
+{
+  "id": "drag-and-drop-validation",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_draggable": "scripts/ui/draggable_item.gd",
+    "script_drop_zone": "scripts/ui/drop_zone.gd"
+  },
+  "scene_tree": {
+    "type": "Button",
+    "name": "DraggableItem",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# draggable_item.gd - Draggable UI element with drop validation\n# Extends Button for built-in input handling and text display.\n# Supports mouse drag, drop validation against target zones,\n# and smooth tween-back animation on reject.\n\nclass_name DraggableItem\nextends Button\n\nsignal dropped_on_target(item: DraggableItem, target: Node)\nsignal drop_rejected(item: DraggableItem)\n\n@export var item_id: String = \"\"  ## Unique identifier for validation\n@export var item_data: Dictionary = {}  ## Arbitrary data payload\n\nvar is_dragging: bool = false\nvar _drag_offset: Vector2 = Vector2.ZERO\nvar _original_position: Vector2 = Vector2.ZERO\nvar _return_tween: Tween = null\n\n\nfunc _gui_input(event: InputEvent) -> void:\n\tif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:\n\t\tif event.pressed:\n\t\t\t_start_drag()\n\t\telse:\n\t\t\t_end_drag()\n\n\tif event is InputEventMouseMotion and is_dragging:\n\t\tglobal_position = get_global_mouse_position() - _drag_offset\n\n\nfunc _start_drag() -> void:\n\tif _return_tween:\n\t\treturn  ## Still animating back\n\n\tis_dragging = true\n\t_original_position = global_position\n\t_drag_offset = get_global_mouse_position() - global_position\n\n\t# Render above siblings\n\tset_as_top_level(true)\n\tglobal_position = _original_position\n\n\nfunc _end_drag() -> void:\n\tif not is_dragging:\n\t\treturn\n\tis_dragging = false\n\t_try_drop()\n\n\nfunc _try_drop() -> void:\n\tvar my_rect := get_global_rect()\n\n\t# Check all drop zones in the \"drop_zones\" group\n\tfor zone in get_tree().get_nodes_in_group(\"drop_zones\"):\n\t\tif not zone.has_method(\"get_drop_rect\") or not zone.has_method(\"accepts_item\"):\n\t\t\tcontinue\n\n\t\tvar zone_rect: Rect2 = zone.get_drop_rect()\n\t\tif my_rect.intersects(zone_rect):\n\t\t\tif zone.accepts_item(self):\n\t\t\t\tzone.receive_item(self)\n\t\t\t\tdropped_on_target.emit(self, zone)\n\t\t\t\treturn\n\n\t# No valid target found - animate back\n\t_reject()\n\n\nfunc _reject() -> void:\n\tis_dragging = false\n\tdrop_rejected.emit(self)\n\n\t# Smooth return animation\n\tif _return_tween:\n\t\t_return_tween.kill()\n\n\t_return_tween = create_tween()\n\t_return_tween.tween_property(self, \"global_position\", _original_position, 0.25) \\\n\t\t.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)\n\t_return_tween.finished.connect(func():\n\t\t_return_tween = null\n\t\tset_as_top_level(false)\n\t\tglobal_position = _original_position\n\t)\n\n\n# ============================================================\n# drop_zone.gd - Target area that validates and accepts items\n# ============================================================\n# class_name DropZone\n# extends Control\n#\n# signal item_received(item: DraggableItem)\n#\n# @export var accepted_item_id: String = \"\"  ## Only this item_id is accepted\n# @export var accept_any: bool = false  ## Accept any draggable\n#\n#\n# func _ready() -> void:\n#     add_to_group(\"drop_zones\")\n#\n#\n# func get_drop_rect() -> Rect2:\n#     return get_global_rect()\n#\n#\n# func accepts_item(item: DraggableItem) -> bool:\n#     if accept_any:\n#         return true\n#     return item.item_id == accepted_item_id\n#\n#\n# func receive_item(item: DraggableItem) -> void:\n#     item_received.emit(item)\n#     ## Example: unlock a door, complete a puzzle, etc.",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "dropped_on_target",
+      "from": "DraggableItem",
+      "to": "Puzzle / Game logic",
+      "method_signature": "func _on_dropped_on_target(item: DraggableItem, target: Node) -> void"
+    },
+    {
+      "signal": "item_received",
+      "from": "DropZone",
+      "to": "Puzzle / Game logic",
+      "method_signature": "func _on_item_received(item: DraggableItem) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "DraggableItem uses Button text for display. DropZone can be a Panel or TextureRect with a highlighted border. Add a StyleBox with a dotted border to indicate valid drop areas.",
+  "common_mistakes": [
+    "Dragging does not work because _gui_input is not receiving events - ensure mouse_filter is not MOUSE_FILTER_IGNORE on the Button or its parents",
+    "Item snaps to mouse position instead of maintaining offset - always compute _drag_offset on _start_drag and subtract it during motion",
+    "Drop zones are not found because they are not in the 'drop_zones' group - add_to_group('drop_zones') must be called in the zone's _ready",
+    "Return animation plays even after a successful drop - only call _reject() when no valid zone matched. Successful drops should not animate back.",
+    "Item renders behind other UI after set_as_top_level(true) - this is correct behavior. Reset set_as_top_level(false) after the return animation completes."
+  ],
+  "verification": {
+    "scene_checks": [
+      "DraggableItem extends Button with script attached",
+      "DropZone nodes are in the 'drop_zones' group",
+      "DropZone has a visible area for the player to target"
+    ],
+    "behavior_checks": [
+      "Left click and drag moves the item with the mouse",
+      "Releasing over a valid zone triggers dropped_on_target",
+      "Releasing over an invalid zone animates the item back to its original position",
+      "Item validation uses item_id matching (or accept_any)",
+      "Cannot start a new drag while the return animation is playing"
+    ],
+    "integration_checks": [
+      "Puzzle system creates DraggableItems for each clue/evidence",
+      "Door/lock nodes act as DropZones with accepted_item_id matching the correct clue",
+      "Successful drops trigger game progression (unlock door, reveal dialogue, etc.)",
+      "Inventory UI displays available draggable items"
+    ]
+  },
+  "error_recovery": {
+    "Item does not move when dragged": "Check mouse_filter on the Button and parent containers. Container mouse_filter may block child input.",
+    "Drop is never accepted": "Print the item_id and accepted_item_id to verify they match. Check that get_global_rect returns the correct area for both item and zone.",
+    "Item disappears after drop": "If the DropZone calls queue_free on the item, it is consumed. If you want the item to remain, do not free it in receive_item."
+  },
+  "adaptation_guide": [
+    "Add snap-to-zone: On successful drop, tween the item's position to the center of the DropZone instead of leaving it where it was released.",
+    "Add visual feedback: Highlight valid DropZones when a drag starts. Use modulate or a shader to glow the zone. Dim invalid zones.",
+    "Add touch support: Replace InputEventMouseButton/Motion with InputEventScreenTouch/Drag for mobile. The logic is identical but uses touch indices."
+  ]
+}

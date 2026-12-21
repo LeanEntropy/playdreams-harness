@@ -1,0 +1,53 @@
+{
+  "id": "object-pooling-pattern",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/systems/object_pool.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# object_pool.gd - Generic object pool for reusing scene instances\n# Pre-instantiates a fixed number of nodes, hides and disables them.\n# When needed, activates a pooled instance instead of calling instantiate().\n# When done, returns the instance to the pool instead of queue_free().\n# Eliminates per-frame allocation and GC pressure for frequently spawned objects.\n\nclass_name ObjectPool\nextends RefCounted\n\nvar _scene: PackedScene\nvar _parent: Node\nvar _pool: Array[Node] = []\nvar _active: Array[Node] = []\n\n\nfunc _init(scene: PackedScene, parent: Node, pool_size: int) -> void:\n\t_scene = scene\n\t_parent = parent\n\n\tfor i in pool_size:\n\t\tvar instance := scene.instantiate()\n\t\tparent.add_child(instance)\n\t\t_deactivate(instance)\n\t\t_pool.append(instance)\n\n\n## Get an instance from the pool. Returns null if pool is empty.\nfunc acquire() -> Node:\n\tif _pool.is_empty():\n\t\treturn null\n\n\tvar instance := _pool.pop_back()\n\t_activate(instance)\n\t_active.append(instance)\n\treturn instance\n\n\n## Return an instance to the pool for reuse.\nfunc release(instance: Node) -> void:\n\t_active.erase(instance)\n\t_deactivate(instance)\n\t_pool.append(instance)\n\n\n## Return all active instances to the pool.\nfunc release_all() -> void:\n\tfor instance in _active.duplicate():\n\t\trelease(instance)\n\n\n## How many instances are available in the pool.\nfunc available_count() -> int:\n\treturn _pool.size()\n\n\n## How many instances are currently active.\nfunc active_count() -> int:\n\treturn _active.size()\n\n\nfunc _activate(instance: Node) -> void:\n\tinstance.visible = true\n\tinstance.process_mode = Node.PROCESS_MODE_INHERIT\n\n\nfunc _deactivate(instance: Node) -> void:\n\tinstance.visible = false\n\tinstance.process_mode = Node.PROCESS_MODE_DISABLED\n\n\n# ============================================================\n# Usage example in a level script:\n# ============================================================\n# var bullet_pool: ObjectPool\n#\n# func _ready() -> void:\n#     var bullet_scene := preload(\"res://scenes/bullet.tscn\")\n#     bullet_pool = ObjectPool.new(bullet_scene, self, 30)\n#\n#\n# func fire_bullet(pos: Vector2, dir: Vector2) -> void:\n#     var bullet := bullet_pool.acquire()\n#     if not bullet:\n#         return  # Pool exhausted\n#     bullet.global_position = pos\n#     bullet.direction = dir\n#\n#\n# ## Call this when a bullet hits something or leaves the screen\n# func return_bullet(bullet: Node) -> void:\n#     bullet_pool.release(bullet)\n#\n#\n# func _on_round_ended() -> void:\n#     bullet_pool.release_all()",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Works with any PackedScene. The pooled scene must be a Node (or subclass) that supports visible and process_mode properties. Sprites, particles, projectiles, and enemies are common candidates.",
+  "common_mistakes": [
+    "Forgetting to reset instance state before reuse - a recycled bullet may still have the previous velocity or position. Always reset position, velocity, and animation in the acquire caller.",
+    "Using queue_free() on pooled instances instead of release() - this permanently removes the node from the pool. Always use pool.release() instead.",
+    "Pool is too small and acquire() returns null during heavy spawning - size the pool for the maximum expected concurrent instances. Log a warning when the pool is exhausted.",
+    "Deactivated instances still process signals or collisions - set process_mode to DISABLED and ensure collision shapes are also disabled if the instance has physics.",
+    "Animated instances resume from their last frame when reactivated - call play() or reset the animation after acquire() to start from the beginning."
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "Pool pre-instantiates the correct number of instances",
+      "acquire() returns an active, visible instance",
+      "release() hides and disables the instance",
+      "release_all() returns all active instances to the pool",
+      "acquire() returns null when the pool is empty",
+      "available_count() + active_count() equals the total pool size"
+    ],
+    "integration_checks": [
+      "Bullet/projectile spawning uses pool.acquire() instead of instantiate()",
+      "Bullet hit/offscreen handlers call pool.release() instead of queue_free()",
+      "Level reset calls pool.release_all() to reclaim all instances",
+      "No new instances are created at runtime (no instantiate calls after _ready)"
+    ]
+  },
+  "error_recovery": {
+    "Pool runs out of instances": "Increase pool_size. Alternatively, add auto-grow: if _pool is empty, instantiate a new node and add it to the pool before returning it.",
+    "Instances behave strangely after reuse": "State was not reset. Add a reset() method to the pooled scene and call it after acquire().",
+    "Freed instance errors": "Something called queue_free() on a pooled instance. Search for queue_free and replace with pool.release()."
+  },
+  "adaptation_guide": [
+    "Add auto-grow: When acquire() finds an empty pool, instantiate a new node on-demand. Cap auto-grow at a maximum to prevent unbounded allocation.",
+    "Add typed pool: Make ObjectPool generic by storing a type hint. acquire() returns the correct type without casting: func acquire() -> Bullet.",
+    "Add on_acquire/on_release callbacks: Let pooled instances implement _on_pool_acquire() and _on_pool_release() methods. The pool calls these automatically for state reset."
+  ]
+}

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # gen-stock-hashes.mjs --check regenerates the FULL historical hash map and compares.
+          # The default fetch-depth: 1 gives it one commit of history, so the regenerated map
+          # would hold working-tree hashes only and the superset check would fail on nearly every
+          # path — the check would be broken, not lenient. Negligible cost at ~560 commits.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Delegate to `npm test` rather than re-spelling the glob. This step once ran the UNQUOTED
+      # glob `.playdreams/scripts/*.test.mjs .playdreams/hooks/*.test.mjs`, which the shell expands
+      # top-level only: 21 nested test files (the whole figma/prefab pipeline, the unity mcp-wrap
+      # client, the companion auth worker) were silently unenforced, so a break in them passed CI
+      # green and only ever surfaced on a local `npm test`. One spelling, in package.json, is the
+      # fix — test-gate-coverage.test.mjs fails if this step and `npm test` ever diverge again.
+      - name: Test suite (scripts + hooks)
+        run: npm test
+      - name: Projection in sync (canonical -> .claude/)
+        run: node .playdreams/scripts/projection-build.mjs --check
+      - name: .mcp.json composed and in sync
+        run: node .playdreams/scripts/mcp-build.mjs --check
+      - name: Stock hashes current (regenerate with gen-stock-hashes.mjs)
+        run: node .playdreams/scripts/gen-stock-hashes.mjs --check
+      # Biome is a root devDependency run through an npm script, never fetched on the fly by a
+      # package runner (npm's Arborist walks up into a parent pnpm monorepo and dies silently).
+      - name: Install root dev tools (Biome)
+        run: npm ci --no-audit --no-fund
+      - name: Biome lint + format (scripts + hooks)
+        run: npm run lint:ci

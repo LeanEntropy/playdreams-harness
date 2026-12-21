@@ -1,0 +1,89 @@
+{
+  "id": "arrow-puzzle-board",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/game_board.gd",
+    "scene": "scenes/game_board.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "GameBoard",
+    "children": [
+      {
+        "type": "Node2D",
+        "name": "PieceContainer",
+        "properties": {}
+      },
+      {
+        "type": "Node2D",
+        "name": "EffectContainer",
+        "properties": {}
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/game_board.gd\" id=\"1\"]\n\n[node name=\"GameBoard\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n\n[node name=\"PieceContainer\" type=\"Node2D\" parent=\".\"]\n\n[node name=\"EffectContainer\" type=\"Node2D\" parent=\".\"]",
+  "gdscript": "# game_board.gd - Tap-to-clear puzzle board with grid layout\n# Manages a grid of directional pieces. Tapping a piece with a clear path\n# exits it off-screen. Tapping a blocked piece loses a heart and plays\n# a nudge animation. Board is cleared when all pieces are removed.\nextends Node2D\n\nsignal all_pieces_cleared\nsignal hearts_changed(hearts: int)\nsignal hearts_depleted\n\nconst PieceScene := preload(\"res://scenes/piece.tscn\")\n\nvar grid_system: GridSystem\nvar pieces: Dictionary = {}  # id -> piece node\nvar cell_size: float = 0.0\nvar grid_origin: Vector2 = Vector2.ZERO\nvar grid_columns: int = 0\nvar grid_rows: int = 0\nvar move_count: int = 0\nvar hearts: int = 3\nvar max_hearts: int = 3\n\nvar _exiting_count: int = 0\nvar _next_piece_id: int = 0\n\n# Direction vectors for U/D/L/R\nconst DIR_VECTORS: Dictionary = {\n\t\"U\": Vector2i(0, -1), \"D\": Vector2i(0, 1),\n\t\"L\": Vector2i(-1, 0), \"R\": Vector2i(1, 0),\n}\n\n@export var viewport_width: float = 720.0\n@export var viewport_height: float = 1280.0\n@export var grid_margin: float = 40.0\n@export var grid_vertical_ratio: float = 0.65\n@export var grid_top_margin: float = 80.0\n@export var base_cell_size: float = 65.0\n\n@onready var _piece_container: Node2D = $PieceContainer\n@onready var _effect_container: Node2D = $EffectContainer\n\n\nfunc load_level(level_data: Dictionary) -> void:\n\t_clear_board()\n\n\tgrid_columns = int(level_data.get(\"columns\", 5))\n\tgrid_rows = int(level_data.get(\"rows\", 5))\n\t_calculate_grid_layout()\n\n\t# Parse optional shape (non-rectangular boards)\n\tvar active_cells: Array = []\n\tif level_data.has(\"shape\"):\n\t\tfor sc in level_data[\"shape\"]:\n\t\t\tactive_cells.append(Vector2i(int(sc[0]), int(sc[1])))\n\n\tgrid_system = GridSystem.new(grid_columns, grid_rows, active_cells)\n\n\tvar piece_defs: Array = level_data.get(\"pieces\", [])\n\tfor i in range(piece_defs.size()):\n\t\tvar def: Dictionary = piece_defs[i]\n\t\tvar piece_id := _next_piece_id\n\t\t_next_piece_id += 1\n\n\t\tvar dir_str: String = def.get(\"dir\", \"R\")\n\t\tvar col: int = int(def.get(\"col\", 0))\n\t\tvar row: int = int(def.get(\"row\", 0))\n\t\tvar piece_cell := Vector2i(col, row)\n\n\t\t# Place in grid\n\t\tgrid_system.place_piece(piece_id, [piece_cell])\n\n\t\t# Instantiate piece scene\n\t\tvar piece_node: Node2D = PieceScene.instantiate()\n\t\t_piece_container.add_child(piece_node)\n\t\tpiece_node.position = grid_origin + Vector2(piece_cell) * cell_size\n\n\t\t# Store piece data\n\t\tpieces[piece_id] = {\n\t\t\t\"node\": piece_node,\n\t\t\t\"cell\": piece_cell,\n\t\t\t\"dir\": dir_str,\n\t\t\t\"dir_vec\": DIR_VECTORS[dir_str],\n\t\t\t\"is_exiting\": false,\n\t\t\t\"is_failed\": false,\n\t\t}\n\n\thearts = max_hearts\n\thearts_changed.emit(hearts)\n\tqueue_redraw()\n\n\nfunc _calculate_grid_layout() -> void:\n\tvar max_width := viewport_width - grid_margin * 2.0\n\tvar max_height := viewport_height * grid_vertical_ratio\n\n\t# Fixed cell size with auto-zoom for large grids\n\tvar needed_w := base_cell_size * float(grid_columns)\n\tvar needed_h := base_cell_size * float(grid_rows)\n\tvar auto_zoom := 1.0\n\tif needed_w > max_width or needed_h > max_height:\n\t\tauto_zoom = minf(max_width / needed_w, max_height / needed_h)\n\n\tcell_size = base_cell_size * auto_zoom\n\n\t# Center grid\n\tvar grid_w := cell_size * float(grid_columns)\n\tvar grid_h := cell_size * float(grid_rows)\n\tgrid_origin = Vector2(\n\t\t(viewport_width - grid_w) * 0.5,\n\t\tgrid_top_margin + (max_height - grid_h) * 0.5\n\t)\n\n\nfunc _clear_board() -> void:\n\tfor child in _piece_container.get_children():\n\t\tchild.queue_free()\n\tfor child in _effect_container.get_children():\n\t\tchild.queue_free()\n\tpieces.clear()\n\tgrid_system = null\n\tmove_count = 0\n\t_exiting_count = 0\n\t_next_piece_id = 0\n\thearts = max_hearts\n\tqueue_redraw()\n\n\nfunc _draw() -> void:\n\tif grid_system == null:\n\t\treturn\n\n\t# Draw dots on empty active cells\n\tvar dot_radius := cell_size * 0.05\n\tfor row_idx in range(grid_rows):\n\t\tfor col_idx in range(grid_columns):\n\t\t\tif grid_system.get_piece_at(col_idx, row_idx) == -1:\n\t\t\t\tvar center := grid_origin + Vector2(col_idx, row_idx) * cell_size + Vector2(cell_size, cell_size) * 0.5\n\t\t\t\tdraw_circle(center, dot_radius, Color(0.8, 0.8, 0.8))\n\n\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif not visible or grid_system == null:\n\t\treturn\n\n\tif event is InputEventMouseButton:\n\t\tvar mb := event as InputEventMouseButton\n\t\tif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:\n\t\t\t_process_tap(mb.position)\n\n\nfunc _process_tap(pos: Vector2) -> void:\n\tvar local_pos := pos - grid_origin\n\tvar col := floori(local_pos.x / cell_size)\n\tvar row := floori(local_pos.y / cell_size)\n\n\tvar piece_id := grid_system.get_piece_at(col, row)\n\tif piece_id < 0:\n\t\treturn\n\n\t_handle_piece_tap(piece_id)\n\n\nfunc _handle_piece_tap(piece_id: int) -> void:\n\tif not pieces.has(piece_id):\n\t\treturn\n\tvar piece: Dictionary = pieces[piece_id]\n\tif piece[\"is_exiting\"]:\n\t\treturn\n\n\tvar head_cell: Vector2i = piece[\"cell\"]\n\tvar dir_vec: Vector2i = piece[\"dir_vec\"]\n\n\tif grid_system.is_path_clear(piece_id, head_cell, dir_vec):\n\t\t# Clear path: exit the piece\n\t\tmove_count += 1\n\t\tgrid_system.remove_piece(piece_id, [head_cell])\n\t\tpiece[\"is_exiting\"] = true\n\t\t_exiting_count += 1\n\n\t\t# Animate piece flying off screen\n\t\tvar node: Node2D = piece[\"node\"]\n\t\tvar dir_f := Vector2(dir_vec)\n\t\tvar target := node.position + dir_f * 2000.0\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(node, \"position\", target, 0.4).set_ease(Tween.EASE_IN)\n\t\ttween.tween_callback(_on_piece_exit_finished.bind(piece_id))\n\n\t\tqueue_redraw()\n\telse:\n\t\t# Blocked: nudge animation + lose heart\n\t\tvar node: Node2D = piece[\"node\"]\n\t\tvar dir_f := Vector2(dir_vec)\n\t\tvar original := node.position\n\t\tvar nudge_pos := original + dir_f * 30.0\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(node, \"position\", nudge_pos, 0.12) \\\n\t\t\t.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)\n\t\ttween.tween_property(node, \"position\", original, 0.18) \\\n\t\t\t.set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)\n\n\t\tif not piece[\"is_failed\"]:\n\t\t\thearts -= 1\n\t\t\thearts_changed.emit(hearts)\n\t\t\tif hearts <= 0:\n\t\t\t\thearts_depleted.emit()\n\n\t\tpiece[\"is_failed\"] = true\n\n\nfunc _on_piece_exit_finished(piece_id: int) -> void:\n\tif pieces.has(piece_id):\n\t\tvar piece: Dictionary = pieces[piece_id]\n\t\tvar node: Node2D = piece[\"node\"]\n\t\tnode.queue_free()\n\t\tpieces.erase(piece_id)\n\t_exiting_count -= 1\n\n\tqueue_redraw()\n\n\tif grid_system and grid_system.is_cleared() and _exiting_count <= 0:\n\t\tall_pieces_cleared.emit()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "all_pieces_cleared",
+      "from": "GameBoard",
+      "to": "Main scene / GameManager",
+      "method_signature": "func _on_all_pieces_cleared() -> void"
+    },
+    {
+      "signal": "hearts_changed",
+      "from": "GameBoard",
+      "to": "HUD",
+      "method_signature": "func _on_hearts_changed(hearts: int) -> void"
+    },
+    {
+      "signal": "hearts_depleted",
+      "from": "GameBoard",
+      "to": "Main scene controller",
+      "method_signature": "func _on_hearts_depleted() -> void"
+    }
+  ],
+  "depends_on": ["arrow-grid-system"],
+  "required_assets": [],
+  "asset_fallback": "PieceScene can be any Node2D scene with a visual representation of a directional piece. A simple colored arrow drawn via _draw() works. See the arrow-exit-snake-animation recipe for multi-cell pieces.",
+  "common_mistakes": [
+    "Forgetting to remove the piece from the grid before animating exit - other pieces will incorrectly see it as a blocker during the animation",
+    "Processing taps on pieces that are already exiting - always check is_exiting before handling input",
+    "Losing a heart on every tap of a blocked piece - track is_failed per piece so repeated taps don't cost extra hearts",
+    "Not waiting for all exit animations before emitting all_pieces_cleared - use _exiting_count to track in-flight animations",
+    "Grid origin calculation not centering properly - ensure cell_size accounts for both width and height constraints"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameBoard root is Node2D with PieceContainer and EffectContainer children",
+      "PieceScene is a valid .tscn that can be instantiated"
+    ],
+    "behavior_checks": [
+      "Tapping a piece with clear path exits it off-screen",
+      "Tapping a blocked piece plays nudge animation and loses one heart",
+      "Repeated taps on a blocked piece do not lose additional hearts",
+      "all_pieces_cleared fires only after the last exit animation completes",
+      "Empty cells show dots after pieces are removed"
+    ],
+    "integration_checks": [
+      "Main scene connects all_pieces_cleared for level progression",
+      "HUD connects to hearts_changed for display updates",
+      "hearts_depleted triggers a game-over dialog or screen"
+    ]
+  },
+  "error_recovery": {
+    "Tapping does nothing": "Verify grid_system is initialized and visible is true. Check that _unhandled_input is receiving events (no other node consuming them).",
+    "Pieces overlap or misalign": "Ensure grid_origin and cell_size are recalculated when the level loads. Check that piece positions use grid_origin + Vector2(cell) * cell_size.",
+    "all_pieces_cleared never fires": "Check that _exiting_count is decremented in the exit callback and that grid_system.is_cleared() checks piece_count."
+  },
+  "adaptation_guide": [
+    "Add multi-cell pieces: Store an Array[Vector2i] of cells per piece instead of a single cell. Pass all cells to place_piece/remove_piece. See arrow-exit-snake-animation for snake-like exit.",
+    "Add zoom and pan: Compose with the grid-zoom-pan-controls recipe. Pass events through the zoom controller first, then handle taps only when the controller does not consume the event.",
+    "Add entrance animations: Tween each piece's scale from Vector2.ZERO to Vector2.ONE with staggered delays using set_ease(EASE_OUT).set_trans(TRANS_BACK).",
+    "Add trail effects: Spawn a fading dot at each cell the piece occupied when it exits. See arrow-exit-snake-animation for the trail pattern."
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "id": "magnetic-pickup-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_pickup": "scripts/pickups/pickup.gd",
+    "script_pull_target": "scripts/pickups/pull_target.gd",
+    "scene_pickup": "scenes/pickups/pickup.tscn"
+  },
+  "scene_tree": {
+    "type": "Area2D",
+    "name": "Pickup",
+    "children": [
+      { "type": "Sprite2D", "name": "Sprite" },
+      {
+        "type": "CollisionShape2D",
+        "name": "CollisionShape",
+        "properties": { "shape": "CircleShape2D" }
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# pickup.gd - Physics-based pickup that is pulled toward a target\n# Pickups drift freely until a PullTarget comes within range.\n# Once attracted, they accelerate toward the target with damping.\n# When close enough (collect_radius), the pickup is collected and freed.\n\nclass_name Pickup\nextends Area2D\n\n@export var acceleration: float = 100.0  ## Pull strength\n@export var damping: float = 1.0  ## Velocity decay factor\n@export var deceleration: float = 5.0  ## Decay when no target\n\n@onready var sprite: Sprite2D = $Sprite\n\nvar velocity: Vector2 = Vector2.ZERO\nvar pull_target: Node2D = null\nvar pickup_type: String = \"\"  ## e.g., \"coin\", \"health\", \"ammo\"\nvar value: int = 1\n\n\nfunc init(type: String, texture: Texture2D, p_value: int = 1) -> void:\n\tpickup_type = type\n\tsprite.texture = texture\n\tvalue = p_value\n\n\nfunc _physics_process(delta: float) -> void:\n\tif not has_valid_pull_target():\n\t\t# Slow down when not being pulled\n\t\tvelocity *= 1.0 - delta * deceleration\n\telse:\n\t\t# Accelerate toward pull target\n\t\tvar dir := global_position.direction_to(pull_target.global_position)\n\t\tvelocity += dir * delta * acceleration\n\n\tvelocity *= 1.0 - delta * damping\n\tposition += velocity * delta\n\n\t# Collect when close enough\n\tif has_valid_pull_target():\n\t\tif global_position.distance_to(pull_target.global_position) < pull_target.collect_radius:\n\t\t\t_on_collected()\n\t\t\tqueue_free()\n\n\nfunc set_pull_target(new_target: Node2D) -> void:\n\tpull_target = new_target\n\n\nfunc release(release_target: Node2D) -> void:\n\tif pull_target == release_target:\n\t\tpull_target = null\n\n\nfunc is_closer_pull_target(other_target: Node2D) -> bool:\n\tif not has_valid_pull_target():\n\t\treturn true\n\treturn global_position.distance_to(other_target.global_position) < \\\n\t\tglobal_position.distance_to(pull_target.global_position)\n\n\nfunc has_valid_pull_target() -> bool:\n\treturn pull_target != null and is_instance_valid(pull_target)\n\n\nfunc _on_collected() -> void:\n\t# Override or connect a signal to handle collection\n\tpass\n\n\n# ============================================================\n# pull_target.gd - Area that attracts nearby pickups\n# ============================================================\n# Attach to the player or any entity that should attract pickups.\n# Uses Area2D overlap detection + periodic closest-target checks.\n#\n# class_name PullTarget\n# extends Area2D\n#\n# @export var collect_radius: float = 64.0  ## Distance to auto-collect\n#\n# var _check_timer := Timer.new()\n#\n#\n# func _ready() -> void:\n#     area_entered.connect(_on_area_entered)\n#     area_exited.connect(_on_area_exited)\n#     collision_layer = 0\n#     collision_mask = 4  ## Pickup layer\n#\n#     _check_timer.wait_time = 0.5\n#     _check_timer.timeout.connect(_on_check_timeout)\n#     add_child(_check_timer)\n#     _check_timer.start()\n#\n#\n# ## Periodic check for pickups that may prefer a closer target\n# func _on_check_timeout() -> void:\n#     for area in get_overlapping_areas():\n#         var pickup: Pickup = area as Pickup\n#         if pickup and (not pickup.has_valid_pull_target() or pickup.is_closer_pull_target(self)):\n#             pickup.set_pull_target(self)\n#\n#\n# func _on_area_entered(area: Area2D) -> void:\n#     var pickup := area as Pickup\n#     if pickup and not pickup.has_valid_pull_target():\n#         pickup.set_pull_target(self)\n#\n#\n# func _on_area_exited(area: Area2D) -> void:\n#     var pickup := area as Pickup\n#     if pickup:\n#         pickup.release(self)",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_3": "Pickups (for PullTarget collision_mask)"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "area_entered",
+      "from": "PullTarget",
+      "to": "PullTarget._on_area_entered()",
+      "method_signature": "func _on_area_entered(area: Area2D) -> void"
+    },
+    {
+      "signal": "area_exited",
+      "from": "PullTarget",
+      "to": "PullTarget._on_area_exited()",
+      "method_signature": "func _on_area_exited(area: Area2D) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Use small colored circles for pickup sprites (yellow for coins, red for health, blue for ammo). The PullTarget needs no visual - it is an invisible Area2D with a CircleShape2D collision shape sized to the magnetic pull range.",
+  "common_mistakes": [
+    "Pickup accelerates infinitely because damping is too low - damping of 1.0 provides gentle drag; increase to 2-3 for more pronounced slowing",
+    "Pickup orbits the target instead of being collected because collect_radius is too small - set collect_radius to at least 32-64 pixels",
+    "Pickup snaps to target instantly because acceleration is too high relative to damping - balance acceleration (50-200) with damping (0.5-2.0) for a smooth curve",
+    "Pull target is freed while pickups still reference it - always check is_instance_valid before accessing pull_target",
+    "Multiple pull targets fight over the same pickup causing jitter - the is_closer_pull_target check ensures pickups prefer the nearest target"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Pickup is an Area2D with collision on the pickup layer",
+      "PullTarget is an Area2D with collision_mask matching the pickup layer",
+      "PullTarget has a CircleShape2D sized to the desired pull range"
+    ],
+    "behavior_checks": [
+      "Pickups drift slowly when no PullTarget is nearby",
+      "Pickups accelerate toward PullTarget when in range",
+      "Pickups are collected (queue_free) when within collect_radius",
+      "Pickups prefer the closest PullTarget when multiple are in range",
+      "Pickups release their target when PullTarget exits range"
+    ],
+    "integration_checks": [
+      "Enemies drop pickups on death (instantiate + init)",
+      "Player has a PullTarget child with appropriate range",
+      "_on_collected triggers currency/health/ammo increase",
+      "Pickup magnet range can be upgraded via the upgrade system"
+    ]
+  },
+  "error_recovery": {
+    "Pickups never move toward player": "Check PullTarget collision_mask matches Pickup collision_layer. Verify both are Area2D (not CharacterBody2D).",
+    "Pickups pass through the player": "collect_radius may be too small or the pickup is moving too fast. Increase collect_radius or reduce acceleration.",
+    "Pickups jitter between two targets": "The is_closer_pull_target check should resolve this. Verify the periodic timer interval is not too fast (0.5s is fine)."
+  },
+  "adaptation_guide": [
+    "Add magnetic range upgrade: Make the PullTarget CircleShape2D radius a variable. When the player buys the magnet upgrade, increase the radius by a multiplier.",
+    "Add pickup types with different pull speeds: Override acceleration per pickup type. Rare pickups have stronger pull (200) while common ones are weaker (50).",
+    "Add visual pull effect: In _physics_process, draw a line or particle trail from the pickup to the pull_target using Line2D or GPUParticles2D."
+  ]
+}

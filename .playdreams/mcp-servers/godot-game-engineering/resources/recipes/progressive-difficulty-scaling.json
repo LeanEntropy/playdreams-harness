@@ -1,0 +1,59 @@
+{
+  "id": "progressive-difficulty-scaling",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/game/difficulty_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# difficulty_manager.gd - Score-threshold progressive difficulty system\n# Difficulty parameters increase linearly based on the player's score.\n# Each parameter has a min, max, and per-point increase rate.\n# A threshold prevents difficulty from increasing on the first N points.\n\nclass_name DifficultyManager\nextends Node\n\nsignal difficulty_changed(score: int)\n\n@export var difficulty_threshold: int = 3  ## Score below this = minimum difficulty\n\n@export_group(\"Spawn Rate\")\n@export var min_spawn_rate: float = 0.5  ## Fastest spawn interval (seconds)\n@export var max_spawn_rate: float = 1.5  ## Starting spawn interval\n@export var spawn_rate_decrease: float = 0.02  ## Decrease per score point\n\n@export_group(\"Gap Size\")\n@export var min_gap: float = 370.0  ## Smallest gap between obstacles\n@export var max_gap: float = 382.0  ## Starting gap size\n@export var gap_decrease: float = 2.0  ## Decrease per score point\n\n@export_group(\"Obstacle Movement\")\n@export var max_oscillation_chance: float = 1.0\n@export var oscillation_chance_increase: float = 0.05\n@export var min_oscillation_speed: float = 0.5\n@export var max_oscillation_speed: float = 2.0\n@export var oscillation_speed_increase: float = 0.1\n\n@export_group(\"Player Stats (per-loop scaling)\")\n@export var speed_increase_per_loop: float = 20.0  ## Added to player speed each loop\n@export var jump_increase_per_loop: float = 0.1  ## Added to player jump each loop\n\nvar score: int = 0\nvar loops_completed: int = 0\n\n\n## Call when the player scores a point (dodges an obstacle, collects a coin, etc.)\nfunc add_score(amount: int = 1) -> void:\n\tscore += amount\n\tdifficulty_changed.emit(score)\n\n\n## Call when the player completes a loop iteration\nfunc add_loop() -> void:\n\tloops_completed += 1\n\tdifficulty_changed.emit(score)\n\n\n## Current spawn interval in seconds (lower = harder)\nfunc get_spawn_rate() -> float:\n\treturn maxf(min_spawn_rate, max_spawn_rate - score * spawn_rate_decrease)\n\n\n## Current gap size in pixels (lower = harder)\nfunc get_gap_size() -> float:\n\tvar effective_score := maxi(0, score - difficulty_threshold)\n\treturn maxf(min_gap, max_gap - effective_score * gap_decrease)\n\n\n## Chance (0-1) that a new obstacle oscillates\nfunc get_oscillation_chance() -> float:\n\tif score < difficulty_threshold:\n\t\treturn 0.0\n\tvar delta_score := score - difficulty_threshold\n\treturn minf(max_oscillation_chance, delta_score * oscillation_chance_increase)\n\n\n## Speed of oscillating obstacles\nfunc get_oscillation_speed() -> float:\n\tif score < difficulty_threshold:\n\t\treturn min_oscillation_speed\n\tvar delta_score := score - difficulty_threshold\n\treturn minf(max_oscillation_speed, min_oscillation_speed + delta_score * oscillation_speed_increase)\n\n\n## Player speed bonus from completed loops\nfunc get_speed_bonus() -> float:\n\treturn loops_completed * speed_increase_per_loop\n\n\n## Player jump bonus from completed loops\nfunc get_jump_bonus() -> float:\n\treturn loops_completed * jump_increase_per_loop\n\n\nfunc reset() -> void:\n\tscore = 0\n\tloops_completed = 0\n\tdifficulty_changed.emit(0)\n\n\n# ============================================================\n# Usage in obstacle spawner:\n# ============================================================\n# var difficulty: DifficultyManager = $DifficultyManager\n#\n# func _on_spawn_timer_timeout() -> void:\n#     spawn_timer.wait_time = difficulty.get_spawn_rate()\n#     var obstacle = obstacle_scene.instantiate()\n#     obstacle.gap_size = difficulty.get_gap_size()\n#     if randf() < difficulty.get_oscillation_chance():\n#         obstacle.oscillation_speed = difficulty.get_oscillation_speed()\n#     add_child(obstacle)\n#\n# func _on_player_scored() -> void:\n#     difficulty.add_score(1)\n#\n# func _on_player_looped(forward: bool) -> void:\n#     if forward:\n#         difficulty.add_loop()\n#         player.max_speed += difficulty.speed_increase_per_loop\n#         player.jump_height += difficulty.jump_increase_per_loop\n#         player._recalculate()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "difficulty_changed",
+      "from": "DifficultyManager",
+      "to": "ObstacleSpawner / UI / Player",
+      "method_signature": "func _on_difficulty_changed(score: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. This is pure game logic. Use it alongside any obstacle spawner or level system.",
+  "common_mistakes": [
+    "Difficulty never increases because score never reaches the threshold - make sure add_score() is called when the player actually scores",
+    "Spawn rate goes below zero causing Timer error - always use maxf(min_spawn_rate, ...) to clamp",
+    "Difficulty resets to zero on scene reload but score display shows old value - call reset() explicitly and ensure UI reconnects to the signal",
+    "Oscillation chance exceeds 1.0 making every obstacle oscillate - use minf(max_chance, computed_value)",
+    "Per-loop scaling compounds too aggressively because _recalculate is not called after stat changes - always call player._recalculate() after modifying stats"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "Below threshold score, difficulty parameters are at their minimum/maximum starting values",
+      "Above threshold, spawn rate decreases, gap shrinks, oscillation chance increases",
+      "All parameters clamp to their min/max bounds and never exceed them",
+      "reset() returns all parameters to starting values",
+      "Per-loop bonuses accumulate correctly across multiple loops"
+    ],
+    "integration_checks": [
+      "Obstacle spawner reads get_spawn_rate() and get_gap_size() on each spawn",
+      "Player scoring calls add_score()",
+      "Level looping calls add_loop()",
+      "difficulty_changed signal updates any UI showing difficulty level"
+    ]
+  },
+  "error_recovery": {
+    "Game feels too easy": "Decrease the difficulty_threshold. Increase the per-point change rates (spawn_rate_decrease, gap_decrease, oscillation_chance_increase).",
+    "Game becomes impossible too quickly": "Increase min_gap and min_spawn_rate (the hard floor). Decrease the per-point change rates.",
+    "Player stats grow unbounded after many loops": "Add a max_speed_bonus and max_jump_bonus cap to get_speed_bonus/get_jump_bonus."
+  },
+  "adaptation_guide": [
+    "Add difficulty tiers: Instead of linear scaling, define named tiers (Easy, Medium, Hard, Insane) with preset values. Switch tiers at specific score thresholds.",
+    "Add difficulty display: Show a difficulty indicator in the HUD that updates with difficulty_changed. Color-code it (green -> yellow -> red).",
+    "Add non-linear scaling: Replace linear formulas with curves. Use an @export var difficulty_curve: Curve resource. Sample it with curve.sample(score / max_expected_score)."
+  ]
+}

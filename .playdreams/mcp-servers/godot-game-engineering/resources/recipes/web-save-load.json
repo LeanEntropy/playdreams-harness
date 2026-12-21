@@ -1,0 +1,62 @@
+{
+  "id": "web-save-load",
+  "source": "common_pattern",
+  "confidence": "verified",
+  "system": "persistence",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/save_manager.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "SaveManager",
+    "properties": {
+      "script": "save_manager.gd"
+    }
+  },
+  "tscn_snippet": ";; SaveManager is an autoload.\n;; Add to project.godot [autoload] section:\n;; SaveManager=\"*res://scripts/save_manager.gd\"",
+  "gdscript": "extends Node\n\n## Save/load system that works on both web and desktop.\n## Web uses JavaScriptBridge + localStorage.\n## Desktop uses FileAccess to user:// directory.\n\nconst SAVE_KEY := \"game_save_data\"\nconst SAVE_PATH := \"user://save_data.json\"\n\n\nfunc save_data(data: Dictionary) -> bool:\n\tvar json_string: String = JSON.stringify(data)\n\tif OS.has_feature(\"web\"):\n\t\treturn _save_web(json_string)\n\telse:\n\t\treturn _save_desktop(json_string)\n\n\nfunc load_data() -> Dictionary:\n\tvar json_string: String\n\tif OS.has_feature(\"web\"):\n\t\tjson_string = _load_web()\n\telse:\n\t\tjson_string = _load_desktop()\n\tif json_string.is_empty():\n\t\treturn {}\n\tvar parsed = JSON.parse_string(json_string)\n\tif parsed is Dictionary:\n\t\treturn parsed\n\treturn {}\n\n\nfunc has_save() -> bool:\n\tif OS.has_feature(\"web\"):\n\t\tvar result = JavaScriptBridge.eval(\"localStorage.getItem('%s')\" % SAVE_KEY)\n\t\treturn result != null and result != \"\"\n\telse:\n\t\treturn FileAccess.file_exists(SAVE_PATH)\n\n\nfunc delete_save() -> void:\n\tif OS.has_feature(\"web\"):\n\t\tJavaScriptBridge.eval(\"localStorage.removeItem('%s')\" % SAVE_KEY)\n\telse:\n\t\tif FileAccess.file_exists(SAVE_PATH):\n\t\t\tDirAccess.remove_absolute(SAVE_PATH)\n\n\nfunc _save_web(json_string: String) -> bool:\n\tvar escaped: String = json_string.replace(\"'\", \"\\\\'\")\n\tJavaScriptBridge.eval(\"localStorage.setItem('%s', '%s')\" % [SAVE_KEY, escaped])\n\treturn true\n\n\nfunc _load_web() -> String:\n\tvar result = JavaScriptBridge.eval(\"localStorage.getItem('%s')\" % SAVE_KEY)\n\tif result == null:\n\t\treturn \"\"\n\treturn str(result)\n\n\nfunc _save_desktop(json_string: String) -> bool:\n\tvar file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)\n\tif not file:\n\t\tpush_error(\"SaveManager: Cannot open file for writing: \" + SAVE_PATH)\n\t\treturn false\n\tfile.store_string(json_string)\n\tfile.close()\n\treturn true\n\n\nfunc _load_desktop() -> String:\n\tif not FileAccess.file_exists(SAVE_PATH):\n\t\treturn \"\"\n\tvar file := FileAccess.open(SAVE_PATH, FileAccess.READ)\n\tif not file:\n\t\treturn \"\"\n\tvar content: String = file.get_as_text()\n\tfile.close()\n\treturn content",
+  "project_godot_config": {
+    "autoload": {
+      "SaveManager": "*res://scripts/save_manager.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Pure logic for data persistence.",
+  "common_mistakes": [
+    "Using FileAccess on web export - FileAccess does NOT persist on web. Must use JavaScriptBridge with localStorage for web builds",
+    "Not checking OS.has_feature('web') to branch between web and desktop - this is the ONLY reliable way to detect web export at runtime",
+    "Storing non-serializable types in save data - only use JSON-compatible types: String, int, float, bool, Array, Dictionary. No Vector2, Color, etc.",
+    "Not escaping single quotes in JSON before passing to localStorage.setItem - causes JavaScript syntax errors in eval()"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SaveManager is registered as autoload in project.godot"
+    ],
+    "behavior_checks": [
+      "save_data({'score': 100, 'level': 3}) stores JSON string to storage",
+      "load_data() returns the same Dictionary that was saved",
+      "has_save() returns true after save, false after delete_save()",
+      "On web: data persists in localStorage across page reloads",
+      "On desktop: data persists in user://save_data.json across app restarts"
+    ],
+    "integration_checks": [
+      "Game over screen calls SaveManager.save_data({'high_score': score, 'date': Time.get_date_string_from_system()})",
+      "Main menu checks SaveManager.has_save() to show 'Continue' button",
+      "Settings menu calls SaveManager.save_data() with volume/toggle preferences"
+    ]
+  },
+  "error_recovery": {
+    "Save data lost on web": "localStorage is per-origin and persists unless user clears browser data. Verify the game runs on the same origin (domain/port).",
+    "FileAccess error on desktop": "user:// directory may not be writable. Check OS permissions. Godot creates the directory on first access if possible.",
+    "Corrupted save data": "JSON.parse_string returns null for invalid JSON. The load_data() function returns empty Dictionary as fallback. Add version field to detect old formats.",
+    "JavaScriptBridge not available": "JavaScriptBridge only exists on web builds. The OS.has_feature('web') guard prevents calls on desktop. Never call JavaScriptBridge without the guard."
+  },
+  "adaptation_guide": [
+    "Add save slots: Change SAVE_KEY to include slot number: 'game_save_slot_1'. Add slot parameter to save_data/load_data. List available slots with a loop.",
+    "Add encryption: Use Crypto or simple XOR before storing to prevent casual save editing. Not secure against determined users but deters casual cheating.",
+    "Add auto-save: Call save_data() on a Timer (every 30-60 seconds) or on specific events (level complete, checkpoint reached). Show a brief save icon."
+  ]
+}

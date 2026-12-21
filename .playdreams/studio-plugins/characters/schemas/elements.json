@@ -1,0 +1,28 @@
+{
+  "type":"object","additionalProperties":false,
+  "required":["labelsSha","topoVersion","topoHash","sourceGlb","parent","elements","edits"],
+  "$defs":{
+    "digest":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},
+    "id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,63}$"},
+    "links":{"type":"array","maxItems":256,"items":{"$ref":"#/$defs/id"}}
+  },
+  "properties":{
+    "labelsSha":{"$ref":"#/$defs/digest"},"topoVersion":{"const":"topo-1"},
+    "sourceGlb":{"$ref":"#/$defs/digest"},"topoHash":{"$ref":"#/$defs/digest"},
+    "parent":{"oneOf":[{"const":null},{"$ref":"#/$defs/digest"}]},
+    "elements":{"type":"array","minItems":1,"maxItems":256,"items":{
+      "type":"object","additionalProperties":false,"required":["id","name","label"],
+      "properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string","minLength":1,"maxLength":80},
+        "label":{"type":"integer","minimum":0,"maximum":255},
+        "coveredBy":{"$ref":"#/$defs/links"},"covers":{"$ref":"#/$defs/links"}}
+    }},
+    "suggestedBy":{"type":"object","additionalProperties":false,"required":["version","colorClusters","weights","uvIslands"],
+      "properties":{"version":{"const":"seg-1"},"colorClusters":{"type":"integer","minimum":1},
+        "weights":{"type":"boolean"},"uvIslands":{"const":"tiebreak"}}},
+    "edits":{"type":"array","maxItems":2048,"items":{
+      "type":"object","additionalProperties":false,"required":["tool","faces","from","to","at"],
+      "properties":{"tool":{"enum":["click","brush","lasso","fill"]},"faces":{"type":"integer","minimum":1},
+        "from":{"$ref":"#/$defs/id"},"to":{"$ref":"#/$defs/id"},"at":{"type":"string","minLength":1,"maxLength":40}}
+    }}
+  }
+}

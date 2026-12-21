@@ -1,0 +1,97 @@
+{
+  "id": "bubble-entity",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "bubble_entity",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/bubble.gd",
+    "scene": "scenes/bubble.tscn"
+  },
+  "scene_tree": {
+    "type": "Area2D",
+    "name": "Bubble",
+    "properties": {
+      "collision_layer": 2,
+      "collision_mask": 2
+    },
+    "children": [
+      {
+        "type": "Sprite2D",
+        "name": "Outline",
+        "properties": {
+          "modulate": "Color(0, 0, 0, 0.7)",
+          "scale": "Vector2(0.51, 0.51)"
+        }
+      },
+      {
+        "type": "Sprite2D",
+        "name": "Sprite2D",
+        "properties": {
+          "scale": "Vector2(0.46, 0.46)"
+        }
+      },
+      {
+        "type": "CollisionShape2D",
+        "name": "CollisionShape2D",
+        "properties": {
+          "shape": "CircleShape2D(radius=32.73)"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene load_steps=4 format=3 uid=\"uid://bubble001\"]\n\n[ext_resource type=\"Script\" path=\"res://scripts/bubble.gd\" id=\"1_bubble\"]\n[ext_resource type=\"Texture2D\" uid=\"uid://bubblesprite2\" path=\"res://assets/sprites/bubbles/bubble.png\" id=\"2_sprite\"]\n\n[sub_resource type=\"CircleShape2D\" id=\"CircleShape2D_bubble\"]\nradius = 32.73\n\n[node name=\"Bubble\" type=\"Area2D\"]\ncollision_layer = 2\ncollision_mask = 2\nscript = ExtResource(\"1_bubble\")\n\n[node name=\"Outline\" type=\"Sprite2D\" parent=\".\"]\nmodulate = Color(0, 0, 0, 0.7)\nscale = Vector2(0.51, 0.51)\ntexture = ExtResource(\"2_sprite\")\n\n[node name=\"Sprite2D\" type=\"Sprite2D\" parent=\".\"]\nscale = Vector2(0.46, 0.46)\ntexture = ExtResource(\"2_sprite\")\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nshape = SubResource(\"CircleShape2D_bubble\")",
+  "gdscript": "extends Area2D\nclass_name Bubble\n\nsignal popped(bubble: Bubble)\n\nenum BubbleColor { RED, BLUE, GREEN, YELLOW, PURPLE, ORANGE }\n\nconst COLOR_VALUES: Dictionary = {\n\tBubbleColor.RED: Color(\"#FF4444\"),\n\tBubbleColor.BLUE: Color(\"#4477FF\"),\n\tBubbleColor.GREEN: Color(\"#44DD44\"),\n\tBubbleColor.YELLOW: Color(\"#FFDD44\"),\n\tBubbleColor.PURPLE: Color(\"#DD44DD\"),\n\tBubbleColor.ORANGE: Color(\"#FF8844\"),\n}\n\n@export var bubble_color: BubbleColor = BubbleColor.RED\n\nvar angle: float = 0.0\nvar speed: float = 0.0\nvar is_shooting: bool = false\nvar is_falling: bool = false\nvar is_attached: bool = false\nvar fall_velocity: float = 0.0\nvar grid_position: Vector2i = Vector2i(-1, -1)\n\n@onready var sprite: Sprite2D = $Sprite2D\n\nfunc _ready() -> void:\n\tupdate_color()\n\nfunc _physics_process(delta: float) -> void:\n\tif is_shooting:\n\t\tposition += Vector2(cos(angle), -sin(angle)) * speed * delta\n\telif is_falling:\n\t\tfall_velocity += Config.FALL_ACCELERATION * delta\n\t\tposition.y += fall_velocity * delta\n\t\tposition.x += randf_range(-20, 20) * delta\n\t\tif position.y > Config.SCREEN_HEIGHT + 100:\n\t\t\tqueue_free()\n\nfunc set_bubble_color(color: BubbleColor) -> void:\n\tbubble_color = color\n\tupdate_color()\n\nfunc update_color() -> void:\n\tif sprite:\n\t\tsprite.modulate = COLOR_VALUES[bubble_color]\n\nfunc shoot(shoot_angle: float) -> void:\n\tangle = shoot_angle\n\tspeed = Config.SHOOT_SPEED\n\tis_shooting = true\n\tis_attached = false\n\tis_falling = false\n\nfunc reflect_horizontal() -> void:\n\tangle = PI - angle\n\nfunc stop() -> void:\n\tis_shooting = false\n\tis_falling = false\n\tspeed = 0.0\n\tfall_velocity = 0.0\n\nfunc attach() -> void:\n\tstop()\n\tis_attached = true\n\nfunc start_falling() -> void:\n\tis_attached = false\n\tis_shooting = false\n\tis_falling = true\n\tfall_velocity = 0.0\n\tvar tween := create_tween()\n\ttween.tween_property(self, \"scale\", Vector2(1.2, 0.8), Config.FALL_SQUASH_DURATION)\n\ttween.tween_property(self, \"scale\", Vector2.ONE, Config.FALL_SQUASH_DURATION)\n\nfunc pop() -> void:\n\tis_attached = false\n\tis_shooting = false\n\tis_falling = false\n\tpopped.emit(self)\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\ttween.tween_property(self, \"scale\", Vector2(1.5, 1.5), Config.POP_ANIMATION_DURATION).set_ease(Tween.EASE_OUT)\n\ttween.tween_property(self, \"modulate:a\", 0.0, Config.POP_ANIMATION_DURATION)\n\ttween.set_parallel(false)\n\ttween.tween_callback(queue_free)\n\nstatic func get_random_color() -> BubbleColor:\n\treturn BubbleColor.values()[randi() % BubbleColor.size()]\n\nstatic func get_random_color_from_set(colors: Array[Bubble.BubbleColor]) -> BubbleColor:\n\tif colors.is_empty():\n\t\treturn get_random_color()\n\treturn colors[randi() % colors.size()]",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "popped",
+      "from": "Bubble",
+      "to": "self",
+      "method_signature": "signal popped(bubble: Bubble)"
+    }
+  ],
+  "depends_on": [
+    "game-config-bubble"
+  ],
+  "required_assets": [
+    "assets/sprites/bubbles/bubble.png"
+  ],
+  "asset_fallback": "Use a 128x128 white circle PNG. The script applies color via sprite.modulate, so the base texture should be white or light gray.",
+  "common_mistakes": [
+    "Forgetting to call update_color() after changing bubble_color directly instead of using set_bubble_color()",
+    "Not checking if sprite is valid in update_color() - the node may not be ready yet during _init",
+    "Using position instead of global_position when reparenting a bubble between containers (e.g., from Shooter to BubbleGrid)",
+    "Missing queue_free() at the end of pop/fall animations causes memory leaks - always use tween_callback(queue_free)"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Bubble scene has Area2D root with CollisionShape2D child",
+      "Sprite2D node exists as direct child of root",
+      "CollisionShape2D uses CircleShape2D"
+    ],
+    "behavior_checks": [
+      "Calling shoot() sets is_shooting=true and moves bubble in _physics_process",
+      "reflect_horizontal() flips angle correctly (PI - angle)",
+      "pop() plays scale+fade animation then calls queue_free",
+      "start_falling() applies gravity acceleration each frame"
+    ],
+    "integration_checks": [
+      "Bubble can be instantiated from PackedScene and added to grid",
+      "grid_position is set correctly when placed via BubbleGrid.place_bubble()",
+      "Color enum values match between Bubble and BubbleGrid active_colors tracking"
+    ]
+  },
+  "error_recovery": {
+    "Bubble appears white/invisible": "Ensure update_color() is called after sprite is ready. Move color assignment to _ready() or check @onready initialization order.",
+    "Bubble freezes mid-flight": "Check that is_shooting is true and speed > 0. Verify _physics_process is running (node must be in tree and not paused).",
+    "Bubble does not disappear after pop": "Verify tween_callback(queue_free) is the last step in the pop tween chain. Check that set_parallel(false) is called before the callback.",
+    "Falling bubbles jitter sideways": "The randf_range(-20, 20) in _physics_process adds random drift. Reduce range or remove for straight falling."
+  },
+  "adaptation_guide": [
+    "Add new colors by extending the BubbleColor enum and COLOR_VALUES dictionary. Update any UI that shows available colors.",
+    "Add special bubble types (bomb, rainbow) by adding a bubble_type enum and branching in pop() to trigger different effects.",
+    "Replace the Sprite2D with an AnimatedSprite2D for animated bubbles - update the @onready reference and color application method."
+  ]
+}

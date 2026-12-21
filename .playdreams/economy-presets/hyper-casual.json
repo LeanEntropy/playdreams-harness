@@ -1,0 +1,66 @@
+{
+  "version": 2,
+  "currencies": [{ "id": "coins", "kind": "soft", "start": 100 }],
+  "faucets": [
+    { "id": "win-reward", "currency": "coins", "amount": 5, "per": "level_complete" },
+    {
+      "id": "rewarded-ad",
+      "currency": "coins",
+      "amount": 20,
+      "per": "session_start",
+      "capPerDay": 4,
+      "rewardedAd": true,
+      "adoption": {
+        "f2p": { "value": 0.5, "source": "genre-guide", "note": "hyper-casual: ads ARE the F2P economy" },
+        "minnow": { "value": 0.4, "source": "genre-guide" }
+      }
+    }
+  ],
+  "drains": [
+    { "id": "continue", "currency": "coins", "amount": 10, "per": "level_fail", "probability": 0.8, "optional": true },
+    { "id": "cosmetic", "currency": "coins", "amount": 150, "per": "day", "probability": 0.7, "optional": true }
+  ],
+  "progression": {
+    "unit": "level",
+    "tiers": [
+      { "upTo": 50, "winRate": { "value": 0.85, "source": "genre-guide", "note": "hyper-casual: near-frictionless early ramp" }, "minutesPerAttempt": { "value": 1, "source": "assumption" } },
+      { "upTo": 100000, "winRate": { "value": 0.75, "source": "genre-guide" }, "minutesPerAttempt": { "value": 1.5, "source": "assumption" } }
+    ]
+  },
+  "segments": [
+    {
+      "id": "f2p",
+      "share": { "value": 0.97, "source": "genre-guide", "note": "hyper-casual is ad-led; payers are rare" },
+      "sessionsPerDay": { "value": 4, "source": "genre-guide" },
+      "minutesPerSession": { "value": 5, "source": "genre-guide" },
+      "iap": null
+    },
+    {
+      "id": "minnow",
+      "share": { "value": 0.03, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 4, "source": "genre-guide" },
+      "minutesPerSession": { "value": 6, "source": "genre-guide" },
+      "iap": { "packId": "starter", "propensityPerDay": { "value": 0.01, "source": "genre-guide" } }
+    }
+  ],
+  "monetization": {
+    "iapCatalog": [
+      { "id": "starter", "usd": 2.99, "grants": [{ "currency": "coins", "amount": 500 }] }
+    ],
+    "ads": {
+      "interstitialPerSession": 2,
+      "ecpmUsd": { "value": 10, "source": "genre-guide", "note": "hyper-casual interstitial band" },
+      "rewardedEcpmUsd": { "value": 15, "source": "genre-guide" }
+    }
+  },
+  "churn": {
+    "baseline": {
+      "d1": { "value": 0.4, "source": "genre-guide", "note": "guide: D1 35-45%" },
+      "d7": { "value": 0.12, "source": "genre-guide" },
+      "d30": { "value": 0.04, "source": "genre-guide" }
+    },
+    "grindWallMinutes": 90
+  },
+  "thresholds": { "starvedDays": 1, "inflationMultiple": 12 },
+  "horizonDays": 30
+}

@@ -1,0 +1,82 @@
+{
+  "id": "desktop-widget-window",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "metagame",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_main": "scripts/core/main.gd",
+    "script_grabber": "scripts/ui/grabber_control.gd",
+    "script_resizer": "scripts/ui/resizer_control.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "Main",
+    "children": [
+      { "type": "Node2D", "name": "Game" },
+      { "type": "Control", "name": "GrabberControl" },
+      { "type": "Control", "name": "ResizerControl" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# main.gd - Desktop widget window setup\n# Makes the game window borderless, transparent, always-on-top,\n# and draggable/resizable by custom controls. Creates a desktop\n# pet/widget experience. Falls back to normal mode on web.\n\nextends Node\n\n@export var game_scene: PackedScene\n@export var min_window_size: Vector2i = Vector2i(320, 320)\n\n@onready var grabber: Control = $GrabberControl\n@onready var resizer: Control = $ResizerControl\n\n\nfunc _ready() -> void:\n\tvar is_web := OS.get_name() == \"Web\"\n\n\tif not is_web:\n\t\t_setup_transparent_window(get_window())\n\n\t# Hide drag/resize controls on web (not applicable)\n\tgrabber.visible = not is_web\n\tresizer.visible = not is_web\n\n\tif not is_web:\n\t\tgrabber.moved.connect(_on_grabber_moved)\n\t\tresizer.moved.connect(_on_resizer_moved)\n\n\t# Load the actual game content\n\tvar game := game_scene.instantiate()\n\tadd_child(game)\n\n\n## Configure window for transparent desktop widget mode\nfunc _setup_transparent_window(window: Window) -> void:\n\twindow.always_on_top = true\n\twindow.borderless = true\n\twindow.transparent = true\n\twindow.transparent_bg = true\n\twindow.unresizable = true  ## We handle resizing ourselves\n\n\n## Move the window by a delta (from drag control)\nfunc _on_grabber_moved(delta: Vector2i) -> void:\n\tvar window := get_window()\n\tvar new_pos := window.position + delta\n\n\t# Clamp to safe display area\n\tvar safe_area := DisplayServer.get_display_safe_area()\n\tvar win_size := window.size\n\tvar max_pos := safe_area.end - win_size\n\tnew_pos.x = clampi(new_pos.x, safe_area.position.x, max_pos.x)\n\tnew_pos.y = clampi(new_pos.y, safe_area.position.y, max_pos.y)\n\n\twindow.position = new_pos\n\n\n## Resize the window by a delta (from resize control)\nfunc _on_resizer_moved(delta: Vector2i) -> void:\n\tvar window := get_window()\n\t# Keep aspect ratio square\n\tvar uniform_delta := mini(delta.x, delta.y)\n\tvar new_size := window.size + Vector2i(uniform_delta, uniform_delta)\n\n\t# Enforce minimum size\n\tnew_size.x = maxi(new_size.x, min_window_size.x)\n\tnew_size.y = maxi(new_size.y, min_window_size.y)\n\n\t# Don't resize outside safe area\n\tvar safe_area := DisplayServer.get_display_safe_area()\n\tif not safe_area.encloses(Rect2i(window.position, new_size)):\n\t\treturn\n\n\twindow.size = new_size\n\n\n# ============================================================\n# grabber_control.gd - Draggable window handle\n# ============================================================\n# extends Control\n#\n# signal moved(delta: Vector2i)\n#\n# var _dragging: bool = false\n# var _drag_start: Vector2\n#\n# func _gui_input(event: InputEvent) -> void:\n# \tif event is InputEventMouseButton:\n# \t\tif event.button_index == MOUSE_BUTTON_LEFT:\n# \t\t\t_dragging = event.pressed\n# \t\t\t_drag_start = event.global_position\n# \telif event is InputEventMouseMotion and _dragging:\n# \t\tvar delta := Vector2i(event.global_position - _drag_start)\n# \t\t_drag_start = event.global_position\n# \t\tmoved.emit(delta)\n\n\n# ============================================================\n# resizer_control.gd - Corner resize handle\n# ============================================================\n# extends Control\n#\n# signal moved(delta: Vector2i)\n#\n# var _dragging: bool = false\n# var _drag_start: Vector2\n#\n# func _gui_input(event: InputEvent) -> void:\n# \tif event is InputEventMouseButton:\n# \t\tif event.button_index == MOUSE_BUTTON_LEFT:\n# \t\t\t_dragging = event.pressed\n# \t\t\t_drag_start = event.global_position\n# \telif event is InputEventMouseMotion and _dragging:\n# \t\tvar delta := Vector2i(event.global_position - _drag_start)\n# \t\t_drag_start = event.global_position\n# \t\tmoved.emit(delta)\n\n\n# ============================================================\n# Project Settings required:\n# ============================================================\n# display/window/per_pixel_transparency/allowed = true\n# display/window/size/transparent = true\n# rendering/viewport/transparent_background = true",
+  "project_godot_config": {
+    "display/window/per_pixel_transparency/allowed": true,
+    "display/window/size/transparent": true,
+    "rendering/viewport/transparent_background": true
+  },
+  "signal_connections": [
+    {
+      "signal": "moved",
+      "from": "GrabberControl",
+      "to": "Main._on_grabber_moved",
+      "method_signature": "func _on_grabber_moved(delta: Vector2i) -> void"
+    },
+    {
+      "signal": "moved",
+      "from": "ResizerControl",
+      "to": "Main._on_resizer_moved",
+      "method_signature": "func _on_resizer_moved(delta: Vector2i) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No external assets needed. The grabber and resizer are simple Control nodes with drag handling. Use a small icon texture on the resize handle for visual affordance. The transparent background reveals the desktop.",
+  "common_mistakes": [
+    "Transparency does not work because Project Settings are not configured - all three settings (per_pixel_transparency, transparent window, transparent viewport) must be enabled in Project Settings AND in code",
+    "Window cannot be dragged because the Control does not receive input - ensure the grabber Control has a minimum size and mouse_filter is set to MOUSE_FILTER_STOP",
+    "Window flies off screen because position is not clamped - always clamp to DisplayServer.get_display_safe_area() bounds",
+    "Resize makes window disappear because size goes to zero - enforce a minimum window size in the resize handler",
+    "Web export crashes because Window API is not available - always check OS.get_name() == 'Web' and skip window manipulation on web platforms"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Project Settings have all three transparency settings enabled",
+      "GrabberControl and ResizerControl have mouse filter STOP",
+      "Main has game_scene and min_window_size configured"
+    ],
+    "behavior_checks": [
+      "Window becomes borderless and transparent on desktop",
+      "Dragging the grabber moves the window on screen",
+      "Dragging the resizer changes the window size",
+      "Window stays within the display safe area",
+      "Minimum window size is enforced"
+    ],
+    "integration_checks": [
+      "Game content renders over the transparent background",
+      "Always-on-top keeps the widget visible over other apps",
+      "Window position and size persist across sessions (via save data)",
+      "Web export falls back to normal windowed mode gracefully"
+    ]
+  },
+  "error_recovery": {
+    "Window is solid black instead of transparent": "Check all three Project Settings. Verify the viewport background is also transparent. Some GPU drivers do not support per-pixel transparency - test on the target hardware.",
+    "Drag feels laggy or jumpy": "Use global_position for drag delta calculation. Reset _drag_start each motion event. Do not accumulate deltas across frames.",
+    "Window appears off-screen on launch": "On first launch (no saved position), center the window using DisplayServer.get_display_safe_area().get_center(). Validate saved positions against current display bounds."
+  },
+  "adaptation_guide": [
+    "Add snap-to-edge: When the window is dragged near a screen edge (within 20px), snap it flush to that edge. Add a small visual indicator when snapping. This helps users dock the widget.",
+    "Add minimize to tray: Instead of a taskbar icon, minimize to a system tray notification. On click, restore the window. Use OS.execute for platform-specific tray integration or a GDExtension plugin.",
+    "Add multiple widget windows: Spawn additional Window nodes for separate views (stats panel, inventory). Each window is independently draggable. Use signals to sync state between windows."
+  ]
+}

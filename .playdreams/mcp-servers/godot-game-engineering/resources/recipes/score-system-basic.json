@@ -1,0 +1,71 @@
+{
+  "id": "score-system-basic",
+  "source": "common_pattern",
+  "confidence": "verified",
+  "system": "scoring",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/score_display.gd",
+    "scene": "scenes/ui/score_display.tscn"
+  },
+  "scene_tree": {
+    "type": "HBoxContainer",
+    "name": "ScoreDisplay",
+    "properties": {
+      "anchors_preset": "PRESET_TOP_LEFT"
+    },
+    "children": [
+      {
+        "type": "Label",
+        "name": "ScoreLabel",
+        "properties": {
+          "text": "Score: 0"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/score_display.gd\" id=\"1\"]\n\n[node name=\"ScoreDisplay\" type=\"HBoxContainer\"]\noffset_left = 20.0\noffset_top = 10.0\noffset_right = 200.0\noffset_bottom = 50.0\nscript = ExtResource(\"1\")\n\n[node name=\"ScoreLabel\" type=\"Label\" parent=\".\"]\ntext = \"Score: 0\"",
+  "gdscript": "extends HBoxContainer\n\nsignal score_changed(new_score: int)\n\n@onready var score_label: Label = $ScoreLabel\n\nvar _score: int = 0\nvar _display_score: int = 0\nvar _animate_speed: float = 5.0\n\n\nfunc _ready() -> void:\n\tupdate_display()\n\n\nfunc _process(delta: float) -> void:\n\tif _display_score != _score:\n\t\tvar diff: int = _score - _display_score\n\t\tvar step: int = maxi(1, int(absf(diff) * _animate_speed * delta))\n\t\tif diff > 0:\n\t\t\t_display_score = mini(_display_score + step, _score)\n\t\telse:\n\t\t\t_display_score = maxi(_display_score - step, _score)\n\t\tupdate_display()\n\n\nfunc add_score(points: int) -> void:\n\t_score += points\n\tscore_changed.emit(_score)\n\n\nfunc set_score(value: int) -> void:\n\t_score = value\n\tscore_changed.emit(_score)\n\n\nfunc get_score() -> int:\n\treturn _score\n\n\nfunc reset() -> void:\n\t_score = 0\n\t_display_score = 0\n\tupdate_display()\n\n\nfunc update_display() -> void:\n\tscore_label.text = \"Score: %d\" % _display_score",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "score_changed",
+      "from": "ScoreDisplay",
+      "to": "GameManager / Main",
+      "method_signature": "func _on_score_changed(new_score: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Uses default Label font. Customize with theme overrides for font_size and font_color.",
+  "common_mistakes": [
+    "Score display not updating because update_display() is called before @onready vars are set - always call update_display() in _ready(), not in variable initialization",
+    "Animated counter overshoots target on high delta frames - use mini/maxi to clamp _display_score to _score",
+    "Score resets on scene reload but display still shows old value - reset() must set both _score and _display_score to 0"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ScoreDisplay is child of a CanvasLayer or UI Control node",
+      "ScoreLabel child exists with initial text"
+    ],
+    "behavior_checks": [
+      "add_score(10) increases displayed score by 10 with smooth animation",
+      "reset() sets display to 'Score: 0' immediately",
+      "score_changed signal fires with correct total on each add_score call"
+    ],
+    "integration_checks": [
+      "Game events call score_display.add_score() to update score",
+      "Game over screen reads score_display.get_score() for final display"
+    ]
+  },
+  "error_recovery": {
+    "Score label shows 'null'": "Ensure ScoreLabel is a child of ScoreDisplay and @onready resolved. Check node name matches exactly.",
+    "Score animation choppy": "Adjust _animate_speed. Higher values = faster catch-up. The lerp uses delta so it is framerate-independent.",
+    "Score not persisting between scenes": "ScoreDisplay is a scene node, destroyed on scene change. Move score tracking to a GameManager autoload and have ScoreDisplay read from it."
+  },
+  "adaptation_guide": [
+    "Add combo multiplier: Track consecutive hits with a timer. Multiply points by combo count. Reset combo on timer timeout. Display combo as 'x2', 'x3' etc.",
+    "Add score popup: On add_score(), instantiate a floating Label at the event position. Tween it upward and fade out over 0.5s, then queue_free.",
+    "Add high score: Store best score in a var. Compare on game over. Save to file with ConfigFile for persistence."
+  ]
+}

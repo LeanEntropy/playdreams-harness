@@ -1,0 +1,94 @@
+{
+  "id": "tile-matching-board-manager",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "board_manager",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/board_manager.gd"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "BoardManager",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# Tile Matching Board Manager\n# Orchestrates the board lifecycle for pair-matching tile games:\n#   1. Load layout + generate solvable tile set\n#   2. Spawn tile nodes and center the board in the play area\n#   3. Handle click input -> select -> match resolution\n#   4. Update free-tile states after each match\n#   5. Detect board-cleared (win) and no-moves (lose)\n#   6. Provide hint system (flash matching free tiles)\n#\n# Generalizable to: mahjong solitaire, memory games, any pair-matching board game.\n# Delegates logic to BoardLogic (free-tile detection) and uses the\n# solvable-layered-board-generation pattern for board setup.\n\nclass_name BoardManager\nextends Node2D\n\nsignal match_made(pos_a: Vector3i, pos_b: Vector3i, tile_a: Node2D, tile_b: Node2D)\nsignal no_moves_available\nsignal board_cleared\nsignal tiles_remaining_changed(count: int)\n\nconst TILE_SCENE: PackedScene = preload(\"res://scenes/tile.tscn\")\n\nvar _logic: BoardLogic = BoardLogic.new()\nvar _tiles: Dictionary = {}  # Vector3i -> tile Node2D\nvar _selected_tile: Node2D = null\nvar _input_enabled: bool = true\nvar _board_offset: Vector2 = Vector2.ZERO\n\n# Grid constants (override for your game)\nvar grid_step_x: float = 86.0\nvar grid_step_y: float = 104.0\nvar tile_width: float = 82.0\nvar tile_height: float = 100.0\nvar layer_offset: Vector2 = Vector2(-4.0, -6.0)\n\n\nfunc start_game(level_id: String) -> void:\n\t_clear_board()\n\t# 1. Load layout positions\n\tvar layout: Array[Vector3i] = _load_layout(level_id)\n\t# 2. Generate solvable tile set\n\tvar tile_set: Array[Dictionary] = _generate_solvable_set(layout)\n\t# 3. Spawn visual tiles\n\t_spawn_tiles(layout, tile_set)\n\t# 4. Calculate initial free states\n\t_update_free_states()\n\ttiles_remaining_changed.emit(_tiles.size())\n\n\nfunc set_input_enabled(enabled: bool) -> void:\n\t_input_enabled = enabled\n\n\nfunc get_tiles_remaining() -> int:\n\treturn _tiles.size()\n\n\nfunc show_hint() -> void:\n\tvar hint_pair: Array = _logic.find_hint()\n\tif hint_pair.is_empty():\n\t\treturn\n\tvar tile_a: Node2D = _tiles.get(hint_pair[0])\n\tvar tile_b: Node2D = _tiles.get(hint_pair[1])\n\tif tile_a == null or tile_b == null:\n\t\treturn\n\t# Flash hint tiles (implement set_selected on your tile class)\n\ttile_a.set_selected(true)\n\ttile_b.set_selected(true)\n\tget_tree().create_timer(1.2).timeout.connect(func():\n\t\tif is_instance_valid(tile_a):\n\t\t\ttile_a.set_selected(tile_a == _selected_tile)\n\t\tif is_instance_valid(tile_b):\n\t\t\ttile_b.set_selected(tile_b == _selected_tile)\n\t)\n\n\nfunc _input(event: InputEvent) -> void:\n\tif not _input_enabled:\n\t\treturn\n\tif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:\n\t\t_handle_click(event.global_position)\n\n\nfunc _handle_click(click_pos: Vector2) -> void:\n\t# Find topmost tile at click position\n\tvar clicked_tile: Node2D = null\n\tvar highest_z: int = -1\n\tfor pos in _tiles:\n\t\tvar tile: Node2D = _tiles[pos]\n\t\tvar rect: Rect2 = tile.get_click_rect()\n\t\tif rect.has_point(click_pos) and pos.z > highest_z:\n\t\t\tclicked_tile = tile\n\t\t\thighest_z = pos.z\n\n\tif clicked_tile == null:\n\t\t_deselect()\n\t\treturn\n\n\tif not clicked_tile.is_free:\n\t\treturn\n\n\tif _selected_tile == null:\n\t\t_selected_tile = clicked_tile\n\t\t_selected_tile.set_selected(true)\n\telif _selected_tile == clicked_tile:\n\t\t_deselect()\n\telse:\n\t\t# Check match\n\t\tvar data_a: Dictionary = _logic.tile_data[_selected_tile.grid_pos]\n\t\tvar data_b: Dictionary = _logic.tile_data[clicked_tile.grid_pos]\n\t\tif _tiles_match(data_a, data_b):\n\t\t\t_resolve_match(_selected_tile, clicked_tile)\n\t\telse:\n\t\t\t_selected_tile.set_selected(false)\n\t\t\t_selected_tile = clicked_tile\n\t\t\t_selected_tile.set_selected(true)\n\n\nfunc _resolve_match(tile_a: Node2D, tile_b: Node2D) -> void:\n\t_input_enabled = false\n\tvar pos_a: Vector3i = tile_a.grid_pos\n\tvar pos_b: Vector3i = tile_b.grid_pos\n\n\ttile_a.set_selected(false)\n\ttile_b.set_selected(false)\n\t_selected_tile = null\n\n\tmatch_made.emit(pos_a, pos_b, tile_a, tile_b)\n\n\t_logic.remove_tile(pos_a)\n\t_logic.remove_tile(pos_b)\n\t_tiles.erase(pos_a)\n\t_tiles.erase(pos_b)\n\n\ttiles_remaining_changed.emit(_tiles.size())\n\t_update_free_states()\n\n\tif _tiles.is_empty():\n\t\tboard_cleared.emit()\n\telif not _logic.has_available_matches():\n\t\tno_moves_available.emit()\n\n\t_input_enabled = true\n\n\nfunc _deselect() -> void:\n\tif _selected_tile:\n\t\t_selected_tile.set_selected(false)\n\t\t_selected_tile = null\n\n\nfunc _spawn_tiles(layout: Array[Vector3i], tile_set: Array[Dictionary]) -> void:\n\t# Calculate board bounds for centering\n\tvar min_x: int = 999\n\tvar max_x: int = -999\n\tvar min_y: int = 999\n\tvar max_y: int = -999\n\tfor pos in layout:\n\t\tmin_x = mini(min_x, pos.x)\n\t\tmax_x = maxi(max_x, pos.x)\n\t\tmin_y = mini(min_y, pos.y)\n\t\tmax_y = maxi(max_y, pos.y)\n\n\tvar board_w: float = (max_x - min_x) / 2.0 * grid_step_x + tile_width\n\tvar board_h: float = (max_y - min_y) / 2.0 * grid_step_y + tile_height\n\t# Center in play area (adjust top/bottom margins for your HUD)\n\tvar play_top: float = 130.0\n\tvar play_bottom: float = 70.0\n\tvar viewport_w: float = 720.0\n\tvar viewport_h: float = 1280.0\n\tvar play_h: float = viewport_h - play_top - play_bottom\n\t_board_offset = Vector2(\n\t\t(viewport_w - board_w) / 2.0 - min_x / 2.0 * grid_step_x,\n\t\tplay_top + (play_h - board_h) / 2.0 - min_y / 2.0 * grid_step_y\n\t)\n\n\tfor i in range(layout.size()):\n\t\tvar pos: Vector3i = layout[i]\n\t\tvar data: Dictionary = tile_set[i]\n\t\tvar tile: Node2D = TILE_SCENE.instantiate()\n\t\ttile.setup(data, pos)  # Your tile's setup method\n\t\ttile.position = _grid_to_screen(pos)\n\t\ttile.z_index = pos.z * 10\n\t\tadd_child(tile)\n\t\t_tiles[pos] = tile\n\t\t_logic.active_positions.append(pos)\n\t\t_logic.tile_data[pos] = data\n\n\nfunc _grid_to_screen(pos: Vector3i) -> Vector2:\n\tvar layer_off: Vector2 = layer_offset * pos.z\n\treturn Vector2(\n\t\tpos.x / 2.0 * grid_step_x + layer_off.x,\n\t\tpos.y / 2.0 * grid_step_y + layer_off.y\n\t) + _board_offset\n\n\nfunc _update_free_states() -> void:\n\tfor pos in _tiles:\n\t\tvar tile: Node2D = _tiles[pos]\n\t\ttile.set_free(_logic.is_tile_free(pos))\n\n\nfunc _clear_board() -> void:\n\tfor pos in _tiles:\n\t\t_tiles[pos].queue_free()\n\t_tiles.clear()\n\t_logic.active_positions.clear()\n\t_logic.tile_data.clear()\n\t_selected_tile = null\n\n\n## Override these for your game's specific logic:\n\nfunc _load_layout(_level_id: String) -> Array[Vector3i]:\n\t## Load level positions from JSON or generate procedurally\n\treturn []\n\nfunc _generate_solvable_set(_layout: Array[Vector3i]) -> Array[Dictionary]:\n\t## Use the solvable-layered-board-generation recipe\n\treturn []\n\nfunc _tiles_match(a: Dictionary, b: Dictionary) -> bool:\n\treturn a.get(\"type\", -1) == b.get(\"type\", -2)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "match_made",
+      "from": "BoardManager",
+      "to": "Main",
+      "method_signature": "func _on_match_made(pos_a: Vector3i, pos_b: Vector3i, tile_a: Node2D, tile_b: Node2D) -> void"
+    },
+    {
+      "signal": "board_cleared",
+      "from": "BoardManager",
+      "to": "Main / GameManager",
+      "method_signature": "func _on_board_cleared() -> void"
+    },
+    {
+      "signal": "no_moves_available",
+      "from": "BoardManager",
+      "to": "Main / GameManager",
+      "method_signature": "func _on_no_moves_available() -> void"
+    },
+    {
+      "signal": "tiles_remaining_changed",
+      "from": "BoardManager",
+      "to": "HUD",
+      "method_signature": "func _on_tiles_remaining_changed(count: int) -> void"
+    }
+  ],
+  "depends_on": [
+    "free-tile-detection-layered",
+    "solvable-layered-board-generation"
+  ],
+  "required_assets": [
+    "scenes/tile.tscn - Tile scene with setup(data, pos), set_selected(bool), set_free(bool), get_click_rect() -> Rect2, grid_pos: Vector3i, is_free: bool"
+  ],
+  "asset_fallback": "Create a minimal tile scene: Node2D with a ColorRect (tile background), a Label (tile symbol), and a ColorRect (selection highlight). Implement setup(), set_selected(), set_free(), and get_click_rect() on the script.",
+  "common_mistakes": [
+    "Not disabling input during match resolution: if the player clicks while a match is being resolved, they can select tiles that are about to be removed. Set _input_enabled = false before emitting match_made.",
+    "Checking board state before removing tiles from logic: board_cleared and no_moves_available must be checked AFTER _logic.remove_tile and _tiles.erase, not before.",
+    "Click detection ignoring z-layer ordering: when tiles overlap (stacked layers), the click must go to the topmost tile. Iterate all tiles and track highest_z, not just the first hit.",
+    "Hint highlighting persists after match: when the hint timer fires, check is_instance_valid before accessing the tile. The tile may have been matched and freed.",
+    "Board centering uses wrong viewport dimensions: the centering math must account for HUD top/bottom bars. Subtract their heights from the available play area."
+  ],
+  "verification": {
+    "scene_checks": [
+      "BoardManager extends Node2D and has all four signals defined",
+      "TILE_SCENE constant points to a valid tile scene",
+      "BoardLogic instance is created in the class body (not in _ready)"
+    ],
+    "behavior_checks": [
+      "Clicking a free tile selects it (visual highlight)",
+      "Clicking a second matching free tile resolves the match (both tiles removed)",
+      "Clicking a non-matching free tile switches selection to the new tile",
+      "Clicking a non-free (blocked) tile does nothing",
+      "Clicking empty space deselects the current selection",
+      "After a match, previously blocked tiles become free"
+    ],
+    "integration_checks": [
+      "match_made signal includes both positions and tile node references for animation",
+      "tiles_remaining_changed fires after every match for HUD updates",
+      "board_cleared fires when the last pair is matched",
+      "no_moves_available fires when free tiles exist but none match",
+      "show_hint highlights a valid pair for 1.2 seconds then restores state"
+    ]
+  },
+  "error_recovery": {
+    "Tiles render in wrong positions": "Verify _grid_to_screen uses half-tile math (pos.x / 2.0 * grid_step_x). Check that _board_offset is calculated after the layout is known, not in _ready.",
+    "Click detection misses tiles on upper layers": "Ensure the click loop checks ALL tiles and picks the one with highest pos.z, not just the first Rect2 hit.",
+    "Match resolves but tiles remain visible": "The match_made signal handler (in Main) must call an animation that ends with tile_a.queue_free() and tile_b.queue_free(). If no animation, free them directly in _resolve_match.",
+    "Board says no moves but player can see a match": "The _tiles_match function in BoardManager must use identical logic to _logic._tiles_match. If they differ, the hint/no-moves check and the gameplay check will disagree."
+  },
+  "adaptation_guide": [
+    "For memory/concentration games: remove the 'free' concept entirely. All face-down tiles are clickable. Change selection logic to: first click flips tile face-up, second click flips another tile. If they match, remove both. If not, flip both back after a delay.",
+    "For triple-match (groups of 3): modify _resolve_match to accept 3 tiles. Change _handle_click to track a selection list of up to 3 tiles, resolving when 3 matching tiles are selected.",
+    "For drag-and-drop matching: replace the click handler with drag detection. On drag start, pick up the tile. On drop over another tile, check if they match.",
+    "For timed auto-clear: add a Timer node. On timeout, auto-remove a random pair of matching free tiles. This creates a casual 'watch and enjoy' mode."
+  ]
+}

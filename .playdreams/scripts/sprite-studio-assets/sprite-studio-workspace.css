@@ -1,0 +1,130 @@
+/* Sprite Studio's workspace layer — the three-column workspace, the filmstrip, the live stage,
+   the sheet grid, the disclosures and the modals. Split out of sprite-studio.css only to keep
+   each sheet under the 300-line cap; the two are one layer and load together.
+
+   Every rule is scoped to body.sprite-studio, inside a media query as well as outside one — a
+   test asserts it comma part by comma part, so an unscoped rule cannot reach the Companion's
+   other pages at exactly the widths nobody tested. Built from companion.css tokens only; the one
+   literal colour is #fff on accent fills, which is what the Companion's accent buttons use.
+
+   Lifted from the frozen 2026-09-09 sprite-studio UI mockup
+   (commits 54099d6, 425d2eb, 607cd46). The 1300px and 900px collapses below arrived UNVERIFIED
+   and were then exercised for real: headless Chrome over CDP, viewport set with
+   Emulation.setDeviceMetricsOverride (device emulation, not a window resize), at 1440 / 1200 /
+   1024 / 420 CSS pixels, with every disclosure open. Measured: three columns at 1440 and 1301,
+   two at 1200 / 1024 / 901, one at 420, in that order, no sibling overlap at any width, and no
+   horizontal scroll on the document or on .content. Neither VALUE had to change. */
+
+/* ---- the workspace grid: three columns, then two, then one ---- */
+body.sprite-studio .page{display:none}
+body.sprite-studio .page.active{display:block}
+body.sprite-studio .ws{display:grid;grid-template-columns:272px minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1300px){body.sprite-studio .ws{grid-template-columns:252px minmax(0,1fr)}body.sprite-studio .ws-live{grid-column:1 / -1}}
+@media (max-width:900px){body.sprite-studio .ws{grid-template-columns:minmax(0,1fr)}body.sprite-studio .ws-live{grid-column:auto}}
+
+/* ---- action list — selecting an action is a SELECTION, not a navigation ---- */
+body.sprite-studio .act-list{display:flex;flex-direction:column;gap:3px}
+body.sprite-studio .act{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1px solid transparent;
+  color:var(--ink-2);cursor:pointer;background:transparent;width:100%;text-align:left;
+  font:500 13.5px/1.3 'Hanken Grotesk',system-ui,sans-serif;transition:background .12s,color .12s}
+body.sprite-studio .act:hover{background:var(--clay-tint);color:var(--ink)}
+body.sprite-studio .act.on{background:var(--paper);border-color:var(--line);color:var(--ink);font-weight:600;box-shadow:var(--shadow);position:relative}
+body.sprite-studio .act.on::before{content:'';position:absolute;left:-13px;top:50%;transform:translateY(-50%);width:3px;height:18px;
+  border-radius:0 3px 3px 0;background:var(--accent)}
+body.sprite-studio .act .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.sprite-studio .act .c{font-family:'Geist Mono',monospace;font-size:11px;color:var(--dim)}
+body.sprite-studio .act-new{border:1px dashed var(--border-2);color:var(--dim);justify-content:center;margin-top:6px}
+body.sprite-studio .act-new:hover{border-color:var(--accent);color:var(--accent);background:transparent}
+
+/* ---- disclosure: what used to be a rail stop ---- */
+body.sprite-studio details.fold{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:12px 0 0}
+body.sprite-studio details.fold>summary{cursor:pointer;list-style:none;padding:9px 13px;display:flex;align-items:center;gap:9px;
+  font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+body.sprite-studio details.fold>summary::-webkit-details-marker{display:none}
+body.sprite-studio details.fold>summary::after{content:'\2304';margin-left:auto;font-size:13px;transition:transform .15s}
+body.sprite-studio details.fold[open]>summary::after{transform:rotate(180deg)}
+body.sprite-studio details.fold>summary:hover{color:var(--ink);background:var(--clay-tint);border-radius:9px}
+body.sprite-studio details.fold .fold-body{padding:0 13px 13px}
+body.sprite-studio details.fold .panel{box-shadow:none;margin:0;background:var(--paper)}
+
+/* ---- modal: what used to be a rail stop that needs room ---- */
+body.sprite-studio .modal{position:fixed;inset:0;background:rgba(28,27,25,.44);display:none;align-items:flex-start;
+  justify-content:center;z-index:60;padding:34px 20px;overflow:auto}
+body.sprite-studio .modal.on{display:flex}
+body.sprite-studio .modal-card{background:var(--bg);border:1px solid var(--border-2);border-radius:14px;box-shadow:var(--shadow-lg);
+  width:min(1080px,100%);margin:auto}
+body.sprite-studio .modal-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);
+  background:var(--surface);border-radius:14px 14px 0 0;position:sticky;top:0;z-index:2}
+body.sprite-studio .modal-head h2{font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+body.sprite-studio .modal-head .spacer{flex:1}
+body.sprite-studio .modal-x{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--paper);
+  color:var(--ink-2);cursor:pointer;font-size:15px;line-height:1}
+body.sprite-studio .modal-x:hover{background:var(--surface);color:var(--ink)}
+body.sprite-studio .modal-body{padding:16px 18px 20px}
+body.sprite-studio .modal-body>.panel:only-child{margin:0}
+
+/* ---- the live animation stage + its binding to the strip ---- */
+body.sprite-studio .live-stage{border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative;
+  height:250px;display:flex;align-items:center;justify-content:center}
+body.sprite-studio .live-stage svg{display:block}
+body.sprite-studio .bound{display:inline-flex;align-items:center;gap:6px;font-family:'Geist Mono',monospace;font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+body.sprite-studio .bound .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+body.sprite-studio .readout{font-family:'Geist Mono',monospace;font-size:12.5px;color:var(--ink-2)}
+body.sprite-studio .readout b{color:var(--ink)}
+body.sprite-studio .readout .src{color:var(--dim)}
+body.sprite-studio .rng{width:100%;accent-color:var(--accent);height:20px}
+body.sprite-studio .rng-row{display:grid;grid-template-columns:64px 1fr 62px;align-items:center;gap:10px;margin-top:6px}
+body.sprite-studio .rng-row label{font-family:'Geist Mono',monospace;font-size:11px;color:var(--dim)}
+body.sprite-studio .rng-row .v{font-family:'Geist Mono',monospace;font-size:11.5px;color:var(--ink);text-align:right}
+body.sprite-studio .unsaved{font-family:'Geist Mono',monospace;font-size:11px;color:var(--warn)}
+
+/* ---- the "make changes" taxonomy tiles ---- */
+body.sprite-studio .mk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body.sprite-studio .mk{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:10px 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--paper);cursor:pointer;text-align:left;
+  font:600 13px/1.3 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);transition:background .12s,border-color .12s}
+body.sprite-studio .mk:hover{background:var(--surface);border-color:var(--border-2)}
+body.sprite-studio .mk small{font-weight:400;font-size:11.5px;color:var(--dim)}
+body.sprite-studio .mk.costs{border-color:var(--clay-soft)}
+body.sprite-studio .mk.costs small{color:var(--accent)}
+
+/* ---- filmstrip. It scrolls inside its own box; the page never does. ---- */
+body.sprite-studio .strip{display:flex;gap:2px;overflow-x:auto;padding:10px 3px 5px;border:1px solid var(--line);
+  border-radius:10px;background:var(--surface);scroll-behavior:smooth}
+body.sprite-studio .cell{flex:0 0 30px;height:48px;border-radius:4px;background:var(--paper);border:1px solid var(--line);
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  color:var(--border-2);padding-top:3px;cursor:pointer}
+body.sprite-studio .cell svg{flex:1;min-height:0}
+body.sprite-studio .cell.inwin{background:var(--clay-tint);border-color:var(--clay-soft);color:var(--clay-soft)}
+body.sprite-studio .cell.pick{background:var(--accent);border-color:var(--accent);color:#fff}
+body.sprite-studio .cell.mark{outline:2px solid var(--ink);outline-offset:-2px}
+body.sprite-studio .cell b{font-family:'Geist Mono',monospace;font-size:9px;color:var(--dim);padding-bottom:2px;font-weight:400}
+body.sprite-studio .cell.pick b{color:#fff}
+/* a frame that WAS on-stride and was deliberately dropped: dashed, not faded away */
+body.sprite-studio .cell.off{background:var(--paper);border-style:dashed;border-color:var(--border-2);color:var(--border-2)}
+body.sprite-studio .cell.off b{text-decoration:line-through;color:var(--dim)}
+body.sprite-studio .stripaxis{display:flex;gap:2px;padding:4px 3px 0;font-family:'Geist Mono',monospace;font-size:9.5px;color:var(--dim)}
+body.sprite-studio .stripaxis span{flex:0 0 30px;text-align:center}
+/* [Step 5] the marker readout is nowrap and overflowed the narrow workspace column at 901px. */
+body.sprite-studio .marker{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:7px;align-items:center;font-family:'Geist Mono',monospace;font-size:12px;color:var(--ink-2)}
+
+/* ---- sprite-sheet grid ---- */
+body.sprite-studio .sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:var(--border-2);padding:3px;
+  border-radius:10px;width:min(330px,100%)}
+body.sprite-studio .sheet .cellf{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center}
+body.sprite-studio .sheet .cellf:not(.checker){background:var(--paper)}
+body.sprite-studio .sheet .cellf b{position:absolute;left:5px;top:4px;font-family:'Geist Mono',monospace;font-size:10px;color:var(--dim);font-weight:400}
+body.sprite-studio .sheet .cellf.empty{background:var(--surface)}
+body.sprite-studio .cross{position:absolute;left:50%;bottom:16px;width:11px;height:11px;transform:translateX(-50%)}
+body.sprite-studio .cross::before,body.sprite-studio .cross::after{content:"";position:absolute;background:var(--accent)}
+body.sprite-studio .cross::before{left:5px;top:0;width:1px;height:11px}
+body.sprite-studio .cross::after{top:5px;left:0;height:1px;width:11px}
+/* The frame view (studio_set_view): zoom, background, onion skin under the focused frame. */
+body.sprite-studio #frame-stage>img{grid-area:1/1}
+body.sprite-studio #frame-stage .onion{opacity:.35}
+body.sprite-studio #frame-stage[data-zoom="2"]>img{transform:scale(2)}
+body.sprite-studio #frame-stage[data-zoom="4"]>img{transform:scale(4)}
+body.sprite-studio #frame-stage[data-bg="dark"]{background:var(--video-bg)}
+body.sprite-studio #frame-stage[data-bg="light"]{background:white}
+body.sprite-studio .view-ctl{flex-wrap:wrap;gap:8px}

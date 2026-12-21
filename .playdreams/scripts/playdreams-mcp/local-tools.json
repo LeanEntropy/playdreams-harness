@@ -1,0 +1,305 @@
+{
+  "note": "Snapshot of the local playdreams MCP tools (pd, chat, studio, art, char, civcharts) for persona tool expansion (lib/persona-tools.mjs). Regenerate: UPDATE_GOLDEN=1 node --test .playdreams/scripts/lib/persona-tools.test.mjs",
+  "tools": [
+    {
+      "name": "art_approve_clean",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_approve_take",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_build_sheet",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_cancel",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_delete",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_export",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_extract",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_generate_image",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_generate_take",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_import_version",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_lineage",
+      "readOnlyHint": true
+    },
+    {
+      "name": "art_list",
+      "readOnlyHint": true
+    },
+    {
+      "name": "art_quote",
+      "readOnlyHint": true
+    },
+    {
+      "name": "art_reclean",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_register",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_retake",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_save_selection",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_scan_stop",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_set_source",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_show",
+      "readOnlyHint": true
+    },
+    {
+      "name": "art_star",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_test_alpha",
+      "readOnlyHint": true
+    },
+    {
+      "name": "art_test_overlay",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_test_play",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_test_seam",
+      "readOnlyHint": true
+    },
+    {
+      "name": "art_test_size",
+      "readOnlyHint": true
+    },
+    {
+      "name": "art_trash_empty",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_trash_list",
+      "readOnlyHint": false
+    },
+    {
+      "name": "art_trash_restore",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_draft",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_face_clip",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_face_info",
+      "readOnlyHint": true
+    },
+    {
+      "name": "char_face_pose",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_job",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_job_cancel",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_job_review",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_job_status",
+      "readOnlyHint": true
+    },
+    {
+      "name": "char_lineage",
+      "readOnlyHint": true
+    },
+    {
+      "name": "char_list",
+      "readOnlyHint": true
+    },
+    {
+      "name": "char_publish",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_request",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_request_status",
+      "readOnlyHint": true
+    },
+    {
+      "name": "char_select",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_show",
+      "readOnlyHint": true
+    },
+    {
+      "name": "char_sketchfab_import",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_sketchfab_search",
+      "readOnlyHint": true
+    },
+    {
+      "name": "char_validate",
+      "readOnlyHint": true
+    },
+    {
+      "name": "chat_ask",
+      "readOnlyHint": false
+    },
+    {
+      "name": "chat_read",
+      "readOnlyHint": false
+    },
+    {
+      "name": "chat_reply",
+      "readOnlyHint": false
+    },
+    {
+      "name": "chat_send",
+      "readOnlyHint": false
+    },
+    {
+      "name": "civcharts_get",
+      "readOnlyHint": true
+    },
+    {
+      "name": "pd_guide",
+      "readOnlyHint": true
+    },
+    {
+      "name": "pd_status",
+      "readOnlyHint": true
+    },
+    {
+      "name": "studio_filter",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_jen_close",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_jen_open",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_jen_status",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_navigate",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_open",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_route",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_screenshot",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_select",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_set_view",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_settings_get",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_settings_set",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_sprite_add_state",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_sprite_adopt",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_sprite_export",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_sprite_open",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_sprite_resample",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_sprite_save",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_sprites_open",
+      "readOnlyHint": false
+    },
+    {
+      "name": "studio_state",
+      "readOnlyHint": true
+    },
+    {
+      "name": "studio_work_on",
+      "readOnlyHint": false
+    }
+  ]
+}

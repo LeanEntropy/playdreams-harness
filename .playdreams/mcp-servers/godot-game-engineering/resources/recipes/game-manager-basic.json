@@ -1,0 +1,81 @@
+{
+  "id": "game-manager-basic",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "game_loop",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/game_manager.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "GameManager",
+    "properties": {
+      "script": "game_manager.gd"
+    }
+  },
+  "tscn_snippet": ";; GameManager is an autoload, not a scene.\n;; Add to project.godot [autoload] section:\n;; GameManager=\"*res://scripts/game_manager.gd\"",
+  "gdscript": "extends Node\n\nsignal game_started\nsignal game_over(score: int)\nsignal state_changed(new_state: State)\n\nenum State { READY, PLAYING, GAME_OVER }\n\nvar current_state: State = State.READY\nvar score: int = 0\n\n\nfunc _ready() -> void:\n\tcurrent_state = State.READY\n\tscore = 0\n\n\nfunc start_game() -> void:\n\tif current_state == State.PLAYING:\n\t\treturn\n\tcurrent_state = State.PLAYING\n\tscore = 0\n\tstate_changed.emit(current_state)\n\tgame_started.emit()\n\n\nfunc end_game() -> void:\n\tif current_state != State.PLAYING:\n\t\treturn\n\tcurrent_state = State.GAME_OVER\n\tstate_changed.emit(current_state)\n\tgame_over.emit(score)\n\n\nfunc add_score(points: int) -> void:\n\tscore += points\n\n\nfunc restart() -> void:\n\tcurrent_state = State.READY\n\tscore = 0\n\tget_tree().reload_current_scene()\n\n\nfunc is_playing() -> bool:\n\treturn current_state == State.PLAYING",
+  "project_godot_config": {
+    "autoload": {
+      "GameManager": "*res://scripts/game_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "game_started",
+      "from": "GameManager",
+      "to": "Main / HUD",
+      "method_signature": "func _on_game_started() -> void"
+    },
+    {
+      "signal": "game_over",
+      "from": "GameManager",
+      "to": "Main / GameOverScreen",
+      "method_signature": "func _on_game_over(score: int) -> void"
+    },
+    {
+      "signal": "state_changed",
+      "from": "GameManager",
+      "to": "Any",
+      "method_signature": "func _on_state_changed(new_state: GameManager.State) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. This is a pure logic autoload.",
+  "common_mistakes": [
+    "Calling start_game() multiple times without guard - always check current_state before transitioning",
+    "Using get_tree().reload_current_scene() without resetting autoload state - autoloads persist across scene reloads, must reset score and state manually",
+    "Connecting to game_over signal after the signal has already fired - connect signals in _ready() not in deferred callbacks",
+    "Forgetting to call end_game() when player dies - the game loop hangs in PLAYING state with no way to restart"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameManager is registered as autoload in project.godot",
+      "State enum has READY, PLAYING, GAME_OVER values"
+    ],
+    "behavior_checks": [
+      "start_game() transitions from READY to PLAYING and emits game_started",
+      "end_game() transitions from PLAYING to GAME_OVER and emits game_over with score",
+      "restart() resets state to READY and reloads scene",
+      "add_score() accumulates points only (does not emit signal - connect score display separately)"
+    ],
+    "integration_checks": [
+      "Main scene calls GameManager.start_game() on first input or play button",
+      "Player death calls GameManager.end_game()",
+      "HUD reads GameManager.score for display",
+      "GameOverScreen connects to game_over signal"
+    ]
+  },
+  "error_recovery": {
+    "Game does not start": "Verify start_game() is called. Check that current_state is READY (not stuck in GAME_OVER from previous round without restart).",
+    "Score resets unexpectedly": "reload_current_scene() resets scene nodes but NOT autoloads. The restart() function manually resets score. Ensure other code does not call reload without going through restart().",
+    "State machine stuck": "Add a force_reset() function that sets state to READY regardless of current state. Useful for debugging and error recovery."
+  },
+  "adaptation_guide": [
+    "Add lives system: Add var lives: int = 3 and a lose_life() function. Only call end_game() when lives reach 0. Emit a lives_changed signal for HUD.",
+    "Add level progression: Add var current_level: int = 1 and a next_level() function. Emit level_changed signal. Load different scenes or increase difficulty.",
+    "Add high score tracking: Store best score in a Dictionary, save/load with ConfigFile or JSON. Compare score against best on game_over."
+  ]
+}

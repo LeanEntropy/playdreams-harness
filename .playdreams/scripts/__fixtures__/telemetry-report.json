@@ -1,0 +1,90 @@
+{
+  "byKind": [
+    { "kind": "mcp", "engine": "godot", "genre": "match-3", "n": 42 },
+    { "kind": "agent", "engine": "godot", "genre": "match-3", "n": 8 },
+    { "kind": "gate", "engine": "godot", "genre": "match-3", "n": 3 },
+    { "kind": "mcp", "engine": "web", "genre": "arcade", "n": 4 }
+  ],
+  "byDay": [
+    { "day": "2026-07-08", "n": 10 },
+    { "day": "2026-07-09", "n": 22 },
+    { "day": "2026-07-10", "n": 5 },
+    { "day": "2026-07-11", "n": 16 }
+  ],
+  "byProject": [
+    { "project": "example-game", "n": 34, "active_days": 3, "last_seen": "2026-07-11T09:00:00.000Z" },
+    { "project": "arcade-game", "n": 23, "active_days": 2, "last_seen": "2026-07-10T18:00:00.000Z" }
+  ],
+  "byVersion": [
+    { "version": "1.89.0", "n": 44 },
+    { "version": "", "n": 13 }
+  ],
+  "mcp": [
+    { "engine": "godot", "server": "godot-game-engineering", "calls": 38, "err": 2 },
+    { "engine": "web", "server": "context7", "calls": 4, "err": 0 }
+  ],
+  "gaps": [
+    { "server": "godot-game-engineering", "tool": "get_system_recipe", "match": "none", "n": 3 },
+    { "server": "godot-game-engineering", "tool": "get_system_recipe", "match": "partial", "n": 1 }
+  ],
+  "hookgate": [
+    { "gate": "template-scan", "n": 2 },
+    { "gate": "engine-gate", "n": 1 }
+  ],
+  "art": [
+    { "genre": "match-3", "provider": "runcomfy", "reason": "timeout", "n": 2 },
+    { "genre": "match-3", "provider": "runcomfy", "reason": "empty-output", "n": 1 }
+  ],
+  "agents": [
+    { "agent": "jen", "reason": "palette", "n": 3 },
+    { "agent": "civi", "reason": "scope-creep", "n": 1 }
+  ],
+  "usage": [
+    { "engine": "godot", "stage": "4 Implementation", "n": 12 },
+    { "engine": "godot", "stage": "2 GDD", "n": 4 }
+  ],
+  "companion": [
+    { "channel": "used-option", "n": 6 },
+    { "channel": "comment-only", "n": 2 }
+  ],
+  "insights": [
+    { "category": "friction", "n": 4 },
+    { "category": "gotcha", "n": 2 }
+  ],
+  "insightRows": [
+    {
+      "project": "example-game",
+      "ts": "2026-07-11T09:00:00.000Z",
+      "category": "gotcha",
+      "observation": "engine gate fired on config.json not the sentinel",
+      "severity": "major",
+      "fingerprint": "abc"
+    },
+    {
+      "project": "arcade-game",
+      "ts": "2026-07-10T18:00:00.000Z",
+      "category": "friction",
+      "observation": "had to deviate from the documented art flow",
+      "severity": "minor",
+      "fingerprint": "def"
+    }
+  ],
+  "rawEvents": [
+    { "project": "example-game", "version": "1.89.0", "ts": "2026-07-08T09:00:00.000Z", "kind": "mcp", "engine": "godot", "genre": "match-3", "lane": "production", "stage": "implementation", "server": "godot-game-engineering", "tool": "get_system_recipe", "ok": 1, "match": null, "query": "grid board interaction", "resultCount": 1, "hit": 1, "matched": ["grid-board-interaction-match3"], "action": null, "gate": null, "agent": null, "reasonCode": null },
+    { "project": "example-game", "version": "1.89.0", "ts": "2026-07-08T09:05:00.000Z", "kind": "mcp", "engine": "godot", "genre": "match-3", "lane": "production", "stage": "implementation", "server": "godot-game-engineering", "tool": "get_system_recipe", "ok": null, "match": "none", "query": "character customization", "resultCount": 0, "hit": 0, "matched": [], "action": null, "gate": null, "agent": null, "reasonCode": null },
+    { "project": "example-game", "version": "1.89.0", "ts": "2026-07-09T09:00:00.000Z", "kind": "mcp", "engine": "godot", "genre": "match-3", "lane": "production", "stage": "implementation", "server": "godot-game-engineering", "tool": "search_recipes", "ok": null, "match": "direct", "query": "match 3 board", "resultCount": 3, "hit": 1, "matched": ["grid-board-interaction-match3", "game-manager-match3"], "action": null, "gate": null, "agent": null, "reasonCode": null },
+    { "project": "example-game", "version": "1.89.0", "ts": "2026-07-09T09:10:00.000Z", "kind": "mcp", "engine": "godot", "genre": "match-3", "lane": "production", "stage": "implementation", "server": "godot-game-engineering", "tool": "validate_gdscript", "ok": 0, "match": null, "query": null, "resultCount": null, "hit": null, "matched": null, "action": null, "gate": null, "agent": null, "reasonCode": null },
+    { "project": "arcade-game", "version": "", "ts": "2026-07-10T18:00:00.000Z", "kind": "agent", "engine": "web", "genre": "arcade", "lane": "production", "stage": "gdd", "server": null, "tool": null, "ok": null, "match": null, "query": null, "resultCount": null, "hit": null, "matched": null, "action": null, "gate": null, "agent": "jen", "reasonCode": "palette" },
+    { "project": "arcade-game", "version": "", "ts": "2026-07-11T12:00:00.000Z", "kind": "hookgate", "engine": "web", "genre": "arcade", "lane": "production", "stage": "gdd", "server": null, "tool": null, "ok": null, "match": null, "query": null, "resultCount": null, "hit": null, "matched": null, "action": "block", "gate": "template-scan", "agent": null, "reasonCode": null },
+    { "project": "example-game", "version": "1.89.0", "ts": "2026-07-10T14:00:00.000Z", "kind": "mcp", "engine": "godot", "genre": "match-3", "lane": "production", "stage": "implementation", "server": "asset-bank", "tool": "search_assets", "ok": 1, "match": null, "query": "cozy wood mahjong tiles", "resultCount": 4, "hit": 1, "matched": ["cozy-tiles/tile_bamboo", "cozy-tiles/tile_circle"], "action": null, "gate": null, "agent": null, "reasonCode": null },
+    { "project": "example-game", "version": "1.89.0", "ts": "2026-07-10T14:05:00.000Z", "kind": "mcp", "engine": "godot", "genre": "match-3", "lane": "production", "stage": "implementation", "server": "asset-bank", "tool": "search_assets", "ok": 1, "match": null, "query": "neon dragon boss", "resultCount": 0, "hit": 0, "matched": [], "action": null, "gate": null, "agent": null, "reasonCode": null }
+  ],
+  "rawAux": [
+    { "project": "example-game", "source": "cost", "ts": "2026-07-08T10:00:00.000Z", "engine": "godot", "genre": "match-3", "provider": "runcomfy", "model": "blackforestlabsedit", "outcome": "fail", "n": 1, "failReason": "timeout", "stage": null, "scope": null, "verdict": null },
+    { "project": "example-game", "source": "cost", "ts": "2026-07-08T11:00:00.000Z", "engine": "godot", "genre": "match-3", "provider": "openai", "model": "gpt-image-2", "outcome": "pass", "n": 1, "failReason": null, "stage": null, "scope": null, "verdict": null },
+    { "project": "arcade-game", "source": "cost", "ts": "2026-07-09T11:00:00.000Z", "engine": "web", "genre": "arcade", "provider": "google", "model": "gemini-3-pro-image", "outcome": "pass", "n": 2, "failReason": null, "stage": null, "scope": null, "verdict": null },
+    { "project": "example-game", "source": "run", "ts": "2026-07-09T10:00:00.000Z", "engine": "godot", "genre": "match-3", "provider": null, "model": "opus", "outcome": "pass", "n": null, "failReason": null, "stage": "implementation", "scope": null, "verdict": null },
+    { "project": "example-game", "source": "reply", "ts": "2026-07-10T10:00:00.000Z", "engine": "godot", "genre": "match-3", "provider": null, "model": null, "outcome": null, "n": null, "failReason": null, "stage": null, "scope": "page:art-tiles", "verdict": "approve" },
+    { "project": "example-game", "source": "reply", "ts": "2026-07-11T10:00:00.000Z", "engine": "godot", "genre": "match-3", "provider": null, "model": null, "outcome": null, "n": null, "failReason": null, "stage": null, "scope": "session:gate-b-design", "verdict": "" }
+  ]
+}

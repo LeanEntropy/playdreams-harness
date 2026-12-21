@@ -1,0 +1,17 @@
+{
+  "screen": "title",
+  "screen_type": "menu",
+  "viewport": { "width": 720, "height": 1280 },
+  "palette": { "bronze": "#9d6232", "cream": "#fff8e7", "ink": "#1c1b19" },
+  "typography": { "button": { "font": "Assets/Fonts/Baloo2 SDF.asset", "size": 40 }, "link": { "font": null, "size": 24 } },
+  "styles": { "pill_primary": { "type": "UGUIStyle", "bg_color": "#9d6232", "font_color": "#fff8e7" } },
+  "elements": [
+    { "id": "bg", "node_type": "Image", "asset": "Assets/UI/PlayDreams/title/bg.png" },
+    { "id": "play", "node_type": "Button", "text": "Play", "style": "pill_primary", "font_key": "button", "font_size": 64, "anchor": { "preset": "top_left", "offset_x": 210, "offset_y": 1086 }, "min_size": [300, 92] },
+    { "id": "menu_col", "node_type": "VerticalLayoutGroup", "separation": 12, "anchor": { "preset": "top_left", "offset_x": 210, "offset_y": 700 }, "min_size": [300, 200], "children": [
+      { "id": "options", "node_type": "Button", "text": "Options", "style": "pill_primary", "font_key": "button", "min_size": [300, 60] },
+      { "id": "version", "node_type": "TextMeshProUGUI", "text": "v1.0", "font_key": "link", "color_key": "ink", "h_align": "center", "min_size": [300, 30] }
+    ] }
+  ],
+  "resolved_from": { "template": "title-screen", "instance": "title" }
+}

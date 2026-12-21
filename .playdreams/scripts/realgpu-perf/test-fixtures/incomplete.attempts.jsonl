@@ -1,0 +1,3 @@
+{"at":"2026-12-15T10:00:00.000Z","id":"a1","event":"STARTED","view":"start","phase":"cold","tier":"medium","pid":111}
+{"at":"2026-12-15T10:00:12.000Z","id":"a1","event":"COMPLETE","result":"a1.json"}
+{"at":"2026-12-15T10:00:13.000Z","id":"a2","event":"STARTED","view":"start","phase":"warm","tier":"medium","pid":111}

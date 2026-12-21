@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="title.uss" />
+    <ui:VisualElement name="bg" />
+    <ui:Button name="play" text="Play" />
+    <ui:VisualElement name="footer">
+        <ui:Label name="version" text="v1.0" />
+        <ui:Toggle name="sound" text="Sound" />
+    </ui:VisualElement>
+</ui:UXML>

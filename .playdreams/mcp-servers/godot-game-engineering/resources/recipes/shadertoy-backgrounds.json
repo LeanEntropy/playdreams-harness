@@ -1,0 +1,81 @@
+{
+  "id": "shadertoy-backgrounds",
+  "source": "shadertoy.com",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-04-14",
+  "license": "MIT + CC0 (per-effect)",
+  "license_text_excerpt": "Star Nest: MIT by Kali (Pablo Roman Andrioli). Hex marching: CC0 by mrange. Follow the light: CC0 by mrange. Fast ocean: MIT by afl_ext.",
+  "license_verified_date": "2026-04-14",
+  "original_author": "Various — per-function attribution preserved in shader source",
+  "shadertoy_url": "https://www.shadertoy.com/view/XlfGRj (Star Nest) + MdXyzX (ocean) + NdKyDw (hex) + 7sXfDH (follow light)",
+  "port_notes": "Animated background effects. Star Nest is the raymarched headliner — iteration count tunable via uniform to fit web-export budget. Other three are lightweight single-pass. All render on a full-screen ColorRect with no texture dependency.",
+  "file_paths": {
+    "shader": "shaders/shadertoy_backgrounds.gdshader",
+    "script": "scripts/visual/background_rect.gd"
+  },
+  "scene_tree": {
+    "type": "ColorRect",
+    "name": "BackgroundRect",
+    "properties": {
+      "anchors_preset": 15,
+      "mouse_filter": 2
+    },
+    "notes": "Use on a CanvasLayer below gameplay (layer=-1) or as the bottom child of the main scene. Mouse filter IGNORE so it doesn't swallow input."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# shadertoy_backgrounds.gdshader - Curated Shadertoy background effects\n# Sources: per-function attribution preserved in shader source below\n# Licenses: MIT (Star Nest, ocean), CC0 (hex, follow-the-light)\n#\n# 4 backgrounds selectable via bg_type uniform:\n#   0 = Star Nest        (https://www.shadertoy.com/view/XlfGRj)\n#   1 = Fast ocean       (https://www.shadertoy.com/view/MdXyzX)\n#   2 = Hex marching     (https://www.shadertoy.com/view/NdKyDw)\n#   3 = Follow the light (https://www.shadertoy.com/view/7sXfDH)\n#\n# --- SHADER CODE (save as shadertoy_backgrounds.gdshader) ---\n# shader_type canvas_item;\n#\n# uniform int bg_type : hint_range(0, 3) = 0;\n# uniform float time_speed : hint_range(-2.0, 2.0) = 0.3;\n# uniform int iterations : hint_range(4, 32) = 12; // Star Nest: tune for perf\n# uniform float zoom : hint_range(0.1, 4.0) = 1.0;\n# uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);\n#\n# // ============================================================\n# // 0: Star Nest\n# // Source: https://www.shadertoy.com/view/XlfGRj\n# // Copyright (c) Pablo Roman Andrioli (Kali) - MIT\n# // Simplified/reduced iteration version for web export\n# // ============================================================\n# vec3 star_nest(vec2 uv) {\n#     const float formuparam = 0.53;\n#     const float volsteps = 8.0;\n#     const float stepsize = 0.1;\n#     const float brightness = 0.0015;\n#     const float darkmatter = 0.3;\n#     const float distfading = 0.73;\n#     const float saturation = 0.85;\n#     vec3 dir = vec3(uv * zoom, 1.0);\n#     float t = TIME * time_speed * 0.1 + 0.25;\n#     vec3 from = vec3(1.0, 0.5, 0.5) + vec3(t * 2.0, t, -2.0);\n#     float s = 0.1;\n#     float fade = 1.0;\n#     vec3 v = vec3(0.0);\n#     for (int r = 0; r < 32; r++) {\n#         if (r >= iterations) break;\n#         vec3 p = from + s * dir * 0.5;\n#         p = abs(vec3(1.2) - mod(p, vec3(2.4)));\n#         float pa = 0.0;\n#         float a = 0.0;\n#         for (int i = 0; i < 8; i++) {\n#             p = abs(p) / dot(p, p) - formuparam;\n#             a += abs(length(p) - pa);\n#             pa = length(p);\n#         }\n#         float dm = max(0.0, darkmatter - a * a * 0.001);\n#         a *= a * a;\n#         if (r > 6) fade *= 1.0 - dm;\n#         v += fade;\n#         v += vec3(s, s * s, s * s * s * s) * a * brightness * fade;\n#         fade *= distfading;\n#         s += stepsize;\n#     }\n#     v = mix(vec3(length(v)), v, saturation);\n#     return v * 0.01;\n# }\n#\n# // ============================================================\n# // 1: Fast procedural ocean (simplified for 2D)\n# // Source: https://www.shadertoy.com/view/MdXyzX\n# // Copyright (c) afl_ext - MIT\n# // ============================================================\n# float ocean_wave(vec2 pos, float scale) {\n#     float t = TIME * time_speed;\n#     float w1 = sin(pos.x * scale + t) * 0.5;\n#     float w2 = sin(pos.y * scale * 0.7 + t * 1.3) * 0.3;\n#     float w3 = sin((pos.x + pos.y) * scale * 1.3 + t * 0.7) * 0.2;\n#     return w1 + w2 + w3;\n# }\n# vec3 ocean(vec2 uv) {\n#     vec2 p = (uv - 0.5) * 2.0 * zoom;\n#     float h = ocean_wave(p, 2.0) * 0.5 + ocean_wave(p, 4.0) * 0.25 + ocean_wave(p, 8.0) * 0.125;\n#     h = h * 0.5 + 0.5;\n#     vec3 deep = vec3(0.02, 0.05, 0.12);\n#     vec3 shallow = vec3(0.1, 0.4, 0.7);\n#     vec3 foam = vec3(0.85, 0.92, 1.0);\n#     vec3 col = mix(deep, shallow, smoothstep(0.3, 0.7, h));\n#     col = mix(col, foam, smoothstep(0.85, 1.0, h));\n#     return col;\n# }\n#\n# // ============================================================\n# // 2: Hex marching\n# // Source: https://www.shadertoy.com/view/NdKyDw\n# // Copyright (c) 2022 mrange - CC0\n# // Animated hex grid background with pulsing cells\n# // ============================================================\n# vec2 hex_cell(vec2 p) {\n#     vec2 q = vec2(p.x * 1.15470054, p.y + p.x * 0.5);\n#     vec2 pi = floor(q);\n#     vec2 pf = fract(q) - 0.5;\n#     float v = mod(pi.x + pi.y, 3.0);\n#     if (v == 1.0) return vec2(step(pf.x, pf.y), pi.y);\n#     if (v == 2.0) return vec2(step(pf.x, -pf.y), pi.y);\n#     return vec2(0.0, pi.y);\n# }\n# vec3 hex_marching(vec2 uv) {\n#     vec2 p = (uv - 0.5) * 8.0 * zoom;\n#     float t = TIME * time_speed;\n#     vec2 gp = p;\n#     gp.x *= 1.15470054;\n#     gp.y += gp.x * 0.5;\n#     vec2 pi = floor(gp);\n#     vec2 pf = fract(gp) - 0.5;\n#     float cell_id = pi.x * 0.1 + pi.y * 0.17;\n#     float pulse = sin(cell_id + t) * 0.5 + 0.5;\n#     float edge = max(abs(pf.x), max(abs(pf.y), abs(pf.x + pf.y)));\n#     float mask = smoothstep(0.45, 0.5, edge);\n#     vec3 base = vec3(0.02, 0.05, 0.08);\n#     vec3 glow = vec3(0.1, 0.5, 0.9) * pulse;\n#     return mix(glow, base, mask);\n# }\n#\n# // ============================================================\n# // 3: Follow the light (ambient trail)\n# // Source: https://www.shadertoy.com/view/7sXfDH\n# // Copyright (c) mrange - CC0\n# // Simplified: moving light with smeared trail\n# // ============================================================\n# vec3 follow_light(vec2 uv) {\n#     vec2 p = (uv - 0.5) * 2.0 * zoom;\n#     float t = TIME * time_speed;\n#     vec3 col = vec3(0.02, 0.02, 0.05);\n#     for (int i = 0; i < 5; i++) {\n#         float fi = float(i);\n#         vec2 light_pos = vec2(\n#             sin(t * 0.7 + fi * 1.3) * 0.8,\n#             cos(t * 0.5 + fi * 0.9) * 0.5\n#         );\n#         float d = length(p - light_pos);\n#         float glow = 0.08 / (d * d + 0.01);\n#         vec3 light_col = vec3(\n#             0.5 + 0.5 * sin(fi * 1.7),\n#             0.5 + 0.5 * sin(fi * 2.3 + 2.0),\n#             0.5 + 0.5 * sin(fi * 3.1 + 4.0)\n#         );\n#         col += light_col * glow * 0.3;\n#     }\n#     return col;\n# }\n#\n# void fragment() {\n#     vec2 uv = UV;\n#     vec3 col = vec3(0.0);\n#     if (bg_type == 0) col = star_nest(uv - 0.5);\n#     else if (bg_type == 1) col = ocean(uv);\n#     else if (bg_type == 2) col = hex_marching(uv);\n#     else if (bg_type == 3) col = follow_light(uv);\n#     col *= tint.rgb;\n#     COLOR = vec4(col, 1.0);\n# }\n# --- END SHADER CODE ---\n\n# --- GDScript helper ---\n# background_rect.gd - Convenience wrapper for Shadertoy backgrounds\n\nclass_name BackgroundRect\nextends ColorRect\n\nenum Background {\n\tSTAR_NEST = 0,\n\tOCEAN = 1,\n\tHEX_MARCHING = 2,\n\tFOLLOW_LIGHT = 3,\n}\n\nvar _mat: ShaderMaterial\n\n\nfunc _ready() -> void:\n\t_mat = ShaderMaterial.new()\n\t_mat.shader = preload(\"res://shaders/shadertoy_backgrounds.gdshader\")\n\tmaterial = _mat\n\tmouse_filter = MOUSE_FILTER_IGNORE\n\n\nfunc set_background(\n\tbg: Background,\n\ttime_speed: float = 0.3,\n\tzoom: float = 1.0,\n\ttint: Color = Color.WHITE\n) -> void:\n\t_mat.set_shader_parameter(\"bg_type\", int(bg))\n\t_mat.set_shader_parameter(\"time_speed\", time_speed)\n\t_mat.set_shader_parameter(\"zoom\", zoom)\n\t_mat.set_shader_parameter(\"tint\", tint)\n\n\n## Star Nest iteration count controls quality vs performance.\n## Desktop web: 12-16. Mobile web: 6-8. High-end: up to 32.\nfunc set_iterations(n: int) -> void:\n\t_mat.set_shader_parameter(\"iterations\", clampi(n, 4, 32))\n\n\n## Preset: space menu background (warp-drive feel)\nfunc preset_space() -> void:\n\tset_background(Background.STAR_NEST, 0.3, 1.0, Color(0.9, 0.95, 1.1))\n\tset_iterations(12)\n\n\n## Preset: calm ocean (level select, lobby)\nfunc preset_ocean() -> void:\n\tset_background(Background.OCEAN, 0.4, 1.0, Color.WHITE)\n\n\n## Preset: sci-fi tech grid (hex pulse)\nfunc preset_tech_grid() -> void:\n\tset_background(Background.HEX_MARCHING, 0.5, 1.0, Color(0.8, 1.0, 1.2))\n\n\n## Preset: ambient menu (moving lights)\nfunc preset_ambient() -> void:\n\tset_background(Background.FOLLOW_LIGHT, 0.2, 1.0, Color.WHITE)\n\n\n## Auto-detect mobile and reduce Star Nest iterations if needed.\nfunc auto_tune_for_web() -> void:\n\tvar os_name: String = OS.get_name()\n\tif os_name == \"Android\" or os_name == \"iOS\" or os_name == \"Web\":\n\t\tset_iterations(8)\n\telse:\n\t\tset_iterations(16)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "No textures needed — all backgrounds are procedural."
+  ],
+  "asset_fallback": "All backgrounds are GPU-generated. No fallback needed.",
+  "common_mistakes": [
+    "Star Nest with iterations=32 on mobile web — the shader's per-pixel cost scales linearly. 32 iterations tanks mobile framerate. Use auto_tune_for_web() or hardcode 8 for mobile targets.",
+    "Using BackgroundRect above gameplay (high CanvasLayer) — the backgrounds are visually busy and will dominate. Place on layer=-1 or make it the first child of the scene.",
+    "Expecting Star Nest to look identical to Shadertoy original — this is a simplified port with volsteps reduced from 20 to 8 for web viability. Original visual quality requires desktop GPU.",
+    "Forgetting to call auto_tune_for_web() — you ship with default iterations=12 and mobile users see 15fps. Call this in _ready() for apps targeting mobile web.",
+    "Ocean zoom above 2 — the 3-sine wave model shows obvious repetition at high zoom. Keep zoom at 0.8-1.5.",
+    "Follow-the-light bloom too bright — the light falloff (0.08/(d*d+0.01)) produces hot pixels near light centers. If bloom/HDR is enabled in the project, may oversaturate. Apply a tint with values < 1.0 to compensate."
+  ],
+  "verification": {
+    "scene_checks": [
+      "BackgroundRect is full-screen (anchors_preset=15)",
+      "mouse_filter is IGNORE so input passes through to gameplay",
+      "On a low CanvasLayer (-1) or as first child",
+      "Shader compiled without errors (check editor console)"
+    ],
+    "behavior_checks": [
+      "Star Nest animates with slow forward-motion warp feel",
+      "Ocean shows moving wave pattern with foam on peaks",
+      "Hex marching shows pulsing hex cells at different phases",
+      "Follow the light shows 5 moving colored lights with smooth trails"
+    ],
+    "integration_checks": [
+      "Main menu uses preset_space() or preset_ambient() without gameplay interference",
+      "Level select uses preset_ocean() with level cards overlaid on top",
+      "Gameplay scene has NO BackgroundRect (distracts from game action)",
+      "Web export FPS stays above 30 on mid-tier hardware at chosen iterations"
+    ]
+  },
+  "error_recovery": {
+    "Star Nest shows solid black": "iterations is too low (<4), or zoom is 0. Start with iterations=12, zoom=1.0.",
+    "Star Nest frame rate drops below 20": "Reduce iterations to 8. If still slow, drop to 6. Mobile web targets should be 6-8 max.",
+    "Ocean looks static": "time_speed is 0. Set to 0.3-0.5 for gentle waves. Negative time_speed reverses wave direction.",
+    "Hex marching cells invisible": "zoom too high — cells become sub-pixel. Reduce zoom to 0.5-1.5 for visible cells.",
+    "Follow-the-light shows only black": "zoom extreme — lights moved off-screen. Reset zoom to 1.0.",
+    "Background looks too bright": "Apply a tint with values < 1.0 (e.g. Color(0.7, 0.7, 0.7)) to darken uniformly. Better than modifying color constants in the shader."
+  },
+  "adaptation_guide": [
+    "Main menu: use preset_space() with iterations auto-tuned for web. Layer menu UI above it on CanvasLayer=1.",
+    "Pause menu: apply a semitransparent BackgroundRect (modulate.a = 0.5) with preset_ambient() to add ambient motion without hiding gameplay.",
+    "Loading screen: preset_ocean() or preset_ambient() gives a calm 'something is happening' feel while assets load.",
+    "Boss arena: preset_tech_grid() with tint matching boss theme signals 'you are somewhere special'.",
+    "Dynamic: tween time_speed from 0 to 1 when a scene becomes active — the background wakes up with the scene.",
+    "Parallax-style: two BackgroundRect layers at different time_speeds and zooms creates layered depth.",
+    "Frame rate watchdog: in _process, if Engine.get_frames_per_second() < 25 for 60 frames, call set_iterations(current - 2) until stable.",
+    "Extending: to add a new background, add a new branch to the fragment() switch and a new function. Keep the function attribution comment (source URL + copyright line)."
+  ]
+}

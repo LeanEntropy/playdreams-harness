@@ -1,0 +1,94 @@
+{
+  "id": "tower-placement-attacks",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/towers/base_tower.gd",
+    "scene": "scenes/towers/base_tower.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "BaseTower",
+    "children": [
+      { "type": "Sprite2D", "name": "Sprite" },
+      { "type": "Marker2D", "name": "AttackSource" },
+      { "type": "Timer", "name": "AttackTimer" },
+      {
+        "type": "Area2D",
+        "name": "DetectionArea",
+        "children": [
+          {
+            "type": "CollisionShape2D",
+            "name": "DetectionRange",
+            "properties": { "shape": "CircleShape2D" }
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/towers/base_tower.gd\" id=\"1\"]\n\n[sub_resource type=\"CircleShape2D\" id=\"1\"]\nradius = 100.0\n\n[node name=\"BaseTower\" type=\"Node2D\"]\nscript = ExtResource(\"1\")\n\n[node name=\"Sprite\" type=\"Sprite2D\" parent=\".\"]\n\n[node name=\"AttackSource\" type=\"Marker2D\" parent=\".\"]\nposition = Vector2(0, -16)\n\n[node name=\"AttackTimer\" type=\"Timer\" parent=\".\"]\nwait_time = 1.0\n\n[node name=\"DetectionArea\" type=\"Area2D\" parent=\".\"]\ncollision_layer = 0\ncollision_mask = 2\n\n[node name=\"DetectionRange\" type=\"CollisionShape2D\" parent=\"DetectionArea\"]\nshape = SubResource(\"1\")",
+  "gdscript": "# base_tower.gd - Tower that detects enemies and attacks at intervals\n# Place on pre-defined TowerMarker spots. Attacks the first enemy in range.\n\nclass_name BaseTower\nextends Node2D\n\n@export var cost: int = 5\n@export var damage: int = 1\n@export var attack_rate: float = 1.0  ## Seconds between attacks\n@export var detection_radius: float = 100.0\n\n@onready var attack_source: Marker2D = $AttackSource\n@onready var attack_timer: Timer = $AttackTimer\n@onready var detection_area: Area2D = $DetectionArea\n\nvar enemies_in_range: Array[Node2D] = []\n\n\nfunc _ready() -> void:\n\tattack_timer.wait_time = attack_rate\n\t# Set detection radius\n\tvar shape := detection_area.get_child(0) as CollisionShape2D\n\tif shape and shape.shape is CircleShape2D:\n\t\t(shape.shape as CircleShape2D).radius = detection_radius\n\n\nfunc _on_attack_timer_timeout() -> void:\n\t# Remove dead enemies from tracking\n\tenemies_in_range = enemies_in_range.filter(func(e): return is_instance_valid(e))\n\n\tif enemies_in_range.is_empty():\n\t\tattack_timer.stop()\n\telse:\n\t\t_attack(enemies_in_range[0])\n\n\nfunc _attack(target: Node2D) -> void:\n\tif target.has_method(\"take_damage\"):\n\t\ttarget.take_damage(damage)\n\n\nfunc _on_detection_area_body_entered(body: Node2D) -> void:\n\tif body.is_in_group(\"enemies\"):\n\t\tenemies_in_range.append(body)\n\t\tif enemies_in_range.size() == 1 and attack_timer.is_stopped():\n\t\t\t_attack(body)\n\t\t\tattack_timer.start()\n\n\nfunc _on_detection_area_body_exited(body: Node2D) -> void:\n\tenemies_in_range.erase(body)\n\n\n# ============================================================\n# tower_marker.gd - Placement spot for towers\n# ============================================================\n# class_name TowerMarker\n# extends Area2D\n#\n# signal tower_placement_requested(marker: TowerMarker)\n#\n# var occupied: bool = false\n#\n# func _on_input_event(_viewport, event, _shape_idx) -> void:\n#     if event is InputEventMouseButton and event.pressed and not occupied:\n#         tower_placement_requested.emit(self)\n#\n# func place_tower(tower_scene: PackedScene, tower_cost: int) -> void:\n#     if occupied:\n#         return\n#     if not CurrencyManager.can_afford(tower_cost):\n#         return\n#     CurrencyManager.spend(tower_cost, \"tower\")\n#     var tower: BaseTower = tower_scene.instantiate()\n#     get_parent().add_child(tower)\n#     tower.global_position = global_position\n#     occupied = true\n\n\n# ============================================================\n# tower_data.gd - Resource defining tower types\n# ============================================================\n# class_name TowerData\n# extends Resource\n#\n# @export var tower_type: String  ## e.g. \"archer\", \"mage\", \"cannon\"\n# @export var tower_scene: PackedScene\n# @export var icon: Texture2D\n# @export var cost: int\n# @export var detection_radius: float\n# @export var description: String",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_1": "Player / Towers",
+      "layer_2": "Enemies"
+    },
+    "groups": ["enemies"]
+  },
+  "signal_connections": [
+    {
+      "signal": "tower_placement_requested",
+      "from": "TowerMarker",
+      "to": "UI / Level Controller",
+      "method_signature": "func _on_tower_placement_requested(marker: TowerMarker) -> void"
+    },
+    {
+      "signal": "body_entered (DetectionArea)",
+      "from": "BaseTower.DetectionArea",
+      "to": "BaseTower._on_detection_area_body_entered()",
+      "method_signature": "func _on_detection_area_body_entered(body: Node2D) -> void"
+    }
+  ],
+  "depends_on": ["currency-system-signals"],
+  "required_assets": [],
+  "asset_fallback": "Use colored circles for towers (different colors for different types). TowerMarkers can be Sprite2D with a semi-transparent circle. Detection range can be visualized with a ColorRect or draw_circle in _draw.",
+  "common_mistakes": [
+    "Tower attacks nothing because enemies are not in the 'enemies' group - add enemies to the group in their scene or script",
+    "Detection area does not detect enemies because collision_mask is wrong - DetectionArea collision_mask must include the enemy collision layer",
+    "Tower continues attacking dead enemies causing errors - filter enemies_in_range with is_instance_valid before attacking",
+    "Tower placement allows overlapping towers - check TowerMarker.occupied before placing",
+    "Multiple towers attack the same enemy simultaneously killing it multiple times - the killed signal guard in the enemy prevents duplicate kills, but towers should handle missing targets gracefully"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BaseTower has DetectionArea with CircleShape2D matching detection_radius",
+      "AttackTimer has one_shot = false (repeating)",
+      "DetectionArea collision_mask includes enemy layer",
+      "TowerMarker nodes are placed in the level at valid positions"
+    ],
+    "behavior_checks": [
+      "Tower attacks the first enemy that enters range",
+      "Tower stops attacking when no enemies are in range",
+      "Tower attacks at the configured attack_rate interval",
+      "Placing a tower deducts currency and marks the spot as occupied",
+      "Tower cannot be placed on an occupied spot"
+    ],
+    "integration_checks": [
+      "CurrencyManager is called to check affordability and spend on placement",
+      "Enemy take_damage is called with the tower's damage value",
+      "TowerData resources define each tower type with scene, cost, and stats"
+    ]
+  },
+  "error_recovery": {
+    "Tower does not attack": "Check DetectionArea collision_mask includes the enemy layer. Ensure enemies are CharacterBody2D (body_entered not area_entered). Check the enemies are in the 'enemies' group.",
+    "Tower attacks too fast or slow": "Set attack_timer.wait_time = attack_rate in _ready. Verify attack_rate is a reasonable value (0.5-3.0 seconds).",
+    "Cannot place tower": "Verify TowerMarker input_pickable is true. Check that the currency check passes. Ensure the occupied flag is false."
+  },
+  "adaptation_guide": [
+    "Add projectile towers: Instead of instant damage, instantiate a projectile scene from AttackSource that flies toward the target. The projectile deals damage on contact.",
+    "Add area-of-effect towers: In _attack, get all enemies within a smaller radius around the target and call take_damage on each.",
+    "Add tower upgrades: Add an upgrade_level variable. Each level increases damage and detection_radius. Show upgrade cost in the UI when clicking an existing tower."
+  ]
+}

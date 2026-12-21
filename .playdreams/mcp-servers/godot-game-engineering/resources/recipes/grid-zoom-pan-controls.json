@@ -1,0 +1,53 @@
+{
+  "id": "grid-zoom-pan-controls",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "input",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/zoom_pan_controller.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# zoom_pan_controller.gd - Pinch-to-zoom + drag-to-pan for grid/board games\n# Attach to or compose into any Node2D that displays a grid. Handles mouse wheel,\n# magnify gesture (mobile pinch), and screen drag with clamping.\nclass_name ZoomPanController\nextends RefCounted\n\n## Zoom constraints\n@export var zoom_min: float = 0.5\n@export var zoom_max: float = 2.0\n@export var zoom_step: float = 0.1\n\n## Pan constraints\n@export var drag_threshold: float = 10.0  # pixels before drag starts\n@export var visible_ratio: float = 0.25   # board must stay at least 25% visible\n\nvar zoom_level: float = 1.0\nvar pan_offset: Vector2 = Vector2.ZERO\n\nvar _is_dragging: bool = false\nvar _touch_down: bool = false\nvar _drag_start_pos: Vector2 = Vector2.ZERO\n\n\nfunc reset() -> void:\n\tzoom_level = 1.0\n\tpan_offset = Vector2.ZERO\n\t_is_dragging = false\n\t_touch_down = false\n\n\nfunc handle_input(event: InputEvent) -> bool:\n\t## Process an InputEvent. Returns true if the event was consumed (zoom or drag).\n\t## Returns false if the event is a tap/click that should be handled by the game.\n\n\t# Mouse wheel zoom\n\tif event is InputEventMouseButton:\n\t\tvar mb := event as InputEventMouseButton\n\t\tif mb.pressed:\n\t\t\tif mb.button_index == MOUSE_BUTTON_WHEEL_UP:\n\t\t\t\t_set_zoom(zoom_level + zoom_step)\n\t\t\t\treturn true\n\t\t\telif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:\n\t\t\t\t_set_zoom(zoom_level - zoom_step)\n\t\t\t\treturn true\n\n\t# Pinch-to-zoom (mobile)\n\tif event is InputEventMagnifyGesture:\n\t\tvar gesture := event as InputEventMagnifyGesture\n\t\t_set_zoom(zoom_level * gesture.factor)\n\t\treturn true\n\n\t# Touch/click tracking\n\tif event is InputEventMouseButton:\n\t\tvar mb := event as InputEventMouseButton\n\t\tif mb.button_index == MOUSE_BUTTON_LEFT:\n\t\t\tif mb.pressed:\n\t\t\t\t_touch_down = true\n\t\t\t\t_is_dragging = false\n\t\t\t\t_drag_start_pos = mb.position\n\t\t\t\treturn false  # Don't consume press - might be a tap\n\t\t\telse:\n\t\t\t\tvar was_dragging := _is_dragging\n\t\t\t\t_touch_down = false\n\t\t\t\t_is_dragging = false\n\t\t\t\treturn was_dragging  # Consume release only if we were dragging\n\n\t# Mouse motion: detect drag\n\tif event is InputEventMouseMotion and _touch_down:\n\t\tvar motion := event as InputEventMouseMotion\n\t\tif not _is_dragging:\n\t\t\tif motion.position.distance_to(_drag_start_pos) > drag_threshold:\n\t\t\t\t_is_dragging = true\n\t\tif _is_dragging:\n\t\t\tpan_offset += motion.relative\n\t\t\treturn true\n\n\t# Mobile screen drag\n\tif event is InputEventScreenDrag:\n\t\tvar drag := event as InputEventScreenDrag\n\t\t_is_dragging = true\n\t\tpan_offset += drag.relative\n\t\treturn true\n\n\treturn false\n\n\nfunc is_dragging() -> bool:\n\treturn _is_dragging\n\n\nfunc clamp_pan(viewport_size: Vector2, content_size: Vector2, content_origin: Vector2) -> void:\n\t## Clamp pan_offset so at least visible_ratio of the viewport shows the content.\n\tvar vis := visible_ratio\n\tvar min_x := vis * viewport_size.x - content_size.x - content_origin.x\n\tvar max_x := (1.0 - vis) * viewport_size.x - content_origin.x\n\tvar min_y := vis * viewport_size.y - content_size.y - content_origin.y\n\tvar max_y := (1.0 - vis) * viewport_size.y - content_origin.y\n\tpan_offset.x = clampf(pan_offset.x, min_x, max_x)\n\tpan_offset.y = clampf(pan_offset.y, min_y, max_y)\n\n\nfunc _set_zoom(new_zoom: float) -> void:\n\tzoom_level = clampf(new_zoom, zoom_min, zoom_max)\n\n\n# =============================================================================\n# Integration example (in your game board Node2D):\n# =============================================================================\n#\n# var _zoom_pan := ZoomPanController.new()\n#\n# func _unhandled_input(event: InputEvent) -> void:\n#     if _zoom_pan.handle_input(event):\n#         _recalculate_layout()\n#         queue_redraw()\n#         return  # Event consumed by zoom/pan\n#     # Handle tap/click here\n#     _process_tap(event)\n#\n# func _recalculate_layout() -> void:\n#     cell_size = base_cell_size * _zoom_pan.zoom_level\n#     var grid_size := Vector2(columns, rows) * cell_size\n#     var centered := (viewport_size - grid_size) * 0.5\n#     _zoom_pan.clamp_pan(viewport_size, grid_size, centered)\n#     grid_origin = centered + _zoom_pan.pan_offset",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. This is a pure input-handling system with no visual components.",
+  "common_mistakes": [
+    "Not distinguishing between drag and tap - use the drag_threshold to prevent accidental pans when the user meant to tap",
+    "Forgetting to clamp pan after zoom changes - the content can drift off screen when zoom level decreases",
+    "Applying pan in world space instead of screen space - pan_offset should be in screen pixels, added to the content origin",
+    "Not handling InputEventScreenDrag separately from MouseMotion - mobile devices may emit ScreenDrag without MouseMotion"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ZoomPanController is instantiated as RefCounted, not added to scene tree"
+    ],
+    "behavior_checks": [
+      "Mouse wheel up zooms in, wheel down zooms out",
+      "Pinch gesture on mobile adjusts zoom level",
+      "Click-drag moves the board by the drag distance",
+      "Tap (press+release without significant motion) is not consumed and reaches the game",
+      "Pan is clamped so the board stays partially visible"
+    ],
+    "integration_checks": [
+      "Game board passes events to handle_input in _unhandled_input",
+      "Layout is recalculated after any zoom or pan change",
+      "All interactive elements (arrows, pieces) are repositioned after zoom/pan changes"
+    ]
+  },
+  "error_recovery": {
+    "Board disappears after zooming out": "Ensure clamp_pan is called after every zoom change. The visible_ratio prevents the board from going fully off-screen.",
+    "Tap events fire during drag": "Check that handle_input returns true during drag motions. Only process taps when handle_input returns false on mouse release.",
+    "Zoom feels too sensitive on mobile": "Adjust zoom_step for mouse wheel and scale the magnify gesture factor. Consider smoothing with lerp for gradual zoom."
+  },
+  "adaptation_guide": [
+    "Add smooth zoom: Instead of instant zoom changes, tween zoom_level toward the target value. Recalculate layout in _process during the tween.",
+    "Add zoom-to-cursor: Calculate the world position under the cursor before and after zoom, then adjust pan_offset to keep that point stationary.",
+    "Add momentum scrolling: When the user releases a drag, store the last velocity and continue panning with deceleration in _process.",
+    "Add double-tap-to-zoom: Track double-taps and toggle between 1.0 and a preset zoom level (e.g., 1.5x)."
+  ]
+}

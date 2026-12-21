@@ -1,0 +1,20 @@
+[gd_scene load_steps=2 format=3 uid="uid://cpktoggleswitch"]
+
+[ext_resource type="Script" path="res://ui/popup_kit/components/toggle_switch.gd" id="1_toggle"]
+
+[node name="ToggleSwitch" type="Button"]
+custom_minimum_size = Vector2(74, 40)
+focus_mode = 0
+theme_type_variation = &"PopupToggle"
+toggle_mode = true
+script = ExtResource("1_toggle")
+
+[node name="Knob" type="Panel" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 36.0
+offset_bottom = 36.0
+mouse_filter = 2
+theme_type_variation = &"PopupToggleKnob"

@@ -1,0 +1,60 @@
+{
+  "genre_id": "puzzle_arrow_path",
+  "game_design_genre_id": "casual/puzzle/arrow-puzzle",
+  "scope": "first_playable",
+  "systems": [
+    "arrow-puzzle-board",
+    "arrow-grid-system",
+    "arrow-exit-snake-animation",
+    "nudge-feedback-animation",
+    "hamiltonian-level-generator",
+    "hearts-lives-system",
+    "grid-zoom-pan-controls",
+    "compile-time-theme-system",
+    "basic-hud",
+    "game-manager-basic",
+    "main-menu-signal-navigation"
+  ],
+  "collision_layers": {},
+  "input_actions": {},
+  "physics": {},
+  "autoloads": {
+    "GameManager": "*res://scripts/game_manager.gd",
+    "AudioManager": "*res://scripts/audio_manager.gd"
+  },
+  "build_order": [
+    "compile-time-theme-system",
+    "arrow-grid-system",
+    "arrow-exit-snake-animation",
+    "nudge-feedback-animation",
+    "arrow-puzzle-board",
+    "hamiltonian-level-generator",
+    "hearts-lives-system",
+    "grid-zoom-pan-controls"
+  ],
+  "display": {
+    "viewport_width": 720,
+    "viewport_height": 1280,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "keep_width",
+    "orientation": "portrait",
+    "rendering_method": "mobile"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node2D\n\n@onready var _start_screen: CanvasLayer = $StartScreen\n@onready var _settings_screen: CanvasLayer = $SettingsScreen\n@onready var _game_board: Node2D = $GameBoard\n@onready var _hud: CanvasLayer = $HUD\n@onready var _victory_screen: CanvasLayer = $VictoryScreen\n\nvar _transition_overlay: ColorRect = null\nvar _victory_transitioning: bool = false\n\nfunc _ready() -> void:\n\tRenderingServer.set_default_clear_color(Config.COLOR_BG)\n\t_create_transition_overlay()\n\t_start_screen.play_pressed.connect(_on_play_pressed)\n\t_start_screen.settings_pressed.connect(_show_settings_screen)\n\t_settings_screen.home_pressed.connect(_show_start_screen)\n\t_game_board.all_arrows_cleared.connect(_on_all_arrows_cleared)\n\t_game_board.hearts_changed.connect(_on_hearts_changed)\n\t_game_board.hearts_depleted.connect(_on_hearts_depleted)\n\t_game_board.guides_turned_off.connect(_on_guides_turned_off)\n\t_hud.reset_pressed.connect(_on_reset_pressed)\n\t_hud.back_pressed.connect(_on_back_pressed)\n\t_hud.guide_toggled.connect(_on_guide_toggled)\n\t_victory_screen.advance_requested.connect(_on_advance_requested)\n\tGameManager.level_changed.connect(_on_level_changed)\n\t_show_start_screen()\n\nfunc _create_transition_overlay() -> void:\n\tvar canvas := CanvasLayer.new()\n\tcanvas.layer = 15\n\t_transition_overlay = ColorRect.new()\n\t_transition_overlay.color = Config.COLOR_BG\n\t_transition_overlay.anchors_preset = Control.PRESET_FULL_RECT\n\t_transition_overlay.anchor_right = 1.0\n\t_transition_overlay.anchor_bottom = 1.0\n\t_transition_overlay.modulate.a = 0.0\n\t_transition_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\tcanvas.add_child(_transition_overlay)\n\tadd_child(canvas)\n\nfunc _show_start_screen() -> void:\n\t_start_screen.show_screen()\n\t_settings_screen.hide_screen()\n\t_game_board.visible = false\n\t_hud.visible = false\n\t_victory_screen.hide_screen()\n\nfunc _show_settings_screen() -> void:\n\t_start_screen.hide_screen()\n\t_settings_screen.show_screen()\n\t_game_board.visible = false\n\t_hud.visible = false\n\nfunc _load_current_level() -> void:\n\tvar level_data := GameManager.get_current_level_data()\n\tif level_data.is_empty():\n\t\t_show_start_screen()\n\t\treturn\n\t_start_screen.hide_screen()\n\t_settings_screen.hide_screen()\n\t_victory_screen.hide_screen()\n\t_game_board.visible = true\n\t_hud.visible = true\n\t_hud.update_level(GameManager.current_level + 1)\n\t_game_board.load_level(level_data)\n\nfunc _on_play_pressed() -> void:\n\t_load_current_level()\n\nfunc _on_all_arrows_cleared() -> void:\n\t_hud.visible = false\n\t_victory_screen.show_victory(_game_board.move_count)\n\nfunc _on_back_pressed() -> void:\n\t_show_start_screen()\n\nfunc _on_guide_toggled(active: bool) -> void:\n\t_game_board.set_show_guides(active)\n\nfunc _on_guides_turned_off() -> void:\n\t_hud.set_guide_off()\n\nfunc _on_reset_pressed() -> void:\n\t_load_current_level()\n\nfunc _on_hearts_changed(hearts_count: int) -> void:\n\t_hud.update_hearts(hearts_count)\n\nfunc _on_hearts_depleted() -> void:\n\t_show_game_over_dialog()\n\nfunc _on_advance_requested() -> void:\n\t_victory_transitioning = true\n\tvar old_level := GameManager.current_level\n\tvar fade_in := create_tween()\n\tfade_in.tween_property(_transition_overlay, \"modulate:a\", 1.0, Config.TRANSITION_FADE_DURATION)\n\tawait fade_in.finished\n\t_victory_screen.hide_screen()\n\tGameManager.complete_current_level()\n\tvar new_level := GameManager.current_level\n\t_game_board.visible = false\n\t_hud.visible = false\n\t_start_screen.show_screen_animated(old_level, new_level)\n\tvar fade_out := create_tween()\n\tfade_out.tween_property(_transition_overlay, \"modulate:a\", 0.0, Config.TRANSITION_FADE_DURATION)\n\tawait fade_out.finished\n\t_victory_transitioning = false\n\nfunc _on_level_changed(_level_index: int) -> void:\n\tif _victory_transitioning:\n\t\treturn\n\t_load_current_level()\n\nfunc _show_game_over_dialog() -> void:\n\tvar overlay := ColorRect.new()\n\toverlay.color = Color(0, 0, 0, 0.6)\n\toverlay.anchors_preset = Control.PRESET_FULL_RECT\n\toverlay.anchor_right = 1.0\n\toverlay.anchor_bottom = 1.0\n\tvar center := CenterContainer.new()\n\tcenter.anchors_preset = Control.PRESET_FULL_RECT\n\tcenter.anchor_right = 1.0\n\tcenter.anchor_bottom = 1.0\n\toverlay.add_child(center)\n\tvar vbox := VBoxContainer.new()\n\tvbox.add_theme_constant_override(\"separation\", 20)\n\tcenter.add_child(vbox)\n\tvar title := Label.new()\n\ttitle.text = \"Out of Hearts!\"\n\ttitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n\ttitle.add_theme_font_size_override(\"font_size\", 36)\n\ttitle.add_theme_color_override(\"font_color\", Color.WHITE)\n\tvbox.add_child(title)\n\tvar continue_btn := Button.new()\n\tcontinue_btn.text = \"Continue (3 new hearts)\"\n\tcontinue_btn.pressed.connect(func() -> void:\n\t\tAudioManager.play(\"ui_click\")\n\t\t_game_board.hearts = Config.HEARTS_START\n\t\t_game_board.hearts_changed.emit(Config.HEARTS_START)\n\t\toverlay.get_parent().queue_free())\n\tvbox.add_child(continue_btn)\n\tvar exit_btn := Button.new()\n\texit_btn.text = \"Exit Level\"\n\texit_btn.flat = true\n\texit_btn.pressed.connect(func() -> void:\n\t\tAudioManager.play(\"ui_click\")\n\t\toverlay.get_parent().queue_free()\n\t\t_show_start_screen())\n\tvbox.add_child(exit_btn)\n\tvar canvas := CanvasLayer.new()\n\tcanvas.layer = 20\n\tcanvas.add_child(overlay)\n\tadd_child(canvas)",
+    "scene_hierarchy": {
+      "Main (Node2D)": [
+        "StartScreen (CanvasLayer) -> Background, Title, Level display, Continue button, Nav bar",
+        "SettingsScreen (CanvasLayer) -> Sound toggle, Vibration toggle, Dark mode toggle, Home button",
+        "GameBoard (Node2D) -> ArrowContainer (Node2D), TrailContainer (Node2D)",
+        "HUD (CanvasLayer) -> Back button, Reset button, Tier label, Hearts display, Guide toggle",
+        "VictoryScreen (CanvasLayer) -> Overlay, MessageLabel, Confetti (CPUParticles2D)",
+        "TransitionOverlay (CanvasLayer, layer=15) -> ColorRect (fade)"
+      ]
+    }
+  },
+  "universal_dependencies": [
+    "sound-manager-basic"
+  ]
+}

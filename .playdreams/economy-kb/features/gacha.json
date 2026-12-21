@@ -1,0 +1,56 @@
+{
+  "featureId": "gacha",
+  "title": "Gacha / loot boxes (outcome table + pity + hard sink)",
+  "aliases": ["loot-box", "summon", "chest", "boxes", "pulls"],
+  "matchTerms": ["gacha", "loot box", "summon", "chest", "pull", "banner", "capsule"],
+  "recommends": ["iap-shop"],
+  "needsRoles": ["hard-primary"],
+  "intent": [
+    { "behaviour": "pull again — the next box could be the top-tier drop", "framing": "gain", "strength": "soft", "kpi": ["retention", "monetization"], "lever": "variable-reward" },
+    { "behaviour": "buy pulls when a progression-gating item drops only from the box", "framing": "gain", "strength": "hard", "kpi": ["monetization"], "lever": "goal-gradient" }
+  ],
+  "adds": {
+    "drains": [
+      { "id": "gacha-pull", "currency": "@hard", "amount": { "$param": "pullPrice" }, "per": "session_start", "probability": { "$param": "pullProbability" }, "optional": true, "role": "gacha-pull" }
+    ],
+    "gacha": [
+      {
+        "id": "premium-box",
+        "price": { "currency": "@hard", "amount": { "$param": "pullPrice" } },
+        "pullsPerUse": 1,
+        "slots": 6,
+        "outcomes": [
+          { "tier": 1, "weight": 0 },
+          { "tier": 2, "weight": 0 },
+          { "tier": 3, "weight": 840 },
+          { "tier": 4, "weight": 150 },
+          { "tier": 5, "weight": 10 }
+        ],
+        "pity": { "pullsToGuarantee": { "$param": "pityPulls" }, "tier": 5 },
+        "role": "gacha-premium"
+      },
+      {
+        "id": "free-box",
+        "price": { "currency": "@soft", "amount": { "$param": "freeBoxPrice" } },
+        "pullsPerUse": 1,
+        "slots": 6,
+        "outcomes": [
+          { "tier": 1, "weight": 865 },
+          { "tier": 2, "weight": 130 },
+          { "tier": 3, "weight": 5 },
+          { "tier": 4, "weight": 0 },
+          { "tier": 5, "weight": 0 }
+        ],
+        "role": "gacha-free"
+      }
+    ]
+  },
+  "params": {
+    "default": { "pullPrice": 60, "pullProbability": 0.5, "pityPulls": 50, "freeBoxPrice": 500 }
+  },
+  "ranges": {
+    "pityPulls": { "low": 30, "high": 90, "source": "genre-guide", "note": "pity bounds the geometric tail — pullsToTarget must report the pity-capped worst case; disclose odds" },
+    "topTierWeightPct": { "low": 1, "high": 6, "source": "direct", "note": "SuperMechs epic-box T5 weight: 10/1000 (rank 1) -> 60/1000 (rank 11) — the drop table itself improves with progression" }
+  },
+  "provenance": { "source": "direct", "note": "SuperMechs live config: free/reg box [865,130,5,0,0] -> [300,650,50,0,0] across 11 rank-gated tables; premium/epic box skips T1/T2 entirely [0,0,840,150,10] -> [0,0,640,300,60]. The gacha-pull drain is the EV-collapsed day-loop consumption; the table block feeds pullsToTarget/premiumValueMultiple report reads — the sim must not consume both" }
+}

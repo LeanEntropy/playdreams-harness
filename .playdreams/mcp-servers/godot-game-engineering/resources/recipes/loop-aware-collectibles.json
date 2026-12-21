@@ -1,0 +1,75 @@
+{
+  "id": "loop-aware-collectibles",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_collectible": "scripts/gameplay/loop_collectible.gd"
+  },
+  "scene_tree": {
+    "type": "Area2D",
+    "name": "LoopCollectible",
+    "children": [
+      { "type": "AnimatedSprite2D", "name": "AnimatedSprite2D" },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D" },
+      { "type": "AudioStreamPlayer", "name": "AudioStreamPlayer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# loop_collectible.gd - Collectible that resets state based on loop progression\n# In games with looping/repeating levels, collectibles must track\n# whether the player is in a new loop (fresh state), the current\n# highest loop (active), or a previous loop (greyed out).\n# When the player advances to a new loop, collectibles refresh.\n# When the player retreats to an old loop, they appear greyed out.\n\nclass_name LoopCollectible\nextends Area2D\n\nsignal collected\n\n@export var respawn_delay: float = 1.0  ## Seconds before visual respawn\n@export var inactive_color: Color = Color(0.5, 0.5, 0.5, 0.6)  ## Greyed-out tint\n\n@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D\n@onready var audio: AudioStreamPlayer = $AudioStreamPlayer\n\nvar can_collect: bool = true\n\n\nfunc _ready() -> void:\n\t# Connect to loop progression signals from the game manager\n\t# These signals fire when the player crosses loop boundaries\n\tvar game := get_tree().current_scene\n\tif game.has_signal(\"entered_new_loop\"):\n\t\tgame.entered_new_loop.connect(_on_loop_changed.bind(true))\n\tif game.has_signal(\"entered_current_loop\"):\n\t\tgame.entered_current_loop.connect(_on_loop_changed.bind(true))\n\tif game.has_signal(\"entered_previous_loop\"):\n\t\tgame.entered_previous_loop.connect(_on_loop_changed.bind(false))\n\n\n## Set whether this collectible is active (collectible) or inactive (greyed out)\nfunc _on_loop_changed(active: bool) -> void:\n\tcan_collect = active\n\tmodulate = Color.WHITE if active else inactive_color\n\n\n## Reset to the default uncollected visual state\nfunc reset() -> void:\n\tsprite.play(\"default\")\n\tcan_collect = true\n\tmodulate = Color.WHITE\n\n\nfunc _on_body_entered(_body: Node2D) -> void:\n\tif not can_collect:\n\t\treturn\n\n\tcan_collect = false\n\tsprite.play(\"collected\")\n\taudio.play()\n\tcollected.emit()\n\n\t# Grey out until respawn\n\tmodulate = inactive_color\n\tawait get_tree().create_timer(respawn_delay).timeout\n\tsprite.play(\"default\")\n\n\n# ============================================================\n# Game manager loop tracking:\n# ============================================================\n# signal entered_new_loop      ## Player reached a loop they've never been to\n# signal entered_current_loop  ## Player re-entered their highest reached loop\n# signal entered_previous_loop ## Player went backward to an old loop\n#\n# var current_loop: int = 0\n# var max_loop: int = 0\n#\n# func on_player_crossed_boundary(forward: bool) -> void:\n# \tcurrent_loop += 1 if forward else -1\n# \tif current_loop > max_loop:\n# \t\tmax_loop = current_loop\n# \t\tentered_new_loop.emit()\n# \telif current_loop == max_loop:\n# \t\tentered_current_loop.emit()\n# \telse:\n# \t\tentered_previous_loop.emit()\n\n\n# ============================================================\n# Score integration:\n# ============================================================\n# func _on_collectible_collected() -> void:\n# \tscore += 1\n# \thud.update_score(score)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "collected",
+      "from": "LoopCollectible",
+      "to": "Score system / game manager",
+      "method_signature": "func _on_collected() -> void"
+    },
+    {
+      "signal": "entered_new_loop",
+      "from": "Game manager",
+      "to": "All LoopCollectibles",
+      "method_signature": "func _on_loop_changed(active: bool) -> void"
+    }
+  ],
+  "depends_on": ["infinite-scrolling-loop-component"],
+  "required_assets": [],
+  "asset_fallback": "Use AnimatedSprite2D with a simple two-frame animation: 'default' (visible collectible) and 'collected' (empty/faded). A colored circle or star shape works as placeholder.",
+  "common_mistakes": [
+    "Collectibles remain greyed out after a new loop because the entered_new_loop signal is not connected - verify the game scene emits loop progression signals and the collectible connects in _ready",
+    "Player can collect greyed-out items because can_collect is not checked in _on_body_entered - always guard with if not can_collect: return",
+    "Collectibles never visually respawn because the respawn_delay await is interrupted by scene changes - keep respawn_delay short (0.5-2.0 seconds). For longer delays, use a Timer node instead.",
+    "All collectibles share the same state instead of tracking individually because a global variable is used - each LoopCollectible must have its own can_collect flag. Loop signals set all of them at once.",
+    "Score counts double because the collected signal fires before can_collect is set to false - set can_collect = false BEFORE emitting the signal"
+  ],
+  "verification": {
+    "scene_checks": [
+      "LoopCollectible has an Area2D with a CollisionShape2D for player detection",
+      "AnimatedSprite2D has 'default' and 'collected' animations",
+      "Game manager emits entered_new_loop, entered_current_loop, entered_previous_loop signals"
+    ],
+    "behavior_checks": [
+      "Collecting an item plays the collected animation and emits the signal",
+      "Moving to a new loop refreshes all collectibles (white tint, can_collect = true)",
+      "Moving backward greys out all collectibles (inactive_color tint, can_collect = false)",
+      "Already-collected items in the current loop stay collected until the next new loop",
+      "Respawn delay timer restores the visual but not the can_collect state in previous loops"
+    ],
+    "integration_checks": [
+      "Score increases when collecting in new/current loops only",
+      "Visual state matches game loop progression direction",
+      "Infinite scrolling level clones also sync collectible state via LoopComponent"
+    ]
+  },
+  "error_recovery": {
+    "Collectibles are always greyed out": "Check that the game emits entered_new_loop when the player advances. Print current_loop and max_loop to verify loop tracking. Ensure _on_loop_changed receives true for new and current loops.",
+    "Collecting does not increase score": "Verify the collected signal is connected. Check that can_collect is true when the player overlaps. Print can_collect state on body_entered.",
+    "Collectibles respawn immediately after collection": "The respawn_delay may be 0. Set it to at least 0.5 seconds. The visual respawn is cosmetic - can_collect is not reset by the timer, only by loop changes."
+  },
+  "adaptation_guide": [
+    "Add combo scoring: Track consecutive collections within a time window. Each consecutive pickup multiplies the score (1x, 2x, 3x...). Reset the combo when the timer expires. Show a combo counter near the player.",
+    "Add per-loop collection tracking: Store which collectibles have been picked up in each loop. When the player returns to a previous loop, show which ones were already collected. This lets players complete 100% collection challenges.",
+    "Add collectible variety: Different LoopCollectible types (coin, gem, star) with different scores and respawn behavior. Stars are one-time-only (never respawn). Gems respawn on new loops. Coins respawn on any loop change."
+  ]
+}

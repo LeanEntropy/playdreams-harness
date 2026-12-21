@@ -1,0 +1,13 @@
+{
+  "$comment": "Read by lib/update-summary.mjs. notices: printed once by the update that crosses `version` (from < version <= to). envKeys: the feature a new .env key serves, named when an update appends it.",
+  "notices": [
+    {
+      "version": "1.188.0",
+      "text": "Sprite Studio is now Art Studio; URL /sprite-studio -> /art-studio and API /api/sprite-studio -> /api/art-studio (old paths aliased)."
+    }
+  ],
+  "envKeys": {
+    "DASHSCOPE_API_KEY": "Wan 2.2 image-to-video via Alibaba Cloud Model Studio (Art Studio Sprites)",
+    "DASHSCOPE_API_BASE": "Alibaba Cloud region host for the DashScope key (Art Studio Sprites)"
+  }
+}

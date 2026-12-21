@@ -1,0 +1,16 @@
+[
+  {
+    "names": [
+      "validate_gdscript",
+      "godot_validate_gdscript",
+      "mcp__playdreams__godot_validate_gdscript",
+      "mcp__pd-godot-engineering__validate_gdscript",
+      "mcp__pd_godot_engineering__validate_gdscript",
+      "mcp__godot-game-engineering__validate_gdscript",
+      "mcp__godot_game_engineering__validate_gdscript"
+    ],
+    "retiredIn": "1.193",
+    "replacement": "the write-time hook (.playdreams/hooks/validate-gdscript.mjs) checks every .gd write; the validate skill's compile gate is compile-truth",
+    "heldBy": ["gdscript-doctrine", "gdscript-catalogue", "gdscript-bundle"]
+  }
+]

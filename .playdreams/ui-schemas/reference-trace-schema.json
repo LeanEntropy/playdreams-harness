@@ -1,0 +1,198 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "reference-trace",
+  "description": "The gameplay fidelity oracle's Layer A (footage-to-game plan v2 §5.1): a timestamped record of what the reference build DOES, for one mechanic on one screen, with every expectation bound to a claim id. A number nobody could read off the footage is {unknown:true, reason} — never a plausible-looking guess.",
+  "type": "object",
+  "required": ["schemaVersion", "title", "spanId", "source", "limits", "tolerances", "claims", "actions"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "mechanic": { "type": "string" },
+    "screen": { "type": "string" },
+    "spanId": { "type": "string", "minLength": 1 },
+    "frozenAt": {
+      "type": "string",
+      "description": "ISO stamp of the moment the trace was frozen. A calibration that reads ground truth BEFORE this stamp is not a calibration."
+    },
+    "source": {
+      "type": "object",
+      "required": ["path", "sha256", "durationS", "cfrFps"],
+      "additionalProperties": true,
+      "properties": {
+        "path": { "type": "string" },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "durationS": { "type": "number", "exclusiveMinimum": 0 },
+        "cfrFps": { "type": "number", "exclusiveMinimum": 0 },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "description": "What the CAPTURE, not the method, makes unknowable. Populated by quantisationLimits().",
+      "required": ["frameIntervalS", "durationWorstCaseS"],
+      "additionalProperties": true,
+      "properties": {
+        "frameIntervalS": { "type": "number", "exclusiveMinimum": 0 },
+        "durationWorstCaseS": { "type": "number", "minimum": 0 },
+        "durationSigmaS": { "type": "number", "minimum": 0 },
+        "capturePrecisionExceedsTolerance": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    },
+    "tolerances": {
+      "type": "object",
+      "required": ["durationS", "scoreExact", "transitionOrder"],
+      "additionalProperties": false,
+      "properties": {
+        "durationS": { "type": "number", "minimum": 0 },
+        "scoreExact": { "type": "boolean" },
+        "transitionOrder": { "type": "string", "enum": ["strict", "any"] },
+        "lockoutBound": { "type": "string", "enum": ["upper", "exact"] }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "field", "tier", "confidence", "refs", "loadBearing"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^(RULE|FEEL|GEOM|LOCK)-[0-9]{3}$" },
+          "field": { "type": "string", "minLength": 1 },
+          "statement": { "type": "string" },
+          "value": {},
+          "unknown": { "type": "boolean" },
+          "reason": { "type": "string" },
+          "domain": {
+            "type": "string",
+            "description": "The range over which the claim was actually observed. A claim asserted outside its observed domain is a guess."
+          },
+          "measuredRegion": {
+            "type": "object",
+            "description": "The pixel region this measurement was taken from. MANDATORY on a duration claim: a duration with no region is untestable, never a pass, because nothing says which event in the frame the number timed.",
+            "required": ["label", "x", "y", "w", "h"],
+            "additionalProperties": false,
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "x": { "type": "number", "minimum": 0 },
+              "y": { "type": "number", "minimum": 0 },
+              "w": { "type": "number", "exclusiveMinimum": 0 },
+              "h": { "type": "number", "exclusiveMinimum": 0 },
+              "frameWidth": { "type": "integer" },
+              "frameHeight": { "type": "integer" }
+            }
+          },
+          "edges": {
+            "type": "object",
+            "description": "What signal defined the start and the end of the interval. MANDATORY on a duration claim.",
+            "required": ["start", "end"],
+            "additionalProperties": false,
+            "properties": {
+              "start": { "type": "string", "enum": ["luminance-transit", "luminance-rise", "luminance-fall", "first-motion", "motion-ceases", "settle-to-static", "appearance", "disappearance", "hud-value-change"] },
+              "end": { "type": "string", "enum": ["luminance-transit", "luminance-rise", "luminance-fall", "first-motion", "motion-ceases", "settle-to-static", "appearance", "disappearance", "hud-value-change"] },
+              "note": { "type": "string" }
+            }
+          },
+          "captureFps": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "The capture rate this claim was measured at. MANDATORY on a duration claim: the tolerance is max(k*frameDuration, p*claimedDuration) and the first term needs it."
+          },
+          "tier": { "type": "string", "enum": ["observed", "derived", "user-specified", "unknown"] },
+          "confidence": { "type": "string", "enum": ["high", "medium", "low", "ambiguous"] },
+          "loadBearing": { "type": "boolean" },
+          "riskClass": { "type": "string", "enum": ["mechanic", "expression", "brand", "uncertain"] },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["sourceUrl", "at", "accessedAt"],
+              "additionalProperties": true,
+              "properties": {
+                "sourceUrl": { "type": "string", "minLength": 1 },
+                "at": { "type": "string" },
+                "accessedAt": { "type": "string" },
+                "frames": { "type": "array", "items": { "type": "integer" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "atS", "input", "expect", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^ACT-[0-9]{3}$" },
+          "atS": { "type": "number", "minimum": 0 },
+          "input": {
+            "type": "object",
+            "required": ["kind"],
+            "additionalProperties": true,
+            "properties": {
+              "kind": { "type": "string", "enum": ["tap", "drag", "inferred", "unknown"] },
+              "target": { "type": "string" },
+              "cellRC": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+            }
+          },
+          "expect": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["claimId", "kind"],
+              "additionalProperties": true,
+              "properties": {
+                "claimId": { "type": "string", "pattern": "^(RULE|FEEL|GEOM|LOCK)-[0-9]{3}$" },
+                "kind": {
+                  "type": "string",
+                  "enum": ["state-transition", "outcome", "duration", "input-lockout"]
+                },
+                "from": { "type": "string" },
+                "to": { "type": "string" },
+                "byS": { "type": "number" },
+                "field": { "type": "string" },
+                "value": {},
+                "tolerance": { "type": "number" },
+                "valueS": { "type": "number" },
+                "toleranceS": { "type": "number" },
+                "forS": { "type": "number" },
+                "bound": { "type": "string", "enum": ["upper", "exact"] }
+              }
+            }
+          },
+          "evidence": {
+            "type": "object",
+            "required": ["frames", "labelledBy", "confidence"],
+            "additionalProperties": true,
+            "properties": {
+              "frames": { "type": "array", "items": { "type": "integer" }, "minItems": 1 },
+              "labelledBy": { "type": "string", "enum": ["human", "agent-confirmed", "candidate"] },
+              "confidence": { "type": "string", "enum": ["high", "medium", "low", "ambiguous"] },
+              "note": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "untestable": {
+      "type": "array",
+      "description": "Claims the slice's build cannot expose. First-class verdict; counts against coverage, never as a pass.",
+      "items": {
+        "type": "object",
+        "required": ["claimId", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "claimId": { "type": "string" },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

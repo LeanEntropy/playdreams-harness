@@ -1,0 +1,42 @@
+{
+  "generatedBy": "build-godot-dispatch.mjs",
+  "esbuild": "0.28.0",
+  "entry": "dispatch.ts",
+  "inputs": [
+    "../../scripts/lib/gdscript-rules.mjs",
+    "../../scripts/lib/private-overlay.mjs",
+    "_deps/addon-library/addon-loader.ts",
+    "_deps/code-intelligence/dependency-graph.ts",
+    "_deps/code-intelligence/project-indexer.ts",
+    "_deps/code-intelligence/scene-parser.ts",
+    "_deps/code-intelligence/tree-sitter-parser.ts",
+    "_deps/godot/build-analyzer/solution-matcher.ts",
+    "_deps/godot/build-analyzer/types.ts",
+    "_deps/godot/config.ts",
+    "_deps/scene-builder/id-generator.ts",
+    "_deps/scene-builder/index.ts",
+    "_deps/scene-builder/mutations.ts",
+    "_deps/scene-builder/parser.ts",
+    "_deps/scene-builder/project-godot.ts",
+    "_deps/scene-builder/resource-generator.ts",
+    "_deps/scene-builder/serializer.ts",
+    "_deps/scene-builder/types.ts",
+    "action-tools.ts",
+    "actions/analysis-actions.ts",
+    "actions/project-actions.ts",
+    "actions/resource-actions.ts",
+    "actions/scene-actions.ts",
+    "dispatch-knowledge.ts",
+    "dispatch.ts",
+    "knowledge-loader.ts",
+    "technical-design-loader.ts",
+    "tools.ts",
+    "validation-service.ts"
+  ],
+  "sharedInputs": [
+    "../../scripts/lib/gdscript-rules.mjs",
+    "../../scripts/lib/private-overlay.mjs"
+  ],
+  "sourcesSha256": "1f534f2af096ed76bd249bfef80d36d0dedfaf983b47e72ed8616648c6811e51",
+  "bundleSha256": "de73952a6f0ed9ab2e2a428fba0bd6db18b461acf8b6353d5ba12b3d441d225f"
+}

@@ -1,0 +1,331 @@
+{
+  "clip-02@native/29.658fps/720x1558": {
+    "extraction": "clip-02@native/29.658fps/720x1558",
+    "clipId": "clip-02",
+    "sourceVideo": "\/media\/reference\/clip-02-source.mov",
+    "sourceSha256": "3d4a0e98b39c810928a4314d4bc72586300d5742c143a81bbba7cdeeff02c683",
+    "fpsRequested": "native",
+    "fpsSource": "avg_frame_rate (native, measured)",
+    "fpsNominal": 30,
+    "fpsAverage": 29.65798045602606,
+    "fpsExtraction": 29.658,
+    "widthLabel": "native",
+    "width": 720,
+    "height": 1558,
+    "sourceWidth": 720,
+    "sourceHeight": 1558,
+    "sourceDurationS": 20.466667,
+    "frameCount": 607,
+    "spans": [
+      {
+        "startS": 0,
+        "endS": 20.467,
+        "startFrame": 1,
+        "frameCount": 607
+      }
+    ],
+    "outDir": "\/work\/session\/scratchpad\/sweeps\\clip-02",
+    "namingPattern": "clip-02__native29p7__f_%05d.png",
+    "ffmpegArgv": [
+      [
+        "-y",
+        "-hide_banner",
+        "-ss",
+        "0",
+        "-t",
+        "20.467",
+        "-i",
+        "\/media\/reference\/clip-02-source.mov",
+        "-vf",
+        "fps=29.658",
+        "-start_number",
+        "1",
+        "-an",
+        ".playdreams\\var\\reference\\frames\\sweeps\\clip-02\\clip-02__native29p7__f_%05d.png"
+      ]
+    ],
+    "createdAtUtc": "2026-08-14T22:45:47.379Z"
+  },
+  "clip-01@native/29.629fps/720x1558": {
+    "extraction": "clip-01@native/29.629fps/720x1558",
+    "clipId": "clip-01",
+    "sourceVideo": "\/media\/reference\/clip-01-source.mov",
+    "sourceSha256": "b26d5c5c0df28e607fbc23b38c9b6a5ed1babf1f05784fd0b2ba517c036dfca8",
+    "fpsRequested": "native",
+    "fpsSource": "avg_frame_rate (native, measured)",
+    "fpsNominal": 30,
+    "fpsAverage": 29.628537735849058,
+    "fpsExtraction": 29.629,
+    "widthLabel": "native",
+    "width": 720,
+    "height": 1558,
+    "sourceWidth": 720,
+    "sourceHeight": 1558,
+    "sourceDurationS": 56.533333,
+    "frameCount": 1675,
+    "spans": [
+      {
+        "startS": 0,
+        "endS": 56.533,
+        "startFrame": 1,
+        "frameCount": 1675
+      }
+    ],
+    "outDir": "\/work\/session\/scratchpad\/sweeps\\clip-01",
+    "namingPattern": "clip-01__native29p6__f_%05d.png",
+    "ffmpegArgv": [
+      [
+        "-y",
+        "-hide_banner",
+        "-ss",
+        "0",
+        "-t",
+        "56.533",
+        "-i",
+        "\/media\/reference\/clip-01-source.mov",
+        "-vf",
+        "fps=29.629",
+        "-start_number",
+        "1",
+        "-an",
+        "\/work\/session\/scratchpad\/sweeps\\clip-01\\clip-01__native29p6__f_%05d.png"
+      ]
+    ],
+    "createdAtUtc": "2026-08-14T22:46:25.646Z"
+  },
+  "clip-03@native/29.949fps/720x1558": {
+    "extraction": "clip-03@native/29.949fps/720x1558",
+    "clipId": "clip-03",
+    "sourceVideo": "\/media\/reference\/clip-03-source.mov",
+    "sourceSha256": "2b995296bf05c2144c8ebf6e15bf1c7e3412c2ba13a51b8102c430818b2ee4f0",
+    "fpsRequested": "native",
+    "fpsSource": "avg_frame_rate (native, measured)",
+    "fpsNominal": 30,
+    "fpsAverage": 29.94918125352908,
+    "fpsExtraction": 29.949,
+    "widthLabel": "native",
+    "width": 720,
+    "height": 1558,
+    "sourceWidth": 720,
+    "sourceHeight": 1558,
+    "sourceDurationS": 118.066667,
+    "frameCount": 3536,
+    "spans": [
+      {
+        "startS": 0,
+        "endS": 118.067,
+        "startFrame": 1,
+        "frameCount": 3536
+      }
+    ],
+    "outDir": "\/work\/session\/scratchpad\/sweeps\\clip-03",
+    "namingPattern": "clip-03__native29p9__f_%05d.png",
+    "ffmpegArgv": [
+      [
+        "-y",
+        "-hide_banner",
+        "-ss",
+        "0",
+        "-t",
+        "118.067",
+        "-i",
+        "\/media\/reference\/clip-03-source.mov",
+        "-vf",
+        "fps=29.949",
+        "-start_number",
+        "1",
+        "-an",
+        "\/work\/session\/scratchpad\/sweeps\\clip-03\\clip-03__native29p9__f_%05d.png"
+      ]
+    ],
+    "createdAtUtc": "2026-08-15T07:42:20.594Z"
+  },
+  "clip-04@native/59.846fps/1170x2532": {
+    "extraction": "clip-04@native/59.846fps/1170x2532",
+    "clipId": "clip-04",
+    "sourceVideo": "\/media\/reference\/clip-04-source.MOV",
+    "sourceSha256": "1c655991676709c9a63b11c43844af239cba0d8c7aa7f66155ee679c70b1ce5c",
+    "fpsRequested": "native",
+    "fpsSource": "avg_frame_rate (native, measured)",
+    "fpsNominal": 60,
+    "fpsAverage": 59.84587591034833,
+    "fpsExtraction": 59.846,
+    "widthLabel": "native",
+    "width": 1170,
+    "height": 2532,
+    "sourceWidth": 1170,
+    "sourceHeight": 2532,
+    "sourceDurationS": 118.086667,
+    "frameCount": 7067,
+    "spans": [
+      {
+        "startS": 0,
+        "endS": 118.087,
+        "startFrame": 1,
+        "frameCount": 7067
+      }
+    ],
+    "outDir": "\/work\/session\/scratchpad\/sweeps\\clip-04",
+    "namingPattern": "clip-04__native59p8__f_%05d.png",
+    "ffmpegArgv": [
+      [
+        "-y",
+        "-hide_banner",
+        "-ss",
+        "0",
+        "-t",
+        "118.087",
+        "-i",
+        "\/media\/reference\/clip-04-source.MOV",
+        "-vf",
+        "fps=59.846",
+        "-start_number",
+        "1",
+        "-an",
+        "\/work\/session\/scratchpad\/sweeps\\clip-04\\clip-04__native59p8__f_%05d.png"
+      ]
+    ],
+    "createdAtUtc": "2026-08-15T07:49:22.014Z"
+  },
+  "clip-05@native/59.366fps/1170x2532": {
+    "extraction": "clip-05@native/59.366fps/1170x2532",
+    "clipId": "clip-05",
+    "sourceVideo": "\/home\/dev\/.claude\/uploads\/session\/clip-05-source.mov",
+    "sourceSha256": "5cc9c515bbcc493bbc9c4844fd361c0da4cf34dc3b74fa2c605ae92f3c12c327",
+    "fpsRequested": "native",
+    "fpsSource": "avg_frame_rate (native, measured)",
+    "fpsNominal": 60,
+    "fpsAverage": 59.366391184573004,
+    "fpsExtraction": 59.366,
+    "widthLabel": "native",
+    "width": 1170,
+    "height": 2532,
+    "sourceWidth": 1170,
+    "sourceHeight": 2532,
+    "sourceDurationS": 7.126667,
+    "frameCount": 423,
+    "spans": [
+      {
+        "startS": 0,
+        "endS": 7.127,
+        "startFrame": 1,
+        "frameCount": 423
+      }
+    ],
+    "outDir": "\/work\/session\/scratchpad\/sweeps\\clip-05",
+    "namingPattern": "clip-05__native59p4__f_%05d.png",
+    "ffmpegArgv": [
+      [
+        "-y",
+        "-hide_banner",
+        "-ss",
+        "0",
+        "-t",
+        "7.127",
+        "-i",
+        "\/home\/dev\/.claude\/uploads\/session\/clip-05-source.mov",
+        "-vf",
+        "fps=59.366",
+        "-start_number",
+        "1",
+        "-an",
+        "\/work\/session\/scratchpad\/sweeps\\clip-05\\clip-05__native59p4__f_%05d.png"
+      ]
+    ],
+    "createdAtUtc": "2026-08-15T08:41:59.507Z"
+  },
+  "clip-06@native/30.000fps/720x1558": {
+    "extraction": "clip-06@native/30.000fps/720x1558",
+    "clipId": "clip-06",
+    "sourceVideo": "\/media\/reference\/clip-06-source.MOV",
+    "sourceSha256": "dd5b875a34176ddd6be3de32be2802037347f2005f8cf1814185a12809585562",
+    "fpsRequested": "native",
+    "fpsSource": "avg_frame_rate (native, measured)",
+    "fpsNominal": 30,
+    "fpsAverage": 30,
+    "fpsExtraction": 30,
+    "widthLabel": "native",
+    "width": 720,
+    "height": 1558,
+    "sourceWidth": 720,
+    "sourceHeight": 1558,
+    "sourceDurationS": 58.166667,
+    "frameCount": 1745,
+    "spans": [
+      {
+        "startS": 0,
+        "endS": 58.167,
+        "startFrame": 1,
+        "frameCount": 1745
+      }
+    ],
+    "outDir": "\/work\/session\/scratchpad\/sweeps\\clip-06",
+    "namingPattern": "clip-06__native30__f_%05d.png",
+    "ffmpegArgv": [
+      [
+        "-y",
+        "-hide_banner",
+        "-ss",
+        "0",
+        "-t",
+        "58.167",
+        "-i",
+        "\/media\/reference\/clip-06-source.MOV",
+        "-vf",
+        "fps=30",
+        "-start_number",
+        "1",
+        "-an",
+        "\/work\/session\/scratchpad\/sweeps\\clip-06\\clip-06__native30__f_%05d.png"
+      ]
+    ],
+    "createdAtUtc": "2026-08-16T06:13:58.119Z"
+  },
+  "clip-07@native/29.841fps/720x1558": {
+    "extraction": "clip-07@native/29.841fps/720x1558",
+    "clipId": "clip-07",
+    "sourceVideo": "\/media\/reference\/clip-07-source.MOV",
+    "sourceSha256": "92b270416254f3daf2485efe87046c701d7734303bc01bd3c6d3f58c04154ee1",
+    "fpsRequested": "native",
+    "fpsSource": "avg_frame_rate (native, measured)",
+    "fpsNominal": 30,
+    "fpsAverage": 29.841116995666827,
+    "fpsExtraction": 29.841,
+    "widthLabel": "native",
+    "width": 720,
+    "height": 1558,
+    "sourceWidth": 720,
+    "sourceHeight": 1558,
+    "sourceDurationS": 69.233333,
+    "frameCount": 2066,
+    "spans": [
+      {
+        "startS": 0,
+        "endS": 69.233,
+        "startFrame": 1,
+        "frameCount": 2066
+      }
+    ],
+    "outDir": "\/work\/session\/scratchpad\/sweeps\\clip-07",
+    "namingPattern": "clip-07__native29p8__f_%05d.png",
+    "ffmpegArgv": [
+      [
+        "-y",
+        "-hide_banner",
+        "-ss",
+        "0",
+        "-t",
+        "69.233",
+        "-i",
+        "\/media\/reference\/clip-07-source.MOV",
+        "-vf",
+        "fps=29.841",
+        "-start_number",
+        "1",
+        "-an",
+        "\/work\/session\/scratchpad\/sweeps\\clip-07\\clip-07__native29p8__f_%05d.png"
+      ]
+    ],
+    "createdAtUtc": "2026-08-16T10:00:26.754Z"
+  }
+}

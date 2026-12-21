@@ -1,0 +1,55 @@
+{
+  "id": "arrow-exit-snake-animation",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/snake_exit.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# snake_exit.gd - Multi-cell piece exit animation + trail effect\n# When a multi-cell piece exits, the head advances in its direction while\n# the body follows through the original cell waypoints (snake-like motion).\n# Also includes a trail effect that fades at the original cell positions.\nclass_name SnakeExit\nextends RefCounted\n\nvar _active: bool = false\nvar _head_advance: float = 0.0\nvar _exit_speed: float = 4800.0  # pixels per second\nvar _snake_path: Array[Vector2] = []  # waypoints: head-to-tail (local coords)\nvar _draw_positions: Array[Vector2] = []  # computed each frame\nvar _cell_count: int = 0\nvar _cell_size: float = 0.0\nvar _direction: Vector2 = Vector2.RIGHT\n\n\nfunc start(cells_head_to_tail: Array[Vector2i], first_cell: Vector2i,\n\t\tcell_size: float, direction: Vector2, speed: float = 4800.0) -> void:\n\t## Begin the snake exit animation.\n\t## cells_head_to_tail: cells ordered from head to tail.\n\t## first_cell: the origin cell for local coordinate conversion.\n\t_active = true\n\t_head_advance = 0.0\n\t_exit_speed = speed\n\t_cell_size = cell_size\n\t_cell_count = cells_head_to_tail.size()\n\t_direction = direction\n\n\t# Build path in local coordinates (relative to first_cell)\n\t_snake_path.clear()\n\tfor c in cells_head_to_tail:\n\t\tvar local := Vector2(c - first_cell) * cell_size + Vector2(cell_size * 0.5, cell_size * 0.5)\n\t\t_snake_path.append(local)\n\n\nfunc is_active() -> bool:\n\treturn _active\n\n\nfunc update(delta: float) -> void:\n\tif not _active:\n\t\treturn\n\t_head_advance += _exit_speed * delta\n\t_update_draw_positions()\n\n\nfunc get_draw_positions() -> Array[Vector2]:\n\t## Returns positions for drawing each body segment, head first.\n\treturn _draw_positions\n\n\nfunc check_offscreen(piece_world_pos: Vector2, viewport_size: Vector2, margin: float = 128.0) -> bool:\n\t## Returns true if the tail has left the viewport (animation complete).\n\tif _draw_positions.is_empty():\n\t\treturn false\n\tvar tail_world := piece_world_pos + _draw_positions[-1]\n\tif tail_world.x < -margin or tail_world.x > viewport_size.x + margin \\\n\t\t\tor tail_world.y < -margin or tail_world.y > viewport_size.y + margin:\n\t\t_active = false\n\t\treturn true\n\treturn false\n\n\nfunc _update_draw_positions() -> void:\n\tvar body_length := float(_cell_count - 1) * _cell_size\n\n\t_draw_positions.clear()\n\t# Head position: original head + advance in direction\n\t_draw_positions.append(_snake_path[0] + _direction * _head_advance)\n\n\t# Intermediate waypoints that are still between head and tail\n\tvar cum_dist := _head_advance\n\tfor i in range(_snake_path.size()):\n\t\tif i > 0:\n\t\t\tcum_dist += _snake_path[i - 1].distance_to(_snake_path[i])\n\t\tif cum_dist > 0.001 and cum_dist < body_length - 0.001:\n\t\t\t_draw_positions.append(_snake_path[i])\n\n\t# Tail: point along path at body_length distance from head\n\t_draw_positions.append(_point_along_path(body_length))\n\n\nfunc _point_along_path(dist: float) -> Vector2:\n\t## Walk dist pixels from current head position backward through the path.\n\tvar head_pos := _snake_path[0] + _direction * _head_advance\n\tvar remaining := dist\n\tvar seg_start := head_pos\n\n\tfor i in range(_snake_path.size()):\n\t\tvar seg_end := _snake_path[i]\n\t\tvar seg_len := seg_start.distance_to(seg_end)\n\t\tif seg_len > 0.001 and remaining <= seg_len:\n\t\t\treturn seg_start.lerp(seg_end, remaining / seg_len)\n\t\tremaining -= seg_len\n\t\tseg_start = seg_end\n\n\treturn _snake_path[-1]\n\n\n# =============================================================================\n# Trail effect helper\n# =============================================================================\n\nclass TrailDot:\n\textends Node2D\n\n\tvar _dots: Array[Vector2] = []\n\tvar _dot_size: float = 4.0\n\tvar _color: Color = Color(0.2, 0.2, 0.2)\n\n\tfunc setup(cell_centers: Array[Vector2], cell_size: float,\n\t\t\tcolor: Color = Color(0.2, 0.2, 0.2), fade_duration: float = 1.0) -> void:\n\t\t_dots = cell_centers\n\t\t_dot_size = cell_size * 0.06\n\t\t_color = color\n\t\tqueue_redraw()\n\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(self, \"modulate:a\", 0.0, fade_duration) \\\n\t\t\t.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)\n\t\ttween.tween_callback(queue_free)\n\n\tfunc _draw() -> void:\n\t\tfor dot_pos in _dots:\n\t\t\tdraw_circle(dot_pos, _dot_size, _color)\n\n\n# =============================================================================\n# Usage example:\n# =============================================================================\n#\n# var _snake := SnakeExit.new()\n#\n# func start_exit(cells: Array[Vector2i], head_cell: Vector2i,\n#         first_cell: Vector2i, cell_size: float, dir: Vector2) -> void:\n#     # Reorder cells head-to-tail\n#     var ordered := _order_head_to_tail(cells, head_cell)\n#     _snake.start(ordered, first_cell, cell_size, dir)\n#\n# func _process(delta: float) -> void:\n#     _snake.update(delta)\n#     if _snake.check_offscreen(global_position, viewport_size):\n#         _on_exit_complete()\n#     queue_redraw()\n#\n# func _draw() -> void:\n#     var positions := _snake.get_draw_positions()\n#     if positions.size() >= 2:\n#         for i in range(positions.size() - 1):\n#             _draw_body_segment(positions[i], positions[i + 1])",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": ["arrow-grid-system"],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Body segments and trail dots are drawn via _draw(). Replace with Sprite2D nodes or Line2D for richer visuals.",
+  "common_mistakes": [
+    "Not ordering cells head-to-tail before starting the animation - the snake will slither in the wrong direction",
+    "Forgetting to call update(delta) every frame - the animation freezes at the starting position",
+    "Checking offscreen against the head position instead of the tail - the animation ends before the tail leaves the screen",
+    "Drawing body segments without handling corners - at direction changes, draw a filled square at the corner to avoid gaps",
+    "Trail dots positioned in world coords when they should be local - spawn the trail at position Vector2.ZERO and pass world-space cell centers"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SnakeExit is instantiated as RefCounted, not added to scene tree",
+      "TrailDot is added as a child of an effect container Node2D"
+    ],
+    "behavior_checks": [
+      "Head advances at constant speed in the exit direction",
+      "Body cells follow the head through the original waypoint path",
+      "Tail contracts smoothly as the piece leaves the board",
+      "check_offscreen returns true only when the tail passes the viewport margin",
+      "Trail dots fade out over the configured duration and self-delete"
+    ],
+    "integration_checks": [
+      "Game board starts the snake exit after removing the piece from the grid",
+      "Exit complete callback cleans up the piece node and decrements exit counter",
+      "Trail is spawned at the same time the exit animation starts"
+    ]
+  },
+  "error_recovery": {
+    "Snake body stretches infinitely": "Ensure _cell_count is set correctly from the cells array. The body length is (_cell_count - 1) * _cell_size.",
+    "Animation never completes": "Verify check_offscreen is called every frame and that viewport_size matches the actual viewport dimensions.",
+    "Tail jumps to wrong position": "Check that _snake_path is built in head-to-tail order. The first element should be the head cell's local position."
+  },
+  "adaptation_guide": [
+    "Add speed ramp: Increase _exit_speed over time for acceleration. Multiply by (1.0 + _head_advance * 0.001) for a subtle ramp.",
+    "Add color transition: Tween the piece's color from normal to an exit color over the first 100ms of the animation for visual feedback.",
+    "Use for any multi-segment entity: This pattern works for any chain of connected cells (dominoes, train cars, linked blocks). Just provide the cell order and direction.",
+    "Add particle burst: Spawn particles at the head position each frame for a sparkle/fire trail effect during the exit."
+  ]
+}

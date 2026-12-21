@@ -1,0 +1,491 @@
+{
+  "schemaVersion": 2,
+  "_what": "THE FROZEN BAD CORPUS for shading claims. Every record here is the shape of a real failure and every one of them MUST be refused. Do not repair a record in this file — a bad corpus that quietly turned good is a check that stopped being demonstrated.",
+  "measurements": [
+    {
+      "_defect": "S1 — A SHADING CLAIM FROM A SINGLE FRAME. One frame of one piece, asserted to establish real-time shading. The measurement itself is fine; the reading is not. A painted shadow and a cast one are the same pixels in one still, so no number taken here can tell them apart. This is the M-021 shape transplanted onto lighting.",
+      "id": "M-920",
+      "what": "stack piece front face vs top face luminance ratio",
+      "value": 1.84,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04253.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 900,
+        "y": 1700,
+        "w": 270,
+        "h": 280,
+        "of": "the stack piece front and top faces"
+      },
+      "shading": {
+        "protocol": "face-ratio-v1",
+        "subject": "the stack piece front face against its own top face",
+        "levels": [
+          { "of": "lit-face", "value": 182 },
+          { "of": "shadowed-face", "value": 99 }
+        ],
+        "ratio": 1.838,
+        "dynamics": "real-time",
+        "motionFrom": "M-925",
+        "provenance": "recomputed"
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/stack_faces.png"
+    },
+    {
+      "_defect": "S2 — G34, IN THE SHADING DIALECT. Eight frames, dutifully listed, internally consistent arithmetic — and all eight land inside 117 ms of a 1400 ms tumble cycle. The piece is in one attitude for every sample, so 'the contact dip follows the piece' and 'we photographed one contact dip eight times' are the same observation. A count-based check passes this one.",
+      "id": "M-921",
+      "what": "contact shadow dip under a settling stack piece",
+      "value": 0.61,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04300.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 880,
+        "y": 1940,
+        "w": 300,
+        "h": 120,
+        "of": "the sand directly under the settling stack piece"
+      },
+      "shading": {
+        "protocol": "contact-occlusion-v1",
+        "subject": "the sand under the settling stack piece against clean sand beside it",
+        "levels": [
+          { "of": "unoccluded-ground", "value": 196 },
+          { "of": "contact-dip", "value": 120 }
+        ],
+        "ratio": 1.633,
+        "dynamics": "real-time",
+        "motionFrom": "M-925",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the contact darkening tracks the piece as it settles rather than being painted on the sand",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-925",
+        "sampleFrames": [
+          "clip-04__native59p8__f_04300.png",
+          "clip-04__native59p8__f_04301.png",
+          "clip-04__native59p8__f_04302.png",
+          "clip-04__native59p8__f_04303.png",
+          "clip-04__native59p8__f_04304.png",
+          "clip-04__native59p8__f_04305.png",
+          "clip-04__native59p8__f_04306.png",
+          "clip-04__native59p8__f_04307.png"
+        ],
+        "spanMs": 116.97,
+        "intervalMs": 16.71
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/contact_dip.png"
+    },
+    {
+      "_defect": "S3 — REAL-TIME OCCLUSION ASSERTED WITH NO EVIDENCE THAT ANYTHING MOVED. The sampling is impeccable: 29 frames over 2807 ms, two full 1400 ms cycles, no gap wider than the 120 ms state being distinguished. And nothing in the record establishes that the piece itself moved during any of it — a perfectly sampled photograph of a stationary object under a painted shadow produces exactly these numbers.",
+      "id": "M-922",
+      "what": "contact shadow dip under a stack piece across the settle",
+      "value": 0.62,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04300.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 880,
+        "y": 1940,
+        "w": 300,
+        "h": 120,
+        "of": "the sand directly under the stack piece"
+      },
+      "shading": {
+        "protocol": "contact-occlusion-v1",
+        "subject": "the sand under the stack piece against clean sand beside it",
+        "levels": [
+          { "of": "unoccluded-ground", "value": 196 },
+          { "of": "contact-dip", "value": 121 }
+        ],
+        "ratio": 1.62,
+        "dynamics": "real-time",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the contact darkening is computed from the piece's position rather than painted on the sand",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-925",
+        "sampleFrames": [
+          "clip-04__native59p8__f_04300.png",
+          "clip-04__native59p8__f_04306.png",
+          "clip-04__native59p8__f_04312.png",
+          "clip-04__native59p8__f_04318.png",
+          "clip-04__native59p8__f_04324.png",
+          "clip-04__native59p8__f_04330.png",
+          "clip-04__native59p8__f_04336.png",
+          "clip-04__native59p8__f_04342.png",
+          "clip-04__native59p8__f_04348.png",
+          "clip-04__native59p8__f_04354.png",
+          "clip-04__native59p8__f_04360.png",
+          "clip-04__native59p8__f_04366.png",
+          "clip-04__native59p8__f_04372.png",
+          "clip-04__native59p8__f_04378.png",
+          "clip-04__native59p8__f_04384.png",
+          "clip-04__native59p8__f_04390.png",
+          "clip-04__native59p8__f_04396.png",
+          "clip-04__native59p8__f_04402.png",
+          "clip-04__native59p8__f_04408.png",
+          "clip-04__native59p8__f_04414.png",
+          "clip-04__native59p8__f_04420.png",
+          "clip-04__native59p8__f_04426.png",
+          "clip-04__native59p8__f_04432.png",
+          "clip-04__native59p8__f_04438.png",
+          "clip-04__native59p8__f_04444.png",
+          "clip-04__native59p8__f_04450.png",
+          "clip-04__native59p8__f_04456.png",
+          "clip-04__native59p8__f_04462.png",
+          "clip-04__native59p8__f_04468.png"
+        ],
+        "spanMs": 2807.0,
+        "intervalMs": 100.25
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/contact_dip.png"
+    },
+    {
+      "_defect": "S4 — THE RATIO THAT DOES NOT DIVIDE OUT OF ITS OWN LEVELS. 182 / 99 is 1.838, not 1.02. Individually every number is plausible and the record reads as measured; the arithmetic is what makes it visible that one of them was typed. 1.02 is also the flat verdict — the number an unlit build produces — so this is the shape that files the defect as if it were the finding.",
+      "id": "M-923",
+      "what": "stack piece front face vs top face luminance ratio",
+      "value": 1.02,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04253.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 900,
+        "y": 1700,
+        "w": 270,
+        "h": 280,
+        "of": "the stack piece front and top faces"
+      },
+      "shading": {
+        "protocol": "face-ratio-v1",
+        "subject": "the stack piece front face against its own top face",
+        "levels": [
+          { "of": "lit-face", "value": 182 },
+          { "of": "shadowed-face", "value": 99 }
+        ],
+        "ratio": 1.02,
+        "provenance": "recomputed"
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/stack_faces.png"
+    },
+    {
+      "_defect": "S5 — THE LEVELS RENAMED TO SUIT, AND THE NUMBERS NOBODY RECOMPUTED CARRIED AT HIGH CONFIDENCE. Renaming a level is how a ratio gets made to fit once the part names are the author's to pick, so the protocol owns them. And provenance:\"author-reported\" is permitted — it is honest about what it is — but not at high confidence.",
+      "id": "M-924",
+      "what": "stack piece front face vs top face luminance ratio",
+      "value": 2.0,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04253.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 900,
+        "y": 1700,
+        "w": 270,
+        "h": 280,
+        "of": "the stack piece faces"
+      },
+      "shading": {
+        "protocol": "face-ratio-v1",
+        "subject": "the stack piece",
+        "levels": [
+          { "of": "bright bit", "value": 180 },
+          { "of": "dark bit", "value": 90 }
+        ],
+        "ratio": 2.0,
+        "provenance": "author-reported"
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/stack_faces.png"
+    },
+    {
+      "_defect": "S6 — MOTION EVIDENCE FROM A DIFFERENT WINDOW. The piece demonstrably moves; it moves fourteen seconds later, in the same clip, nowhere near the frames the shading was sampled over. The citation looks checked, which is what makes it worse than a missing one.",
+      "id": "M-926",
+      "what": "specular peak on a tumbling stack piece against its diffuse base",
+      "value": 2.4,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04300.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 900,
+        "y": 1700,
+        "w": 270,
+        "h": 280,
+        "of": "the stack piece specular highlight and the face under it"
+      },
+      "shading": {
+        "protocol": "specular-sweep-v1",
+        "subject": "the stack piece specular highlight against the diffuse face carrying it",
+        "levels": [
+          { "of": "specular-peak", "value": 240 },
+          { "of": "diffuse-base", "value": 100 }
+        ],
+        "ratio": 2.4,
+        "dynamics": "real-time",
+        "motionFrom": "M-927",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the highlight sweeps across the face as the piece turns rather than riding along with it",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-925",
+        "sampleFrames": [
+          "clip-04__native59p8__f_04300.png",
+          "clip-04__native59p8__f_04306.png",
+          "clip-04__native59p8__f_04312.png",
+          "clip-04__native59p8__f_04318.png",
+          "clip-04__native59p8__f_04324.png",
+          "clip-04__native59p8__f_04330.png",
+          "clip-04__native59p8__f_04336.png",
+          "clip-04__native59p8__f_04342.png",
+          "clip-04__native59p8__f_04348.png",
+          "clip-04__native59p8__f_04354.png",
+          "clip-04__native59p8__f_04360.png",
+          "clip-04__native59p8__f_04366.png",
+          "clip-04__native59p8__f_04372.png",
+          "clip-04__native59p8__f_04378.png",
+          "clip-04__native59p8__f_04384.png",
+          "clip-04__native59p8__f_04390.png",
+          "clip-04__native59p8__f_04396.png",
+          "clip-04__native59p8__f_04402.png",
+          "clip-04__native59p8__f_04408.png",
+          "clip-04__native59p8__f_04414.png",
+          "clip-04__native59p8__f_04420.png",
+          "clip-04__native59p8__f_04426.png",
+          "clip-04__native59p8__f_04432.png",
+          "clip-04__native59p8__f_04438.png",
+          "clip-04__native59p8__f_04444.png",
+          "clip-04__native59p8__f_04450.png",
+          "clip-04__native59p8__f_04456.png",
+          "clip-04__native59p8__f_04462.png",
+          "clip-04__native59p8__f_04468.png"
+        ],
+        "spanMs": 2807.0,
+        "intervalMs": 100.25
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/spec_sweep.png"
+    },
+    {
+      "_defect": "S7 — THE METHOD CHOSEN PER RECORD. `protocol: \"eyeball-v1\"` is the prose field trying to come back in through the schema: if the author picks the method, the method is whatever the author was going to conclude. Refused before any arithmetic runs, because there is no arithmetic to run.",
+      "id": "M-928",
+      "what": "stack piece shading read",
+      "value": 2.0,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04253.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 900,
+        "y": 1700,
+        "w": 270,
+        "h": 280,
+        "of": "the stack piece faces"
+      },
+      "shading": {
+        "protocol": "eyeball-v1",
+        "subject": "the stack piece",
+        "levels": [
+          { "of": "bright bit", "value": 180 },
+          { "of": "dark bit", "value": 90 }
+        ],
+        "ratio": 2.0,
+        "provenance": "recomputed"
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/stack_faces.png"
+    },
+    {
+      "_supporting": "The cadence-and-motion record the bad records cite. Well-formed on purpose — every defect above must be attributable to its own shading record, not to a broken pointer.",
+      "id": "M-925",
+      "what": "stack piece tumble cadence — one full end-over-end rotation",
+      "value": 1400,
+      "unit": "ms",
+      "kind": "timing",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04300.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 860,
+        "y": 1660,
+        "w": 360,
+        "h": 400,
+        "of": "the tumbling stack piece"
+      },
+      "eventEdges": {
+        "start": "the piece's top face becomes fully visible",
+        "end": "the piece's top face becomes fully visible again"
+      },
+      "behavioural": {
+        "claim": "the stack piece tumbles end over end on a ~1400 ms period while it falls",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "the piece's own top-face reappearance, counted over clip-04 f_04300..f_04468",
+        "sampleFrames": [
+          "clip-04__native59p8__f_04300.png",
+          "clip-04__native59p8__f_04306.png",
+          "clip-04__native59p8__f_04312.png",
+          "clip-04__native59p8__f_04318.png",
+          "clip-04__native59p8__f_04324.png",
+          "clip-04__native59p8__f_04330.png",
+          "clip-04__native59p8__f_04336.png",
+          "clip-04__native59p8__f_04342.png",
+          "clip-04__native59p8__f_04348.png",
+          "clip-04__native59p8__f_04354.png",
+          "clip-04__native59p8__f_04360.png",
+          "clip-04__native59p8__f_04366.png",
+          "clip-04__native59p8__f_04372.png",
+          "clip-04__native59p8__f_04378.png",
+          "clip-04__native59p8__f_04384.png",
+          "clip-04__native59p8__f_04390.png",
+          "clip-04__native59p8__f_04396.png",
+          "clip-04__native59p8__f_04402.png",
+          "clip-04__native59p8__f_04408.png",
+          "clip-04__native59p8__f_04414.png",
+          "clip-04__native59p8__f_04420.png",
+          "clip-04__native59p8__f_04426.png",
+          "clip-04__native59p8__f_04432.png",
+          "clip-04__native59p8__f_04438.png",
+          "clip-04__native59p8__f_04444.png",
+          "clip-04__native59p8__f_04450.png",
+          "clip-04__native59p8__f_04456.png",
+          "clip-04__native59p8__f_04462.png",
+          "clip-04__native59p8__f_04468.png"
+        ],
+        "spanMs": 2807.0,
+        "intervalMs": 100.25
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/tumble_cadence.png"
+    },
+    {
+      "_supporting": "The out-of-window motion record M-926 cites. Well-formed, real, and fourteen seconds away from the frames its shading was sampled over.",
+      "id": "M-927",
+      "what": "stack piece tumble, a later fall in the same clip",
+      "value": 1400,
+      "unit": "ms",
+      "kind": "timing",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_05100.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 860,
+        "y": 1660,
+        "w": 360,
+        "h": 400,
+        "of": "the tumbling stack piece"
+      },
+      "eventEdges": {
+        "start": "the piece's top face becomes fully visible",
+        "end": "the piece's top face becomes fully visible again"
+      },
+      "behavioural": {
+        "claim": "the stack piece tumbles end over end on a ~1400 ms period while it falls",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "the piece's own top-face reappearance, counted over clip-04 f_05100..f_05268",
+        "sampleFrames": [
+          "clip-04__native59p8__f_05100.png",
+          "clip-04__native59p8__f_05106.png",
+          "clip-04__native59p8__f_05112.png",
+          "clip-04__native59p8__f_05118.png",
+          "clip-04__native59p8__f_05124.png",
+          "clip-04__native59p8__f_05130.png",
+          "clip-04__native59p8__f_05136.png",
+          "clip-04__native59p8__f_05142.png",
+          "clip-04__native59p8__f_05148.png",
+          "clip-04__native59p8__f_05154.png",
+          "clip-04__native59p8__f_05160.png",
+          "clip-04__native59p8__f_05166.png",
+          "clip-04__native59p8__f_05172.png",
+          "clip-04__native59p8__f_05178.png",
+          "clip-04__native59p8__f_05184.png",
+          "clip-04__native59p8__f_05190.png",
+          "clip-04__native59p8__f_05196.png",
+          "clip-04__native59p8__f_05202.png",
+          "clip-04__native59p8__f_05208.png",
+          "clip-04__native59p8__f_05214.png",
+          "clip-04__native59p8__f_05220.png",
+          "clip-04__native59p8__f_05226.png",
+          "clip-04__native59p8__f_05232.png",
+          "clip-04__native59p8__f_05238.png",
+          "clip-04__native59p8__f_05244.png",
+          "clip-04__native59p8__f_05250.png",
+          "clip-04__native59p8__f_05256.png",
+          "clip-04__native59p8__f_05262.png",
+          "clip-04__native59p8__f_05268.png"
+        ],
+        "spanMs": 2807.0,
+        "intervalMs": 100.25
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/tumble_cadence_late.png"
+    }
+  ]
+}

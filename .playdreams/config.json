@@ -1,0 +1,41 @@
+{
+  "mode": "cli",
+  "workflowMode": "full_game",
+  "platform": "playdreams",
+  "engine": "godot",
+  "engineVersions": {},
+  "models": {
+    "note": "PERSONA ROLES ONLY (role -> model). Read by projection-build.mjs readModels() and injected as `model:` into the generated .claude/agents/*.md — one key per .playdreams/personas/*/agent.md `role:`. TASK-TYPE routing (implement/review/research/...) lives in .playdreams/scripts/model-router.mjs and is NOT configured here. Roles with no persona (developer/reviewer/validator/architect/orchestrator) were removed: nothing read them and they contradicted the router (they claimed developer+reviewer = sonnet while implement -> opus and the reviewer floor forbids sonnet reviewing opus).",
+    "game-designer": "opus",
+    "art-director": "opus",
+    "growth-lead": "opus"
+  },
+  "lsp": {
+    "enabled": true,
+    "mode": "attach",
+    "host": "127.0.0.1",
+    "port": 6005,
+    "note": "GDScript code intelligence is OPTIONAL, never a gate. enabled=true expects a running Godot editor (it hosts the LSP on this port via attach mode; binary + env in .claude/settings.local.json). Set false to rely on the project-indexer + write-time GDScript hook fallback — the harness works either way."
+  },
+  "perf": {
+    "note": "Headless CPU/logic/memory regression proxy (run-perf.mjs). NOT absolute web/GPU perf — render/frame time is excluded (headless dummy renderer). Every budget is an UPPER BOUND and OPTIONAL: a null/absent key is not asserted. Calibrate these per project from a clean baseline run (run-perf.mjs <project>); the shipped values are generous ceilings so a normal project passes.",
+    "processMsAvg": 16,
+    "physicsMsAvg": 200,
+    "peakStaticMemMB": 256,
+    "maxNodeCount": 5000,
+    "maxOrphanNodes": 0
+  },
+  "referenceTeardown": {
+    "enabled": false,
+    "note": "OFF by default. true enables the research-only /reference-teardown workflow (an optional kit, present only where installed). Its leak protection (auto-gitignore, warnings, production/release refusal) runs whenever a teardown exists, whatever this says."
+  },
+  "runners": {
+    "note": "Boot smoke, GUT and capture use a private temporary user:// by default, including import. To use real saves, set runners.isolateUser to false, pass --shared-user or set PLAYDREAMS_ISOLATE_USER=0. Isolation redirects APPDATA on Windows, XDG_DATA_HOME on Linux and HOME on macOS (hiding everything under HOME from the game). The game starts without prior saves and import sees default editor settings. Live results land in .playdreams/var/state/isolation-validation.json."
+  },
+  "mcp": {
+    "unified": true,
+    "note": "true = the one local `playdreams` MCP server (mcp__playdreams__*) replaces the pd-* servers. Fresh installs ship true; an older project gets it from the update migration. Rollback: set false, then node .playdreams/scripts/mcp-build.mjs."
+  },
+  "gameDir": ".",
+  "gameDirMode": "repo-root"
+}

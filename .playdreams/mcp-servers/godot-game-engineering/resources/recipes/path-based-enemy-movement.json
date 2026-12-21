@@ -1,0 +1,83 @@
+{
+  "id": "path-based-enemy-movement",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/enemies/path_enemy.gd",
+    "scene": "scenes/enemies/path_enemy.tscn"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "PathEnemy",
+    "children": [
+      { "type": "AnimatedSprite2D", "name": "Sprite" },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D" },
+      { "type": "ProgressBar", "name": "Healthbar" },
+      {
+        "type": "Area2D",
+        "name": "Hitbox",
+        "children": [
+          { "type": "CollisionShape2D", "name": "HitboxShape" }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/enemies/path_enemy.gd\" id=\"1\"]\n\n[sub_resource type=\"CircleShape2D\" id=\"1\"]\nradius = 8.0\n\n[sub_resource type=\"CircleShape2D\" id=\"2\"]\nradius = 12.0\n\n[node name=\"PathEnemy\" type=\"CharacterBody2D\"]\ncollision_layer = 2\nscript = ExtResource(\"1\")\n\n[node name=\"Sprite\" type=\"AnimatedSprite2D\" parent=\".\"]\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nshape = SubResource(\"1\")\n\n[node name=\"Healthbar\" type=\"ProgressBar\" parent=\".\"]\noffset_top = -16.0\noffset_right = 16.0\noffset_bottom = -12.0\nshow_percentage = false\n\n[node name=\"Hitbox\" type=\"Area2D\" parent=\".\"]\ncollision_layer = 2\ncollision_mask = 0\n\n[node name=\"HitboxShape\" type=\"CollisionShape2D\" parent=\"Hitbox\"]\nshape = SubResource(\"2\")",
+  "gdscript": "# path_enemy.gd - Enemy that follows an array of path nodes\n# Moves from node to node. When it reaches the final node, it attacks\n# the target. Dies when health reaches 0, dropping currency.\n\nclass_name PathEnemy\nextends CharacterBody2D\n\nsignal killed\n\n@export var health: int = 10\n@export var base_damage: int = 1\n@export var move_speed: float = 20.0\n@export var attack_cooldown: float = 2.0\n@export var currency_drop: int = 1\n\n@onready var sprite: AnimatedSprite2D = $Sprite\n@onready var healthbar: ProgressBar = $Healthbar\n\nvar max_hp: int\nvar current_hp: int:\n\tset(val):\n\t\tcurrent_hp = val\n\t\thealthbar.value = current_hp\n\t\tif current_hp <= 0:\n\t\t\t_die()\n\nvar _path_nodes: Array[Node2D] = []\nvar _current_node_index: int = 0\nvar _is_attacking: bool = false\nvar _attack_timer: float = 0.0\nvar _is_dying: bool = false\n\nconst MIN_DISTANCE_TO_NODE: float = 10.0\n\n\n## Initialize the enemy with a path to follow\nfunc setup(path_nodes: Array[Node2D]) -> void:\n\t_path_nodes = path_nodes\n\tmax_hp = health\n\tcurrent_hp = max_hp\n\thealthbar.max_value = max_hp\n\thealthbar.value = max_hp\n\n\tif _path_nodes.size() > 0:\n\t\tglobal_position = _path_nodes[0].global_position\n\t\t_current_node_index = 0\n\n\nfunc _physics_process(delta: float) -> void:\n\tif _is_dying:\n\t\treturn\n\n\tif _is_attacking:\n\t\t_attack_timer -= delta\n\t\tif _attack_timer <= 0.0:\n\t\t\t_is_attacking = false\n\t\t\t_attack_timer = 0.0\n\t\treturn\n\n\t_move_to_next_node()\n\t_update_animation()\n\n\nfunc _move_to_next_node() -> void:\n\tif _current_node_index >= _path_nodes.size():\n\t\t# Reached the end of the path\n\t\tvelocity = Vector2.ZERO\n\t\treturn\n\n\tvar target_node := _path_nodes[_current_node_index]\n\tvar direction := global_position.direction_to(target_node.global_position)\n\tvar distance := global_position.distance_to(target_node.global_position)\n\n\tif distance <= MIN_DISTANCE_TO_NODE:\n\t\t_current_node_index += 1\n\t\treturn\n\n\tvelocity = direction * move_speed\n\tmove_and_slide()\n\n\nfunc _update_animation() -> void:\n\tif abs(velocity.x) > abs(velocity.y):\n\t\tsprite.play(\"walk_side\")\n\t\tsprite.flip_h = velocity.x < 0\n\telse:\n\t\tsprite.flip_h = false\n\t\tif velocity.y > 0:\n\t\t\tsprite.play(\"walk_down\")\n\t\telse:\n\t\t\tsprite.play(\"walk_up\")\n\n\nfunc take_damage(amount: int) -> void:\n\tif _is_dying:\n\t\treturn\n\tcurrent_hp -= amount\n\n\nfunc _die() -> void:\n\t_is_dying = true\n\tkilled.emit()\n\tqueue_free()\n\n\n# ============================================================\n# Path node setup in the Level:\n# ============================================================\n# Place Marker2D nodes as children of a PathNodes container.\n# In the Level script:\n#\n# @onready var path_nodes: Node2D = $PathNodes\n#\n# func get_path_node_array() -> Array[Node2D]:\n#     var nodes: Array[Node2D] = []\n#     for child in path_nodes.get_children():\n#         nodes.append(child)\n#     return nodes\n#\n# func spawn_enemy(scene: PackedScene) -> void:\n#     var enemy: PathEnemy = scene.instantiate()\n#     $EnemyContainer.add_child(enemy)\n#     enemy.setup(get_path_node_array())\n#     enemy.killed.connect(_on_enemy_killed)",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_1": "Player / Towers",
+      "layer_2": "Enemies"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "killed",
+      "from": "PathEnemy",
+      "to": "WaveManager / Economy",
+      "method_signature": "func _on_enemy_killed() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Use a colored circle or simple AnimatedSprite2D. Path nodes are Marker2D placed in the editor - they have no visual representation at runtime. The healthbar is a ProgressBar above the enemy.",
+  "common_mistakes": [
+    "Enemy moves to (0,0) instead of the first path node because setup() was not called - always call setup(path_nodes) after instantiating",
+    "Enemy overshoots nodes and gets stuck in a back-and-forth loop because MIN_DISTANCE_TO_NODE is too small - use 8-15 pixels depending on move_speed",
+    "killed signal fires multiple times because take_damage is called on the same frame the enemy dies - guard with _is_dying flag",
+    "Enemy walks through walls because it uses CharacterBody2D but collision layers do not match level geometry - set collision mask to include the environment layer",
+    "Healthbar shows wrong max because max_value was not set before setting value - set healthbar.max_value before healthbar.value"
+  ],
+  "verification": {
+    "scene_checks": [
+      "PathEnemy has CharacterBody2D with CollisionShape2D",
+      "Healthbar ProgressBar exists with show_percentage = false",
+      "Hitbox Area2D exists for tower/projectile detection",
+      "Path nodes (Marker2D) exist in the level scene"
+    ],
+    "behavior_checks": [
+      "Enemy moves from first path node to last in order",
+      "Enemy animation changes direction based on velocity",
+      "Taking damage reduces health and updates the healthbar",
+      "Enemy emits killed and queue_free when health reaches 0",
+      "Enemy stops when attacking and resumes after cooldown"
+    ],
+    "integration_checks": [
+      "WaveManager calls enemy.setup(path_nodes) after instantiation",
+      "Towers deal damage by calling enemy.take_damage(amount)",
+      "Economy system awards currency when killed signal fires"
+    ]
+  },
+  "error_recovery": {
+    "Enemy does not move": "Check that setup() is called with a non-empty path_nodes array. Verify the first node position matches where you expect the enemy to spawn.",
+    "Enemy moves at wrong speed": "move_speed is in pixels per second. For a 128-pixel tile grid, 20-60 is typical for slow enemies.",
+    "Healthbar invisible": "Check ProgressBar anchors and offset. It may be behind the sprite. Adjust offset_top to be above the enemy."
+  },
+  "adaptation_guide": [
+    "Add slow effect: Add an effective_speed variable. Towers that slow enemies set effective_speed = move_speed * 0.5 for a duration via a Timer.",
+    "Add flying enemies: Flying enemies skip certain path nodes or move in straight lines. Add an is_flying flag and modify _move_to_next_node to skip intermediate nodes.",
+    "Add damage types: Extend take_damage to accept a damage_type enum. Different enemies have resistances/weaknesses to different types."
+  ]
+}

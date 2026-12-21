@@ -1,0 +1,63 @@
+{
+  "id": "upgrade-tree-multi-level",
+  "source": "WobbleWings (MIT, https://github.com/100-Devs-1-Game/WobbleWings)",
+  "confidence": "verified",
+  "system": "economy",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoloads/upgrade_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# multi_level_upgrade_data.gd - Resource defining a multi-level upgrade\nclass_name MultiLevelUpgradeData\nextends Resource\n\n@export var upgrade_id: String = \"\"\n@export var upgrade_name: String = \"\"\n@export var description: String = \"\"\n@export var icon: Texture2D\n@export var color: Color = Color.WHITE\n\n## Price for each level (index 0 = level 1 cost, index 1 = level 2 cost, etc.)\n@export var level_prices: Array[int] = []\n\n## Maximum level for this upgrade\n@export var max_level: int = 1\n\n\n## Get the price for a specific level (1-based)\nfunc get_price_for_level(level: int) -> int:\n\tif level <= 0 or level > level_prices.size():\n\t\treturn 0\n\treturn level_prices[level - 1]\n\n\n## Get the next level price (for current_level + 1)\nfunc get_next_level_price(current_level: int) -> int:\n\treturn get_price_for_level(current_level + 1)\n\n\n## Check if a level can be purchased\nfunc can_purchase_level(current_level: int) -> bool:\n\treturn current_level < max_level and current_level < level_prices.size()\n\n\n## Get display text for the current level\nfunc get_level_display(current_level: int) -> String:\n\tif current_level >= max_level:\n\t\treturn \"MAX\"\n\treturn \"Level %d\" % (current_level + 1)\n\n\n# ============================================================\n# upgrade_manager.gd - Autoload that tracks all upgrade levels\n# ============================================================\n# extends Node\n#\n# signal upgrade_changed(upgrade_id: String, new_level: int)\n#\n# var _levels: Dictionary = {}  # { upgrade_id: int }\n#\n# func _ready() -> void:\n#     _load_levels()\n#\n# func get_level(upgrade_id: String) -> int:\n#     return _levels.get(upgrade_id, 0)\n#\n# func set_level(upgrade_id: String, level: int) -> void:\n#     _levels[upgrade_id] = level\n#     upgrade_changed.emit(upgrade_id, level)\n#     _apply_effects()\n#     _save_levels()\n#\n# func try_purchase(data: MultiLevelUpgradeData) -> bool:\n#     var current := get_level(data.upgrade_id)\n#     if not data.can_purchase_level(current):\n#         return false\n#     var price := data.get_next_level_price(current)\n#     if not CurrencyManager.spend(price, data.upgrade_id):\n#         return false\n#     set_level(data.upgrade_id, current + 1)\n#     return true\n#\n# func _apply_effects() -> void:\n#     # Map upgrade levels to game values\n#     # Example: starting_lives = 1 + get_level(\"lives\")\n#     pass\n#\n# func reset_all() -> void:\n#     _levels.clear()\n#     _apply_effects()\n#     _save_levels()\n#\n# func _save_levels() -> void:\n#     var cfg := ConfigFile.new()\n#     cfg.load(\"user://savegame.cfg\")\n#     for id in _levels.keys():\n#         cfg.set_value(\"upgrades\", id, _levels[id])\n#     cfg.save(\"user://savegame.cfg\")\n#\n# func _load_levels() -> void:\n#     var cfg := ConfigFile.new()\n#     if cfg.load(\"user://savegame.cfg\") != OK:\n#         return\n#     if not cfg.has_section(\"upgrades\"):\n#         return\n#     for id in cfg.get_section_keys(\"upgrades\"):\n#         _levels[id] = cfg.get_value(\"upgrades\", id, 0)",
+  "project_godot_config": {
+    "autoloads": {
+      "UpgradeManager": "res://scripts/autoloads/upgrade_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "upgrade_changed",
+      "from": "UpgradeManager",
+      "to": "Game Systems / UI",
+      "method_signature": "func _on_upgrade_changed(upgrade_id: String, new_level: int) -> void"
+    }
+  ],
+  "depends_on": ["currency-system-signals"],
+  "required_assets": [],
+  "asset_fallback": "Create MultiLevelUpgradeData .tres resources in res://resources/upgrades/. Each needs an upgrade_id, name, level_prices array, and max_level. Icons are optional.",
+  "common_mistakes": [
+    "Upgrade levels not loading on restart because _load_levels is not called in _ready() - always load saved state on initialization",
+    "Level prices array has fewer entries than max_level, causing get_price_for_level to return 0 for higher levels",
+    "Calling set_level directly instead of try_purchase bypasses the currency check - use try_purchase for normal gameplay",
+    "Upgrade effects not applied after loading because _apply_effects is not called after _load_levels",
+    "level_prices uses 0-based indexing internally but display shows 1-based levels - be consistent in the UI"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "try_purchase with enough currency increases the level and deducts currency",
+      "try_purchase without enough currency returns false",
+      "try_purchase at max level returns false",
+      "Upgrade levels persist after restart",
+      "upgrade_changed signal fires with correct id and level"
+    ],
+    "integration_checks": [
+      "UpgradeManager autoload is registered in project.godot",
+      "MultiLevelUpgradeData resources are created with valid level_prices",
+      "Shop UI calls UpgradeManager.try_purchase(data) on upgrade button click",
+      "Game systems read UpgradeManager.get_level() to apply upgrade effects"
+    ]
+  },
+  "error_recovery": {
+    "All upgrades show level 0 after restart": "Verify _load_levels() is called in _ready(). Check the save file section and key names match between save and load.",
+    "Upgrade purchase deducts currency but level does not increase": "Ensure set_level is called after the currency spend succeeds. Check the return value of try_purchase.",
+    "Game values not updated after upgrade": "_apply_effects() must be called in set_level and after _load_levels. Map each upgrade_id to a concrete game variable."
+  },
+  "adaptation_guide": [
+    "Add upgrade prerequisites: Add a 'requires' field to MultiLevelUpgradeData. In try_purchase, check that the prerequisite upgrade is at the required level before allowing purchase.",
+    "Add upgrade descriptions per level: Change description from a single string to an Array[String]. Show the description for the next level in the UI.",
+    "Add visual level indicators: In the shop UI, show filled dots or a progress bar representing current_level / max_level for each upgrade."
+  ]
+}

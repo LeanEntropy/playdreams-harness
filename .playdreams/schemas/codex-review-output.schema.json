@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://playdreams.dev/schemas/codex-review-output.schema.json",
+  "title": "PlayDreams external Codex review: schema-mode final message",
+  "description": "Passed to `codex exec --output-schema` in schema output mode and validated in-house by lib/codex-review-output.mjs (no ajv). Kept to the strict structured-output subset: every property required, additionalProperties false, null spelled as a type. String length limits are NOT keywords here (strict mode may reject maxLength); they live in LIMITS in lib/codex-review-output.mjs and the prompt states them.",
+  "type": "object",
+  "required": ["proof", "verdict", "summary", "findings", "unconfirmed"],
+  "additionalProperties": false,
+  "properties": {
+    "proof": {
+      "type": "object",
+      "description": "Proof of a local read. token: the PROBE-TOKEN in the probe file (or CANNOT-READ-LOCALLY). witnessPath: the witness path exactly as named in the prompt. witnessBytes: its size measured with a real command. manifestHash: the manifest hash named in the prompt, or null on a live review.",
+      "required": ["token", "witnessPath", "witnessBytes", "manifestHash"],
+      "additionalProperties": false,
+      "properties": {
+        "token": { "type": "string" },
+        "witnessPath": { "type": "string" },
+        "witnessBytes": { "type": "integer", "minimum": 0 },
+        "manifestHash": { "type": ["string", "null"] }
+      }
+    },
+    "verdict": { "type": "string", "enum": ["pass", "conditional-pass", "fail"] },
+    "summary": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "severity",
+          "confidence",
+          "file",
+          "line",
+          "section",
+          "title",
+          "requirement",
+          "scenario",
+          "fix"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "severity": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+          "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+          "file": { "type": ["string", "null"] },
+          "line": { "type": ["integer", "null"], "minimum": 1 },
+          "section": { "type": ["string", "null"] },
+          "title": { "type": "string" },
+          "requirement": { "type": "string" },
+          "scenario": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    },
+    "unconfirmed": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "id": "resource-management-earn-spend",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_level": "scripts/gameplay/resource_level.gd",
+    "script_signal_bus": "scripts/autoloads/signal_bus.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# resource_management.gd - Earn/spend currency with signal-driven UI\n# A simple economy system where the player earns currency from\n# gameplay actions (killing enemies, completing waves) and spends\n# it on purchases (towers, upgrades, items). The signal bus\n# decouples earning/spending from the UI display.\n\n# ============================================================\n# Signal Bus (autoload)\n# ============================================================\n# extends Node\n#\n# signal currency_gained(amount: int)\n# signal currency_spent(amount: int)\n# signal purchase_failed  ## Not enough currency\n\n\n# ============================================================\n# Resource Manager (can be in the level or a separate autoload)\n# ============================================================\n\nclass_name ResourceManager\nextends Node\n\nsignal balance_changed(new_balance: int)\n\nvar current_balance: int = 0\n\n\nfunc _ready() -> void:\n\tSignalBus.currency_gained.connect(_on_currency_gained)\n\tSignalBus.currency_spent.connect(_on_currency_spent)\n\n\nfunc initialize(starting_amount: int) -> void:\n\tcurrent_balance = starting_amount\n\tbalance_changed.emit(current_balance)\n\n\n## Check if the player can afford a purchase\nfunc can_afford(cost: int) -> bool:\n\treturn current_balance >= cost\n\n\n## Attempt to spend currency. Returns true if successful.\nfunc try_spend(cost: int) -> bool:\n\tif not can_afford(cost):\n\t\tSignalBus.purchase_failed.emit()\n\t\treturn false\n\tSignalBus.currency_spent.emit(cost)\n\treturn true\n\n\nfunc _on_currency_gained(amount: int) -> void:\n\tcurrent_balance += amount\n\tbalance_changed.emit(current_balance)\n\n\nfunc _on_currency_spent(amount: int) -> void:\n\tcurrent_balance -= amount\n\tbalance_changed.emit(current_balance)\n\n\n# ============================================================\n# HUD currency display with animated counting\n# ============================================================\n# extends Control\n#\n# @onready var currency_label: Label = $CurrencyLabel\n# var display_value: int = 0\n# var _tween: Tween\n# var _feedback_tween: Tween\n#\n# const COUNT_INTERVAL: float = 0.05\n#\n# func _ready() -> void:\n# \tSignalBus.currency_gained.connect(_on_gained)\n# \tSignalBus.currency_spent.connect(_on_spent)\n#\n#\n# func _on_gained(amount: int) -> void:\n# \tvar old_value := display_value\n# \tdisplay_value += amount\n# \t_animate_count(old_value, display_value)\n# \t_positive_feedback()\n#\n#\n# func _on_spent(amount: int) -> void:\n# \tvar old_value := display_value\n# \tdisplay_value -= amount\n# \t_animate_count(old_value, display_value)\n# \t_negative_feedback()\n#\n#\n# func _animate_count(from: int, to: int) -> void:\n# \tif _tween and _tween.is_running():\n# \t\t_tween.kill()\n# \tvar duration := abs(to - from) * COUNT_INTERVAL\n# \t_tween = create_tween()\n# \t_tween.tween_method(_update_label, float(from), float(to), duration)\n#\n#\n# func _update_label(value: float) -> void:\n# \tcurrency_label.text = str(int(value))\n#\n#\n# ## Green scale-up pulse on gain\n# func _positive_feedback() -> void:\n# \tif _feedback_tween and _feedback_tween.is_running():\n# \t\t_feedback_tween.kill()\n# \t_feedback_tween = create_tween()\n# \t_feedback_tween.tween_property(currency_label, \"scale\", Vector2(1.2, 1.2), 0.1)\n# \t_feedback_tween.tween_property(currency_label, \"modulate\", Color.GREEN, 0.1).set_parallel()\n# \tawait _feedback_tween.finished\n# \t_feedback_tween = create_tween()\n# \t_feedback_tween.tween_property(currency_label, \"scale\", Vector2.ONE, 0.2)\n# \t_feedback_tween.tween_property(currency_label, \"modulate\", Color.WHITE, 0.2).set_parallel()\n#\n#\n# ## Red scale-down pulse on spend\n# func _negative_feedback() -> void:\n# \tif _feedback_tween and _feedback_tween.is_running():\n# \t\t_feedback_tween.kill()\n# \t_feedback_tween = create_tween()\n# \t_feedback_tween.tween_property(currency_label, \"scale\", Vector2(0.8, 0.8), 0.1)\n# \t_feedback_tween.tween_property(currency_label, \"modulate\", Color.RED, 0.1).set_parallel()\n# \tawait _feedback_tween.finished\n# \t_feedback_tween = create_tween()\n# \t_feedback_tween.tween_property(currency_label, \"scale\", Vector2.ONE, 0.2)\n# \t_feedback_tween.tween_property(currency_label, \"modulate\", Color.WHITE, 0.2).set_parallel()\n\n\n# ============================================================\n# Affordable check for shop/tower placement UI\n# ============================================================\n# func update_purchasable_items(items: Array[Control], costs: Array[int]) -> void:\n# \tfor i in items.size():\n# \t\tvar affordable := resource_manager.can_afford(costs[i])\n# \t\titems[i].modulate.a = 1.0 if affordable else 0.5\n# \t\titems[i].set_meta(\"disabled\", not affordable)\n\n\n# ============================================================\n# Enemy kill reward:\n# ============================================================\n# func _on_enemy_killed(enemy: Node2D) -> void:\n# \tvar reward: int = enemy.get_meta(\"kill_reward\", 1)\n# \tSignalBus.currency_gained.emit(reward)\n\n\n# ============================================================\n# Tower placement spending:\n# ============================================================\n# func place_tower(tower_type: int, position: Vector2) -> void:\n# \tvar cost: int = tower_costs[tower_type]\n# \tif not resource_manager.try_spend(cost):\n# \t\treturn  # Cannot afford\n# \tvar tower := tower_scenes[tower_type].instantiate()\n# \ttower.global_position = position\n# \ttower_root.add_child(tower)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "currency_gained",
+      "from": "SignalBus (autoload)",
+      "to": "ResourceManager / HUD",
+      "method_signature": "func _on_currency_gained(amount: int) -> void"
+    },
+    {
+      "signal": "currency_spent",
+      "from": "SignalBus (autoload)",
+      "to": "ResourceManager / HUD",
+      "method_signature": "func _on_currency_spent(amount: int) -> void"
+    },
+    {
+      "signal": "balance_changed",
+      "from": "ResourceManager",
+      "to": "HUD / shop UI",
+      "method_signature": "func _on_balance_changed(new_balance: int) -> void"
+    },
+    {
+      "signal": "purchase_failed",
+      "from": "SignalBus",
+      "to": "HUD (shake feedback)",
+      "method_signature": "func _on_purchase_failed() -> void"
+    }
+  ],
+  "depends_on": ["signal-bus-architecture"],
+  "required_assets": [],
+  "asset_fallback": "No external assets needed. Currency display is a Label node. Use tween animations for gain/spend feedback (scale pulse, color flash). Optional: small coin particle on gain.",
+  "common_mistakes": [
+    "Balance goes negative because spending does not check can_afford first - always guard spending with if not can_afford(cost): return. The try_spend method encapsulates this check.",
+    "HUD count animation jumps because the old tween is not killed before starting a new one - always call tween.kill() on the existing tween before creating a new one",
+    "Shop items remain purchasable after spending because the affordable check is not re-run - call update_purchasable_items after every currency_gained and currency_spent signal",
+    "Multiple systems independently track balance causing desync - use a single ResourceManager as the source of truth. All spending and earning go through SignalBus signals.",
+    "Currency earned during level transitions is lost because the ResourceManager is freed with the level - either persist the balance in an autoload or save it before the transition"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SignalBus autoload has currency_gained, currency_spent, and purchase_failed signals",
+      "ResourceManager is in the scene tree and connected to SignalBus",
+      "HUD has a Label for currency display"
+    ],
+    "behavior_checks": [
+      "Killing enemies emits currency_gained with the correct reward amount",
+      "Spending on towers/items deducts the correct cost from the balance",
+      "Attempting to buy something too expensive emits purchase_failed and does not change the balance",
+      "HUD animates the count between old and new values smoothly",
+      "Gain shows green pulse, spend shows red pulse"
+    ],
+    "integration_checks": [
+      "Tower placement checks can_afford before placing and emits currency_spent on success",
+      "Shop UI greys out unaffordable items and shakes on failed purchase",
+      "Wave completion bonus adds currency via currency_gained signal",
+      "Starting currency is set via resource_manager.initialize(starting_amount)"
+    ]
+  },
+  "error_recovery": {
+    "Balance never changes": "Verify SignalBus signals are connected in ResourceManager._ready. Check that emitters call SignalBus.currency_gained.emit(amount) with amount > 0. Print the signal emission.",
+    "HUD shows wrong number": "The HUD display_value may be out of sync with the ResourceManager. Connect HUD updates to the same SignalBus signals. Print both values to compare.",
+    "Player can overspend": "Ensure try_spend checks can_afford atomically. Do not emit currency_spent unless the check passes. If multiple spend calls can happen in the same frame, use a mutex or queue."
+  },
+  "adaptation_guide": [
+    "Add multiple currencies: Replace the single balance with a Dictionary[StringName, int]. Each currency type (gold, gems, energy) has its own balance. Signals include the currency type: currency_gained(type: StringName, amount: int).",
+    "Add income rate: Some games generate currency passively over time. Add an income_per_second float and a Timer that emits currency_gained every second. Upgrades increase the income rate.",
+    "Add spending confirmation: For expensive purchases, show a confirmation dialog before executing try_spend. This prevents accidental spending. The dialog shows the cost, current balance, and remaining balance after purchase."
+  ]
+}

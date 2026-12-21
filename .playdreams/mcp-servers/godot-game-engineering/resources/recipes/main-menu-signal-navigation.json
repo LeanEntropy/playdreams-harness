@@ -1,0 +1,107 @@
+{
+  "id": "main-menu-signal-navigation",
+  "source": "DragonDragonFireFire (MIT, https://github.com/100-Devs-1-Game/DragonDragonFireFire)",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/ui/menu_screen.gd",
+    "scene": "scenes/ui/title_screen.tscn"
+  },
+  "scene_tree": {
+    "type": "Control",
+    "name": "TitleScreen",
+    "properties": {
+      "anchors_preset": "PRESET_FULL_RECT"
+    },
+    "children": [
+      {
+        "type": "TextureRect",
+        "name": "Background",
+        "properties": {
+          "anchors_preset": "PRESET_FULL_RECT",
+          "expand_mode": 1
+        }
+      },
+      {
+        "type": "Control",
+        "name": "MenuScreenContainer",
+        "properties": {
+          "anchors_preset": "PRESET_FULL_RECT"
+        },
+        "children": [
+          { "type": "Control", "name": "MainMenu", "properties": { "script": "scripts/ui/main_menu.gd" } },
+          { "type": "Control", "name": "SettingsMenu", "properties": { "script": "scripts/ui/settings_menu.gd" } },
+          { "type": "Control", "name": "CreditsScreen", "properties": { "script": "scripts/ui/credits_screen.gd" } }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/ui/title_screen.gd\" id=\"1\"]\n[ext_resource type=\"Script\" path=\"res://scripts/ui/menu_screen.gd\" id=\"2\"]\n[ext_resource type=\"Script\" path=\"res://scripts/ui/main_menu.gd\" id=\"3\"]\n[ext_resource type=\"Script\" path=\"res://scripts/ui/settings_menu.gd\" id=\"4\"]\n[ext_resource type=\"Script\" path=\"res://scripts/ui/credits_screen.gd\" id=\"5\"]\n\n[node name=\"TitleScreen\" type=\"Control\"]\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nscript = ExtResource(\"1\")\n\n[node name=\"Background\" type=\"TextureRect\" parent=\".\"]\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nexpand_mode = 1\n\n[node name=\"MenuScreenContainer\" type=\"Control\" parent=\".\"]\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\n\n[node name=\"MainMenu\" type=\"Control\" parent=\"MenuScreenContainer\"]\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nscript = ExtResource(\"3\")\n\n[node name=\"SettingsMenu\" type=\"Control\" parent=\"MenuScreenContainer\"]\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nvisible = false\nscript = ExtResource(\"4\")\n\n[node name=\"CreditsScreen\" type=\"Control\" parent=\"MenuScreenContainer\"]\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nvisible = false\nscript = ExtResource(\"5\")",
+  "gdscript": "# menu_screen.gd - Base class for all menu sub-screens\nclass_name MenuScreen\nextends Control\n\n@export var initial_focus: Button = null\n@export var store_previous_selection: bool = false\n\nvar _previously_visited: bool = false\nvar _previous_selection: Control = null\nvar is_active: bool = false\n\n\nfunc activate() -> void:\n\tvisible = true\n\tis_active = true\n\t_set_initial_focus()\n\n\nfunc deactivate() -> void:\n\tif not is_active:\n\t\tvisible = false\n\t\treturn\n\tis_active = false\n\t_previously_visited = true\n\tvar focus_owner: Control = get_viewport().gui_get_focus_owner()\n\tif store_previous_selection and focus_owner:\n\t\t_previous_selection = focus_owner\n\telse:\n\t\t_previous_selection = null\n\tvisible = false\n\n\nfunc _set_initial_focus() -> void:\n\tif _previously_visited and _previous_selection and store_previous_selection:\n\t\t_previous_selection.grab_focus()\n\telif initial_focus:\n\t\tinitial_focus.grab_focus()\n\n\n# ============================================================\n# menu_screen_definitions.gd - Enum of all menu screens\n# ============================================================\n# class_name MenuScreenDefinitions\n# extends RefCounted\n#\n# enum MenuScreen {\n#     MAIN_MENU,\n#     SETTINGS_MENU,\n#     CREDITS_SCREEN,\n# }\n\n\n# ============================================================\n# signals.gd - Autoload signal bus for menu navigation\n# ============================================================\n# extends Node\n#\n# signal menu_screen_requested(new_screen: int)\n# signal play_game_requested()\n# signal exit_game_requested()\n# signal scene_change_triggered(new_scene: int)\n\n\n# ============================================================\n# title_screen.gd - Main controller that wires menu screens\n# ============================================================\n# extends Control\n#\n# @onready var _main_menu: MenuScreen = $MenuScreenContainer/MainMenu\n# @onready var _settings_menu: MenuScreen = $MenuScreenContainer/SettingsMenu\n# @onready var _credits_screen: MenuScreen = $MenuScreenContainer/CreditsScreen\n#\n# var _current_screen: int = 0  # MenuScreenDefinitions.MenuScreen enum\n# var _screens: Dictionary = {}\n#\n# func _ready() -> void:\n#     Signals.menu_screen_requested.connect(_on_menu_screen_requested)\n#     Signals.play_game_requested.connect(_on_play_game_requested)\n#     Signals.exit_game_requested.connect(_on_exit_game_requested)\n#     _screens = {\n#         0: _main_menu,\n#         1: _settings_menu,\n#         2: _credits_screen,\n#     }\n#     for screen in _screens.values():\n#         screen.visible = false\n#     _activate_screen(0)\n#\n# func _activate_screen(new_screen: int) -> void:\n#     if _screens.has(_current_screen):\n#         _screens[_current_screen].deactivate()\n#     if _screens.has(new_screen):\n#         _screens[new_screen].activate()\n#     _current_screen = new_screen\n#\n# func _on_menu_screen_requested(new_screen: int) -> void:\n#     _activate_screen(new_screen)\n#\n# func _on_play_game_requested() -> void:\n#     # Transition to gameplay scene\n#     pass\n#\n# func _on_exit_game_requested() -> void:\n#     get_tree().quit()\n\n\n# ============================================================\n# main_menu.gd - The main menu sub-screen\n# ============================================================\n# extends MenuScreen\n#\n# func _on_play_button_pressed() -> void:\n#     Signals.play_game_requested.emit()\n#\n# func _on_settings_button_pressed() -> void:\n#     Signals.menu_screen_requested.emit(1)  # SETTINGS_MENU\n#\n# func _on_credits_button_pressed() -> void:\n#     Signals.menu_screen_requested.emit(2)  # CREDITS_SCREEN",
+  "project_godot_config": {
+    "autoloads": {
+      "Signals": "res://scripts/autoloads/signals.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "menu_screen_requested",
+      "from": "Signals (autoload)",
+      "to": "TitleScreen",
+      "method_signature": "func _on_menu_screen_requested(new_screen: int) -> void"
+    },
+    {
+      "signal": "play_game_requested",
+      "from": "Signals (autoload)",
+      "to": "TitleScreen",
+      "method_signature": "func _on_play_game_requested() -> void"
+    },
+    {
+      "signal": "exit_game_requested",
+      "from": "Signals (autoload)",
+      "to": "TitleScreen",
+      "method_signature": "func _on_exit_game_requested() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Background uses a plain TextureRect (use any solid color or placeholder image). Menu buttons use default theme.",
+  "common_mistakes": [
+    "Menu sub-screens remain visible after switching because deactivate() was not called on the old screen before activate() on the new one",
+    "Focus is lost when switching screens because initial_focus was not set on the exported Button property in each sub-screen",
+    "Signals autoload not registered in project.godot - menu buttons emit but nobody receives. Verify autoload name matches exactly.",
+    "Sub-screen scripts do not extend MenuScreen base class, so activate/deactivate pattern breaks",
+    "Back button in settings screen forgets to save settings before navigating back to main menu"
+  ],
+  "verification": {
+    "scene_checks": [
+      "TitleScreen root Control has full-rect anchors",
+      "All sub-screens (MainMenu, SettingsMenu, CreditsScreen) are children of MenuScreenContainer",
+      "All sub-screens start with visible = false except the initial one"
+    ],
+    "behavior_checks": [
+      "Clicking Play emits play_game_requested signal",
+      "Clicking Settings switches to settings sub-screen",
+      "Clicking Credits switches to credits sub-screen",
+      "Back button from Settings returns to Main Menu",
+      "Keyboard focus is set correctly when switching screens"
+    ],
+    "integration_checks": [
+      "Signals autoload is registered in Project Settings > Globals",
+      "Each sub-screen has its initial_focus Button assigned in the inspector",
+      "Play signal handler transitions to the gameplay scene"
+    ]
+  },
+  "error_recovery": {
+    "No screen appears on load": "Verify _activate_screen(0) is called in _ready(). Check that MenuScreenContainer children are not hidden by a parent.",
+    "Buttons do not respond": "Ensure button pressed signals are connected to the correct methods. Check that the sub-screen is visible and not behind another Control.",
+    "Focus ring does not appear": "Set initial_focus in the inspector to the first Button on each sub-screen. Ensure theme has focus style defined.",
+    "Screen transition is instant without animation": "Add a Tween in _activate_screen() to fade old screen out and new screen in. Tween modulate.a from 0 to 1."
+  },
+  "adaptation_guide": [
+    "Add transition animation: Create a Tween in _activate_screen(). Fade out the old screen (modulate.a to 0 over 0.3s), then fade in the new screen (modulate.a from 0 to 1 over 0.3s).",
+    "Add more sub-screens: Create a new scene extending MenuScreen. Add it to MenuScreenContainer. Add its enum value and register it in the _screens dictionary.",
+    "Add a 'press any key' splash: Create a splash sub-screen with _unhandled_input that transitions to MainMenu on any key press. Set it as the initial screen."
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "const": "r0-legacy"
+    },
+    "parent": {
+      "const": null
+    },
+    "inputs": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "script": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "scriptHash": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "script",
+            "scriptHash"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "creator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "pack": {
+              "type": "string",
+              "pattern": "^https://",
+              "maxLength": 512
+            },
+            "source": {
+              "type": "string",
+              "pattern": "^https://",
+              "maxLength": 512
+            },
+            "licence": {
+              "const": "CC0-1.0"
+            },
+            "licenceUrl": {
+              "const": "https://creativecommons.org/publicdomain/zero/1.0/"
+            }
+          },
+          "required": [
+            "creator",
+            "pack",
+            "source",
+            "licence",
+            "licenceUrl"
+          ]
+        }
+      ]
+    },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "glb": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "glb"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "parent",
+    "inputs",
+    "outputs"
+  ]
+}

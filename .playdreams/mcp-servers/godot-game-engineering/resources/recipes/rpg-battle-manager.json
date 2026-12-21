@@ -1,0 +1,86 @@
+{
+  "id": "rpg-battle-manager",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_battle": "scripts/battle/battle_manager.gd",
+    "script_enemy_stats": "scripts/data/enemy_stats.gd",
+    "script_battle_menu": "scripts/battle/battle_menu.gd"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "BattleManager",
+    "children": [
+      { "type": "Marker3D", "name": "PlayerSpawn" },
+      { "type": "Marker3D", "name": "EnemySpawn1" },
+      { "type": "Marker3D", "name": "EnemySpawn2" },
+      { "type": "Marker3D", "name": "EnemySpawn3" },
+      { "type": "Camera3D", "name": "BattleCamera" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# battle_manager.gd - Turn-based RPG battle system\n# Manages player turns, enemy turns, damage calculation, and win/lose conditions.\n# Player selects an action and target from a battle menu.\n# Enemies act sequentially after the player's turn.\n\nclass_name BattleManager\nextends Node3D\n\nsignal battle_started\nsignal battle_won\nsignal battle_lost\nsignal turn_started(is_player_turn: bool)\n\nenum BattleAction { ATTACK_1, ATTACK_2, DEFEND, RUN }\n\n@export var player_scene: PackedScene\n@export var battle_menu_scene: PackedScene\n@export var enemy_scenes: Array[PackedScene]  ## Enemy types to spawn\n@export var enemy_count: int = 3\n\n@onready var player_spawn: Vector3 = $PlayerSpawn.global_position\n@onready var enemy_spawns: Array[Vector3] = [\n\t$EnemySpawn1.global_position,\n\t$EnemySpawn2.global_position,\n\t$EnemySpawn3.global_position,\n]\n\nvar player_node: Node3D\nvar enemies: Array[Node3D] = []\nvar alive_enemies: Array[Node3D] = []\nvar battle_menu: Control\nvar is_battle_active: bool = false\nvar current_enemy_index: int = 0\n\n\nfunc _ready() -> void:\n\tsetup_battle()\n\n\nfunc setup_battle() -> void:\n\t# Spawn player\n\tplayer_node = player_scene.instantiate()\n\tadd_child(player_node)\n\tplayer_node.global_position = player_spawn\n\n\t# Spawn enemies\n\tfor i in range(mini(enemy_count, enemy_spawns.size())):\n\t\tvar enemy_scene: PackedScene = enemy_scenes[i % enemy_scenes.size()]\n\t\tvar enemy := enemy_scene.instantiate()\n\t\tadd_child(enemy)\n\t\tenemy.global_position = enemy_spawns[i]\n\t\tenemies.append(enemy)\n\n\t# Create battle menu\n\tbattle_menu = battle_menu_scene.instantiate()\n\tadd_child(battle_menu)\n\tbattle_menu.action_selected.connect(_on_action_selected)\n\n\tstart_battle()\n\n\nfunc start_battle() -> void:\n\tis_battle_active = true\n\tupdate_alive_enemies()\n\tbattle_started.emit()\n\tstart_player_turn()\n\n\nfunc update_alive_enemies() -> void:\n\talive_enemies.clear()\n\tfor enemy in enemies:\n\t\tif is_instance_valid(enemy) and enemy.stats.current_hp > 0:\n\t\t\talive_enemies.append(enemy)\n\n\nfunc start_player_turn() -> void:\n\tif not is_battle_active:\n\t\treturn\n\tturn_started.emit(true)\n\tbattle_menu.show_menu()\n\n\nfunc _on_action_selected(action: int, target_index: int) -> void:\n\tif not is_battle_active:\n\t\treturn\n\n\tif action == BattleAction.RUN:\n\t\t_attempt_run()\n\t\treturn\n\n\t# Execute player attack\n\tawait _execute_player_attack(action, target_index)\n\n\t# Check win condition\n\tupdate_alive_enemies()\n\tif alive_enemies.is_empty():\n\t\t_win_battle()\n\t\treturn\n\n\t# Start enemy turns\n\tawait _execute_enemy_turns()\n\n\t# Check lose condition\n\tif player_node.stats.current_hp <= 0:\n\t\t_lose_battle()\n\t\treturn\n\n\t# Back to player\n\tstart_player_turn()\n\n\nfunc _execute_player_attack(action: int, target_index: int) -> void:\n\tif target_index < 0 or target_index >= alive_enemies.size():\n\t\treturn\n\n\tvar target := alive_enemies[target_index]\n\tvar damage: int = _calculate_damage(player_node.stats, target.stats, action)\n\n\t# Play attack visuals (implement per-game)\n\tif player_node.has_method(\"play_attack\"):\n\t\tawait player_node.play_attack(target)\n\n\ttarget.stats.current_hp -= damage\n\n\tif target.stats.current_hp <= 0:\n\t\ttarget.queue_free()\n\n\tawait get_tree().create_timer(0.5).timeout\n\n\nfunc _execute_enemy_turns() -> void:\n\tturn_started.emit(false)\n\tfor enemy in alive_enemies:\n\t\tif not is_instance_valid(enemy) or not is_battle_active:\n\t\t\tcontinue\n\n\t\t# Simple AI: always attack the player\n\t\tvar damage: int = _calculate_damage(enemy.stats, player_node.stats, 0)\n\n\t\tif enemy.has_method(\"play_attack\"):\n\t\t\tawait enemy.play_attack(player_node)\n\n\t\tplayer_node.stats.current_hp -= damage\n\n\t\tif player_node.stats.current_hp <= 0:\n\t\t\treturn  # Player defeated, stop enemy turns\n\n\t\tawait get_tree().create_timer(0.5).timeout\n\n\nfunc _calculate_damage(attacker_stats: Resource, defender_stats: Resource, action: int) -> int:\n\tvar base_damage: int = attacker_stats.attack\n\tvar defense: int = defender_stats.defense\n\tvar variance: int = randi_range(-2, 2)\n\treturn maxi(1, base_damage - defense + variance)\n\n\nfunc _attempt_run() -> void:\n\t# 50% chance to escape\n\tif randi() % 2 == 0:\n\t\t_lose_battle()  # or transition back to overworld\n\telse:\n\t\tstart_player_turn()  # Failed to run\n\n\nfunc _win_battle() -> void:\n\tis_battle_active = false\n\tbattle_won.emit()\n\n\nfunc _lose_battle() -> void:\n\tis_battle_active = false\n\tbattle_lost.emit()\n\n\n# ============================================================\n# enemy_stats.gd - RPG stat block Resource\n# ============================================================\n# class_name EnemyStats\n# extends Resource\n#\n# @export var enemy_name: String = \"\"\n# @export var level: int = 1\n# @export var max_hp: int = 20\n# @export var current_hp: int = 20\n# @export var attack: int = 4\n# @export var defense: int = 1\n# @export var speed: int = 2\n# @export var luck: int = 1\n\n\n# ============================================================\n# battle_menu.gd - Player action and target selection UI\n# ============================================================\n# class_name BattleMenu\n# extends Control\n#\n# signal action_selected(action: int, target_index: int)\n#\n# var selected_action: int\n#\n# func show_menu() -> void:\n# \tshow()\n#\n# func hide_menu() -> void:\n# \thide()\n#\n# func _on_attack1_pressed() -> void:\n# \tselected_action = 0\n# \t_show_target_selection()\n#\n# func _on_attack2_pressed() -> void:\n# \tselected_action = 1\n# \t_show_target_selection()\n#\n# func _on_run_pressed() -> void:\n# \taction_selected.emit(3, -1)  # Run needs no target\n# \thide_menu()\n#\n# func _on_target_selected(index: int) -> void:\n# \taction_selected.emit(selected_action, index)\n# \thide_menu()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "action_selected",
+      "from": "BattleMenu",
+      "to": "BattleManager._on_action_selected",
+      "method_signature": "func _on_action_selected(action: int, target_index: int) -> void"
+    },
+    {
+      "signal": "battle_won",
+      "from": "BattleManager",
+      "to": "Overworld / progression system",
+      "method_signature": "func _on_battle_won() -> void"
+    },
+    {
+      "signal": "battle_lost",
+      "from": "BattleManager",
+      "to": "Game over / overworld system",
+      "method_signature": "func _on_battle_lost() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No textures needed. Characters can be simple MeshInstance3D or Sprite3D nodes. The battle menu uses standard Button nodes. Enemy spawn positions are Marker3D nodes placed in the editor.",
+  "common_mistakes": [
+    "Accessing a freed enemy causes crash because is_instance_valid is not checked - always verify is_instance_valid(enemy) before accessing stats or calling methods on enemies",
+    "Enemy turns continue after player is defeated because the HP check only happens after all enemies act - check player HP after each enemy attack and return early if defeated",
+    "Target index is invalid after an enemy dies because the alive_enemies array changed - always call update_alive_enemies() before using target indices",
+    "Run action sends a target_index that crashes the attack code - guard run action separately before calling attack logic",
+    "Battle continues after win/lose because is_battle_active is not checked - add is_battle_active guards at the start of every turn method"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BattleManager has spawn Marker3D nodes for player and enemies",
+      "Player and enemy scenes are assigned to exports",
+      "BattleMenu scene has action buttons connected"
+    ],
+    "behavior_checks": [
+      "Player selects an action and target from the menu",
+      "Damage is calculated with attack minus defense plus variance",
+      "Defeated enemies are removed from alive_enemies",
+      "All enemies act sequentially after the player's turn",
+      "Battle ends when all enemies are defeated or player HP reaches 0"
+    ],
+    "integration_checks": [
+      "Battle transitions from/to the overworld scene",
+      "Battle results affect progression (XP, items, story flags)",
+      "Screen transitions play between overworld and battle",
+      "Battle music starts on battle_started and stops on battle end"
+    ]
+  },
+  "error_recovery": {
+    "Battle freezes during enemy turns": "An await may be stuck. Add timeout safeguards: await get_tree().create_timer(max_wait).timeout as a fallback. Check that play_attack resolves its signal/await.",
+    "Damage is always 0 or 1": "Check that attacker_stats.attack is set correctly on the Resource. Print base_damage and defense to verify. Ensure the Resource is not shared (each enemy needs its own stats instance).",
+    "Target selection shows wrong enemies": "update_alive_enemies must be called before showing the menu. Verify the menu receives the correct alive_enemies array."
+  },
+  "adaptation_guide": [
+    "Add turn order by speed: Sort all combatants (player + enemies) by their speed stat. Execute turns in speed order instead of player-first. This adds tactical depth around speed-boosting abilities.",
+    "Add status effects: Create a StatusEffect Resource with duration, effect_type (poison, stun, buff). Apply effects at the start of each turn. Poison deals damage; stun skips the turn; buffs modify stats temporarily.",
+    "Add party system: Replace single player with an Array of party members. Each party member selects an action. Execute all party actions, then all enemy actions. Add party formation UI for positioning."
+  ]
+}

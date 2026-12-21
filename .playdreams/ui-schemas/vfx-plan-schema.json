@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams VFX Plan",
+  "description": "Engine-agnostic VFX orchestration plan (.playdreams/var/jen/vfx-plan.json — sibling to art-direction.json, Jen single-writes it). Maps game MOMENTS/events to visual effects (code | particle | shader | art | text) at an intensity/tier, each pointing at a BUNDLED recipe/shader (or an external lib where the bundled set falls short). Genre-agnostic: `event` names are semantic, never a specific game's nouns. Escalation lives in `tiers`; background life in `ambient`. This is a REVIEWABLE plan (decide-what-where), NOT runtime config — the engine router docs (_godot-vfx-effects.md / _unity-vfx-effects.md) translate an entry into engine code.",
+  "type": "object",
+  "required": ["version", "moments"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1, "description": "Plan schema version." },
+    "engine": { "type": "string", "enum": ["godot", "unity"], "description": "Optional target-engine hint; the router doc for this engine resolves recipe pointers to code." },
+    "webSafe": { "type": "boolean", "description": "Project-level default web-safety. When true, every effect must have a web-safe (HTML5 GL-Compatibility / WebGL2) implementation; an effect may override per-entry." },
+    "palette": {
+      "type": "object",
+      "description": "Optional semantic color-name -> hex, mirroring art-direction.json palette names. Effect/tier `color` fields reference these names (or a raw hex).",
+      "additionalProperties": { "type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$" }
+    },
+    "ambient": {
+      "type": "array",
+      "description": "Idle / background life effects that run continuously (not event-triggered) — e.g. drifting particles, a slow shader wash, gentle idle bob.",
+      "items": { "$ref": "#/definitions/ambient_effect" }
+    },
+    "moments": {
+      "type": "array",
+      "description": "The event-triggered effects — the core of decide-what-where. One entry per meaningful game moment.",
+      "items": { "$ref": "#/definitions/moment" }
+    }
+  },
+  "definitions": {
+    "intensity": {
+      "description": "Effect strength — a named step or a 0..1 scalar. Tiers ramp this up.",
+      "oneOf": [
+        { "type": "string", "enum": ["subtle", "light", "medium", "strong", "peak"] },
+        { "type": "number", "minimum": 0, "maximum": 1 }
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "description": "One visual effect. `recipe` is a POINTER — a bundled recipe/shader id or an external-lib id; the engine router doc turns it into a concrete call.",
+      "required": ["kind", "recipe"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["code", "particle", "shader", "art", "text"],
+          "description": "code = tween/juice/screen effect; particle = emitter burst/trail; shader = material/post-process; art = a sprite/icon asset shown at the anchor; text = a floating label (score/encouragement)."
+        },
+        "recipe": {
+          "type": "string",
+          "description": "Pointer to the implementation: a bundled recipe id (e.g. vfx-manager, juice-animation-catalog, particle-confetti-celebration, score-popup-effect, motion-loop-catalog), a bundled shader id (e.g. godotshaders-outlines-glow), or an external-lib id (e.g. godot-vfx-library, tweenfx, cc0-particle-pack, dotween). Router docs list the catalog."
+        },
+        "call": {
+          "type": "string",
+          "description": "Optional concrete entry point within the recipe — e.g. the VFX autoload method 'screen_shake' / 'spawn_combo_ring' / 'flash_white', or a Shuriken system name. Guidance only; the implementer confirms via the router doc."
+        },
+        "intensity": { "$ref": "#/definitions/intensity" },
+        "color": { "type": "string", "description": "Palette name (from `palette`) or raw hex — the effect's dominant color." },
+        "anchor": { "$ref": "#/definitions/anchor" },
+        "params": { "type": "object", "description": "Freeform tuning passed to the recipe (count, duration, radius, ...). Not validated — recipe-specific." },
+        "webSafe": { "type": "boolean", "description": "Per-effect override of the plan-level webSafe default." },
+        "text": { "type": "string", "description": "For kind=text: the literal string (a score value is dynamic — use a token like '{score}'; encouragement is literal, e.g. 'Nice!')." },
+        "note": { "type": "string", "description": "Reviewer-facing rationale — why this effect, at this moment." }
+      }
+    },
+    "tier": {
+      "type": "object",
+      "description": "An escalation step: at/above `threshold` the moment ramps intensity + color and may add/replace effects (combo tiers, streak ramps). Text can carry escalating encouragement.",
+      "required": ["threshold"],
+      "additionalProperties": false,
+      "properties": {
+        "threshold": { "type": "number", "description": "The numeric level (combo count, streak, chain depth, ...) at which this tier engages. Genre-agnostic — the game supplies the metric." },
+        "label": { "type": "string", "description": "Human label for review, e.g. 'tier 2'." },
+        "intensity": { "$ref": "#/definitions/intensity" },
+        "color": { "type": "string", "description": "Palette name or hex for this tier (the per-tier color ramp)." },
+        "text": { "type": "string", "description": "Optional escalating encouragement text for this tier (e.g. 'Great!' -> 'Amazing!')." },
+        "effects": {
+          "type": "array",
+          "description": "Effects added (or, if same recipe, intensified) at this tier — the per-tier VFX ramp.",
+          "items": { "$ref": "#/definitions/effect" }
+        }
+      }
+    },
+    "moment": {
+      "type": "object",
+      "description": "A game moment/event and its effects. `event` is a SEMANTIC trigger name, never a game-specific noun.",
+      "required": ["id", "event", "effects"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "Stable id for review/reference." },
+        "event": { "type": "string", "description": "Semantic trigger, genre-agnostic — e.g. 'success', 'failure', 'combo_increment', 'element_removed', 'level_complete', 'reward_collected', 'selection'." },
+        "description": { "type": "string", "description": "Plain-language description of when this fires (reviewer context)." },
+        "anchor": { "$ref": "#/definitions/anchor" },
+        "effects": {
+          "type": "array",
+          "description": "Base-tier effects for this moment (the tier-0 / always-on-fire set).",
+          "items": { "$ref": "#/definitions/effect" }
+        },
+        "tiers": {
+          "type": "array",
+          "description": "Optional escalation ladder (combo/streak). Each tier engages at its threshold, ramping intensity/color/effects/text.",
+          "items": { "$ref": "#/definitions/tier" }
+        }
+      }
+    },
+    "ambient_effect": {
+      "type": "object",
+      "required": ["id", "kind", "recipe"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "description": { "type": "string" },
+        "kind": { "type": "string", "enum": ["particle", "shader", "code"] },
+        "recipe": { "type": "string", "description": "Pointer to the bundled/external implementation (see effect.recipe)." },
+        "anchor": { "$ref": "#/definitions/anchor" },
+        "intensity": { "$ref": "#/definitions/intensity" },
+        "color": { "type": "string" },
+        "params": { "type": "object" },
+        "webSafe": { "type": "boolean" }
+      }
+    },
+    "anchor": {
+      "type": "string",
+      "description": "Where the effect plays. Named anchors are semantic (engine-neutral); any other string is a project-defined anchor node/marker name.",
+      "examples": ["event-position", "actor", "screen-center", "camera", "hud", "spawn-point", "off-screen-top"]
+    }
+  }
+}

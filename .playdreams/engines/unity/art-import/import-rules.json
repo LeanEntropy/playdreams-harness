@@ -1,0 +1,13 @@
+{
+  "_comment": "PlayDreams import rules for generated art in Unity. unity-art-import.mjs resolves pixelsPerUnit and pixel-art from art-direction.json and installs the result into the Unity project. First matching rule wins. Bump rulesVersion on any change.",
+  "_source": "Import-rules pattern ported from scenario-labs/skills skills/game-engines/unity/scenario-unity-pipeline-automation (MIT, (c) 2026 Scenario).",
+  "rulesVersion": 1,
+  "rules": [
+    { "match": "Assets/Art/Anim/**", "textureType": "Sprite", "spriteMode": "Multiple", "filter": "Point", "compression": "Uncompressed", "maxSize": 4096, "mipmaps": false },
+    { "match": "Assets/UI/**", "textureType": "Sprite", "spriteMode": "Single", "filter": "Bilinear", "compression": "HighQuality", "maxSize": 2048, "mipmaps": false },
+    { "match": "Assets/Art/UI/**", "textureType": "Sprite", "spriteMode": "Single", "filter": "Bilinear", "compression": "HighQuality", "maxSize": 2048, "mipmaps": false },
+    { "match": "Assets/Art/Backgrounds/**", "textureType": "Sprite", "spriteMode": "Single", "filter": "Bilinear", "compression": "Normal", "maxSize": 4096, "mipmaps": false },
+    { "match": "Assets/Art/Textures/**", "textureType": "Default", "filter": "Trilinear", "compression": "Normal", "maxSize": 2048, "mipmaps": true },
+    { "match": "Assets/Art/**", "textureType": "Sprite", "spriteMode": "Single", "filter": "Bilinear", "compression": "HighQuality", "maxSize": 2048, "mipmaps": false }
+  ]
+}

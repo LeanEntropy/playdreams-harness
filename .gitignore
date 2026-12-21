@@ -1,0 +1,237 @@
+# Secrets — never commit (PreToolUse hook also blocks reads; gitleaks scans staged changes)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+# Android signing keystores (release/upload + debug) and the Play service-account key. The real
+# upload keystore + service-account JSON live OUTSIDE the repo (paths in .env); these patterns are
+# belt-and-braces so a stray copy can never be committed. Export presets themselves ARE committed.
+*.jks
+*.keystore
+service-account*.json
+play-sa*.json
+# Godot writes export_credentials.cfg NEXT TO the committed export_presets.cfg, holding the
+# keystore path, alias and passwords in PLAINTEXT.
+export_credentials.cfg
+# Apple provisioning/certificate material. The profiles carry the team id, entitlements and every
+# registered device UDID; the .cer and its request travel with the .p12 above out of the same
+# Keychain export, so a committed one is the tell that the private half went with it.
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.certSigningRequest
+# An Xcode archive is a build artifact that EMBEDS the provisioning profile it was signed with.
+*.xcarchive/
+# These rules must stay a superset of SIGNING_CREDENTIAL_RULES in install-into.mjs — the harness
+# repo is a git repo like any consumer, and install-into-credentials.test.mjs asserts the two stay in step.
+.claude/settings.local.json
+.playdreams/template-version.json
+.playdreams/harness-version.json
+screenshots/
+
+# Godot editor/import cache (created when run-capture or the GDScript LSP runs Godot)
+.godot/
+
+# Windows bash (MSYS/Cygwin) crash dumps from bash-based hooks
+*.stackdump
+
+# Playwright MCP scratch output
+.playwright-mcp/
+
+# Harness runtime state (per-project, under .playdreams/var/; not framework source).
+# EVERY rule here is `**/`-prefixed on purpose: a pattern containing a slash is anchored to
+# the repo root, so the un-prefixed form matched ONLY the real state dir and left a stray
+# `.playdreams/var/state/` in a subdirectory perfectly committable — which is how a
+# hook-liveness.json nearly rode into a commit on an ordinary `git add resources/…`.
+# The writers are fixed (paths.mjs HARNESS_ROOT); this is the belt to that braces.
+**/.playdreams/var/state/
+# Project-local scratch and regenerable caches (lib/project-tmp.mjs).
+**/.playdreams/var/tmp/
+**/.playdreams/var/cache/
+**/.playdreams/var/web/
+**/.playdreams/var/jen/cost-ledger.jsonl
+**/.playdreams/var/jen/companion/
+# Sprite Studio's working store: clips, every extracted frame, every reference revision, the
+# budget ledger, the session token and the lock files. The whole subtree, so tmp/, *.lock,
+# session-token and ledger/ are covered by construction. sprite-studio-store.mjs REFUSES to
+# create the store unless `git check-ignore` proves this rule is live.
+**/.playdreams/var/jen/sprite-studio/
+# Art registry: events.jsonl is the committed truth; the index, blobs, scan cache, journals and a
+# crash-stranded lock are regenerable or local.
+**/.playdreams/var/art/registry/index.json
+**/.playdreams/var/art/registry/index.json.*.tmp
+**/.playdreams/var/art/registry/blobs/
+**/.playdreams/var/art/registry/scan-cache.json
+**/.playdreams/var/art/registry/pending-authored.jsonl
+**/.playdreams/var/art/registry/failures.jsonl
+**/.playdreams/var/art/registry/events.lock
+**/.playdreams/var/art-registry-failures.jsonl
+# Worktree-aware gallery: derived checkout index, content-keyed previews and locks (studio home).
+**/.playdreams/var/art/registry/checkouts/
+**/.playdreams/var/art/previews/
+**/.playdreams/var/art/locks/
+**/.playdreams/var/art/trash/
+**/.playdreams/var/tracking/model-runs.jsonl
+**/.playdreams/var/tracking/test-runs.jsonl
+**/.playdreams/var/tracking/telemetry.jsonl
+**/.playdreams/var/tracking/.telemetry-cursor
+**/.playdreams/var/tracking/telemetry-dashboard.html
+**/.playdreams/var/tracking/kpi-dashboard.html
+# A stray var/ tree can also be a bare memory/ or dani/ dir with nothing else in it — those
+# have no root-level ignore of their own (they are tracked project source at the root), so
+# they are caught here by their SUBDIRECTORY form only.
+*/**/.playdreams/var/memory/
+*/**/.playdreams/var/companion/
+
+# The transcript search index (transcript-search.mjs --build). Derived from ~/.claude/projects,
+# per-machine, rebuildable in seconds and potentially hundreds of megabytes — unlike the memory
+# NOTES beside it, which are tracked. `**/` because memory/ has no root-level ignore of its own.
+**/.playdreams/var/memory/transcript-index/
+
+# Reference-game intake (/start-from-reference): store identity, footage analysis, the capability
+# matrix and the frame scratch are all REGENERATED from the user's video + title. The durable record
+# is the referenceIntake stamp in scope-state.json (itself ignored above); nothing here is source.
+.playdreams/var/reference/
+
+# Companion site: generated output is reproducible (ignore); SOURCES are history (track):
+# keep pages/*.page.json, diagrams/, decisions.events, replies.events
+**/.playdreams/var/companion/*.html
+**/.playdreams/var/companion/assets/
+**/.playdreams/var/companion/.replies-cursor
+
+# Store presence (Dani): store-bundle/ is a regenerable re-assembly of the fastlane tree
+# (store-deploy.mjs bundle); fastlane/report.xml is fastlane's transient upload report. The
+# fastlane/ metadata + marketing images themselves ARE tracked (project source of record).
+# var/dani/results/ is growth-review.mjs's generated output (the authored growth-model.json +
+# growth-observations.json beside it ARE tracked project source).
+store-bundle/
+fastlane/report.xml
+**/.playdreams/var/dani/results/
+
+# /read-video reads: frames/, screens/, the per-step *-work/ dirs and .staging/ are regenerable
+# bulk (the sweep re-runs from the argv recorded in extraction-manifest.json). The durable record
+# beside them — read.json, extractions.json, layout.json, spans.json, measurements.json,
+# camera.json, handoffs/ — IS tracked, so a read stays citable after its frames are gone.
+**/.playdreams/var/video-reads/*/frames/
+**/.playdreams/var/video-reads/*/screens/
+**/.playdreams/var/video-reads/*/*-work/
+**/.playdreams/var/video-reads/*/.staging/
+
+# Behavioural fidelity (run-fidelity.mjs): var/fidelity/results/ is the generated run record. The
+# authored invariants.json beside it IS tracked — it is a design claim about how the game plays.
+**/.playdreams/var/fidelity/results/
+
+# Reference teardowns (reference-teardown workflow): the extracted package, dumps, manifest, ledger,
+# decisions and reports. Research-only material — NEVER committed (this rule is the protection;
+# commits are not blocked); the kit and teardown-manifest.mjs refuse to write anywhere not ignored.
+**/.playdreams/var/teardown/
+
+# Field-knowledge nominations (outbox, export ledger, quarantine) — per project, never source.
+**/.playdreams/var/knowledge/
+# Tool-currency local state: the update lock, the mcp-external migration journal, launch records.
+**/.playdreams/var/tool-currency/
+# THIS dev repo only (game projects track them): the dev box's own `tool-currency.mjs install
+# --allow-dev-repo` record never ships. The shipped mcp-external/package.json is versionless.
+/.playdreams/mcp-external/trees/
+/.playdreams/mcp-external/resolved.json
+/.playdreams/mcp-external/active.json
+/.playdreams/mcp-external/package-lock.json
+
+# Python bytecode caches (the reference-teardown kit and the Blender scripts are Python).
+__pycache__/
+*.pyc
+
+# Economy surfaces: docs/economy/ is a regenerated projection of the canonical
+# .playdreams/var/state/economy-model.json (CSV bundle + results + SVG charts — economy-review.mjs
+# rebuilds it every run). Any future .xlsx review workbook is likewise generated, never committed.
+docs/economy/
+docs/economy/*.xlsx
+
+# Hosted code-template cache (downloaded + sha-verified tarballs / cached index)
+.playdreams/.cache/
+
+# Downloaded + sha-verified toolchain binaries (bundletool.jar ~32 MB) — reproducible from the
+# pinned version + hash in bundletool.mjs, never committed.
+.playdreams/tools/
+
+# code-templates/ holds ONLY shared helpers (tracked files like ScreenManager.gd).
+# Full game templates are HOSTED in the external catalog and applied into projects;
+# they must never sit in-tree (install() would propagate them on update). Ignore any
+# game-tree subdir so leftover clones can't be committed or re-shipped.
+.playdreams/code-templates/*/
+
+# Targeted exception: popup_kit is an authored shared helper / template-of-record
+# (a UI module ported into the harness), not a downloaded game tree — re-include it.
+!.playdreams/code-templates/popup_kit/
+
+# harness-dev only: local catalog bucket produced by publish-template.mjs --local
+.local-bucket/
+
+# Bundled MCP server dependencies (installed via npm install)
+node_modules/
+.playdreams/mcp-servers/**/node_modules
+.playdreams/scripts/node_modules
+
+# Update sidecars are transient state, never repo content. A committed one becomes a
+# tracked ghost that survives later updates (see harness insights, a field update 2026-07-26).
+*.harness-new
+
+# Insight log: append-only local observations, harvested via harness-insights.mjs --export.
+# Was committed as a 0-byte file early on, so the intended ignore never applied and every
+# entry rode along in unrelated commits, conflicting on each merge. Untracked 2026-07-26.
+**/.playdreams/var/tracking/harness-insights.jsonl
+# Byte-copy safety net taken before an `--archive` rewrite of the active log. Recoverable,
+# but never a commit: an untracked 115KB log in a shared multi-agent tree is one `git add -A`
+# away from riding into someone else's commit.
+**/.playdreams/var/tracking/harness-insights.backup-*.jsonl
+# The same safety net, and the same reasoning, for the telemetry log: a byte-copy taken before
+# a rewrite, plus the rows quarantined out of it (test-suite writes that predate the
+# NODE_TEST_CONTEXT guard in telemetry.mjs). Local dev telemetry, ~870KB, never repo content.
+**/.playdreams/var/tracking/telemetry.backup-*.jsonl
+**/.playdreams/var/tracking/telemetry.test-pollution-*.jsonl
+# A harvest's verdict list, dropped beside the logs it resets and fed to `--archive --ids`.
+# `--report` warns while one still names active entries, so it is the reset's tripwire.
+# Runtime state per tree, not repo content — the human-readable copy is the committed record.
+**/.playdreams/var/tracking/*.ids
+# The harness's OWN runtime state in this repo: its session memory, its Companion pages and
+# replies, and the processed-insights archive. A game project tracks these (the installer's
+# gitignore block, not this file, is what a game gets); the harness repo never does — they
+# hold real session and project history. Root-anchored so nothing else is affected.
+/.playdreams/var/memory/*.md
+/.playdreams/var/companion/pages/
+/.playdreams/var/companion/replies.events
+/.playdreams/var/tracking/harness-insights.processed.jsonl
+/.playdreams/var/tracking/activity.jsonl
+/.playdreams/var/tracking/milestones.jsonl
+
+# Transient per-agent git worktrees created by the Agent tool's worktree isolation.
+.claude/worktrees/
+
+# launch-smoke output: signed .apks bundles, device screenshots, logcat (hundreds of MB)
+/dev/
+
+# Supervisor-local: the ARMED leakage canary (salted reference vocabulary).
+# Only leakage-canary.example.json ships. See .playdreams/scripts/leakage-canary.mjs.
+leakage-canary.json
+
+# reference-compare run output; the committed bundle lives in the game repo.
+results/reference-comparison.json
+
+# wrangler local D1/KV state (created by `wrangler d1 execute --local`); never shipped.
+.wrangler/
+
+# Named per-task worktrees (the worktree-scope hook's in-project destination).
+.worktrees/
+
+# superpowers SDD workspace (ledgers, briefs, review packages) — scratch, never committed.
+.superpowers/
+
+# Scratch for tests and tools (TEMP/TMP/TMPDIR point here during test-run.mjs runs)
+.tmp/
+# Local opt-in marker for dev-only studio plugins (lib/studio-plugins.mjs); never committed.
+.studio-plugins-enabled

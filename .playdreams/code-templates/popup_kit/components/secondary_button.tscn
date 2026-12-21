@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cpksecondarybtn"]
+
+[node name="SecondaryButton" type="Button"]
+custom_minimum_size = Vector2(0, 99)
+theme_type_variation = &"PopupSecondary"
+text = "Button"

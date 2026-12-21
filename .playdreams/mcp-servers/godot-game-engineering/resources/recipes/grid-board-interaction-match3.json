@@ -1,0 +1,77 @@
+{
+  "id": "grid-board-interaction-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "game_board_interaction",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/board/GameBoard.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "# GameBoard interaction methods (extends grid-board-setup-match3)\n# Add these methods to the GameBoard class from the setup recipe\n\nfunc _on_gem_clicked(gem: Gem) -> void:\n\tif not _input_enabled or GameManager.processing_moves:\n\t\treturn\n\tif BoosterManager.is_booster_active():\n\t\t_handle_booster_click(gem)\n\t\treturn\n\tif selected_gem == null:\n\t\t_select_gem(gem)\n\telif selected_gem == gem:\n\t\t_deselect_gem()\n\telif GameManager.can_swap(selected_gem.grid_position, gem.grid_position):\n\t\t_perform_swap(selected_gem, gem)\n\telse:\n\t\t_deselect_gem()\n\t\t_select_gem(gem)\n\nfunc _on_gem_swiped(gem: Gem, direction: Vector2) -> void:\n\tif not _input_enabled or GameManager.processing_moves:\n\t\treturn\n\tvar target_gem := get_gem_at(gem.grid_position + Vector2i(int(direction.x), int(direction.y)))\n\tif target_gem:\n\t\t_perform_swap(gem, target_gem)\n\nfunc _select_gem(gem: Gem) -> void:\n\tselected_gem = gem\n\tgem.set_selected(true)\n\nfunc _deselect_gem() -> void:\n\tif selected_gem:\n\t\tselected_gem.set_selected(false)\n\t\tselected_gem = null\n\nfunc _perform_swap(gem1: Gem, gem2: Gem) -> void:\n\t_deselect_gem()\n\tGameManager.processing_moves = true\n\tSoundManager.play_swap()\n\tvar pos1 := gem1.grid_position\n\tvar pos2 := gem2.grid_position\n\tvar tween1 := gem1.animate_swap_to(gem2.position)\n\tgem2.animate_swap_to(gem1.position)\n\tif tween1:\n\t\tawait tween1.finished\n\tGameManager.swap_gems(pos1, pos2)\n\tgem1.grid_position = pos2\n\tgem2.grid_position = pos1\n\tgems[pos1.x][pos1.y] = gem2\n\tgems[pos2.x][pos2.y] = gem1\n\tvar combo_type := SpecialCombinations.detect_combination(gem1, gem2)\n\tif combo_type != SpecialCombinations.ComboType.NONE:\n\t\tGameManager.use_move()\n\t\tGameManager.reset_combo()\n\t\tawait _execute_special_combination(combo_type, pos1, pos2, gem1, gem2)\n\t\tawait _finish_move()\n\t\treturn\n\tvar matches := GameManager.find_matches()\n\tif matches.is_empty():\n\t\tawait _revert_swap(gem1, gem2, pos1, pos2)\n\t\tGameManager.processing_moves = false\n\t\treturn\n\tGameManager.use_move()\n\tGameManager.reset_combo()\n\tawait _process_cascade(pos2)\n\tawait _finish_move()\n\nfunc _finish_move() -> void:\n\tGameManager.processing_moves = false\n\tmove_completed.emit()\n\tif not GameManager.has_possible_moves():\n\t\tawait _shuffle_until_valid()\n\tboard_idle.emit()\n\nfunc _revert_swap(gem1: Gem, gem2: Gem, original_pos1: Vector2i, original_pos2: Vector2i) -> void:\n\tGameManager.swap_gems(gem1.grid_position, gem2.grid_position)\n\tvar tween1 := gem1.animate_swap_to(_grid_to_world(original_pos1))\n\tgem2.animate_swap_to(_grid_to_world(original_pos2))\n\tif tween1:\n\t\tawait tween1.finished\n\tgem1.grid_position = original_pos1\n\tgem2.grid_position = original_pos2\n\tgems[original_pos1.x][original_pos1.y] = gem1\n\tgems[original_pos2.x][original_pos2.y] = gem2\n\nfunc _process_cascade(swapped_pos: Vector2i) -> void:\n\tfor cascade_depth in 50:\n\t\tvar matches := GameManager.find_matches()\n\t\tif matches.is_empty():\n\t\t\tbreak\n\t\tGameManager.increment_combo()\n\t\tif cascade_depth > 0:\n\t\t\tGameManager.track_combo()\n\t\tvar special_info := GameManager.detect_special_pattern(matches, swapped_pos)\n\t\tif cascade_depth > 0:\n\t\t\tSoundManager.play_cascade()\n\t\telse:\n\t\t\tSoundManager.play_match()\n\t\tawait _highlight_matches(matches)\n\t\tawait _activate_specials_in_matches(matches)\n\t\tvar colors_cleared: Array[Enums.GemColor] = []\n\t\tfor match_info in matches:\n\t\t\tfor cell in match_info[\"cells\"]:\n\t\t\t\tvar gem_data := GameManager.get_gem_data(cell)\n\t\t\t\tif gem_data[\"color\"] != Enums.GemColor.NONE:\n\t\t\t\t\tcolors_cleared.append(gem_data[\"color\"])\n\t\tvar removed_count := GameManager.remove_matches(matches, special_info)\n\t\tGameManager.add_score(removed_count)\n\t\tGameManager.track_gems_cleared(removed_count, colors_cleared)\n\t\tawait _animate_match_destruction(matches, special_info)\n\t\tawait _animate_gravity(GameManager.apply_gravity())\n\t\tawait _animate_refill(GameManager.fill_empty_spaces())\n\t\tswapped_pos = Vector2i(-1, -1)\n\nfunc _highlight_matches(matches: Array[Dictionary]) -> void:\n\tvar tweens: Array[Tween] = []\n\tfor match_info in matches:\n\t\tfor cell in match_info[\"cells\"]:\n\t\t\tvar gem := get_gem_at(cell)\n\t\t\tif gem and is_instance_valid(gem):\n\t\t\t\tvar t := gem.animate_match_highlight()\n\t\t\t\tif t:\n\t\t\t\t\ttweens.append(t)\n\tif not tweens.is_empty():\n\t\tawait tweens[0].finished\n\nfunc _animate_match_destruction(matches: Array[Dictionary], special_info: Dictionary) -> void:\n\tvar special_pos: Vector2i = special_info.get(\"position\", Vector2i(-1, -1))\n\tvar tweens: Array[Tween] = []\n\tvar special_gem: Gem = null\n\tfor match_info in matches:\n\t\tfor cell in match_info[\"cells\"]:\n\t\t\tvar gem := get_gem_at(cell)\n\t\t\tif not gem or not is_instance_valid(gem):\n\t\t\t\tcontinue\n\t\t\tif cell == special_pos:\n\t\t\t\tgem.set_special(special_info[\"type\"])\n\t\t\t\tspecial_gem = gem\n\t\t\telse:\n\t\t\t\tvar t := gem.animate_destroy()\n\t\t\t\tif t:\n\t\t\t\t\ttweens.append(t)\n\tif special_gem:\n\t\tvar special_tween := special_gem.animate_special_creation()\n\t\tif special_tween:\n\t\t\ttweens.append(special_tween)\n\tif not tweens.is_empty():\n\t\tawait tweens[0].finished\n\tfor match_info in matches:\n\t\tfor cell in match_info[\"cells\"]:\n\t\t\tif cell == special_pos:\n\t\t\t\tcontinue\n\t\t\tvar gem := get_gem_at(cell)\n\t\t\tif gem and is_instance_valid(gem):\n\t\t\t\tgems[cell.x][cell.y] = null\n\t\t\t\tgem.queue_free()\n\nfunc _animate_gravity(movements: Array[Dictionary]) -> void:\n\tif movements.is_empty():\n\t\treturn\n\tvar tweens: Array[Tween] = []\n\tfor movement in movements:\n\t\tvar from_pos: Vector2i = movement[\"from\"]\n\t\tvar to_pos: Vector2i = movement[\"to\"]\n\t\tvar gem: Gem = gems[from_pos.x][from_pos.y]\n\t\tif not gem or not is_instance_valid(gem):\n\t\t\tcontinue\n\t\tgems[from_pos.x][from_pos.y] = null\n\t\tgems[to_pos.x][to_pos.y] = gem\n\t\tgem.grid_position = to_pos\n\t\tvar duration: float = abs(to_pos.y - from_pos.y) * ConfigManager.get_drop_duration()\n\t\tvar t: Tween = gem.animate_to_position(_grid_to_world(to_pos), duration)\n\t\tif t:\n\t\t\ttweens.append(t)\n\tif not tweens.is_empty():\n\t\tawait tweens[0].finished\n\nfunc _animate_refill(filled: Array[Vector2i]) -> void:\n\tif filled.is_empty():\n\t\treturn\n\tvar tweens: Array[Tween] = []\n\tfor pos in filled:\n\t\tvar gem_data := GameManager.get_gem_data(pos)\n\t\tvar gem := _create_gem(pos.x, pos.y, gem_data[\"color\"])\n\t\tgem.position = _grid_to_world(Vector2i(pos.x, -1))\n\t\tgems[pos.x][pos.y] = gem\n\t\tvar t := gem.animate_to_position(_grid_to_world(pos), ConfigManager.get_drop_duration() * (pos.y + 1))\n\t\tif t:\n\t\t\ttweens.append(t)\n\tif not tweens.is_empty():\n\t\tawait tweens[0].finished\n\nfunc _shuffle_until_valid() -> void:\n\tfor attempt in 100:\n\t\tGameManager.shuffle_board()\n\t\tif GameManager.find_matches().is_empty() and GameManager.has_possible_moves():\n\t\t\tbreak\n\tvar scale_factor := tile_size / ConfigManager.get_base_gem_size()\n\tfor x in range(GameManager.grid_width):\n\t\tfor y in range(GameManager.grid_height):\n\t\t\tvar gem: Gem = gems[x][y]\n\t\t\tif gem:\n\t\t\t\tgem.setup(GameManager.get_gem_data(Vector2i(x, y))[\"color\"], Vector2i(x, y), scale_factor)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "move_completed",
+      "from": "GameBoard",
+      "to": "Main (or parent)",
+      "method_signature": "signal move_completed"
+    },
+    {
+      "signal": "board_idle",
+      "from": "GameBoard",
+      "to": "Main (or parent)",
+      "method_signature": "signal board_idle"
+    },
+    {
+      "signal": "gems_destroyed",
+      "from": "GameBoard",
+      "to": "Main (or parent)",
+      "method_signature": "signal gems_destroyed(count: int)"
+    }
+  ],
+  "depends_on": [
+    "grid-board-setup-match3",
+    "special-gems-match3",
+    "game-manager-match3"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No additional assets. Uses sounds from SoundManager (themed audio or silent fallback).",
+  "common_mistakes": [
+    "Infinite cascade loop when _process_cascade has no iteration limit - always cap with 'for cascade_depth in 50' pattern",
+    "Race condition: calling queue_free() on gems before their tween animations finish, causing visual glitches or null references",
+    "Not checking is_instance_valid(gem) during chain reactions - a gem may have been freed by a prior special activation in the same cascade",
+    "Grid refill creating immediate matches that trigger infinite cascades - the cascade loop handles this naturally but ensure fill_empty_spaces() uses random colors",
+    "Allowing diagonal swaps by not properly checking adjacency in can_swap() - only cardinal directions (diff.x==1,diff.y==0 or vice versa)"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameBoard script contains both setup and interaction methods in the same file"
+    ],
+    "behavior_checks": [
+      "Clicking two adjacent gems performs swap animation then checks for matches",
+      "Invalid swap (no matches) reverts gems to original positions",
+      "Cascade loop processes multiple match rounds until no matches remain",
+      "Gravity drops gems down to fill gaps after match removal",
+      "New gems spawn from above to fill empty top rows"
+    ],
+    "integration_checks": [
+      "GameManager.processing_moves gates all input during animations",
+      "SoundManager receives appropriate play calls (swap, match, cascade, special)",
+      "BoosterManager.is_booster_active() is checked before normal click handling"
+    ]
+  },
+  "error_recovery": {
+    "Gems freeze after swap and never cascade": "Verify GameManager.find_matches() correctly identifies matches after swap. Check that swap_gems() actually modifies the grid data. Ensure processing_moves is set to false in _finish_move().",
+    "Cascade never ends / game hangs": "Check the 'for cascade_depth in 50' limit. If fill_empty_spaces() keeps creating matches, verify _get_safe_random_color() prevents initial matches during refill.",
+    "Gems disappear but board has gaps": "Ensure apply_gravity() is called before fill_empty_spaces(). Verify _animate_gravity correctly updates both gems[][] array and gem.grid_position.",
+    "Swap animations play but gems snap back": "Check that grid positions in gems[][] are swapped in sync with the visual positions. Both GameManager.swap_gems() and the local gems[][] must be updated."
+  },
+  "adaptation_guide": [
+    "Add hint system by calling GameManager.has_possible_moves() with position tracking - highlight the first valid move pair after an idle timeout.",
+    "Add score popup particles by spawning a Label or particle at each destroyed gem position during _animate_match_destruction(), showing the points earned.",
+    "Support undo by storing swap history as {pos1, pos2, grid_snapshot} and adding an _undo_last_swap() method that restores the previous state."
+  ]
+}

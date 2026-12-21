@@ -1,0 +1,68 @@
+{
+  "id": "score-popup-effect",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "score_popup",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/score_popup.gd",
+    "scene": "scenes/score_popup.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "ScorePopup",
+    "children": [
+      {
+        "type": "Label",
+        "name": "Label",
+        "properties": {
+          "theme_override_font_sizes/font_size": 24,
+          "horizontal_alignment": 1,
+          "vertical_alignment": 1
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene load_steps=2 format=3 uid=\"uid://cu2a1h0plwiyy\"]\n\n[ext_resource type=\"Script\" path=\"res://scripts/score_popup.gd\" id=\"1_popup\"]\n\n[node name=\"ScorePopup\" type=\"Node2D\"]\nscript = ExtResource(\"1_popup\")\n\n[node name=\"Label\" type=\"Label\" parent=\".\"]\noffset_left = -50.0\noffset_top = -20.0\noffset_right = 50.0\noffset_bottom = 20.0\ntheme_override_font_sizes/font_size = 24\ntheme_override_colors/font_color = Color(1, 1, 1, 1)\ntheme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)\ntheme_override_constants/outline_size = 3\ntext = \"+10\"\nhorizontal_alignment = 1\nvertical_alignment = 1",
+  "gdscript": "extends Node2D\n## Floating score popup that rises up and fades out\n\n@onready var label: Label = $Label\n\nconst FLOAT_DISTANCE: float = 80.0\nconst FLOAT_DURATION: float = 1.0\n\nfunc setup(score: int, color: Color = Color.WHITE) -> void:\n\tlabel.text = \"+%d\" % score\n\tlabel.add_theme_color_override(\"font_color\", color)\n\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\ttween.tween_property(self, \"position:y\", position.y - FLOAT_DISTANCE, FLOAT_DURATION).set_ease(Tween.EASE_OUT)\n\ttween.tween_property(self, \"modulate:a\", 0.0, FLOAT_DURATION).set_ease(Tween.EASE_IN).set_delay(0.3)\n\ttween.tween_property(self, \"scale\", Vector2(1.3, 1.3), 0.15).set_ease(Tween.EASE_OUT)\n\ttween.chain().tween_property(self, \"scale\", Vector2.ONE, 0.1)\n\ttween.set_parallel(false)\n\ttween.tween_callback(queue_free)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Uses Label node for text rendering. Font is inherited from project theme or Godot default.",
+  "common_mistakes": [
+    "Calling setup() before the node is in the scene tree: @onready var label is null until _ready(). Add the popup as a child first, then call setup().",
+    "Not setting global_position after adding to container: the popup spawns at (0,0) in the container's local space. Set global_position to the bubble's pop position.",
+    "Missing queue_free in tween callback: popups accumulate in the ScorePopupContainer node, causing performance degradation over long games.",
+    "Using await in the spawn loop: the 0.05s delay between popups uses await get_tree().create_timer(). If the node is freed during await, it crashes. Check is_instance_valid() or use a non-awaiting approach."
+  ],
+  "verification": {
+    "scene_checks": [
+      "ScorePopup scene has Node2D root with Label child",
+      "Label has font_outline for readability against game background"
+    ],
+    "behavior_checks": [
+      "setup() sets label text to score value with + prefix",
+      "Popup floats upward by FLOAT_DISTANCE pixels over FLOAT_DURATION seconds",
+      "Popup scales up briefly then returns to normal (pop effect)",
+      "Popup fades out and calls queue_free when animation completes"
+    ],
+    "integration_checks": [
+      "Main.spawn_score_popup creates popup and adds to ScorePopupContainer",
+      "Popup global_position matches the popped bubble's position",
+      "Different colors used for pop score vs drop bonus popups"
+    ]
+  },
+  "error_recovery": {
+    "Popup text shows +0 or wrong value": "Check that the score parameter passed to setup() matches the intended value. Verify Config.BASE_BUBBLE_SCORE and Config.COMBO_BONUS_PER_BUBBLE are set correctly.",
+    "Popup appears at top-left corner": "Ensure global_position is set after add_child(). The popup must be positioned in world space, not local to the container.",
+    "Popup animation stutters": "Multiple tweens on the same property can conflict. Verify only one tween is created per popup instance in setup().",
+    "Popups pile up and slow the game": "Verify queue_free is called at the end of the tween. Check that tween_callback(queue_free) is not accidentally removed."
+  },
+  "adaptation_guide": [
+    "Add particle effects by spawning a GPUParticles2D alongside the label for sparkle/confetti effects on high combos.",
+    "Scale popup size based on score value: use label.add_theme_font_size_override() to make larger scores display bigger text.",
+    "Add combo counter text by extending setup() to accept a combo multiplier and display 'x2', 'x3' etc. below the score."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "default": { "archetype": "casual-puzzle", "canonicalFeatures": ["daily-bonus", "iap-shop", "rewarded-ads"] },
+  "casual": { "archetype": "casual-puzzle", "canonicalFeatures": ["daily-bonus", "iap-shop", "rewarded-ads"] },
+  "casual/puzzle": { "archetype": "casual-puzzle", "canonicalFeatures": ["boosters", "daily-bonus", "iap-shop", "retry", "rewarded-ads"] },
+  "casual/puzzle/match-3": { "archetype": "casual-puzzle", "canonicalFeatures": ["boosters", "continue-offer", "daily-bonus", "energy", "iap-shop", "rewarded-ads", "streak-bonus"], "levelModel": "moves" },
+  "casual/hyper-casual": { "archetype": "hyper-casual", "canonicalFeatures": ["cosmetics", "iap-shop", "interstitials", "retry", "rewarded-ads"] },
+  "casual/arcade": { "archetype": "hyper-casual", "canonicalFeatures": ["cosmetics", "iap-shop", "interstitials", "level-gates", "retry", "rewarded-ads"] },
+  "casual/lifestyle": { "archetype": "casual-puzzle", "canonicalFeatures": ["cosmetics", "daily-bonus", "energy", "iap-shop", "rewarded-ads"] },
+  "casual/adventure": { "archetype": "casual-puzzle", "canonicalFeatures": ["boosters", "daily-bonus", "energy", "iap-shop", "rewarded-ads"] },
+  "casual/simulation": { "archetype": "idle-incremental", "canonicalFeatures": ["boosters", "crafting-conversion", "daily-bonus", "iap-shop", "rewarded-ads"] },
+  "casual/simulation/idler": { "archetype": "idle-incremental", "canonicalFeatures": ["boosters", "idle-offline", "iap-shop", "rewarded-ads"] },
+  "mid-core": { "archetype": "midcore-rpg", "canonicalFeatures": ["boosters", "daily-bonus", "iap-shop", "retry", "rewarded-ads"] },
+  "mid-core/rpg": { "archetype": "midcore-rpg", "canonicalFeatures": ["crafting-conversion", "daily-bonus", "energy", "gacha", "iap-shop", "retry", "rewarded-ads"] },
+  "mid-core/strategy": { "archetype": "midcore-rpg", "canonicalFeatures": ["battle-pass", "boosters", "daily-bonus", "iap-shop", "rewarded-ads"] },
+  "mid-core/shooter": { "archetype": "midcore-rpg", "canonicalFeatures": ["battle-pass", "cosmetics", "daily-bonus", "iap-shop", "rewarded-ads"] },
+  "mid-core/action": { "archetype": "midcore-rpg", "canonicalFeatures": ["daily-bonus", "energy", "gacha", "iap-shop", "retry", "rewarded-ads"] },
+  "mid-core/horror": { "archetype": "midcore-rpg", "canonicalFeatures": ["boosters", "daily-bonus", "energy", "iap-shop", "rewarded-ads"] },
+  "card-games": { "archetype": "midcore-rpg", "canonicalFeatures": ["daily-bonus", "gacha", "iap-shop"] },
+  "casino": { "archetype": "casino-slots", "canonicalFeatures": ["boosters", "daily-bonus", "iap-shop", "rewarded-ads"] },
+  "casino/slots": { "archetype": "casino-slots", "canonicalFeatures": ["boosters", "daily-bonus", "iap-shop", "piggy-bank", "rewarded-ads"] },
+  "sports-driving": { "archetype": "hyper-casual", "canonicalFeatures": ["cosmetics", "iap-shop", "interstitials", "rewarded-ads"] }
+}

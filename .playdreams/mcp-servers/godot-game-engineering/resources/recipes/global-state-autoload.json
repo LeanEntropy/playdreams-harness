@@ -1,0 +1,64 @@
+{
+  "id": "global-state-autoload",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "global_state",
+  "genre_id": "topdown_customization_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/global.gd",
+    "scene": null
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "Global",
+    "properties": {
+      "autoload": true
+    },
+    "children": []
+  },
+  "tscn_snippet": "",
+  "gdscript": "extends Node\n\n## Global autoload for persistent state across scenes.\n## Register in project.godot: [autoload] Global=\"*res://scripts/global.gd\"\n\n## Asset collections: Dictionary of String keys -> Texture2D resources.\n## Add entries to expand available options. Key \"none\" means no selection.\nvar collections: Dictionary = {\n\t\"body\": {\n\t\t\"01\": preload(\"res://assets/body/char_body_01.png\"),\n\t},\n\t\"hair\": {\n\t\t\"none\": null,\n\t\t\"01\": preload(\"res://assets/hair/hair_01.png\"),\n\t\t\"02\": preload(\"res://assets/hair/hair_02.png\"),\n\t},\n\t\"outfit\": {\n\t\t\"01\": preload(\"res://assets/outfit/outfit_01.png\"),\n\t\t\"02\": preload(\"res://assets/outfit/outfit_02.png\"),\n\t},\n\t\"accessory\": {\n\t\t\"none\": null,\n\t\t\"01\": preload(\"res://assets/accessories/accessory_01.png\"),\n\t},\n}\n\n## Color palettes for each category\nvar color_palettes: Dictionary = {\n\t\"body\": [\n\t\tColor(1, 1, 1),\n\t\tColor(0.96, 0.80, 0.69),\n\t\tColor(0.72, 0.54, 0.39),\n\t\tColor(0.45, 0.34, 0.27),\n\t],\n\t\"hair\": [\n\t\tColor(1, 1, 1),\n\t\tColor(0.1, 0.1, 0.1),\n\t\tColor(0.4, 0.2, 0.1),\n\t\tColor(0.9, 0.6, 0.2),\n\t],\n\t\"general\": [\n\t\tColor(1, 1, 1),\n\t\tColor(1, 0, 0),\n\t\tColor(0, 1, 0),\n\t\tColor(0, 0, 1),\n\t\tColor(0, 0, 0),\n\t],\n}\n\n## Currently selected values\nvar selected: Dictionary = {\n\t\"body\": \"01\",\n\t\"hair\": \"none\",\n\t\"outfit\": \"01\",\n\t\"accessory\": \"none\",\n}\n\nvar selected_colors: Dictionary = {\n\t\"body\": Color(1, 1, 1),\n\t\"hair\": Color(1, 1, 1),\n\t\"outfit\": Color(1, 1, 1),\n\t\"accessory\": Color(1, 1, 1),\n}\n\nvar player_name: String = \"Player\"\n\n\nfunc get_texture(category: String) -> Texture2D:\n\tvar key: String = selected[category]\n\treturn collections[category][key]\n\n\nfunc get_color(category: String) -> Color:\n\treturn selected_colors[category]\n\n\nfunc get_palette(category: String) -> Array:\n\tif color_palettes.has(category):\n\t\treturn color_palettes[category]\n\treturn color_palettes[\"general\"]",
+  "project_godot_config": {
+    "autoload": {
+      "Global": "*res://scripts/global.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Asset paths in collections are loaded via preload(). Replace paths with your actual spritesheet locations. Collections with a 'none' key allow optional layers.",
+  "common_mistakes": [
+    "Forgetting to register the autoload in project.godot [autoload] section - Global will not be accessible from other scripts",
+    "Using preload() with paths that do not exist yet - causes compile errors. Use load() for optional/dynamic assets, or ensure all referenced files exist",
+    "Modifying collections at runtime without updating the creator UI - the UI index cycling will go out of bounds if collections change size",
+    "Godot 4.6: If you add class_name to an autoloaded script, it must NOT match the autoload entry name — that triggers 'Parse Error: Class X hides an autoload singleton'. Easiest: omit class_name and let the autoload entry name be the identifier.",
+    "Godot 4.6: Direct autoload-name access works for methods, signals, constants, and variables (verified in 4.6.2). Global.get_texture(), Global.state_changed.connect(...), Global.MAX_PLAYERS, and Global.score all work without a get_node workaround, as long as the autoload has no colliding class_name."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Global.gd is registered in project.godot [autoload] section with * prefix",
+      "All preloaded texture paths exist in the project"
+    ],
+    "behavior_checks": [
+      "Global.selected dictionary stores current selections across scene changes",
+      "Global.get_texture() returns correct texture for current selection",
+      "Scenes can read Global.player_name after scene transition"
+    ],
+    "integration_checks": [
+      "CharacterCreator writes to Global.selected and Global.selected_colors",
+      "Player reads from Global.selected and Global.selected_colors in initialize_player()",
+      "Scene transitions preserve Global state (autoloads persist)"
+    ]
+  },
+  "error_recovery": {
+    "Global is null / not found": "Ensure project.godot has [autoload] section with Global=\"*res://scripts/global.gd\". The * prefix means it auto-loads on startup.",
+    "preload() error on missing file": "Replace preload() with load() for assets that may not exist yet. Or ensure all referenced texture files exist at the specified paths.",
+    "State resets between scenes": "Autoloads persist across scene changes by design. If state resets, check that you are not re-initializing dictionaries in _ready(). Only set defaults for values not already set."
+  },
+  "adaptation_guide": [
+    "Generalize beyond cosmetics: Replace the collections with any key-value data (e.g., player stats, inventory items, quest flags). The dictionary-based pattern works for any persistent state.",
+    "Add save/load: For web export, use JavaScript.eval() with localStorage. For desktop, use ConfigFile. Serialize the selected and selected_colors dictionaries to JSON strings.",
+    "Add signals for state changes: Add 'signal state_changed(category, key)' and emit it in setter functions. UI components can connect to reactively update."
+  ]
+}

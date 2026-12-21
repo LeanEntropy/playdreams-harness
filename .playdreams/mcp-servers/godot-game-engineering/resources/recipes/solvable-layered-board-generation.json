@@ -1,0 +1,57 @@
+{
+  "id": "solvable-layered-board-generation",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "board_generation",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/board_manager.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# Solvable Layered Board Generation via Reverse Construction\n# Guarantees a solvable board by simulating play in reverse: start with a\n# full board of positions, repeatedly pick and remove pairs of free tiles,\n# then assign matching piece types to each removed pair.\n#\n# Generalizable to: mahjong solitaire, layered card games, stacking puzzles,\n# any game where pieces are blocked by neighbors/layers and must be removed in pairs.\n#\n# REQUIRES: A free-tile detection function that works on a position array.\n# See recipe: free-tile-detection-layered\n\n\n## Generate a piece set guaranteed solvable for the given layout.\n## Returns: Array[Dictionary] in layout order, each dict has game-specific type data.\nfunc generate_solvable_set(layout: Array[Vector3i]) -> Array[Dictionary]:\n\tvar tile_count: int = layout.size()\n\tif tile_count % 2 != 0:\n\t\tpush_warning(\"Odd tile count %d, dropping last position\" % tile_count)\n\t\ttile_count -= 1\n\n\t# Step 1: Build removal sequence via reverse construction\n\tvar removal_pairs: Array[Array] = _build_removal_sequence(layout)\n\n\t# Step 2: Fallback if reverse construction fails\n\tif removal_pairs.is_empty():\n\t\tpush_warning(\"Reverse construction failed, using shuffled fallback\")\n\t\tvar fallback: Array[Dictionary] = _generate_type_pool(tile_count)\n\t\tfallback.shuffle()\n\t\treturn fallback\n\n\t# Step 3: Assign matching types to each removal pair\n\tvar pos_to_data: Dictionary = {}\n\tvar pair_types: Array[Dictionary] = _generate_type_pool(removal_pairs.size() * 2)\n\n\tfor i in range(removal_pairs.size()):\n\t\tvar pair: Array = removal_pairs[i]\n\t\tpos_to_data[pair[0]] = pair_types[i * 2]\n\t\tpos_to_data[pair[1]] = pair_types[i * 2 + 1]\n\n\t# Step 4: Return in layout order\n\tvar result: Array[Dictionary] = []\n\tfor pos in layout:\n\t\tresult.append(pos_to_data.get(pos, {\"type\": 0}))\n\treturn result\n\n\n## Simulate removing pairs of free tiles until board is empty.\n## Returns array of [pos_a, pos_b] pairs, or empty array if stuck.\nfunc _build_removal_sequence(layout: Array[Vector3i]) -> Array[Array]:\n\tvar max_retries: int = 20\n\tfor _attempt in range(max_retries):\n\t\tvar remaining: Array[Vector3i] = layout.duplicate()\n\t\tvar pairs: Array[Array] = []\n\t\tvar stuck: bool = false\n\n\t\twhile remaining.size() >= 2:\n\t\t\tvar free_tiles: Array[Vector3i] = _find_free_tiles(remaining)\n\t\t\tif free_tiles.size() < 2:\n\t\t\t\tstuck = true\n\t\t\t\tbreak\n\t\t\t# Shuffle for randomness — different boards each attempt\n\t\t\tfree_tiles.shuffle()\n\t\t\tvar a: Vector3i = free_tiles[0]\n\t\t\tvar b: Vector3i = free_tiles[1]\n\t\t\tpairs.append([a, b])\n\t\t\tremaining.erase(a)\n\t\t\tremaining.erase(b)\n\n\t\tif not stuck and remaining.is_empty():\n\t\t\treturn pairs\n\treturn []\n\n\n## Find all free tiles in a set of positions (standalone, no class dependency).\n## A tile is free when: not covered from above AND at least one side is open.\nfunc _find_free_tiles(positions: Array[Vector3i]) -> Array[Vector3i]:\n\tvar free: Array[Vector3i] = []\n\tfor pos in positions:\n\t\tif _is_free_in_set(pos, positions):\n\t\t\tfree.append(pos)\n\treturn free\n\n\nfunc _is_free_in_set(pos: Vector3i, positions: Array[Vector3i]) -> bool:\n\t# Check not covered by tile on layer above\n\tvar above_z: int = pos.z + 1\n\tfor other in positions:\n\t\tif other.z == above_z and abs(other.x - pos.x) < 2 and abs(other.y - pos.y) < 2:\n\t\t\treturn false\n\t# Check at least one side open (not blocked on both left AND right)\n\tvar left_blocked: bool = false\n\tvar right_blocked: bool = false\n\tfor other in positions:\n\t\tif other.z != pos.z:\n\t\t\tcontinue\n\t\tif other.x == pos.x - 2 and abs(other.y - pos.y) < 2:\n\t\t\tleft_blocked = true\n\t\tif other.x == pos.x + 2 and abs(other.y - pos.y) < 2:\n\t\t\tright_blocked = true\n\treturn not left_blocked or not right_blocked\n\n\n## Generate a pool of `count` pieces as matching pairs.\n## Override this for your game's specific piece types.\nfunc _generate_type_pool(count: int) -> Array[Dictionary]:\n\tvar pair_count: int = count / 2\n\tvar pool: Array[Dictionary] = []\n\t# Example: cycle through type IDs 1..N\n\tvar num_types: int = 34  # Adjust for your game\n\tfor i in range(pair_count):\n\t\tvar type_id: int = (i % num_types) + 1\n\t\tpool.append({\"type\": type_id})\n\t\tpool.append({\"type\": type_id})\n\treturn pool",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [
+    "free-tile-detection-layered"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Pure algorithmic board generation operating on Vector3i position arrays.",
+  "common_mistakes": [
+    "Not retrying when reverse construction gets stuck: some layouts have bottleneck positions where random selection leads to dead ends. Use 15-20 retries minimum.",
+    "Using Array.remove() instead of Array.erase() for Vector3i: remove() uses index, erase() uses value. Use erase(pos) to remove a specific position.",
+    "Forgetting to shuffle free tiles before pairing: without randomization, the same board is generated every time because removal always follows the same order.",
+    "Tile count is odd: layouts must have an even number of positions. Check and warn if odd, dropping the last position.",
+    "Fallback pool not generating matching pairs: each pair_types[i*2] and pair_types[i*2+1] must be the same matchable type. If using wildcard matches (like seasons matching any season), both tiles in the pair must still be from the wildcard group."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Board generation function accepts Array[Vector3i] layout and returns Array[Dictionary] tile data",
+      "Fallback path exists when reverse construction fails after max retries"
+    ],
+    "behavior_checks": [
+      "Generated board is always solvable: for every tile placed, there exists a sequence of pair removals that clears the board",
+      "Different boards are generated on each call due to shuffle randomization",
+      "Board generation handles layouts of 60-144+ positions within reasonable time (<500ms)",
+      "Odd tile count is handled gracefully with a warning"
+    ],
+    "integration_checks": [
+      "Tile types assigned from the pool correspond to valid game piece types",
+      "Each pair of positions maps to matching piece types",
+      "The returned array is in the same order as the input layout array"
+    ]
+  },
+  "error_recovery": {
+    "Reverse construction always fails (returns empty)": "The layout may have structural bottlenecks. Try increasing max_retries to 50. If still failing, the layout likely has positions that can only be freed in a specific order — simplify the layout or add more positions on upper layers.",
+    "Generation takes too long": "For large layouts (200+ tiles), the nested loop in _find_free_tiles becomes the bottleneck. Optimize by maintaining a Dictionary of occupied positions keyed by Vector3i for O(1) lookups instead of iterating the full array.",
+    "All boards feel similar despite shuffle": "The shuffle only randomizes which free tiles pair first. For more variety, also randomize the type pool assignment — shuffle the pair_types array independently.",
+    "Board generates but game reports no valid moves": "The reverse construction guarantees at least one solution path exists. If the game reports no moves, the free-tile detection in gameplay differs from the one used in generation. Ensure both use identical overlap/blocking rules."
+  },
+  "adaptation_guide": [
+    "For card solitaire: replace Vector3i positions with stack indices and card positions. The 'covered' check becomes 'card is not on top of its stack' and the 'side blocked' check becomes stack-specific rules.",
+    "For memory/concentration games: simplify by removing the layer/blocking concept. The reverse construction still works to guarantee all pieces have a match, but 'free' just means 'face down and available'.",
+    "For variable match counts (3+ instead of pairs): modify _build_removal_sequence to remove groups of N free tiles at once instead of pairs. Adjust _generate_type_pool to create groups of N matching types.",
+    "For weighted difficulty: instead of random free tile selection, prefer removing tiles from specific layers first. Remove top layers first for easier boards, bottom layers first for harder boards."
+  ]
+}

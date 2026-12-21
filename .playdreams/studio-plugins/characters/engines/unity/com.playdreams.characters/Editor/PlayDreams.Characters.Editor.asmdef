@@ -1,0 +1,5 @@
+{
+  "name": "PlayDreams.Characters.Editor",
+  "references": ["PlayDreams.Characters"],
+  "includePlatforms": ["Editor"]
+}

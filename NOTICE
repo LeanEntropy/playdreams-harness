@@ -1,0 +1,248 @@
+PlayDreams Harness
+Copyright 2026 Ohad Barzilay (Civax)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+What the licence covers
+=======================
+
+Every file of the PlayDreams Harness is Apache 2.0. In the harness's own
+repository that is every file. In a game project the harness is installed
+into, it is the files the harness installs: .playdreams/, _bmad/, and the
+.claude/ and root files listed in .playdreams/template-manifest.json; the
+game's own files are not covered by this NOTICE. The harness's files include
+its bundled data: the PlayDreams Taxonomy (.playdreams/genre-taxonomy.fallback.json),
+genre ids, the economy knowledge base and the engineering content. The only
+exceptions are the third-party components listed below, which keep their own
+licences.
+
+Paths in this file are relative to the harness root: the repository root, or
+the game project's root. LICENSE and LICENSES/ always sit beside this NOTICE
+(in a game project, all three are under .playdreams/).
+
+Not covered:
+
+ - The hosted PlayDreams services the harness talks to: game-design knowledge
+   (pd-gdk), the CC0 Assets Library, the code-template catalog, sign-in and
+   keys (pd-auth, users.playdreams.dev) and the telemetry collector. That
+   means the running services, their server code that is not in this
+   repository, their databases, the content they serve and their API
+   responses. Using them is governed by the PlayDreams terms of service
+   (https://users.playdreams.dev/terms) and privacy policy
+   (https://users.playdreams.dev/privacy).
+ - The PlayDreams name and logo. Apache 2.0 section 6 already excludes
+   trademarks; this line only says it plainly.
+
+CC0 Assets Library files keep their own licence: CC0, from their creators.
+
+Third-party services the harness can call (for example CivCharts market data)
+are governed by their own terms.
+
+It includes or derives from the third-party components below. Each is used
+under its own licence; the verbatim licence text is in LICENSES/. Nothing here
+changes those terms.
+
+Third-party components
+======================
+
+1. BMAD Game Dev Studio (GDS) module and BMAD Method
+   Upstream:  https://github.com/bmad-code-org/bmad-module-game-dev-studio
+              https://github.com/bmad-code-org/BMAD-METHOD
+   Licence:   MIT, with a TRADEMARK NOTICE (below)
+   Copyright: (c) 2026 BMad Code, LLC (GDS module); (c) 2025 BMad Code, LLC (BMAD-METHOD)
+   In repo:   _bmad/ (the gds/ module src at GDS v0.6.0, synced with BMAD-METHOD v6.8.0;
+              see _bmad/gds/VERSION.md)
+   Licence text: LICENSES/BMAD-GDS.txt, LICENSES/BMAD-METHOD.txt, LICENSES/BMAD-METHOD-TRADEMARK.md
+   Trademark: "BMad", "BMAD-CORE" and "BMAD-METHOD" are trademarks of BMad Code, LLC.
+              The use of these trademarks in this software does not grant any
+              rights to use the trademarks for any other purpose. The MIT
+              licence covers the code only, not the BMad brand identity.
+   Note:      GitHub reports the licence of both repositories as NOASSERTION
+              (custom MIT-plus-trademark wording); the texts in LICENSES/ are
+              the repositories' LICENSE files, unmodified.
+
+2. Scenario skills (Blender and Unity skill sets, plus ported techniques)
+   Upstream:  https://github.com/scenario-labs/skills
+   Licence:   MIT
+   Copyright: (c) 2026 Scenario Inc.
+   In repo:   .playdreams/agent-extensions/blender-skills/
+              .playdreams/engines/unity/agent-extensions/unity-skills/
+              ported techniques in .playdreams/skills/{text-overlay,inspiration,
+              character-identity,blender-assets}, .playdreams/scripts/ (overlay-*,
+              jen-wildcard*, jen-wildcard-corpus.json, jen-frames-seam/align, jen-seam-check,
+              jen-asset-qa-checks, jen-character-sheet, jen-inspiration-check, blender-run,
+              blender/pd_*.py, lib/skills, lib/skill-check, unity-art-import, ...),
+              .playdreams/engines/unity/art-import/
+   Licence text: LICENSES/scenario-labs-skills.txt
+
+3. Phaser skills
+   Upstream:  https://github.com/phaserjs/phaser (skills/)
+   Licence:   MIT
+   Copyright: (c) 2026 Richard Davey, Phaser Studio Inc.
+   In repo:   .playdreams/engines/web/agent-extensions/phaser-skills/
+   Licence text: LICENSES/phaser.txt
+
+4. blender-image-to-3d skill
+   Upstream:  https://github.com/majidmanzarpour/blender-game-skills
+   Licence:   MIT
+   Copyright: (c) 2026 Majid Manzarpour
+   In repo:   .playdreams/agent-extensions/blender-image-to-3d/
+   Licence text: LICENSES/blender-game-skills.txt
+
+5. world-taste
+   Upstream:  https://github.com/StarKnightt/world-taste
+   Licence:   MIT
+   Copyright: (c) 2026 Prasenjit Nayak
+   In repo:   .playdreams/agent-extensions/world-taste/ (engine-neutral half)
+              .playdreams/engines/web/agent-extensions/world-taste/ (three.js half)
+   Licence text: LICENSES/world-taste.txt (also ships as LICENSE inside both folders)
+
+6. threejs-game-skills (origin of the threejs-vite template and web-lane patterns)
+   Upstream:  https://github.com/majidmanzarpour/threejs-game-skills
+              (taken via the fork https://github.com/LeanEntropy/threejs-phaser-game-skills)
+   Licence:   MIT
+   Copyright: (c) 2026 Majid Manzarpour
+   In repo:   .playdreams/engines/web/templates/threejs-vite/ (and the pattern
+              ports in .playdreams/engines/web/templates/phaser-vite/ and
+              .playdreams/engines/web/agent-extensions/_threejs-engineering.md)
+   Licence text: LICENSES/threejs-game-skills.txt
+
+7. tree-sitter-gdscript (grammar compiled to WebAssembly)
+   Upstream:  https://github.com/PrestonKnopp/tree-sitter-gdscript
+   Licence:   MIT
+   Copyright: (c) 2016 Max Brunsfeld (the copyright line of the upstream repository's own
+              LICENSE file, verified 2026-12-03)
+   In repo:   .playdreams/mcp-servers/godot-game-engineering/_deps/code-intelligence/tree-sitter-gdscript.wasm
+   Licence text: LICENSES/tree-sitter-gdscript.txt
+
+8. web-tree-sitter runtime (WebAssembly)
+   Upstream:  https://github.com/tree-sitter/tree-sitter (lib/binding_web; npm "web-tree-sitter" 0.26.9)
+   Licence:   MIT
+   Copyright: (c) 2018 Max Brunsfeld
+   In repo:   .playdreams/mcp-servers/godot-game-engineering/_deps/code-intelligence/web-tree-sitter.wasm
+   Licence text: LICENSES/tree-sitter.txt
+
+9. Juicee (juice-effect patterns ported into recipes)
+   Upstream:  https://github.com/Kelpekk/Juicee
+   Licence:   MIT
+   Copyright: (c) 2026 kelpekk | frogy
+   In repo:   .playdreams/mcp-servers/godot-game-engineering/resources/recipes/
+              {spring-property-effect,typewriter-text-reveal,impact-ring-effect,
+              juice-animation-catalog,sfx-variation-manager}.json
+   Licence text: LICENSES/Juicee.txt
+
+10. Shadertoy-derived shader recipes
+   Upstream:  shadertoy.com and iquilezles.org (per-function URLs preserved in the recipe shader source)
+   In repo:   .playdreams/mcp-servers/godot-game-engineering/resources/recipes/shadertoy-*.json
+   Licences and authors, as recorded in each recipe's licence fields:
+     shadertoy-2d-flow:        MIT (2D Vector Field Flow) and BSD (Value Noise), Morgan McGuire
+     shadertoy-backgrounds:    Star Nest, MIT, Kali (Pablo Roman Andrioli); Fast ocean, MIT, afl_ext;
+                               Hex marching and Follow the light, CC0, mrange
+     shadertoy-iq-noise:       MIT, Inigo Quilez
+     shadertoy-iq-sdf-2d:      MIT, Inigo Quilez (iquilezles.org/articles/distfunctions2d/)
+     shadertoy-iq-utilities:   MIT, Inigo Quilez
+     shadertoy-postprocess:    Film grain, MIT; Glitch, MIT, Yui Kinomoto; Lottes CRT, public domain
+     shadertoy-utilities:      CC0 / public domain (RGB-HSV, PCG Random, GPU hash functions,
+                               cubic smootherstep, draw floats and ints)
+   Licence text: not vendored separately; the recipes carry the per-function
+              licence headers. Verified only from the recipes' own fields
+              (license_verified_date 2026-04-14), not re-fetched from Shadertoy.
+
+11. Kenney assets (CC0 1.0)
+   Upstream:  https://kenney.nl
+   Licence:   CC0 1.0 Universal (public-domain dedication; no attribution required)
+   Copyright: Kenney (www.kenney.nl)
+   In repo:   none bundled. The hosted match3-classic code template credits Kenney
+              Puzzle Assets 1.1 in its own ASSET_CREDITS.md; recipes and docs only
+              name Kenney packs (e.g. the Particle Pack) as suggestions to download.
+   Licence text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+12. Engineering-recipe source games
+   The Godot engineering recipes, blueprints and design docs under
+   .playdreams/mcp-servers/godot-game-engineering/resources/ were extracted
+   from open-source game repositories listed in
+   .playdreams/mcp-servers/godot-game-engineering/resources/source-games-processed.json
+   (each entry carries a verified "license" field, except tiny-tactics: a genre
+   taxonomy id only, no content used). The permissively licensed
+   sources are credited below; verbatim licence texts for all of them are in
+   LICENSES/engineering-recipe-sources.txt.
+   MIT, (c) 2025 100 Devs - 1 Game (https://github.com/100-Devs-1-Game/<name>):
+     DragonDragonFireFire, MossyMarchDefense, JumpAndRunAndAgain, MobileBaseDefender,
+     WobbleWings, Mothinpurgatory, FlightOfHarmony, Sixwaystosuffer, RoadToNowhere,
+     MentalRecord, WavePrototype, TheTypingExperiment, KYRO, InTheClouds,
+     TheFullPicture, PaperTown, NomCatClone, BabyBatClimber, PocketTurtle,
+     BewareTheLivingRoom
+   MIT, https://github.com/Zortoise/holoVersus, (c) 2022 Zortoise
+   MIT, https://github.com/NeoSpark314/BeepSaber, (c) 2020 Holger Dammertz
+   MIT, https://github.com/drwhut/tabletop-club, (c) 2020-2026 Benjamin 'drwhut' Beddows
+        and (c) 2021-2026 Tabletop Club contributors
+   MIT, https://github.com/teeeece/godot_open_star_fighter, (c) 2023 thelastflapjack
+   MIT, https://github.com/Praytic/youtd2, (c) 2023 Icob2Games
+   Unlicense (public domain), https://github.com/HarmonyHoney/tiny_crate
+
+13. GODOT-VFX-LIBRARY (effects, VFX manager and shader patterns ported into recipes)
+   Upstream:  https://github.com/haowg/GODOT-VFX-LIBRARY
+   Licence:   MIT
+   Copyright: (c) 2024 Godot VFX Library
+   In repo:   .playdreams/mcp-servers/godot-game-engineering/resources/recipes/
+              {vfx-manager,shader-environmental,shader-post-processing,shader-status-effects}.json
+              particle-{combat-impact,confetti-celebration,dirt-dust,environment,fire,
+              magic-spell,movement-trail,smoke,water,weather}.json
+              .playdreams/mcp-servers/godot-game-engineering/resources/design-docs/particle-effects.md
+   Licence text: LICENSES/GODOT-VFX-LIBRARY.txt
+
+14. godotshaders.com shader catalogue recipes
+   Upstream:  https://godotshaders.com (per-shader page URLs and authors listed in each recipe)
+   In repo:   .playdreams/mcp-servers/godot-game-engineering/resources/recipes/godotshaders-*.json
+   Licence:   no shader source is bundled. The recipes are a catalogue (titles, authors,
+              page links, uniform names) plus PlayDreams wiring code, under this repository's
+              licence. Each linked shader keeps its own licence on its page (CC0, MIT,
+              GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0); fetching one into a game
+              is subject to that licence. Credit to the godotshaders.com authors named in
+              each recipe.
+
+15. Gemini Cookbook (Nano Banana 3 perception templates and decoders)
+   Upstream:  https://github.com/google-gemini/cookbook (pinned at commit
+              c065aec9cf13abd603b2208d3f3f2ed590446c3e)
+   Licence:   Apache License 2.0
+   Copyright: Copyright 2026 Google LLC
+   In repo:   .playdreams/scripts/perception-prompts.mjs (prompt templates),
+              .playdreams/scripts/perception-decode.mjs and perception-depth.mjs (decoders
+              ported to JavaScript). Modified by PlayDreams, 2026: each file says so in its header.
+   Licence text: LICENSES/google-gemini-cookbook.txt
+
+16. three.js r187 and its decoders (the Art Studio 3D viewer, downloaded on first use)
+   Upstream:  https://github.com/mrdoob/three.js (npm three@0.187.0)
+   Not in repo: the files are fetched into the project's .playdreams/var/cache/viewer/ the first
+              time a 3D model is opened, and verified against the sha256 pins in
+              .playdreams/scripts/viewer-inventory.json. They are served unmodified.
+   Components and licences:
+     - three.js core, loaders, controls, utils: MIT, (c) 2010-2026 three.js authors
+       Licence text: LICENSES/three.js.txt
+     - Draco decoder (libs/draco/gltf/): Apache License 2.0, (c) The Draco Authors
+       Licence text: LICENSES/draco.txt
+     - Basis Universal transcoder (libs/basis/): Apache License 2.0, (c) Binomial LLC
+       Licence text: LICENSES/basis-universal.txt
+     - meshoptimizer decoder: MIT, (c) 2016-2026 Arseny Kapoulkine
+       Licence text: LICENSES/meshoptimizer.txt
+     - ktx-parse: MIT, (c) 2020 Don McCurdy. Licence text: LICENSES/ktx-parse.txt
+     - zstddec (with Zstandard, BSD, (c) Meta Platforms, Inc.): MIT, (c) 2020 Don McCurdy
+       Licence text: LICENSES/zstddec.txt
+     - fflate (FBX only): MIT, (c) 2023 Arjun Barrett. Licence text: LICENSES/fflate.txt
+
+Ideas and techniques only (no code or text taken; credited as courtesy)
+=======================================================================
+ - Claude-of-Duty, https://github.com/mshumer/Claude-of-Duty (MIT)
+ - black-forest-labs/skills, https://github.com/black-forest-labs/skills (MIT), FLUX prompt-craft rules
+ - pbakaus/impeccable, https://github.com/pbakaus/impeccable (Apache-2.0): the UI-slop list
+   in .playdreams/personas/jen/ART_ETHOS.md and the platform rules in
+   .playdreams/agent-extensions/_mobile-ui-patterns.md, rewritten in our own words
+ - ehmo/platform-design-skills, https://github.com/ehmo/platform-design-skills (MIT): the
+   mobile platform rules in the same two files, rewritten in our own words
+ - Orca Engine, https://github.com/Simplifine-gamedev/orca-engine (MIT): the .tscn parsing
+   patterns behind .playdreams/mcp-servers/godot-game-engineering/_deps/code-intelligence/scene-parser.ts
+ - Matt Pocock's "grilling" skill: the one-question-at-a-time interview technique in
+   .playdreams/agent-extensions/_questioning.md
+ - Donchitos/Claude-Code-Game-Studios (MIT) is a watched upstream only; nothing was taken.
+ - IvanMurzak/Unity-MCP (Apache-2.0) is a watched upstream; its published tool-id list is used
+   for a compatibility test (.playdreams/engines/unity/mcp-tools-upstream.test.mjs).

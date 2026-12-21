@@ -1,0 +1,295 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "slots",
+  "description": "The slot contract for one screen (footage-to-game plan v2 I3). A slot is a replaceable semantic asset: size, pivot, content bounds, representation — and an explicit LIFECYCLE STATE, because template geometry and reference-measured geometry are both 'a number in a JSON file' and are NOT the same evidence. A slot counts toward the structural requirement only at measured-reference or later. Semantic properties live here; engine packaging (atlas rects, import metadata) is generated, may change freely, and is validated separately. The art stage added the COMPOSITION fields (entity/piece/layer/accepts/assetKind/sliceInsets/variantCount): a slot is ONE art piece of a composed entity, and `accepts` is what makes \"a real asset drops in without a code change\" decidable rather than a matter of opinion.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "screen",
+    "slots"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "screen": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "traceRef": {
+      "type": "object",
+      "description": "Which frozen reference trace the measured-reference slots are backed by.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "frozenAt": {
+          "type": "string"
+        },
+        "sourceSha256": {
+          "type": "string"
+        }
+      }
+    },
+    "viewport": {
+      "type": "object",
+      "description": "The design viewport the pixel values are expressed in. If the reference trace could not recover it (a scaled capture cannot separate capture scale from render scale), say so in `provenance` rather than implying it was measured.",
+      "required": [
+        "w",
+        "h",
+        "provenance"
+      ],
+      "properties": {
+        "w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "provenance": {
+          "enum": [
+            "measured-reference",
+            "template-default",
+            "assumed"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/slot"
+      }
+    }
+  },
+  "definitions": {
+    "slot": {
+      "type": "object",
+      "required": [
+        "id",
+        "screen",
+        "state",
+        "canvas",
+        "pivot",
+        "representation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "screen": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "provisional-template",
+            "measured-reference",
+            "implemented",
+            "replacement-locked"
+          ],
+          "description": "provisional-template: geometry came from the template, NOT the reference — it may not be reported as satisfying the structural requirement. measured-reference: a reference claim backs it. implemented: wired into the build. replacement-locked: real art landed and validated; geometry frozen."
+        },
+        "canvas": {
+          "type": "object",
+          "required": [
+            "w",
+            "h"
+          ],
+          "properties": {
+            "w": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "h": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "pivot": {
+          "type": "object",
+          "description": "Normalized 0..1, NOT pixels. Round-trips into Godot's centered-sprite offset.",
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "contentBounds": {
+          "type": "object",
+          "description": "The opaque silhouette inside the canvas. Required at measured-reference or later: identical canvas dimensions do not guarantee an unshifted game.",
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "w": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "h": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "representation": {
+          "enum": [
+            "static",
+            "frames",
+            "tween",
+            "skeletal",
+            "shader"
+          ],
+          "description": "A first-class choice, not a deviation. Frame count is locked ONLY when frame animation is deliberately chosen."
+        },
+        "frameCount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Permitted only when representation is \"frames\"."
+        },
+        "durationS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "observedDurationS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Visual states the slot must supply (e.g. free / locked / selected)."
+        },
+        "opticalAlign": {
+          "type": "boolean"
+        },
+        "opticalAlignSlackPx": {
+          "type": "number",
+          "minimum": 0
+        },
+        "measuredFrom": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Reference claim ids backing this geometry. Required non-empty at measured-reference or later. A claim the trace REFUSED (unknown:true) may not appear here — a refusal is not a measurement."
+        },
+        "derivation": {
+          "type": "string",
+          "description": "Any assumption the measurement needed to become an absolute number. Stated, not hidden."
+        },
+        "note": {
+          "type": "string"
+        },
+        "entity": {
+          "type": "string",
+          "description": "Which composed entity this slot is a piece of (tile, action-button, count-badge, ...). Slots of one entity are replaced together."
+        },
+        "piece": {
+          "type": "string",
+          "description": "The piece id within the entity."
+        },
+        "layer": {
+          "type": "integer",
+          "description": "Draw order within the entity. Lower draws first."
+        },
+        "accepts": {
+          "enum": [
+            "image",
+            "text",
+            "code-drawn"
+          ],
+          "description": "What can actually be dropped in. THE load-bearing field: a symbol drawn with draw_string has a size and a pivot and still cannot receive a PNG. Required at measured-reference or later."
+        },
+        "assetKind": {
+          "enum": [
+            "plain-sprite",
+            "nine-slice",
+            "tiled",
+            "atlas-region",
+            "mesh-texture",
+            "none"
+          ],
+          "description": "The kind of asset. A nine-slice needs slice insets, an atlas region needs a rect — a plain texture reference carries neither. Required at measured-reference or later."
+        },
+        "sliceInsets": {
+          "type": "object",
+          "description": "Nine-slice margins, in canvas pixels. Permitted only when assetKind is nine-slice, and required then.",
+          "required": [
+            "left",
+            "top",
+            "right",
+            "bottom"
+          ],
+          "properties": {
+            "left": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "top": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "right": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "bottom": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "variantCount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many DISTINCT files this ONE slot takes (a mahjong symbol slot takes one image per symbol). One slot, many droppable assets."
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "The piece is present on some instances only (a count badge on some tiles)."
+        }
+      }
+    }
+  }
+}

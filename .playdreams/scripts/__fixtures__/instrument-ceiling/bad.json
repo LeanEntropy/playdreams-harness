@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 2,
+  "_what": "THE FROZEN BAD CORPUS for the instrument-ceiling rule. A measurement equal to the largest value its instrument can return is a LOWER BOUND, not a value: no state of the world makes that reading anything but its own ceiling, so it cannot distinguish 'exactly N' from 'more than N'. The motivating case is the lattice census that classified every cell of an 8x8 front face and reported '64 of 64' — an instrument that can never return more than 64 — whose record was later retracted against values several times larger. Each record here carries the defect it exists to demonstrate in `_defect`, and each fires exactly the check that defect names. A check that has not been seen FIRING here and PASSING on good.json is a check nobody has evidence about.",
+  "measurements": [
+    {
+      "_defect": "RULE A, THE CASE ITSELF. A census of a bounded lattice reporting the lattice's own size, with no `bound` declared. Every other field is correct and the number is exactly what the instrument returned — which is the point: the reading is saturated, and a saturated reading carries no information about how much more there was.",
+      "id": "M-860",
+      "what": "front-face cells accounted for in the lattice census",
+      "value": 64,
+      "kind": "count",
+      "instrument": {
+        "of": "the 8x8 front-face lattice census",
+        "maximum": 64,
+        "why": "the lattice has 64 cells and the census classifies one value per cell"
+      },
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native30__f_03622.png",
+        "extraction": "clip-01@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-860.png"
+    },
+    {
+      "_defect": "RULE A REACHES BEYOND `count`, AND A WRONG BOUND DOES NOT CLEAR IT. A gap measured by a detector that only searches a 240 px window, returning 240 — the width of the window. Declared `bound: \"exact\"`, which is the confident reading the arithmetic contradicts: only `lower` is compatible with a saturated instrument.",
+      "id": "M-861",
+      "what": "gap between the HUD band and the board's top edge",
+      "value": 240,
+      "unit": "px",
+      "kind": "layout",
+      "aspect": "20:9",
+      "resolution": "1080x2400",
+      "bound": "exact",
+      "instrument": {
+        "of": "the vertical gap detector, run over a fixed search window below the HUD band",
+        "maximum": 240,
+        "why": "the detector's search window is 240 px tall and it reports no gap larger than the window"
+      },
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native30__f_00412.png",
+        "extraction": "clip-01@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-861.png"
+    },
+    {
+      "_defect": "A READING ABOVE ITS OWN CEILING IS INCOHERENT, NOT SATURATED, and `bound: \"lower\"` cannot launder it — this record declares the hedge and is still refused. Either the maximum is wrong or the value did not come out of the instrument the record names, and both remedies are different from declaring a bound.",
+      "id": "M-862",
+      "what": "front-face cells accounted for in the lattice census",
+      "value": 70,
+      "kind": "count",
+      "bound": "lower",
+      "instrument": {
+        "of": "the 8x8 front-face lattice census",
+        "maximum": 64,
+        "why": "the lattice has 64 cells and the census classifies one value per cell"
+      },
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native30__f_03622.png",
+        "extraction": "clip-01@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-862.png"
+    },
+    {
+      "_defect": "RULE B, THE DECLARATION. A plain `count` with no instrument at all — the state every count record predating this rule is in. Nothing in the number says what could not have exceeded it, so the ceiling rule has nothing to compare and the record cannot be shown to be either saturated or exact.",
+      "id": "M-863",
+      "what": "tiles remaining on the board",
+      "value": 42,
+      "kind": "count",
+      "citation": {
+        "clip": "clip-02",
+        "frame": "clip-02__native30__f_00901.png",
+        "extraction": "clip-02@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-863.png"
+    },
+    {
+      "_defect": "RULE C, THE PLACEHOLDER. An instrument block with the right key names and nothing in them: an unnamed tool and a `maximum` left null. A null maximum must never read as 'there is nothing here to check' — the only way to declare no ceiling is to write the word.",
+      "id": "M-864",
+      "what": "distinct tile faces observed in the tray",
+      "value": 4,
+      "kind": "count",
+      "instrument": {
+        "of": "",
+        "maximum": null,
+        "why": "the tray was inspected frame by frame across the whole clip"
+      },
+      "citation": {
+        "clip": "clip-02",
+        "frame": "clip-02__native30__f_01100.png",
+        "extraction": "clip-02@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-864.png"
+    },
+    {
+      "_defect": "RULE C, THE FIELD FILLED TO SATISFY THE CHECK. `why` restates the number instead of deriving it. The maximum is the one value here nobody can check from outside, so a ceiling with no derivation is a number that can be raised until the rule stops firing.",
+      "id": "M-865",
+      "what": "board columns occupied at the level's opening",
+      "value": 5,
+      "kind": "count",
+      "instrument": { "of": "the column occupancy scan", "maximum": 8, "why": "8" },
+      "citation": {
+        "clip": "clip-02",
+        "frame": "clip-02__native30__f_00120.png",
+        "extraction": "clip-02@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-865.png"
+    },
+    {
+      "_defect": "RULE C, THE WRONG SHAPE ENTIRELY. `instrument` written as prose. A sentence is not a comparable maximum, and reading past it would let a malformed declaration report the same colour as a checked one.",
+      "id": "M-866",
+      "what": "slots visible in the tray",
+      "value": 7,
+      "kind": "count",
+      "instrument": "counted by eye off the tray region",
+      "citation": {
+        "clip": "clip-02",
+        "frame": "clip-02__native30__f_01300.png",
+        "extraction": "clip-02@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-866.png"
+    }
+  ]
+}

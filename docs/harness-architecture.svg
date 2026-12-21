@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">PlayDreams harness architecture</title>
+<desc id="d">Three ways to start, the lanes, the orchestrator, the production pipeline with gates A, B and C, the three agents and how they learn, the BMAD GDS design half, the composed MCP layer with the unified playdreams server, the three engine setups, and the hosted services.</desc>
+<style>
+  .bg{fill:#fbfaf7}.panel{fill:#ffffff;stroke:#dcd8cf}.box{fill:#f4f1ea;stroke:#cfc9bd}
+  .civi{fill:#e6f0fa;stroke:#7aa6d6}.jen{fill:#fbe9ef;stroke:#d88aa6}.dani{fill:#eaf6ea;stroke:#80bf86}
+  .orch{fill:#f1ecfa;stroke:#a493d1}.gate{fill:#fff1e0;stroke:#e0a050}.mcp{fill:#e9f4f3;stroke:#6fb3ab}
+  .svc{fill:#f6efe4;stroke:#c9a46a}.off{fill:#f2f2f2;stroke:#bdbdbd;stroke-dasharray:4 3}
+  .h{font-size:13px;font-weight:700;letter-spacing:.06em;fill:#6b6862}
+  .t{font-size:15px;font-weight:700;fill:#22211f}.s{font-size:12.5px;fill:#3b3935}.m{font-size:11.5px;fill:#6b6862}
+  .code{font-family:ui-monospace,Consolas,monospace;font-size:12px;fill:#3b3935}
+  .ln{stroke:#9c978d;stroke-width:1.5;fill:none}.ah{fill:#9c978d}
+  @media (prefers-color-scheme:dark){
+    .bg{fill:#1b1a18}.panel{fill:#232220;stroke:#3a3834}.box{fill:#2c2a27;stroke:#45423d}
+    .civi{fill:#1f2c3a;stroke:#4f7fb3}.jen{fill:#3a2129;stroke:#b06683}.dani{fill:#1f3221;stroke:#5c9a62}
+    .orch{fill:#2a2438;stroke:#7d6bb0}.gate{fill:#3a2c18;stroke:#c08638}.mcp{fill:#1c3230;stroke:#4e958d}
+    .svc{fill:#33291b;stroke:#a5844f}.off{fill:#2a2a2a;stroke:#666}
+    .h{fill:#a19d95}.t{fill:#ebe8e2}.s{fill:#d6d2ca}.m{fill:#a19d95}.code{fill:#d6d2ca}
+    .ln{stroke:#77736b}.ah{fill:#77736b}
+  }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" width="1200" height="1600"/>
+
+<text x="40" y="44" class="t" style="font-size:24px">PlayDreams harness architecture</text>
+<text x="40" y="68" class="s">A gated multi-agent workflow on Claude Code. Godot 4.6+ (version from your binary), Unity 6+, or the web engine (Phaser 4 / three.js). Targets: web, Android, iOS, any subset.</text>
+
+<!-- START ROUTES -->
+<text x="40" y="104" class="h">THREE WAYS TO START</text>
+<rect class="panel" x="40" y="112" width="1120" height="92" rx="10"/>
+<rect class="box" x="56" y="124" width="340" height="68" rx="8"/>
+<text x="70" y="146" class="t">From an idea</text><text x="70" y="166" class="code">/new-game</text><text x="70" y="183" class="m">any engine, production or prototype lane</text>
+<rect class="box" x="412" y="124" width="376" height="68" rx="8"/>
+<text x="426" y="146" class="t">From existing code (Godot or Unity)</text><text x="426" y="166" class="code">/install-to-existing-game &lt;path&gt; → /setup-game</text><text x="426" y="183" class="m">check first with /test-existing-game · needs a GDD</text>
+<rect class="box" x="804" y="124" width="340" height="68" rx="8"/>
+<text x="818" y="146" class="t">From a reference game</text><text x="818" y="166" class="code">/start-from-reference</text><text x="818" y="183" class="m">gameplay video driven · Godot only · production lane</text>
+
+<!-- LANES -->
+<text x="40" y="232" class="h">LANES</text>
+<rect class="panel" x="40" y="240" width="1120" height="84" rx="10"/>
+<rect class="gate" x="56" y="252" width="340" height="60" rx="8"/>
+<text x="70" y="274" class="t">Production (default)</text><text x="70" y="294" class="m">proven core loop · gates A/B/C stop and ask you</text>
+<rect class="box" x="412" y="252" width="376" height="60" rx="8"/>
+<text x="426" y="274" class="t">Prototype</text><text x="426" y="294" class="m">original mechanic · short brief · greybox · /promote</text>
+<rect class="box" x="804" y="252" width="340" height="60" rx="8"/>
+<text x="818" y="274" class="t">Web prototype track</text><text x="818" y="294" class="m">Phaser 4 / three.js · many prototypes · no ledger, no gates</text>
+
+<!-- ORCHESTRATION -->
+<text x="40" y="352" class="h">ORCHESTRATION</text>
+<rect class="panel" x="40" y="360" width="1120" height="96" rx="10"/>
+<rect class="orch" x="56" y="372" width="520" height="72" rx="8"/>
+<text x="70" y="394" class="t">Orchestrator (your root Claude Code session)</text>
+<text x="70" y="413" class="s">routes work · delegates real work to subagents · stamps gates</text>
+<text x="70" y="431" class="m">implementer and reviewer are always separate fresh dispatches</text>
+<rect class="orch" x="592" y="372" width="268" height="72" rx="8"/>
+<text x="606" y="394" class="t">Model router</text><text x="606" y="413" class="code">model-router.mjs</text><text x="606" y="431" class="m">haiku · sonnet · opus · reviewer floor</text>
+<rect class="orch" x="876" y="372" width="268" height="72" rx="8"/>
+<text x="890" y="394" class="t">Gate ledger</text><text x="890" y="413" class="code">scope-state.json</text><text x="890" y="431" class="m">lane · targets · gates A/B/C · engine</text>
+
+<!-- PIPELINE -->
+<text x="40" y="484" class="h">PRODUCTION PIPELINE  ·  ◆ = stop and ask you</text>
+<rect class="panel" x="40" y="492" width="1120" height="104" rx="10"/>
+<g font-size="12">
+<rect class="box" x="52" y="506" width="92" height="76" rx="7"/><text x="62" y="528" class="t" font-size="13">Intake</text><text x="62" y="546" class="m">orchestrator</text><text x="62" y="562" class="m">ledger init</text>
+<rect class="civi" x="156" y="506" width="92" height="76" rx="7"/><text x="166" y="528" class="t" font-size="13">Discovery</text><text x="166" y="546" class="m">Civi</text><text x="166" y="562" class="m">game brief</text>
+<rect class="jen" x="260" y="506" width="92" height="76" rx="7"/><text x="270" y="528" class="t" font-size="13">Visual ◆A</text><text x="270" y="546" class="m">Jen</text><text x="270" y="562" class="m">art direction</text>
+<rect class="civi" x="364" y="506" width="92" height="76" rx="7"/><text x="374" y="528" class="t" font-size="13">GDD ◆B</text><text x="374" y="546" class="m">Civi · gds-gdd</text><text x="374" y="562" class="m">+ balancing.csv</text>
+<rect class="gate" x="468" y="506" width="92" height="76" rx="7"/><text x="478" y="528" class="t" font-size="13">Engine ◆</text><text x="478" y="546" class="m">/select-engine</text><text x="478" y="562" class="m">→ .mcp.json</text>
+<rect class="box" x="572" y="506" width="104" height="76" rx="7"/><text x="582" y="528" class="t" font-size="13">Tech ◆C</text><text x="582" y="546" class="m">Tim (GDS)</text><text x="582" y="562" class="m">+ readiness</text>
+<rect class="box" x="688" y="506" width="104" height="76" rx="7"/><text x="698" y="528" class="t" font-size="13">Template</text><text x="698" y="546" class="m">match-template</text><text x="698" y="562" class="m">clone and extend</text>
+<rect class="box" x="804" y="506" width="92" height="76" rx="7"/><text x="814" y="528" class="t" font-size="13">Plans</text><text x="814" y="546" class="m">/write-plan</text><text x="814" y="562" class="m">per feature</text>
+<rect class="box" x="908" y="506" width="128" height="76" rx="7"/><text x="918" y="528" class="t" font-size="13">Build</text><text x="918" y="546" class="m">/execute-plan</text><text x="918" y="562" class="m">implementers ‖ Jen</text>
+<rect class="civi" x="1048" y="506" width="100" height="76" rx="7"/><text x="1058" y="528" class="t" font-size="13">Reconcile</text><text x="1058" y="546" class="m">/reconcile</text><text x="1058" y="562" class="m">docs vs shipped</text>
+</g>
+<g class="ln" marker-end="url(#a)"><path d="M144 544h10"/><path d="M248 544h10"/><path d="M352 544h10"/><path d="M456 544h10"/><path d="M560 544h10"/><path d="M676 544h10"/><path d="M792 544h10"/><path d="M896 544h10"/><path d="M1036 544h10"/></g>
+
+<!-- AGENTS -->
+<text x="40" y="624" class="h">AGENTS  ·  adopt (/civi /jen /dani) for light work, or dispatch for heavy work  ·  one writer per file</text>
+<rect class="panel" x="40" y="632" width="1120" height="250" rx="10"/>
+<rect class="civi" x="56" y="646" width="262" height="112" rx="8"/>
+<text x="70" y="668" class="t">Civi · game designer</text><text x="70" y="688" class="s">GDD, features, contracts, levels/</text><text x="70" y="705" class="s">pillars, economy model, balancing</text><text x="70" y="722" class="s">owns Gate B</text><text x="70" y="744" class="code">var/civi/design-log.md</text>
+<rect class="jen" x="330" y="646" width="262" height="112" rx="8"/>
+<text x="344" y="668" class="t">Jen · art director</text><text x="344" y="688" class="s">art direction, VFX plan, UI/theme</text><text x="344" y="705" class="s">assets/, generated art/, Art Studio</text><text x="344" y="722" class="s">owns Gate A · screenshot verdicts</text><text x="344" y="744" class="code">var/jen/art-log.md</text>
+<rect class="dani" x="604" y="646" width="262" height="112" rx="8"/>
+<text x="618" y="668" class="t">Dani · growth lead</text><text x="618" y="688" class="s">store listing and images (fastlane/)</text><text x="618" y="705" class="s">positioning, growth model, UA loop</text><text x="618" y="722" class="s">advisory, never a gate</text><text x="618" y="744" class="code">var/dani/growth-log.md</text>
+<rect class="box" x="878" y="646" width="266" height="112" rx="8"/>
+<text x="892" y="668" class="t">Not agents</text><text x="892" y="688" class="s">implementers: fresh dispatch + brief</text><text x="892" y="705" class="s">reviewers: fresh, only on your yes,</text><text x="892" y="722" class="s">never weaker than the author</text><text x="892" y="744" class="s">Tim: GDS architect persona</text>
+
+<text x="56" y="786" class="t" font-size="13">How they learn</text>
+<rect class="box" x="56" y="796" width="196" height="72" rx="7"/><text x="68" y="816" class="s">agent ends a message with</text><text x="68" y="834" class="code">lesson: [kind scope ev=…]</text><text x="68" y="852" class="m">or /learn for a session</text>
+<rect class="box" x="272" y="796" width="196" height="72" rx="7"/><text x="284" y="816" class="s">hook applies it to the</text><text x="284" y="834" class="s">owner's local log</text><text x="284" y="852" class="m">nobody asked · rollback</text>
+<rect class="box" x="488" y="796" width="196" height="72" rx="7"/><text x="500" y="816" class="s">leak + privacy checks</text><text x="500" y="834" class="s">→ knowledge outbox</text><text x="500" y="852" class="m">fails stay local (withheld)</text>
+<rect class="gate" x="704" y="796" width="196" height="72" rx="7"/><text x="716" y="816" class="s">harness owner approves</text><text x="716" y="834" class="s">by hand → shared KB</text><text x="716" y="852" class="m">the only human gate</text>
+<rect class="box" x="920" y="796" width="224" height="72" rx="7"/><text x="932" y="816" class="s">field knowledge ships back</text><text x="932" y="834" class="s">+ MEMORY.md, owner rules</text><text x="932" y="852" class="m">→ AGENT MEMORY in each dispatch</text>
+<g class="ln" marker-end="url(#a)"><path d="M252 832h18"/><path d="M468 832h18"/><path d="M684 832h18"/><path d="M900 832h18"/></g>
+
+<!-- BMAD -->
+<text x="40" y="910" class="h">BMAD GDS (vendored, modified, under _bmad/)  ·  only the design half is wired in</text>
+<rect class="panel" x="40" y="918" width="1120" height="78" rx="10"/>
+<rect class="civi" x="56" y="930" width="700" height="54" rx="8"/>
+<text x="70" y="951" class="t" font-size="13">Kept</text>
+<text x="112" y="951" class="s">brainstorm · game brief · GDD · narrative · document-project · investigate (Civi)</text>
+<text x="112" y="971" class="s">game architecture (Tim) · implementation readiness → Gate C (main session)</text>
+<rect class="off" x="772" y="930" width="372" height="54" rx="8"/>
+<text x="786" y="951" class="t" font-size="13">Retired</text>
+<text x="846" y="951" class="m">stories · sprint · dev-story · code-review</text>
+<text x="846" y="971" class="m">replaced by /write-plan → /execute-plan</text>
+
+<!-- MCP LAYER -->
+<text x="40" y="1024" class="h">MCP LAYER  ·  .mcp.json is composed by mcp-build.mjs, never hand-edited</text>
+<rect class="panel" x="40" y="1032" width="1120" height="226" rx="10"/>
+<text x="56" y="1056" class="code">.mcp.json = mcp-base.json + engines/&lt;engine&gt;/mcp.json + editor bridge (config editorBridge) + mcp-user.json (yours, wins on a clash)</text>
+<rect class="mcp" x="56" y="1068" width="740" height="176" rx="8"/>
+<text x="70" y="1090" class="t">playdreams · one local zero-dependency server · tools mcp__playdreams__&lt;group&gt;_&lt;tool&gt;</text>
+<text x="70" y="1114" class="code">godot_*</text><text x="190" y="1114" class="s">engineering recipes, validation, diagnosis (pd-godot-engineering, in-process, offline)</text>
+<text x="70" y="1134" class="code">gdk_*</text><text x="190" y="1134" class="s">game-design knowledge → hosted pd-gdk</text>
+<text x="70" y="1154" class="code">assets_*</text><text x="190" y="1154" class="s">CC0 Assets Library (hosted)</text>
+<text x="70" y="1174" class="code">templates_*</text><text x="190" y="1174" class="s">starter-game catalog (hosted)</text>
+<text x="70" y="1194" class="code">art_* studio_* chat_*</text><text x="250" y="1194" class="s">Art Studio, art registry and tests, chat with Jen (local)</text>
+<text x="70" y="1214" class="code">pd_guide pd_status</text><text x="250" y="1214" class="s">which tools for a task; studio and upstream health</text>
+<text x="70" y="1234" class="m">gdk, assets, templates: hosted, offline cache, need your PD key · civcharts_get: optional</text>
+<rect class="box" x="812" y="1068" width="332" height="84" rx="8"/>
+<text x="826" y="1090" class="t">Third-party, in the base</text><text x="826" y="1110" class="s">context7: current library docs</text><text x="826" y="1128" class="s">framelink-figma: only with FIGMA_PAT</text><text x="826" y="1144" class="m">web base keeps only context7 + playdreams</text>
+<rect class="gate" x="812" y="1160" width="332" height="84" rx="8"/>
+<text x="826" y="1182" class="t">PD key sign-in (pd-auth)</text><text x="826" y="1202" class="code">pd-key.mjs connect</text><text x="826" y="1220" class="s">free 7-day trial · Google or GitHub</text><text x="826" y="1236" class="m">PLAYDREAMS_MCP_TOKEN, stored per user</text>
+
+<!-- ENGINES -->
+<text x="40" y="1286" class="h">ENGINE SETUPS  ·  picked at the engine gate</text>
+<rect class="panel" x="40" y="1294" width="1120" height="190" rx="10"/>
+<rect class="box" x="56" y="1306" width="352" height="166" rx="8"/>
+<text x="70" y="1328" class="t">Godot 4.6+</text>
+<text x="70" y="1348" class="s">GDScript · .tscn · version from your binary</text>
+<text x="70" y="1370" class="s">godot_* tools in the playdreams server</text>
+<text x="70" y="1390" class="s">GoPeak editor bridge (default, optional)</text>
+<text x="70" y="1410" class="s">gates: validate · GUT boot-smoke · capture</text>
+<text x="70" y="1430" class="m">template catalog, reference lane</text>
+<text x="70" y="1450" class="m">fragment adds no other server</text>
+<rect class="box" x="424" y="1306" width="368" height="166" rx="8"/>
+<text x="438" y="1328" class="t">Unity 6</text>
+<text x="438" y="1348" class="s">Ivan Murzak Unity MCP: required (unity entry)</text>
+<text x="438" y="1366" class="m">plugin com.ivanmurzak.unity.mcp in the open editor</text>
+<text x="438" y="1386" class="s">unity-mcp-cli: installed by tool-currency,</text>
+<text x="438" y="1402" class="m">run via mcp-wrap/cli.mjs (opt-in fast path: mcp-wrap)</text>
+<text x="438" y="1422" class="s">Unity CLI + com.unity.pipeline: optional, beta</text>
+<text x="438" y="1438" class="m">a live channel in the vendored Unity expert kit</text>
+<text x="438" y="1458" class="m">gates: unity-validate · PlayMode smoke · capture</text>
+<rect class="box" x="808" y="1306" width="336" height="166" rx="8"/>
+<text x="822" y="1328" class="t">Web (Phaser 4 / three.js)</text>
+<text x="822" y="1348" class="s">Vite · TypeScript · Biome · Playwright</text>
+<text x="822" y="1370" class="s">no engine MCP</text>
+<text x="822" y="1390" class="s">context7 + playdreams (CC0 Assets Library)</text>
+<text x="822" y="1410" class="s">gates: web-validate · web-smoke · capture</text>
+<text x="822" y="1430" class="m">web target only · prototype-first</text>
+
+<!-- SERVICES -->
+<text x="40" y="1512" class="h">HOSTED SERVICES (Cloudflare Workers)  ·  ENFORCEMENT</text>
+<rect class="panel" x="40" y="1520" width="1120" height="64" rx="10"/>
+<rect class="svc" x="56" y="1530" width="620" height="44" rx="8"/>
+<text x="70" y="1557" class="s">pd-auth (sign-in) · pd-gdk · CC0 Assets Library (D1 + R2) · templates (R2) · telemetry (D1)</text>
+<rect class="box" x="692" y="1530" width="452" height="44" rx="8"/>
+<text x="706" y="1550" class="s">Hooks, not prompts: ownership, gates, template scan,</text>
+<text x="706" y="1566" class="s">reviewer floor, turn-end verify, projection drift</text>
+</svg>

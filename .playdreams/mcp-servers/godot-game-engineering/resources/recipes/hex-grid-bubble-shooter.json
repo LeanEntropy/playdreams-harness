@@ -1,0 +1,95 @@
+{
+  "id": "hex-grid-bubble-shooter",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "hex_grid",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/bubble_grid.gd",
+    "scene": "scenes/main.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "BubbleGrid",
+    "properties": {
+      "position": "Vector2(0, 100)"
+    },
+    "children": []
+  },
+  "tscn_snippet": "[node name=\"BubbleGrid\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(0, 100)\nscript = ExtResource(\"2_grid\")",
+  "gdscript": "extends Node2D\nclass_name BubbleGrid\n\nsignal bubbles_popped(count: int, dropped: int, pop_positions: Array[Vector2], drop_positions: Array[Vector2])\nsignal bubble_landed\nsignal board_cleared\nsignal danger_line_reached\nsignal active_colors_changed(colors: Array[Bubble.BubbleColor])\n\n# Neighbor offsets for non-offset rows (11 bubbles)\nconst NEIGHBORS_EVEN: Array[Vector2i] = [\n\tVector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1),\n\tVector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1),\n]\n# Neighbor offsets for offset rows (10 bubbles)\nconst NEIGHBORS_ODD: Array[Vector2i] = [\n\tVector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1),\n\tVector2i(-1, 0), Vector2i(0, -1), Vector2i(1, -1),\n]\n\nvar grid: Array = []\nvar bubble_scene: PackedScene\nvar active_colors: Array[Bubble.BubbleColor] = []\nvar row_offset: int = 0\n\nfunc _ready() -> void:\n\tbubble_scene = preload(\"res://scenes/bubble.tscn\")\n\tinitialize_grid()\n\nfunc initialize_grid() -> void:\n\tgrid.clear()\n\trow_offset = 0\n\tfor row in range(Config.GRID_ROWS):\n\t\tvar row_array: Array = []\n\t\trow_array.resize(Config.GRID_COLUMNS)\n\t\trow_array.fill(null)\n\t\tgrid.append(row_array)\n\tgenerate_initial_bubbles()\n\tupdate_active_colors()\n\nfunc generate_initial_bubbles() -> void:\n\tfor row in range(Config.INITIAL_ROWS):\n\t\tfor col in range(get_row_columns(row)):\n\t\t\tvar bubble := create_bubble_at(col, row)\n\t\t\tif bubble:\n\t\t\t\tbubble.set_bubble_color(Bubble.get_random_color())\n\nfunc create_bubble_at(col: int, row: int) -> Bubble:\n\tif not is_valid_position(col, row):\n\t\treturn null\n\tvar bubble := bubble_scene.instantiate() as Bubble\n\tadd_child(bubble)\n\tbubble.position = grid_to_world(col, row)\n\tbubble.grid_position = Vector2i(col, row)\n\tbubble.is_attached = true\n\tgrid[row][col] = bubble\n\treturn bubble\n\nfunc is_row_offset(row: int) -> bool:\n\treturn (row + row_offset) % 2 == 1\n\nfunc get_row_columns(row: int) -> int:\n\treturn Config.GRID_COLUMNS - 1 if is_row_offset(row) else Config.GRID_COLUMNS\n\nfunc grid_to_world(col: int, row: int) -> Vector2:\n\tvar x := col * Config.TILE_WIDTH + Config.TILE_WIDTH / 2.0\n\tif is_row_offset(row):\n\t\tx += Config.ROW_OFFSET_PX\n\treturn Vector2(x, row * Config.TILE_HEIGHT + Config.TILE_WIDTH / 2.0)\n\nfunc world_to_grid(world_pos: Vector2) -> Vector2i:\n\tvar row := clampi(int(round((world_pos.y - Config.TILE_WIDTH / 2.0) / Config.TILE_HEIGHT)), 0, Config.GRID_ROWS - 1)\n\tvar x_offset := Config.ROW_OFFSET_PX if is_row_offset(row) else 0.0\n\tvar col := clampi(int(round((world_pos.x - Config.TILE_WIDTH / 2.0 - x_offset) / Config.TILE_WIDTH)), 0, get_row_columns(row) - 1)\n\treturn Vector2i(col, row)\n\nfunc is_valid_position(col: int, row: int) -> bool:\n\tif row < 0 or row >= Config.GRID_ROWS:\n\t\treturn false\n\tif col < 0 or col >= get_row_columns(row):\n\t\treturn false\n\treturn true\n\nfunc get_neighbors(col: int, row: int) -> Array[Vector2i]:\n\tvar neighbors: Array[Vector2i] = []\n\tvar offsets := NEIGHBORS_ODD if is_row_offset(row) else NEIGHBORS_EVEN\n\tfor offset in offsets:\n\t\tvar n_col := col + offset.x\n\t\tvar n_row := row + offset.y\n\t\tif is_valid_position(n_col, n_row):\n\t\t\tneighbors.append(Vector2i(n_col, n_row))\n\treturn neighbors\n\nfunc check_collision(world_pos: Vector2) -> Vector2i:\n\tfor row in range(Config.GRID_ROWS):\n\t\tfor col in range(get_row_columns(row)):\n\t\t\tif grid[row][col] == null:\n\t\t\t\tcontinue\n\t\t\tif world_pos.distance_to(grid_to_world(col, row)) < Config.BUBBLE_RADIUS * Config.COLLISION_FACTOR:\n\t\t\t\treturn Vector2i(col, row)\n\treturn Vector2i(-1, -1)\n\nfunc check_ceiling_collision(world_pos: Vector2) -> bool:\n\treturn world_pos.y <= Config.TILE_WIDTH / 2.0 + 5\n\nfunc find_snap_position(world_pos: Vector2) -> Vector2i:\n\tvar base_pos := world_to_grid(world_pos)\n\tvar candidates: Array[Vector2i] = []\n\tif is_valid_position(base_pos.x, base_pos.y):\n\t\tcandidates.append(base_pos)\n\t\tcandidates.append_array(get_neighbors(base_pos.x, base_pos.y))\n\tvar extended: Array[Vector2i] = []\n\tfor pos in candidates:\n\t\tif is_valid_position(pos.x, pos.y):\n\t\t\tfor neighbor in get_neighbors(pos.x, pos.y):\n\t\t\t\tif not extended.has(neighbor) and not candidates.has(neighbor):\n\t\t\t\t\textended.append(neighbor)\n\tcandidates.append_array(extended)\n\tif candidates.is_empty():\n\t\tfor row in range(maxi(0, base_pos.y - 2), mini(Config.GRID_ROWS, base_pos.y + 3)):\n\t\t\tfor col in range(get_row_columns(row)):\n\t\t\t\tcandidates.append(Vector2i(col, row))\n\tvar best_pos := Vector2i(-1, -1)\n\tvar min_dist := INF\n\tfor pos in candidates:\n\t\tif not is_valid_position(pos.x, pos.y) or grid[pos.y][pos.x] != null:\n\t\t\tcontinue\n\t\tvar dist := world_pos.distance_squared_to(grid_to_world(pos.x, pos.y))\n\t\tif dist < min_dist:\n\t\t\tmin_dist = dist\n\t\t\tbest_pos = pos\n\treturn best_pos\n\nfunc place_bubble(bubble: Bubble, world_pos: Vector2) -> bool:\n\tvar grid_pos := find_snap_position(world_pos)\n\tif grid_pos.x < 0:\n\t\treturn false\n\tbubble.stop()\n\tbubble.position = grid_to_world(grid_pos.x, grid_pos.y)\n\tbubble.grid_position = grid_pos\n\tbubble.is_attached = true\n\tgrid[grid_pos.y][grid_pos.x] = bubble\n\treturn true\n\nfunc update_active_colors() -> void:\n\tactive_colors.clear()\n\tvar color_set: Dictionary = {}\n\tfor row in range(Config.GRID_ROWS):\n\t\tfor col in range(get_row_columns(row)):\n\t\t\tif grid[row][col] != null:\n\t\t\t\tcolor_set[grid[row][col].bubble_color] = true\n\tfor color in color_set.keys():\n\t\tactive_colors.append(color)\n\tif active_colors.is_empty():\n\t\tactive_colors = [Bubble.BubbleColor.RED, Bubble.BubbleColor.BLUE, Bubble.BubbleColor.GREEN]\n\tactive_colors_changed.emit(active_colors)\n\nfunc get_active_colors() -> Array[Bubble.BubbleColor]:\n\treturn active_colors\n\nfunc is_board_empty() -> bool:\n\tfor row in range(Config.GRID_ROWS):\n\t\tfor col in range(get_row_columns(row)):\n\t\t\tif grid[row][col] != null:\n\t\t\t\treturn false\n\treturn true\n\nfunc check_danger_line() -> void:\n\tfor row in range(Config.GRID_ROWS - 2, Config.GRID_ROWS):\n\t\tfor col in range(get_row_columns(row)):\n\t\t\tif grid[row][col] != null:\n\t\t\t\tdanger_line_reached.emit()\n\t\t\t\treturn\n\nfunc reset() -> void:\n\tfor row in range(Config.GRID_ROWS):\n\t\tfor col in range(Config.GRID_COLUMNS):\n\t\t\tif grid[row][col] != null:\n\t\t\t\tgrid[row][col].queue_free()\n\t\t\t\tgrid[row][col] = null\n\tinitialize_grid()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "bubbles_popped",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_bubbles_popped(count: int, dropped: int, pop_positions: Array[Vector2], drop_positions: Array[Vector2]) -> void"
+    },
+    {
+      "signal": "bubble_landed",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_bubble_landed() -> void"
+    },
+    {
+      "signal": "board_cleared",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_board_cleared() -> void"
+    },
+    {
+      "signal": "danger_line_reached",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_danger_line_reached() -> void"
+    },
+    {
+      "signal": "active_colors_changed",
+      "from": "BubbleGrid",
+      "to": "Shooter",
+      "method_signature": "func _on_active_colors_changed(colors: Array[Bubble.BubbleColor]) -> void"
+    }
+  ],
+  "depends_on": [
+    "bubble-entity",
+    "game-config-bubble"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Grid is generated procedurally from bubble scenes.",
+  "common_mistakes": [
+    "Off-by-one in hex neighbor calculations: NEIGHBORS_EVEN and NEIGHBORS_ODD must use different offsets for even vs odd rows. Swapping them breaks all neighbor lookups.",
+    "Snapping bubble to an occupied cell: find_snap_position() must check grid[pos.y][pos.x] != null before considering a candidate position.",
+    "Forgetting is_row_offset uses row_offset variable: after add_row_at_top() toggles row_offset, all coordinate conversions shift. Failure to account for this causes visual misalignment.",
+    "Using GRID_COLUMNS for offset rows instead of get_row_columns(): offset rows have one fewer column (10 vs 11). Iterating to GRID_COLUMNS causes index-out-of-bounds."
+  ],
+  "verification": {
+    "scene_checks": [
+      "BubbleGrid is a Node2D child of Main scene",
+      "BubbleGrid has script attached (bubble_grid.gd)"
+    ],
+    "behavior_checks": [
+      "grid_to_world and world_to_grid are inverse operations for valid positions",
+      "get_neighbors returns 6 or fewer neighbors (edges/corners have fewer)",
+      "find_snap_position never returns an occupied cell",
+      "check_collision returns Vector2i(-1,-1) when no bubble is nearby"
+    ],
+    "integration_checks": [
+      "Bubbles created by create_bubble_at are added as children of BubbleGrid",
+      "place_bubble correctly registers bubble in grid array and sets grid_position",
+      "active_colors_changed signal fires after any grid modification"
+    ]
+  },
+  "error_recovery": {
+    "Bubbles visually overlap or gaps between rows": "Check TILE_HEIGHT uses hex packing ratio (TILE_WIDTH * 0.866). Verify ROW_OFFSET_PX equals TILE_WIDTH / 2.0 for offset rows.",
+    "Bubble snaps to wrong position": "Verify world_to_grid accounts for row offset. Check that find_snap_position checks extended neighbors when base position is occupied.",
+    "Grid shows bubbles outside screen bounds": "Ensure GRID_COLUMNS matches screen width. Check that grid_to_world calculation uses correct TILE_WIDTH derived from SCREEN_WIDTH / GRID_COLUMNS.",
+    "Active colors not updating": "Verify update_active_colors() is called after every grid modification (pop, drop, add_row, reset)."
+  },
+  "adaptation_guide": [
+    "Change grid dimensions by modifying Config.GRID_COLUMNS and Config.GRID_ROWS. TILE_WIDTH is auto-calculated from SCREEN_WIDTH / GRID_COLUMNS.",
+    "Switch to square grid by using uniform neighbor offsets [(-1,0),(1,0),(0,-1),(0,1)] and removing the even/odd row distinction.",
+    "Add grid boundaries visualization by drawing lines between grid_to_world positions for debugging."
+  ]
+}

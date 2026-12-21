@@ -1,0 +1,51 @@
+{
+  "id": "tick-based-component",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/systems/tick_system.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# tick_system.gd - Fixed-interval tick system for component updates\n# Instead of updating every _physics_process frame, components tick at\n# a configurable interval (e.g., every 2 physics frames). This reduces\n# CPU usage for systems that do not need per-frame precision (AI, power,\n# resource production, weapon reload timers).\n# The owner node drives the tick loop and passes delta scaled to the interval.\n\nclass_name TickSystem\nextends RefCounted\n\nvar tick_interval: int = 1  ## Physics frames between ticks\nvar _components: Array[TickComponent] = []\n\n\nfunc add(component: TickComponent) -> void:\n\t_components.append(component)\n\n\nfunc remove(component: TickComponent) -> void:\n\t_components.erase(component)\n\n\n## Call this from the owner's _physics_process\nfunc process(owner: Node2D) -> void:\n\tif Engine.get_physics_frames() % tick_interval != 0:\n\t\treturn\n\n\tvar delta: float = tick_interval / 60.0\n\n\tfor component in _components:\n\t\tif component.enabled:\n\t\t\tcomponent.tick(owner, delta)\n\n\n# ============================================================\n# tick_component.gd - Base class for tickable components\n# ============================================================\n# class_name TickComponent\n# extends RefCounted\n#\n# var enabled: bool = true\n#\n# ## Override in subclasses to implement tick behavior\n# func tick(_owner: Node2D, _delta: float) -> void:\n#     pass\n\n\n# ============================================================\n# Example: ReloadComponent extends TickComponent\n# ============================================================\n# class_name ReloadComponent\n# extends TickComponent\n#\n# var reload_duration: float = 1.0\n# var reload_timer: float = 0.0\n# var power_supply_ratio: float = 1.0  ## From power system\n# var can_fire: bool = true\n#\n#\n# func tick(_owner: Node2D, delta: float) -> void:\n#     if reload_timer > 0.0:\n#         reload_timer -= delta * power_supply_ratio\n#         can_fire = false\n#     else:\n#         can_fire = true\n#\n#\n# func start_reload() -> void:\n#     reload_timer = reload_duration\n#     can_fire = false\n\n\n# ============================================================\n# Example: Owner node using the tick system\n# ============================================================\n# var tick_system := TickSystem.new()\n#\n# func _ready() -> void:\n#     tick_system.tick_interval = 2  ## Tick every 2 physics frames\n#     var reload := ReloadComponent.new()\n#     reload.reload_duration = 0.5\n#     tick_system.add(reload)\n#\n#\n# func _physics_process(_delta: float) -> void:\n#     tick_system.process(self)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No visual assets needed. This is a pure logic pattern for organizing component updates.",
+  "common_mistakes": [
+    "Using get_process_delta_time() instead of calculating delta from the tick interval - the delta must be tick_interval / 60.0, not the frame delta, because ticks skip frames",
+    "Setting tick_interval to 0 which causes a division-by-zero or every-frame modulo match - minimum tick_interval is 1",
+    "Forgetting that power_supply_ratio scales the reload timer decrement - without it, guns reload at full speed regardless of power",
+    "Modifying the _components array while iterating (adding/removing during tick) - collect changes and apply after the loop, or iterate a copy",
+    "Assuming 60 FPS for delta calculation when the physics tick rate could be different - use Engine.physics_ticks_per_second instead of 60 for accuracy"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "Components tick at the configured interval (not every frame)",
+      "Delta passed to tick() is proportional to the interval",
+      "Disabled components are skipped during tick",
+      "Components can be added and removed dynamically"
+    ],
+    "integration_checks": [
+      "Owner's _physics_process calls tick_system.process(self)",
+      "Reload timers count down correctly over multiple ticks",
+      "Power supply ratio affects tick-based calculations",
+      "AI components use tick system for target acquisition (not per-frame)"
+    ]
+  },
+  "error_recovery": {
+    "Components never tick": "Check that tick_interval is >= 1 and that _physics_process is calling tick_system.process(). Verify Engine.get_physics_frames() is incrementing.",
+    "Timer values drift over time": "Delta is calculated as tick_interval / 60.0 which assumes 60 physics FPS. Use tick_interval / float(Engine.physics_ticks_per_second) for accuracy.",
+    "Performance is worse than per-frame": "Sorting or heavy operations inside tick() negate the savings. Profile tick() to find bottlenecks."
+  },
+  "adaptation_guide": [
+    "Add tick priority: Give components a priority int. Sort _components by priority so critical systems (power) tick before dependent systems (weapons).",
+    "Add tick groups: Run different groups at different intervals. AI ticks every 10 frames, physics ticks every 2, rendering ticks every frame.",
+    "Add tick profiling: Measure elapsed time per component.tick() call. Log warnings if any single tick exceeds a threshold (e.g., 1ms)."
+  ]
+}

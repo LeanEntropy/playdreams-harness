@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0b0e14" />
+    <title>three.js Vite Template</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game-canvas" aria-label="Playable game canvas"></canvas>
+      <div id="hud" aria-hidden="true">
+        <div id="hud-score" class="hud-corner hud-left"></div>
+        <div id="hud-timer" class="hud-corner hud-right"></div>
+        <div id="hud-hint">Move: arrows / WASD / drag &mdash; grab every orb, dodge the hazard</div>
+        <div id="hud-banner" hidden></div>
+      </div>
+      <div id="flash" aria-hidden="true"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

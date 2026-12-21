@@ -1,0 +1,107 @@
+// The lesson-line grammar: what parses, what is ignored, and the per-message caps.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { claimKey, KB_SCOPES, KINDS, MARKER_RE, parseAgentLines } from "./agent-lesson-line.mjs";
+
+const CLAIM =
+  "Short tutorial levels keep new players, because a long first level hides the core loop.";
+
+test("every kind and scope parses, with and without engine and each ev= shape", () => {
+  for (const kind of KINDS)
+    for (const scope of KB_SCOPES) {
+      const r = parseAgentLines(`lesson: [${kind} ${scope}] ${CLAIM}`);
+      assert.deepEqual(r.lessons, [{ kind, scope, engine: null, ev: null, claim: CLAIM }]);
+    }
+  for (const ev of ["feature:f-12", "gate:B_gdd", "verify:f-12"]) {
+    const r = parseAgentLines(`lesson: [pitfall universal godot ev=${ev}] ${CLAIM}`);
+    assert.equal(r.lessons[0].engine, "godot");
+    assert.equal(r.lessons[0].ev, ev);
+    const noEngine = parseAgentLines(`lesson: [rule genre ev=${ev}] ${CLAIM}`);
+    assert.equal(noEngine.lessons[0].ev, ev);
+    assert.equal(noEngine.lessons[0].engine, null);
+  }
+});
+
+test("bulleted and backticked lines parse", () => {
+  for (const line of [
+    `- lesson: [rule universal] ${CLAIM}`,
+    `* \`lesson: [rule universal] ${CLAIM}\``,
+    `> lesson: [rule universal] ${CLAIM}`,
+  ])
+    assert.equal(parseAgentLines(line).lessons[0]?.claim, CLAIM, line);
+});
+
+test("rejected shapes are ignored, never rewritten", () => {
+  const bad = [
+    `lesson: [lore universal] ${CLAIM}`,
+    `lesson: [rule universal ev=edge:gate:B_gdd:pending>approved] ${CLAIM}`,
+    `lesson: [rule universal ev=docs/x.md] ${CLAIM}`,
+    `lesson: [rule universal] ${"a".repeat(301)}`,
+    `lesson(jen): [rule universal] ${CLAIM}`,
+    `lesson: [rule] ${CLAIM}`,
+    `lesson: rule universal ${CLAIM}`,
+    `lesson: [rule universal godot unity] ${CLAIM}`,
+    `lesson: [rule universal] ${CLAIM}\n  and it continues on the next line`,
+  ];
+  for (const t of bad) assert.deepEqual(parseAgentLines(t).lessons, [], t);
+  assert.equal(parseAgentLines(`lesson: [rule universal] ${"a".repeat(300)}`).lessons.length, 1);
+});
+
+test("at most 3 lessons and 3 marks per message, counted separately; duplicates collapse", () => {
+  const lessons = [1, 2, 3, 4].map(
+    (n) => `lesson: [rule universal] Claim number ${n} holds on any game.`,
+  );
+  const marks = [
+    "used: fk-civi-rule-abc",
+    "used: L-20261026-aa11bb",
+    "wrong: fk-jen-rule-x ev=feature:f-1 — the palette rule broke on dark maps",
+    "used: fk-dani-rule-z",
+  ];
+  const r = parseAgentLines([...lessons, ...marks].join("\n"));
+  assert.equal(r.lessons.length, 3);
+  assert.equal(r.marks.length, 3);
+  const six = parseAgentLines([...marks.slice(0, 3), ...lessons.slice(0, 3)].join("\n"));
+  assert.equal(six.lessons.length + six.marks.length, 6);
+  const dup = parseAgentLines(
+    `lesson: [rule universal] ${CLAIM}\nlesson: [pitfall genre]   ${CLAIM.toUpperCase()}`,
+  );
+  assert.equal(dup.lessons.length, 1);
+});
+
+test("marks: used parses; wrong needs ev= and a reason", () => {
+  assert.deepEqual(parseAgentLines("used: fk-civi-rule-0123456789").marks, [
+    { mark: "used", id: "fk-civi-rule-0123456789" },
+  ]);
+  assert.deepEqual(parseAgentLines("wrong: fk-x-rule-1 — no ev given here").marks, []);
+  assert.deepEqual(parseAgentLines("wrong: fk-x-rule-1 ev=feature:f-2").marks, []);
+  const w = parseAgentLines(
+    "wrong: fk-x-rule-1 ev=feature:f-2 — it broke the boss fight pacing",
+  ).marks;
+  assert.equal(w[0].mark, "wrong");
+  assert.equal(w[0].ev, "feature:f-2");
+  assert.equal(w[0].reason, "it broke the boss fight pacing");
+});
+
+test("marks: moved takes a local L- id only", () => {
+  assert.deepEqual(parseAgentLines("- moved: L-20261026-abcdef").marks, [
+    { mark: "moved", id: "L-20261026-abcdef" },
+  ]);
+  assert.deepEqual(parseAgentLines("moved: fk-civi-rule-0123456789").marks, []);
+  assert.deepEqual(parseAgentLines("moved: L-20261026-abcdef extra words").marks, []);
+  assert.ok(MARKER_RE.test("moved: L-20261026-abcdef"));
+});
+
+test("control characters are stripped and the scan is capped", () => {
+  const r = parseAgentLines(
+    `lesson: [rule universal] Keep\u0007 hit stops under 80 ms so combat reads as snappy.`,
+  );
+  assert.equal(r.lessons[0].claim, "Keep hit stops under 80 ms so combat reads as snappy.");
+  const far = `${"x".repeat(70 * 1024)}\nlesson: [rule universal] ${CLAIM}`;
+  assert.deepEqual(parseAgentLines(far).lessons, []);
+});
+
+test("claimKey ignores whitespace, case and trailing punctuation; the marker pre-check", () => {
+  assert.equal(claimKey("  Keep it   SHORT.  "), claimKey("keep it short"));
+  assert.ok(MARKER_RE.test(`done\n- lesson: [rule universal] ${CLAIM}`));
+  assert.ok(!MARKER_RE.test("no markers here, just a lesson mention"));
+});

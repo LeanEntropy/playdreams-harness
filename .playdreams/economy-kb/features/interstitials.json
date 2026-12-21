@@ -1,0 +1,25 @@
+{
+  "featureId": "interstitials",
+  "title": "Interstitial ads (forced ad breaks)",
+  "aliases": ["forced-ads", "ad-breaks", "fullscreen-ads"],
+  "matchTerms": ["interstitial", "ad break", "forced ad", "fullscreen ad", "remove ads"],
+  "intent": [
+    { "behaviour": "sit through a forced break every N levels — or buy remove-ads to escape it", "framing": "loss", "strength": "hard", "kpi": ["monetization"], "lever": "loss-aversion" }
+  ],
+  "adds": {
+    "monetization": {
+      "ads": { "interstitialPerSession": { "$param": "perSession" } }
+    }
+  },
+  "params": {
+    "default": { "perSession": 1 },
+    "byGenre": {
+      "casual/hyper-casual": { "perSession": 2 },
+      "sports-driving": { "perSession": 2 }
+    }
+  },
+  "ranges": {
+    "ecpmUsd": { "low": 8, "high": 12, "source": "genre-guide", "note": "interstitial eCPM band across the presets (idle 8 - casino/mid-core 12)" }
+  },
+  "provenance": { "source": "genre-guide", "note": "the only all-hard monetization feature in the registry — pair with a remove-ads SKU or rewarded alternative to soften the mix" }
+}

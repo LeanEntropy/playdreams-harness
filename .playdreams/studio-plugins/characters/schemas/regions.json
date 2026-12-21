@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["uvHash","model","sha256","region","texels","shared"],
+  "$defs": { "digest": {"type":"string","pattern":"^[0-9a-f]{64}$"} },
+  "properties": {
+    "uvHash": {"$ref":"#/$defs/digest"},
+    "model": {"$ref":"#/$defs/digest"},
+    "sha256": {"$ref":"#/$defs/digest"},
+    "region": {"const":"jumper"},
+    "texels": {"type":"integer","minimum":1},
+    "shared": {"const":0}
+  }
+}

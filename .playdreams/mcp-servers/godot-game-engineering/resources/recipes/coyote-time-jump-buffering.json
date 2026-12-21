@@ -1,0 +1,56 @@
+{
+  "id": "coyote-time-jump-buffering",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/player.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# coyote_time_jump_buffering.gd - Add to a CharacterBody2D player script\n# These systems make platformer jumps feel responsive and forgiving.\n#\n# Coyote Time: After walking off an edge, the player can still jump for a\n# brief window (typically 0.05-0.15s). Without it, players feel cheated\n# when they press jump 1 frame after leaving a ledge.\n#\n# Jump Buffering: If the player presses jump slightly before landing,\n# the jump executes on landing. Without it, players have to time their\n# input to the exact frame they touch ground.\n\nextends CharacterBody2D\n\n@export var speed: float = 80.0\n@export var jump_velocity: float = -166.0\n@export var max_fall_speed: float = 130.0\n\n@export_group(\"Jump Feel\")\n@export var coyote_time: float = 0.075  ## Seconds after leaving ground where jump is still allowed\n@export var jump_buffer_time: float = 0.1  ## Seconds before landing where jump input is remembered\n\n# Timers count UP from zero. Jump is valid when timer <= threshold.\nvar _time_since_ground: float = 0.0\nvar _jump_buffer_timer: float = 999.0  ## Start expired so no jump on first frame\n\n\nfunc _process(delta: float) -> void:\n\t# Track jump buffer independently from physics (works even when paused)\n\t_jump_buffer_timer += delta\n\tif Input.is_action_just_pressed(\"jump\"):\n\t\t_jump_buffer_timer = 0.0\n\n\nfunc _physics_process(delta: float) -> void:\n\t# Gravity\n\tif not is_on_floor():\n\t\tvelocity += get_gravity() * delta\n\n\t# Track time since last ground contact (for coyote time)\n\tif is_on_floor():\n\t\t_time_since_ground = 0.0\n\telse:\n\t\t_time_since_ground += delta\n\n\t# Jump: requires BOTH coyote time AND buffered input\n\tvar has_coyote := _time_since_ground <= coyote_time\n\tvar has_buffer := _jump_buffer_timer <= jump_buffer_time\n\n\tif has_buffer and has_coyote:\n\t\tvelocity.y = jump_velocity\n\t\t# Consume both timers to prevent double-jumping\n\t\t_jump_buffer_timer = jump_buffer_time + 1.0\n\t\t_time_since_ground = coyote_time + 1.0\n\n\t# Horizontal movement\n\tvar direction := Input.get_axis(\"move_left\", \"move_right\")\n\tif direction:\n\t\tvelocity.x = direction * speed\n\telse:\n\t\tvelocity.x = move_toward(velocity.x, 0, speed)\n\n\tif velocity.y > max_fall_speed:\n\t\tvelocity.y = max_fall_speed\n\n\tmove_and_slide()",
+  "project_godot_config": {
+    "input_map": {
+      "move_left": "A / Left Arrow",
+      "move_right": "D / Right Arrow",
+      "jump": "Space / W / Up Arrow"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": ["platformer-movement-velocity"],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. This is pure logic that enhances platformer-movement-velocity.",
+  "common_mistakes": [
+    "Coyote time allows infinite mid-air jumps because _time_since_ground is not consumed after jumping - set _time_since_ground = coyote_time + 1.0 after jump",
+    "Jump buffer never triggers because the timer is checked in _physics_process but input is checked in _process at different rates - track buffer timer in _process where input events fire",
+    "Player double-jumps because jump_buffer_timer is not consumed - set it past the threshold after the jump executes",
+    "Coyote time feels too long or short - 0.05-0.15s is the sweet spot. Over 0.2s feels like flying.",
+    "Jump buffer fires on respawn because the timer was not reset - reset both timers when the player spawns or respawns"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "Player can jump for ~0.075s after walking off a ledge",
+      "Pressing jump ~0.1s before landing triggers a jump on landing",
+      "Player cannot jump twice from a single coyote window",
+      "Player cannot jump in mid-air without coyote time",
+      "Both systems work together: press jump while falling near a ledge with coyote time"
+    ],
+    "integration_checks": [
+      "Coyote time and jump buffer values are exposed as @export for designer tuning",
+      "Both timers reset properly on player death/respawn"
+    ]
+  },
+  "error_recovery": {
+    "Player can jump forever in mid-air": "Coyote time is not being consumed. After jumping, set _time_since_ground to a value greater than coyote_time.",
+    "Jump buffer does not work": "Ensure the buffer timer is tracked in _process (not _physics_process) and the just_pressed check happens there. _physics_process may miss the frame.",
+    "Player jumps on spawn without pressing anything": "Initialize _jump_buffer_timer to a large value (e.g., 999.0) so it starts expired."
+  },
+  "adaptation_guide": [
+    "Add variable jump height: After jump executes, if the player releases jump while velocity.y < 0, halve velocity.y for a short hop.",
+    "Add multi-jump (double jump): Track a jump_count variable. Reset to max on floor. Decrement on each jump. Disable coyote time when jumps > 1.",
+    "Add one-way platform drop-through: When jump is buffered AND down is held AND player is on a one-way platform, move position.y += 2 instead of jumping."
+  ]
+}

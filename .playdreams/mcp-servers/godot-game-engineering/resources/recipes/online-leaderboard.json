@@ -1,0 +1,95 @@
+{
+  "id": "online-leaderboard",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_api": "scripts/online/leaderboard_api.gd",
+    "script_manager": "scripts/online/leaderboard_manager.gd",
+    "scene_ui": "scenes/ui/leaderboard_panel.tscn"
+  },
+  "scene_tree": {
+    "type": "PanelContainer",
+    "name": "LeaderboardPanel",
+    "children": [
+      {
+        "type": "VBoxContainer",
+        "name": "Layout",
+        "children": [
+          { "type": "Label", "name": "TitleLabel" },
+          { "type": "ScrollContainer", "name": "ScrollContainer", "children": [
+            { "type": "VBoxContainer", "name": "EntriesList" }
+          ]},
+          { "type": "HBoxContainer", "name": "PageControls", "children": [
+            { "type": "Button", "name": "PrevButton" },
+            { "type": "Label", "name": "PageLabel" },
+            { "type": "Button", "name": "NextButton" }
+          ]}
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# leaderboard_api.gd - HTTP-based leaderboard API client\n# Communicates with a backend server to submit and retrieve scores.\n# Handles pagination, caching, and error recovery.\n# Works with any REST API that accepts JSON (custom server, Supabase, etc.)\n\nclass_name LeaderboardAPI\nextends Node\n\nsignal entries_loaded(entries: Array[Dictionary], is_last_page: bool)\nsignal entry_submitted(entry: Dictionary, is_update: bool)\nsignal request_failed(error: String)\n\n@export var base_url: String = \"\"  ## e.g., \"https://api.example.com/leaderboards\"\n@export var api_key: String = \"\"  ## Optional API key for authentication\n\nvar _http: HTTPRequest\nvar _cached_entries: Dictionary = {}  ## { board_name: Array[Dictionary] }\n\n\nfunc _ready() -> void:\n\t_http = HTTPRequest.new()\n\tadd_child(_http)\n\n\n## Fetch a page of entries for a leaderboard\nfunc get_entries(board_name: String, page: int = 0) -> void:\n\tvar url := \"%s/%s/entries?page=%d\" % [base_url, board_name, page]\n\tvar headers := _get_headers()\n\n\t_http.request_completed.connect(_on_get_entries_completed.bind(board_name), CONNECT_ONE_SHOT)\n\t_http.request(url, headers, HTTPClient.METHOD_GET)\n\n\n## Submit a score to a leaderboard\nfunc submit_score(board_name: String, player_name: String, score: int, props: Dictionary = {}) -> void:\n\tvar url := \"%s/%s/entries\" % [base_url, board_name]\n\tvar headers := _get_headers()\n\theaders.append(\"Content-Type: application/json\")\n\n\tvar body := JSON.stringify({\n\t\t\"player_name\": player_name,\n\t\t\"score\": score,\n\t\t\"props\": props\n\t})\n\n\t_http.request_completed.connect(_on_submit_completed.bind(board_name), CONNECT_ONE_SHOT)\n\t_http.request(url, headers, HTTPClient.METHOD_POST, body)\n\n\n## Get cached entries (from last fetch) without making a network request\nfunc get_cached_entries(board_name: String) -> Array[Dictionary]:\n\tif _cached_entries.has(board_name):\n\t\treturn _cached_entries[board_name]\n\treturn []\n\n\nfunc _get_headers() -> PackedStringArray:\n\tvar headers: PackedStringArray = []\n\tif api_key != \"\":\n\t\theaders.append(\"Authorization: Bearer %s\" % api_key)\n\treturn headers\n\n\nfunc _on_get_entries_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, board_name: String) -> void:\n\tif result != HTTPRequest.RESULT_SUCCESS or code != 200:\n\t\trequest_failed.emit(\"Failed to fetch entries: HTTP %d\" % code)\n\t\treturn\n\n\tvar json := JSON.parse_string(body.get_string_from_utf8())\n\tif not json or not json.has(\"entries\"):\n\t\trequest_failed.emit(\"Invalid response format\")\n\t\treturn\n\n\tvar entries: Array[Dictionary] = []\n\tfor entry_data in json.entries:\n\t\tentries.append(entry_data)\n\n\t# Cache entries\n\t_cached_entries[board_name] = entries\n\n\tvar is_last_page: bool = json.get(\"is_last_page\", true)\n\tentries_loaded.emit(entries, is_last_page)\n\n\nfunc _on_submit_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, board_name: String) -> void:\n\tif result != HTTPRequest.RESULT_SUCCESS or code != 200:\n\t\trequest_failed.emit(\"Failed to submit score: HTTP %d\" % code)\n\t\treturn\n\n\tvar json := JSON.parse_string(body.get_string_from_utf8())\n\tif not json or not json.has(\"entry\"):\n\t\trequest_failed.emit(\"Invalid submit response\")\n\t\treturn\n\n\tvar is_update: bool = json.get(\"updated\", false)\n\n\t# Update cache with new/updated entry\n\tif not _cached_entries.has(board_name):\n\t\t_cached_entries[board_name] = []\n\t_upsert_cached_entry(board_name, json.entry)\n\n\tentry_submitted.emit(json.entry, is_update)\n\n\nfunc _upsert_cached_entry(board_name: String, entry: Dictionary) -> void:\n\tvar entries: Array = _cached_entries[board_name]\n\tfor i in entries.size():\n\t\tif entries[i].get(\"player_name\") == entry.get(\"player_name\"):\n\t\t\tentries[i] = entry\n\t\t\treturn\n\tentries.append(entry)\n\n\n# ============================================================\n# Leaderboard UI panel usage:\n# ============================================================\n# var api: LeaderboardAPI\n# var current_page: int = 0\n#\n# func _ready() -> void:\n#     api.entries_loaded.connect(_on_entries_loaded)\n#     api.request_failed.connect(_on_request_failed)\n#     api.get_entries(\"high_scores\", 0)\n#\n#\n# func _on_entries_loaded(entries: Array[Dictionary], is_last_page: bool) -> void:\n#     # Clear existing entries\n#     for child in entries_list.get_children():\n#         child.queue_free()\n#\n#     # Add entry rows\n#     for i in entries.size():\n#         var label := Label.new()\n#         label.text = \"%d. %s - %d\" % [i + 1 + current_page * 10, entries[i].player_name, entries[i].score]\n#         entries_list.add_child(label)\n#\n#     next_button.disabled = is_last_page\n#     prev_button.disabled = current_page == 0\n#\n#\n# func _on_next_pressed() -> void:\n#     current_page += 1\n#     api.get_entries(\"high_scores\", current_page)\n#\n#\n# func _on_prev_pressed() -> void:\n#     current_page = maxi(0, current_page - 1)\n#     api.get_entries(\"high_scores\", current_page)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "entries_loaded",
+      "from": "LeaderboardAPI",
+      "to": "LeaderboardPanel",
+      "method_signature": "func _on_entries_loaded(entries: Array[Dictionary], is_last_page: bool) -> void"
+    },
+    {
+      "signal": "entry_submitted",
+      "from": "LeaderboardAPI",
+      "to": "Game / UI",
+      "method_signature": "func _on_entry_submitted(entry: Dictionary, is_update: bool) -> void"
+    },
+    {
+      "signal": "request_failed",
+      "from": "LeaderboardAPI",
+      "to": "Error display",
+      "method_signature": "func _on_request_failed(error: String) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "The leaderboard panel uses standard Control nodes (Label, ScrollContainer, Button). Style with a theme or minimal box styling. Entry rows are Labels created dynamically.",
+  "common_mistakes": [
+    "HTTPRequest is created but never added as a child node - it must be in the scene tree to process requests",
+    "Multiple simultaneous requests overwrite each other because HTTPRequest handles one request at a time - queue requests or create multiple HTTPRequest nodes",
+    "JSON.parse_string returns null on malformed responses causing null access errors - always check the parse result before accessing properties",
+    "API key is hardcoded in the script instead of loaded from a config - use ProjectSettings or an environment variable for security",
+    "Pagination index starts at 1 on the server but 0 in the client causing off-by-one display errors - agree on 0-indexed or 1-indexed pagination with the backend"
+  ],
+  "verification": {
+    "scene_checks": [
+      "LeaderboardPanel has ScrollContainer with EntriesList VBoxContainer",
+      "PageControls has PrevButton and NextButton",
+      "LeaderboardAPI node is in the scene tree with HTTPRequest child"
+    ],
+    "behavior_checks": [
+      "get_entries() fetches and displays entries from the server",
+      "submit_score() sends the score and updates the cache",
+      "Pagination next/prev buttons navigate between pages",
+      "Cached entries are available without network requests",
+      "request_failed signal fires on HTTP errors"
+    ],
+    "integration_checks": [
+      "Game over screen calls submit_score() with the final score",
+      "Main menu leaderboard button opens the panel and fetches page 0",
+      "Offline play gracefully handles request_failed (show cached or message)"
+    ]
+  },
+  "error_recovery": {
+    "Entries never load": "Check base_url is correct and the server is running. Print the full URL in get_entries() to verify. Check CORS headers if running in a web export.",
+    "Score submits but does not appear in the list": "The cache may be stale. Call get_entries() after submit_score() completes to refresh.",
+    "CORS errors in web export": "The leaderboard server must return Access-Control-Allow-Origin headers. Configure the server to allow requests from the game's origin."
+  },
+  "adaptation_guide": [
+    "Add offline fallback: Store scores locally with save_load_json. When online, sync pending scores to the server in a batch.",
+    "Add player ranking highlight: After fetching entries, find the current player's entry and scroll to it. Highlight the row with a different color.",
+    "Add multiple leaderboards: Support 'daily', 'weekly', 'all_time' boards. Add a TabContainer to switch between them in the UI."
+  ]
+}

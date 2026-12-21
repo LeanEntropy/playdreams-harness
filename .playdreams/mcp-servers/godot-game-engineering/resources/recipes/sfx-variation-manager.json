@@ -1,0 +1,58 @@
+{
+  "id": "sfx-variation-manager",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/audio/sfx_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# sfx_manager.gd - SFX player with pitch and volume variation\n# Prevents repetitive audio by randomizing pitch and volume on each play.\n# Supports both global (AudioStreamPlayer) and positional (AudioStreamPlayer2D) playback.\n# Auto-cleans up finished players. Register as an Autoload.\n\nextends Node\n\n@export var default_pitch_variation: float = 0.2  ## +/- pitch range (0.2 = 80%-120%)\n@export var default_volume_variation: float = 3.0  ## +/- dB range\n\n\n## Play a sound effect with random pitch and volume variation\nfunc play(stream: AudioStream, pitch_variation: float = -1.0, volume_variation: float = -1.0) -> void:\n\tif not stream:\n\t\treturn\n\n\tvar pv := pitch_variation if pitch_variation >= 0.0 else default_pitch_variation\n\tvar vv := volume_variation if volume_variation >= 0.0 else default_volume_variation\n\n\tvar player := AudioStreamPlayer.new()\n\tplayer.stream = stream\n\tplayer.pitch_scale = randf_range(1.0 - pv, 1.0 + pv)\n\tplayer.volume_db = randf_range(-vv, vv)\n\tadd_child(player)\n\tplayer.play()\n\tplayer.finished.connect(player.queue_free)\n\n\n## Play a sound effect at a world position (2D spatialized)\nfunc play_at(stream: AudioStream, position: Vector2, pitch_variation: float = -1.0, volume_variation: float = -1.0) -> void:\n\tif not stream:\n\t\treturn\n\n\tvar pv := pitch_variation if pitch_variation >= 0.0 else default_pitch_variation\n\tvar vv := volume_variation if volume_variation >= 0.0 else default_volume_variation\n\n\tvar player := AudioStreamPlayer2D.new()\n\tplayer.stream = stream\n\tplayer.global_position = position\n\tplayer.pitch_scale = randf_range(1.0 - pv, 1.0 + pv)\n\tplayer.volume_db = randf_range(-vv, vv)\n\tadd_child(player)\n\tplayer.play()\n\tplayer.finished.connect(player.queue_free)\n\n\n## Play a looping sound (returns the player so caller can stop it)\nfunc play_looped(stream: AudioStream) -> AudioStreamPlayer:\n\tif not stream:\n\t\treturn null\n\n\tvar player := AudioStreamPlayer.new()\n\tplayer.stream = stream\n\tadd_child(player)\n\tplayer.play()\n\treturn player\n\n\n## Play a random sound from an array with variation\nfunc play_random(streams: Array[AudioStream], pitch_variation: float = -1.0, volume_variation: float = -1.0) -> void:\n\tif streams.is_empty():\n\t\treturn\n\tplay(streams.pick_random(), pitch_variation, volume_variation)\n\n\n# ============================================================\n# Usage:\n# ============================================================\n# const JUMP_SFX = preload(\"res://audio/sfx/jump.wav\")\n# const HIT_SOUNDS: Array[AudioStream] = [\n#     preload(\"res://audio/sfx/hit_01.wav\"),\n#     preload(\"res://audio/sfx/hit_02.wav\"),\n#     preload(\"res://audio/sfx/hit_03.wav\")\n# ]\n#\n# func _on_player_jumped() -> void:\n#     SfxManager.play(JUMP_SFX)\n#\n# func _on_enemy_hit() -> void:\n#     SfxManager.play_random(HIT_SOUNDS)\n#\n# func _on_explosion(pos: Vector2) -> void:\n#     SfxManager.play_at(EXPLOSION_SFX, pos, 0.3, 5.0)",
+  "project_godot_config": {
+    "autoloads": {
+      "SfxManager": "res://scripts/audio/sfx_manager.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Works with any .wav or .ogg audio files. For testing, Godot can generate tones programmatically with AudioStreamGenerator.",
+  "common_mistakes": [
+    "AudioStreamPlayer is created but never added to the scene tree - add_child must be called before play()",
+    "Too many simultaneous sounds cause audio clipping - combine with audio-pooling recipe or limit max concurrent players",
+    "pitch_variation of 1.0 produces pitch from 0x to 2x which sounds extreme - keep variation between 0.1-0.3 for subtle randomization",
+    "Looped sounds are never stopped because the caller loses the reference - always store the returned AudioStreamPlayer and call stop() + queue_free() when done",
+    "Using load() instead of preload() for sound files causes stuttering on first play - always preload audio files as constants"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SfxManager is registered as an Autoload singleton"
+    ],
+    "behavior_checks": [
+      "play() creates a new AudioStreamPlayer each call with random pitch/volume",
+      "play_at() creates a 2D positional player at the specified position",
+      "Finished players are automatically freed (no memory leak)",
+      "play_random() picks a different sound each call",
+      "play_looped() returns a controllable player reference"
+    ],
+    "integration_checks": [
+      "Game events (jump, hit, collect) call SfxManager.play() with appropriate sounds",
+      "Positional sounds use play_at() for 2D spatialization",
+      "Multiple rapid plays (machine gun, footsteps) sound natural due to variation"
+    ]
+  },
+  "error_recovery": {
+    "No sound plays": "Check that the AudioStream is not null. Verify the audio bus is not muted. Print the player count to ensure players are being created.",
+    "Sound plays but is inaudible": "volume_db variation may push volume too low. Reduce default_volume_variation or add a base volume_db offset.",
+    "Too many players cause lag": "Add a max_concurrent limit. Count active children and skip play() if over the limit."
+  },
+  "adaptation_guide": [
+    "Add audio bus routing: Add an @export bus_name parameter. Set player.bus = bus_name so different sound types go to different buses (SFX, UI, Music).",
+    "Add cooldown: Track last-play time per stream. If called again within a cooldown window (e.g., 50ms), skip the play to prevent overlapping identical sounds.",
+    "Add sound banks: Create a Resource class SoundBank with an Array[AudioStream]. SfxManager.play_bank(bank) picks a random stream from the bank, ensuring variety.",
+    "Low-pass 'muffle' (temporary bus filter): for the muffled-on-hit / underwater / behind-a-wall / stunned feel, add an AudioEffectLowPassFilter to a bus, ramp its cutoff down then back open, and remove it. Pairs with a hit-stop. Source: https://github.com/Kelpekk/Juicee (MIT).\nfunc muffle_bus(bus_name := \"Master\", target_cutoff := 500.0, duration := 0.6, ramp_in_fraction := 0.15, ramp_out_fraction := 0.35) -> void:\n    var bus := AudioServer.get_bus_index(bus_name)\n    if bus < 0:\n        return\n    const OPEN_HZ := 20000.0\n    var filter := AudioEffectLowPassFilter.new()\n    filter.cutoff_hz = OPEN_HZ\n    AudioServer.add_bus_effect(bus, filter)\n    var slot := AudioServer.get_bus_effect_count(bus) - 1\n    var ramp_in := duration * ramp_in_fraction\n    var hold := duration * (1.0 - ramp_in_fraction - ramp_out_fraction)\n    var ramp_out := duration * ramp_out_fraction\n    var set_cut := func(v):\n        var lp := AudioServer.get_bus_effect(bus, slot) as AudioEffectLowPassFilter\n        if lp:\n            lp.cutoff_hz = v\n    var tw := create_tween()\n    tw.tween_method(set_cut, OPEN_HZ, target_cutoff, ramp_in).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)\n    if hold > 0.0:\n        tw.tween_interval(hold)\n    tw.tween_method(set_cut, target_cutoff, OPEN_HZ, ramp_out).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)\n    await tw.finished\n    if AudioServer.get_bus_index(bus_name) >= 0 and AudioServer.get_bus_effect_count(bus) > slot:\n        AudioServer.remove_bus_effect(bus, slot)\nAdds/removes its OWN filter slot so it does not fight user bus effects; the guarded removal (index + count check) ensures an interrupted tween still opens the bus back up instead of leaving it muffled forever. Web-safe: audio-bus DSP only, no shaders."
+  ]
+}

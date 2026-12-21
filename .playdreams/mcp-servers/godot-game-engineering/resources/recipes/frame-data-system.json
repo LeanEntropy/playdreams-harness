@@ -1,0 +1,54 @@
+{
+  "id": "frame-data-system",
+  "source": "holoVersus",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_frame_data": "scripts/fighter/frame_data.gd",
+    "script_move_data": "scripts/fighter/move_data.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# frame_data.gd - Attack frame data system for fighting/action games\n# Every attack is defined by its frame properties: startup, active, recovery.\n# Frame data also includes damage, knockback, hitstun, and hitbox offsets.\n# The fighter controller reads frame data to drive attack behavior.\n\nclass_name FrameData\nextends RefCounted\n\nvar _moves: Dictionary = {}  ## { move_name: MoveData }\n\n\n## Register a move's frame data.\nfunc register_move(move_name: StringName, data: MoveData) -> void:\n\t_moves[move_name] = data\n\n\n## Get frame data for a specific move.\nfunc get_move(move_name: StringName) -> MoveData:\n\treturn _moves.get(move_name)\n\n\n## Check if a move is in its active frames at the given frame offset.\nfunc is_active(move_name: StringName, frame: int) -> bool:\n\tvar move := get_move(move_name)\n\tif not move:\n\t\treturn false\n\treturn frame >= move.startup and frame < move.startup + move.active\n\n\n## Check if a move is in recovery at the given frame offset.\nfunc is_recovering(move_name: StringName, frame: int) -> bool:\n\tvar move := get_move(move_name)\n\tif not move:\n\t\treturn false\n\tvar recovery_start := move.startup + move.active\n\treturn frame >= recovery_start and frame < recovery_start + move.recovery\n\n\n## Get total duration of a move in frames.\nfunc get_total_frames(move_name: StringName) -> int:\n\tvar move := get_move(move_name)\n\tif not move:\n\t\treturn 0\n\treturn move.startup + move.active + move.recovery\n\n\n## Get the frame advantage on hit (positive = attacker can act first).\nfunc get_frame_advantage_on_hit(move_name: StringName) -> int:\n\tvar move := get_move(move_name)\n\tif not move:\n\t\treturn 0\n\treturn move.hitstun - move.recovery\n\n\n## Get the frame advantage on block.\nfunc get_frame_advantage_on_block(move_name: StringName) -> int:\n\tvar move := get_move(move_name)\n\tif not move:\n\t\treturn 0\n\treturn move.blockstun - move.recovery\n\n\n## List all registered moves.\nfunc get_all_moves() -> Array[StringName]:\n\tvar names: Array[StringName] = []\n\tfor key: StringName in _moves.keys():\n\t\tnames.append(key)\n\treturn names\n\n\n# ============================================================\n# move_data.gd - Data for a single attack move\n# ============================================================\n# class_name MoveData\n# extends Resource\n#\n# @export var move_name: StringName = &\"\"\n# @export var startup: int = 5  ## Frames before hitbox becomes active\n# @export var active: int = 3  ## Frames the hitbox is active\n# @export var recovery: int = 10  ## Frames after active before next action\n# @export var damage: int = 10\n# @export var chip_damage: int = 2  ## Damage dealt through block\n# @export var knockback: Vector2 = Vector2(200, -100)\n# @export var hitstun: int = 15  ## Frames opponent is stunned on hit\n# @export var blockstun: int = 8  ## Frames opponent is stunned on block\n# @export var hitstop: int = 5  ## Freeze frames on hit for impact feel\n# @export var hitbox_offset: Vector2 = Vector2(30, 0)  ## Offset from character center\n# @export var hitbox_size: Vector2 = Vector2(40, 30)  ## Hitbox dimensions\n# @export var cancellable_into: Array[StringName] = []  ## Moves that can cancel recovery\n# @export var attack_level: int = 1  ## Light=1, Medium=2, Heavy=3, Special=4\n#\n#\n# ## Is this move plus on hit? (attacker recovers before defender)\n# func is_plus_on_hit() -> bool:\n# \treturn hitstun > recovery\n#\n#\n# ## Is this move safe on block? (attacker recovers before or same as defender)\n# func is_safe_on_block() -> bool:\n# \treturn blockstun >= recovery",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": ["fighting-character-controller"],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. MoveData resources are created per character. For a complete frame data table, create MoveData for every attack: jab (5/3/8), heavy (10/4/15), special (8/5/20).",
+  "common_mistakes": [
+    "Off-by-one error in frame counting - frame 0 is the first frame of startup, not a 'neutral' frame. Startup of 5 means the hitbox activates on frame 5.",
+    "Cancellable_into not checked during recovery - the fighter controller must check if the current move allows cancelling into the next input's move during recovery frames",
+    "Hitstop applied only to the defender - both attacker AND defender should freeze during hitstop for proper fighting game feel",
+    "Knockback direction not flipped for facing - multiply knockback.x by the attacker's facing direction",
+    "Frame advantage calculated wrong - advantage = (opponent's stun) - (attacker's remaining recovery). Positive means the attacker acts first."
+  ],
+  "verification": {
+    "scene_checks": [
+      "FrameData is populated with MoveData for all character attacks",
+      "MoveData resources have valid startup/active/recovery values > 0"
+    ],
+    "behavior_checks": [
+      "is_active returns true only during the active window",
+      "get_total_frames equals startup + active + recovery",
+      "Frame advantage calculations match expected values",
+      "Hitbox position uses hitbox_offset relative to character center and facing"
+    ],
+    "integration_checks": [
+      "Fighter controller reads frame data to determine when to enable/disable hitbox",
+      "Training mode displays frame data for the current move",
+      "Cancel system checks cancellable_into during recovery",
+      "Damage scaling uses attack_level for combo proration"
+    ]
+  },
+  "error_recovery": {
+    "Attack feels too slow": "Reduce startup frames. Light attacks should be 4-6 frames startup. Heavy attacks 8-12.",
+    "Combos are too easy or infinite": "Increase recovery frames or reduce hitstun. Ensure frame advantage on hit does not allow the same move to combo into itself.",
+    "Hitbox misaligned": "Check hitbox_offset and hitbox_size. Use a debug visualization that draws the hitbox rectangle during active frames."
+  },
+  "adaptation_guide": [
+    "Add multi-hit moves: Store an array of active windows [{start: 5, end: 7}, {start: 12, end: 14}] for moves that hit multiple times.",
+    "Add projectile frame data: Separate frame data for when the projectile spawns (startup) vs when the character recovers. The projectile has its own active/lifetime.",
+    "Add training mode frame display: Show colored bars (red=startup, green=active, blue=recovery) in the training UI so players can learn move timing."
+  ]
+}

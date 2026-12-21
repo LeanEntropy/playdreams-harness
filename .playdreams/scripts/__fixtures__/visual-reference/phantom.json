@@ -1,0 +1,32 @@
+{
+  "_what": "A record that is internally FLAWLESS and claims visual reference for a screen the footage never shows. reference-measurements.mjs passes it — correctly, it has nothing to compare against. reference-provenance.mjs refuses it, because it reads the design's own inventory.",
+  "schemaVersion": 2,
+  "measurements": [
+    {
+      "id": "M-970",
+      "what": "level-map composition",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Level select / map",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png"
+        ]
+      }
+    }
+  ]
+}

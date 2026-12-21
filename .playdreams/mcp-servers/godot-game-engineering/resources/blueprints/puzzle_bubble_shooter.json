@@ -1,0 +1,93 @@
+{
+  "genre_id": "puzzle_bubble_shooter",
+  "source": "PlayDreams template: bubble-shooter",
+  "game_design_genre_id": "casual/puzzle/bubble-shooter",
+  "scope": "first_playable",
+  "systems": [
+    "bubble_entity",
+    "hex_grid",
+    "match_detection",
+    "row_push",
+    "aim_trajectory",
+    "game_config",
+    "game_state",
+    "score_popup",
+    "hud"
+  ],
+  "collision_layers": {
+    "layer_2": "bubbles"
+  },
+  "input_actions": {
+    "shoot": {
+      "events": [
+        "InputEventMouseButton:left_click"
+      ],
+      "description": "Aim and fire bubble (press to aim, release to shoot)"
+    },
+    "ui_left": {
+      "events": [
+        "InputEventKey:Left"
+      ],
+      "description": "Swap current and next bubble"
+    },
+    "ui_right": {
+      "events": [
+        "InputEventKey:Right"
+      ],
+      "description": "Swap current and next bubble"
+    },
+    "ui_accept": {
+      "events": [
+        "InputEventKey:Enter"
+      ],
+      "description": "Alternative aim and shoot (press to aim, release to shoot)"
+    }
+  },
+  "physics": {
+    "bubble_movement": "Custom _physics_process with angle-based velocity (not RigidBody2D)",
+    "wall_reflection": "angle = PI - angle on left/right wall contact",
+    "gravity_on_fall": "FALL_ACCELERATION applied per frame to fall_velocity"
+  },
+  "autoloads": {
+    "Config": "*res://scripts/config.gd",
+    "GameState": "*res://scripts/game_state.gd"
+  },
+  "build_order": [
+    "game-config-bubble",
+    "bubble-entity",
+    "hex-grid-bubble-shooter",
+    "bfs-match-detection",
+    "row-push-system",
+    "game-state-bubble",
+    "aim-trajectory-shooter",
+    "score-popup-effect",
+    "hud-bubble"
+  ],
+  "display": {
+    "viewport_width": 720,
+    "viewport_height": 1280,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "keep_width",
+    "orientation": "portrait",
+    "rendering_method": "mobile"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node2D\n\n@onready var bubble_grid: BubbleGrid = $BubbleGrid\n@onready var shooter: Shooter = $Shooter\n@onready var hud: HUD = $HUD\n@onready var game_over_screen: GameOverScreen = $GameOverScreen\n@onready var score_popup_container: Node2D = $ScorePopupContainer\n\nvar score_popup_scene: PackedScene\nvar flying_bubble: Bubble = null\nvar game_active: bool = false\n\nfunc _ready() -> void:\n\trandomize()\n\tscore_popup_scene = preload(\"res://scenes/score_popup.tscn\")\n\n\tshooter.shot_fired.connect(_on_shot_fired)\n\tbubble_grid.bubbles_popped.connect(_on_bubbles_popped)\n\tbubble_grid.bubble_landed.connect(_on_bubble_landed)\n\tbubble_grid.board_cleared.connect(_on_board_cleared)\n\tbubble_grid.danger_line_reached.connect(_on_danger_line_reached)\n\tgame_over_screen.play_again_pressed.connect(_on_play_again)\n\tGameState.game_over.connect(_on_game_over)\n\n\tshooter.setup(bubble_grid, Config.SCREEN_WIDTH)\n\tstart_game()\n\nfunc start_game() -> void:\n\tbubble_grid.reset()\n\tshooter.reset()\n\tgame_over_screen.hide_screen()\n\tshooter.set_can_shoot(true)\n\tgame_active = true\n\tGameState.start_game()\n\nfunc _on_shot_fired(bubble: Bubble, _angle: float) -> void:\n\tflying_bubble = bubble\n\tshooter.set_can_shoot(false)\n\nfunc _physics_process(_delta: float) -> void:\n\tif flying_bubble == null or not is_instance_valid(flying_bubble) or not flying_bubble.is_shooting:\n\t\treturn\n\tvar bubble_local_pos := bubble_grid.to_local(flying_bubble.global_position)\n\tcheck_wall_collision(flying_bubble)\n\tif bubble_grid.check_ceiling_collision(bubble_local_pos):\n\t\tland_bubble(bubble_local_pos)\n\t\treturn\n\tif bubble_grid.check_collision(bubble_local_pos).x >= 0:\n\t\tland_bubble(bubble_local_pos)\n\nfunc check_wall_collision(bubble: Bubble) -> void:\n\tif bubble.global_position.x <= Config.LEFT_WALL:\n\t\tbubble.global_position.x = Config.LEFT_WALL\n\t\tbubble.reflect_horizontal()\n\telif bubble.global_position.x >= Config.RIGHT_WALL:\n\t\tbubble.global_position.x = Config.RIGHT_WALL\n\t\tbubble.reflect_horizontal()\n\nfunc land_bubble(local_pos: Vector2) -> void:\n\tif flying_bubble == null:\n\t\treturn\n\tvar bubble := flying_bubble\n\tflying_bubble = null\n\tbubble.get_parent().remove_child(bubble)\n\tbubble_grid.add_child(bubble)\n\tbubble.position = local_pos\n\tif bubble_grid.place_bubble(bubble, local_pos):\n\t\tbubble_grid.process_bubble_placement(bubble)\n\telse:\n\t\tbubble.queue_free()\n\t\tshooter.set_can_shoot(true)\n\nfunc _on_bubbles_popped(count: int, dropped: int, pop_positions: Array[Vector2], drop_positions: Array[Vector2]) -> void:\n\tGameState.add_score(count, dropped)\n\tGameState.register_shot(true)\n\tshooter.set_can_shoot(true)\n\tfor i in range(pop_positions.size()):\n\t\tvar score := Config.BASE_BUBBLE_SCORE if i < Config.MIN_MATCH_COUNT else Config.COMBO_BONUS_PER_BUBBLE\n\t\tspawn_score_popup(pop_positions[i], score, Color(1, 1, 0.5))\n\t\tawait get_tree().create_timer(0.05).timeout\n\tfor pos in drop_positions:\n\t\tspawn_score_popup(pos, Config.DROP_BONUS, Color(0.5, 1, 0.5))\n\t\tawait get_tree().create_timer(0.05).timeout\n\nfunc spawn_score_popup(pos: Vector2, score: int, color: Color) -> void:\n\tvar popup := score_popup_scene.instantiate()\n\tscore_popup_container.add_child(popup)\n\tpopup.global_position = pos\n\tpopup.setup(score, color)\n\nfunc _on_bubble_landed() -> void:\n\tif GameState.register_shot(false):\n\t\tbubble_grid.add_row_at_top()\n\tshooter.set_can_shoot(true)\n\nfunc _on_board_cleared() -> void:\n\tgame_active = false\n\tshooter.set_can_shoot(false)\n\tGameState.board_cleared()\n\nfunc _on_danger_line_reached() -> void:\n\tgame_active = false\n\tshooter.set_can_shoot(false)\n\tGameState.end_game(false)\n\nfunc _on_game_over(won: bool, final_score: int) -> void:\n\tshooter.set_can_shoot(false)\n\tgame_over_screen.show_game_over(won, final_score, GameState.get_time_bonus() if won else 0)\n\nfunc _on_play_again() -> void:\n\tstart_game()",
+    "scene_hierarchy": {
+      "Main (Node2D)": [
+        "Background (TextureRect)",
+        "BubbleGrid (Node2D)",
+        "DangerLine (Line2D)",
+        "LauncherSeparator (Line2D)",
+        "Shooter (Node2D) [instance]",
+        "HUD (CanvasLayer) [instance]",
+        "GameOverScreen (CanvasLayer) [instance]",
+        "ScorePopupContainer (Node2D)"
+      ]
+    }
+  },
+  "universal_dependencies": [
+    "game-over-screen"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "id": "resource-based-data-hierarchy",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_base": "scripts/parts/base_part_data.gd",
+    "script_structure": "scripts/parts/structure_part_data.gd",
+    "script_mounted": "scripts/parts/mounted_part_data.gd",
+    "script_info": "scripts/parts/mounted_part_info.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# base_part_data.gd - Abstract base Resource for all part types\n# Provides common properties (name, weight, cost) and abstract methods.\n# Concrete subclasses define structure tiles, mounted weapons, utilities, etc.\n# Resources are created in the editor and shared across instances.\n\n@abstract\nclass_name BasePartData\nextends Resource\n\n@export var part_name: String\n@export_multiline var description: String\n@export var weight: int = 5\n@export var cost: int = 10\n@export var sort_order: String = \"z\"  ## For UI sorting\n\n\n## Override in subclasses to provide editor/build-mode texture\n@abstract\nfunc get_build_texture() -> Texture2D\n\n\nfunc get_stats_text() -> String:\n\treturn \"Weight: %dkg\" % weight\n\n\nfunc can_rotate() -> bool:\n\treturn false\n\n\n# ============================================================\n# structure_part_data.gd - Structural tile (hull, armor, frame)\n# ============================================================\n# class_name StructurePartData\n# extends BasePartData\n#\n# @export var hitpoints: int = 10\n# @export var texture_stages: Array[Texture2D] = []  ## Visual damage stages\n#\n#\n# func get_build_texture() -> Texture2D:\n#     return texture_stages[0]\n#\n#\n# func get_game_texture(stage: int = 0) -> Texture2D:\n#     return texture_stages[clampi(stage, 0, texture_stages.size() - 1)]\n#\n#\n# func get_stats_text() -> String:\n#     return super() + \" Hitpoints: %d\" % hitpoints\n\n\n# ============================================================\n# mounted_part_data.gd - Mountable part (weapon, utility, generator)\n# ============================================================\n# class_name MountedPartData\n# extends BasePartData\n#\n# enum Category { WEAPON, UTILITY }\n# enum RotateMode { NONE, TWO_WAY, FOUR_WAY }\n#\n# @export var category: Category\n# @export var rotate_mode: RotateMode\n# @export var power_required: int = 0\n# @export var build_texture: Texture2D\n# @export var game_texture: Texture2D\n# @export var game_scene: PackedScene  ## Optional custom scene for complex parts\n#\n#\n# func get_build_texture() -> Texture2D:\n#     return build_texture if build_texture else game_texture\n#\n#\n# ## Called once when part is added to the layout\n# func init(_info: MountedPartInfo, _owner: Node2D) -> void:\n#     pass\n#\n#\n# ## Called each tick by the owner's tick system\n# func tick(_info: MountedPartInfo, _owner: Node2D, _tile_pos: Vector2i, _delta: float) -> void:\n#     pass\n#\n#\n# func get_power_usage(_info: MountedPartInfo) -> float:\n#     return power_required\n#\n#\n# func get_power_production(_info: MountedPartInfo) -> float:\n#     return 0.0\n#\n#\n# func can_rotate() -> bool:\n#     return rotate_mode != RotateMode.NONE\n\n\n# ============================================================\n# mounted_part_info.gd - Per-instance runtime data for a mounted part\n# ============================================================\n# class_name MountedPartInfo\n# extends RefCounted\n#\n# var part: MountedPartData  ## Reference to shared Resource data\n# var enabled: bool = true\n# var rotation: Vector2i = Vector2i.UP\n# var live_data: Dictionary = {}  ## Runtime state (reload timers, targets, etc.)\n\n\n# ============================================================\n# Example concrete subclass: power_generator_data.gd\n# ============================================================\n# class_name PowerGeneratorData\n# extends MountedPartData\n#\n# @export var power_generated: int = 10\n#\n#\n# func get_power_production(_info: MountedPartInfo) -> float:\n#     return power_generated\n#\n#\n# func get_power_usage(_info: MountedPartInfo) -> float:\n#     return 0.0\n#\n#\n# func get_stats_text() -> String:\n#     return super() + \" Power: +%d\" % power_generated",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Create Resource files (.tres) in the editor for each part type. Structure parts use texture arrays for damage stages. Mounted parts use a single icon texture.",
+  "common_mistakes": [
+    "Using @abstract on the base class but forgetting to override get_build_texture in subclasses - Godot will error at runtime",
+    "Storing per-instance state (reload timers, targets) in the Resource instead of in live_data - Resources are shared across all instances, so runtime state belongs in MountedPartInfo.live_data",
+    "Accessing info.weight instead of info.part.weight - MountedPartInfo is the instance wrapper, the data lives in info.part",
+    "Forgetting to call super() in get_stats_text overrides - the base weight stat is lost",
+    "Creating Resources at runtime with .new() instead of using preloaded .tres files - .new() Resources lack editor-configured @export values"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "BasePartData cannot be instantiated directly (abstract)",
+      "StructurePartData returns correct texture for each damage stage",
+      "MountedPartData.tick() is called with correct parameters each frame",
+      "MountedPartInfo.live_data persists between ticks for the same instance",
+      "PowerGeneratorData reports power_production > 0 and power_usage = 0"
+    ],
+    "integration_checks": [
+      "Build system reads get_build_texture() to display parts in the build UI",
+      "Tick system iterates all mounted parts and calls part.tick(info, owner, pos, delta)",
+      "Stats display reads get_stats_text() from each part's data Resource",
+      "Power system aggregates get_power_production and get_power_usage from all parts"
+    ]
+  },
+  "error_recovery": {
+    "Part tick does nothing": "Ensure the concrete subclass overrides tick(). The base MountedPartData.tick() is a no-op pass statement.",
+    "Live data is empty each tick": "Check that live_data is stored on MountedPartInfo, not on MountedPartData. The info object persists per-instance; the data Resource is shared.",
+    "Wrong texture shown": "StructurePartData.get_game_texture(stage) clamps the index. Verify the damage ratio calculation produces the expected stage index."
+  },
+  "adaptation_guide": [
+    "Add a gun subclass: Extend MountedPartData with reload_duration, projectile_scene, damage. Override tick() to manage reload timer in live_data and spawn projectiles.",
+    "Add an engine subclass: Extend MountedPartData with thrust_force. Override tick() to add acceleration to the owner based on power_supply_ratio.",
+    "Add rarity tiers: Add an enum Rarity { COMMON, RARE, EPIC } to BasePartData. The build UI filters and colors parts by rarity."
+  ]
+}

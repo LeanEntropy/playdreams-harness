@@ -1,0 +1,84 @@
+{
+  "featureId": "iap-shop",
+  "title": "IAP shop (hard currency + pack catalog + payer wiring)",
+  "aliases": ["shop", "store", "iap", "gem-shop", "bundles"],
+  "matchTerms": ["shop", "store", "iap", "in-app purchase", "gem pack", "starter pack", "bundle"],
+  "intent": [
+    { "behaviour": "top up hard currency when a want outruns the free faucets", "framing": "gain", "strength": "soft", "kpi": ["monetization"], "lever": "goal-gradient" },
+    { "behaviour": "spend the purchased balance and come back to spend again — a funded wallet anchors the account", "framing": "gain", "strength": "soft", "kpi": ["monetization", "retention"], "lever": "endowment" }
+  ],
+  "adds": {
+    "currencies": [{ "role": "hard-primary", "fromRoleDefault": true }],
+    "monetization": {
+      "iapCatalog": { "$param": "catalog" }
+    }
+  },
+  "patches": {
+    "segments": { "$param": "segmentWiring" }
+  },
+  "params": {
+    "default": {
+      "catalog": [
+        { "id": "starter", "usd": 2.99, "grants": [{ "currency": "@hard", "amount": 300 }] },
+        { "id": "value", "usd": 9.99, "grants": [{ "currency": "@hard", "amount": 1200 }] },
+        { "id": "mega", "usd": 49.99, "grants": [{ "currency": "@hard", "amount": 7500 }] }
+      ],
+      "segmentWiring": {
+        "minnow": { "packId": "starter", "propensityPerDay": { "value": 0.02, "source": "genre-guide" } },
+        "dolphin": { "packId": "value", "propensityPerDay": { "value": 0.05, "source": "genre-guide" } },
+        "whale": { "packId": "value", "propensityPerDay": { "value": 0.15, "source": "genre-guide" } }
+      }
+    },
+    "byGenre": {
+      "casual/hyper-casual": {
+        "catalog": [
+          { "id": "starter", "usd": 2.99, "grants": [{ "currency": "@soft", "amount": 500 }] }
+        ],
+        "segmentWiring": {
+          "minnow": { "packId": "starter", "propensityPerDay": { "value": 0.01, "source": "genre-guide" } }
+        }
+      },
+      "casual/simulation": {
+        "catalog": [
+          { "id": "starter", "usd": 2.99, "grants": [{ "currency": "@soft", "amount": 3000 }] },
+          { "id": "value", "usd": 9.99, "grants": [{ "currency": "@soft", "amount": 12000 }] },
+          { "id": "mega", "usd": 49.99, "grants": [{ "currency": "@soft", "amount": 30000 }] }
+        ],
+        "segmentWiring": {
+          "minnow": { "packId": "starter", "propensityPerDay": { "value": 0.02, "source": "genre-guide" } },
+          "dolphin": { "packId": "value", "propensityPerDay": { "value": 0.04, "source": "genre-guide" } },
+          "whale": { "packId": "mega", "propensityPerDay": { "value": 0.06, "source": "genre-guide" } }
+        }
+      },
+      "casino": {
+        "catalog": [
+          { "id": "starter", "usd": 2.99, "grants": [{ "currency": "@hard", "amount": 300 }] },
+          { "id": "value", "usd": 9.99, "grants": [{ "currency": "@hard", "amount": 1200 }] },
+          { "id": "mega", "usd": 49.99, "grants": [{ "currency": "@hard", "amount": 7000 }] }
+        ],
+        "segmentWiring": {
+          "minnow": { "packId": "starter", "propensityPerDay": { "value": 0.03, "source": "genre-guide" } },
+          "dolphin": { "packId": "value", "propensityPerDay": { "value": 0.03, "source": "genre-guide" } },
+          "whale": { "packId": "mega", "propensityPerDay": { "value": 0.05, "source": "genre-guide" } }
+        }
+      },
+      "mid-core": {
+        "catalog": [
+          { "id": "starter", "usd": 4.99, "grants": [{ "currency": "@hard", "amount": 500 }] },
+          { "id": "value", "usd": 19.99, "grants": [{ "currency": "@hard", "amount": 2200 }] },
+          { "id": "mega", "usd": 99.99, "grants": [{ "currency": "@hard", "amount": 12000 }] }
+        ],
+        "segmentWiring": {
+          "minnow": { "packId": "starter", "propensityPerDay": { "value": 0.02, "source": "genre-guide" } },
+          "dolphin": { "packId": "starter", "propensityPerDay": { "value": 0.05, "source": "genre-guide" } },
+          "whale": { "packId": "value", "propensityPerDay": { "value": 0.05, "source": "genre-guide" } }
+        }
+      }
+    }
+  },
+  "ranges": {
+    "anchorPackUsd": { "low": 2.99, "high": 4.99, "source": "genre-guide", "note": "$5-anchor rule: $/unit = $5 / units in the ~$5 non-sale pack (methodology sheet); every catalog keeps a pack near $5" },
+    "packValueScaling": { "low": 1, "high": 16, "source": "direct", "note": "HoF: the same $2.99 grants 10,000 chips at Lvl 5 -> 157,500 at Lvl 388 (~16x) — progression-scaled IAP value preserves purchasing power against inflation" }
+  },
+  "provenance": { "source": "direct", "note": "HoF + Coin Master share the identical 6-rung price ladder $2.99/$5.99/$9.99/$19.99/$49.99/$99.99; hyper-casual and idle catalogs are soft-denominated by design (no hard currency)" }
+}

@@ -1,0 +1,5 @@
+{
+  "format": "pd-update-keys/1",
+  "note": "Release signing is OFF while keys is empty: updates install from the official repository without a signature check. Pinning one { keyId, alg: \"ed25519\", publicKey } (raw public key, base64url) turns signature verification on for every later update.",
+  "keys": []
+}

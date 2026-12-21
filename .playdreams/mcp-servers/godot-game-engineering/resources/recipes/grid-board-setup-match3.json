@@ -1,0 +1,87 @@
+{
+  "id": "grid-board-setup-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "game_board_setup",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/board/GameBoard.gd",
+    "scene": "scenes/GameBoard.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "GameBoard",
+    "children": []
+  },
+  "tscn_snippet": "[gd_scene load_steps=2 format=3 uid=\"uid://b1nv8q2k4yt6m\"]\n\n[ext_resource type=\"Script\" path=\"res://scripts/board/GameBoard.gd\" id=\"1_board\"]\n\n[node name=\"GameBoard\" type=\"Node2D\"]\nscript = ExtResource(\"1_board\")",
+  "gdscript": "extends Node2D\nclass_name GameBoard\n## Visual game board for match-3 puzzle with responsive layout\n\nsignal move_completed\nsignal board_idle\nsignal gems_destroyed(count: int)\nsignal layout_changed\n\nvar gems: Array[Array] = []\nvar selected_gem: Gem = null\nvar tile_size: float = 64.0\nvar grid_offset: Vector2 = Vector2.ZERO\nvar _last_viewport_size: Vector2 = Vector2.ZERO\nvar _input_enabled: bool = true\n\nconst GEM_SCENE := preload(\"res://scenes/Gem.tscn\")\n\nfunc _ready() -> void:\n\tawait get_tree().process_frame\n\t_calculate_layout()\n\t_create_board()\n\tGameManager.special_created.connect(_on_special_created)\n\tget_tree().root.size_changed.connect(_on_viewport_size_changed)\n\t_last_viewport_size = get_viewport_rect().size\n\nfunc _on_viewport_size_changed() -> void:\n\tvar new_size := get_viewport_rect().size\n\tif (new_size - _last_viewport_size).abs().length() > 50:\n\t\t_last_viewport_size = new_size\n\t\t_recalculate_layout()\n\nfunc initialize_board() -> void:\n\t_clear_gems()\n\tGameManager.start_new_game()\n\t_sync_gems_to_grid()\n\nfunc set_input_enabled(enabled: bool) -> void:\n\t_input_enabled = enabled\n\tif not enabled:\n\t\t_deselect_gem()\n\nfunc get_gem_at(pos: Vector2i) -> Gem:\n\tif pos.x < 0 or pos.x >= GameManager.grid_width or pos.y < 0 or pos.y >= GameManager.grid_height:\n\t\treturn null\n\treturn gems[pos.x][pos.y]\n\nfunc _calculate_layout() -> void:\n\tvar viewport_size := get_viewport_rect().size\n\tvar margins := ConfigManager.get_margins(viewport_size)\n\tvar available_width: float = viewport_size.x - margins[\"sides\"] * 2\n\tvar available_height: float = viewport_size.y - margins[\"top\"] - margins[\"bottom\"]\n\ttile_size = min(available_width / GameManager.grid_width, available_height / GameManager.grid_height)\n\ttile_size = clamp(tile_size, ConfigManager.get_min_tile_size(), ConfigManager.get_max_tile_size())\n\tvar board_size := Vector2(tile_size * GameManager.grid_width, tile_size * GameManager.grid_height)\n\tgrid_offset = Vector2(\n\t\t(viewport_size.x - board_size.x) / 2.0,\n\t\tmargins[\"top\"] + (available_height - board_size.y) / 2.0\n\t)\n\nfunc _recalculate_layout() -> void:\n\tif GameManager.processing_moves:\n\t\tawait GameManager.board_settled\n\t_calculate_layout()\n\tvar scale_factor := tile_size / ConfigManager.get_base_gem_size()\n\tfor x in range(GameManager.grid_width):\n\t\tfor y in range(GameManager.grid_height):\n\t\t\tvar gem: Gem = gems[x][y] if x < gems.size() and y < gems[x].size() else null\n\t\t\tif gem:\n\t\t\t\tgem.position = _grid_to_world(Vector2i(x, y))\n\t\t\t\tgem._tile_scale = scale_factor\n\t\t\t\tgem._update_visual()\n\tqueue_redraw()\n\tlayout_changed.emit()\n\nfunc _create_board() -> void:\n\tgems.clear()\n\tfor x in range(GameManager.grid_width):\n\t\tvar column: Array[Gem] = []\n\t\tcolumn.resize(GameManager.grid_height)\n\t\tgems.append(column)\n\tGameManager.start_new_game()\n\t_sync_gems_to_grid()\n\tqueue_redraw()\n\nfunc _sync_gems_to_grid() -> void:\n\tfor x in range(GameManager.grid_width):\n\t\tfor y in range(GameManager.grid_height):\n\t\t\tvar gem_data := GameManager.get_gem_data(Vector2i(x, y))\n\t\t\tgems[x][y] = _create_gem(x, y, gem_data[\"color\"], gem_data[\"special\"])\n\nfunc _create_gem(x: int, y: int, color: Enums.GemColor, special: Enums.SpecialType = Enums.SpecialType.NONE) -> Gem:\n\tvar gem: Gem = GEM_SCENE.instantiate()\n\tadd_child(gem)\n\tgem.setup(color, Vector2i(x, y), tile_size / ConfigManager.get_base_gem_size())\n\tgem.position = _grid_to_world(Vector2i(x, y))\n\tif special != Enums.SpecialType.NONE:\n\t\tgem.set_special(special)\n\tgem.clicked.connect(_on_gem_clicked)\n\tgem.swiped.connect(_on_gem_swiped)\n\treturn gem\n\nfunc _clear_gems() -> void:\n\tfor x in range(GameManager.grid_width):\n\t\tfor y in range(GameManager.grid_height):\n\t\t\tif gems[x][y]:\n\t\t\t\tgems[x][y].queue_free()\n\t\t\t\tgems[x][y] = null\n\nfunc _grid_to_world(grid_pos: Vector2i) -> Vector2:\n\treturn grid_offset + Vector2(grid_pos.x * tile_size + tile_size / 2.0, grid_pos.y * tile_size + tile_size / 2.0)\n\nfunc _world_to_grid(world_pos: Vector2) -> Vector2i:\n\tvar local := world_pos - grid_offset\n\treturn Vector2i(int(local.x / tile_size), int(local.y / tile_size))\n\nfunc _on_special_created(position: Vector2i, special_type: Enums.SpecialType) -> void:\n\tvar gem := get_gem_at(position)\n\tif gem:\n\t\tgem.set_special(special_type)\n\t\tGameManager.track_special_created()\n\nfunc _draw_board_background() -> void:\n\tpass",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "special_created",
+      "from": "GameManager",
+      "to": "GameBoard",
+      "method_signature": "func _on_special_created(position: Vector2i, special_type: Enums.SpecialType) -> void"
+    },
+    {
+      "signal": "size_changed",
+      "from": "root (Viewport)",
+      "to": "GameBoard",
+      "method_signature": "func _on_viewport_size_changed() -> void"
+    },
+    {
+      "signal": "clicked",
+      "from": "Gem",
+      "to": "GameBoard",
+      "method_signature": "func _on_gem_clicked(gem: Gem) -> void"
+    },
+    {
+      "signal": "swiped",
+      "from": "Gem",
+      "to": "GameBoard",
+      "method_signature": "func _on_gem_swiped(gem: Gem, direction: Vector2) -> void"
+    }
+  ],
+  "depends_on": [
+    "enums-shared-match3",
+    "gem-entity-match3",
+    "game-manager-match3",
+    "config-system-match3"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets needed for GameBoard itself. Gems create their own visuals (procedural fallback or themed textures).",
+  "common_mistakes": [
+    "Not waiting a frame in _ready() before calculating layout - viewport size may not be final yet",
+    "Accessing gems[x][y] without bounds checking - always validate with get_gem_at() which returns null for out-of-bounds",
+    "Forgetting to connect gem.clicked and gem.swiped signals when creating new gems during refill",
+    "Recalculating layout during an active cascade causes gems to jump - must await board_settled first"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameBoard.tscn has Node2D root with GameBoard.gd script attached",
+      "GEM_SCENE preload path matches actual Gem.tscn location"
+    ],
+    "behavior_checks": [
+      "_calculate_layout() produces centered board that fits within margins",
+      "_grid_to_world() and _world_to_grid() are inverse operations for valid grid positions",
+      "initialize_board() clears all existing gems before creating new ones",
+      "_recalculate_layout() repositions all gems to match new tile_size"
+    ],
+    "integration_checks": [
+      "GameBoard reads grid dimensions from GameManager.grid_width/grid_height",
+      "Gems are created as children of GameBoard node",
+      "GameManager.special_created signal is connected in _ready()"
+    ]
+  },
+  "error_recovery": {
+    "Board appears off-center or clipped": "Check ConfigManager.get_margins() returns appropriate values for the viewport size. Verify grid_offset calculation accounts for both horizontal and vertical centering.",
+    "Gems overlap or have gaps": "Verify tile_size calculation. Ensure _grid_to_world() adds tile_size/2.0 offset so gems are centered in their cells.",
+    "Board does not resize on window change": "Confirm get_tree().root.size_changed signal is connected. The 50-pixel threshold prevents thrashing during smooth resizes."
+  },
+  "adaptation_guide": [
+    "Change grid dimensions by modifying GameConfig resource values (grid_width, grid_height). The board automatically adapts its layout to any rectangular grid size.",
+    "Add board decorations (grid lines, cell highlights) by implementing _draw_board_background() using draw_rect() or draw_line() calls in the _draw() override.",
+    "Support non-rectangular boards (hexagonal, irregular shapes) by adding a validity mask array and checking it in _create_board() and get_gem_at()."
+  ]
+}

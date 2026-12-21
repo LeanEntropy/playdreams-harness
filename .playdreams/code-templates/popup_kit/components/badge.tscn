@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3 uid="uid://cpkbadge00000"]
+
+[ext_resource type="Script" path="res://ui/popup_kit/components/badge.gd" id="1_badge"]
+
+[node name="Badge" type="Panel"]
+custom_minimum_size = Vector2(48, 48)
+theme_type_variation = &"PopupBadge"
+script = ExtResource("1_badge")
+
+[node name="Count" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_type_variation = &"PopupBadge"
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -1,0 +1,73 @@
+{
+  "archetypeId": "idle-incremental",
+  "kbVersion": 1,
+  "channelLean": "hybrid",
+  "base": {
+    "currencies": [{ "id": "essence", "kind": "soft", "start": 10, "role": "soft-primary" }],
+    "faucets": [
+      { "id": "tick-income", "currency": "@soft", "amount": 5, "per": "minute_active", "role": "core-tick" },
+      { "id": "completion-bonus", "currency": "@soft", "amount": 20, "per": "level_complete", "role": "core-win" }
+    ],
+    "drains": [
+      { "id": "prestige-reset", "currency": "@soft", "amount": 2000, "per": "tier_advance", "optional": true, "role": "progression-gate" }
+    ],
+    "progression": {
+      "unit": "stage",
+      "tiers": [
+        { "upTo": 50, "winRate": { "value": 0.9, "source": "genre-guide", "note": "idle: almost every tap advances" }, "minutesPerAttempt": { "value": 0.5, "source": "assumption" } },
+        { "upTo": 500, "winRate": { "value": 0.85, "source": "genre-guide" }, "minutesPerAttempt": { "value": 0.5, "source": "assumption" } },
+        { "upTo": 1000000, "winRate": { "value": 0.8, "source": "genre-guide" }, "minutesPerAttempt": { "value": 0.5, "source": "assumption" } }
+      ]
+    },
+    "segments": [
+      {
+        "id": "f2p",
+        "share": { "value": 0.96, "source": "genre-guide", "note": "idle: many short sessions" },
+        "sessionsPerDay": { "value": 6, "source": "genre-guide" },
+        "minutesPerSession": { "value": 4, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "minnow",
+        "share": { "value": 0.025, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 6, "source": "genre-guide" },
+        "minutesPerSession": { "value": 5, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "dolphin",
+        "share": { "value": 0.01, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 8, "source": "genre-guide" },
+        "minutesPerSession": { "value": 5, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "whale",
+        "share": { "value": 0.005, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 10, "source": "genre-guide" },
+        "minutesPerSession": { "value": 6, "source": "genre-guide" },
+        "iap": null
+      }
+    ],
+    "monetization": {
+      "ads": {
+        "interstitialPerSession": 1,
+        "ecpmUsd": { "value": 8, "source": "genre-guide", "note": "idle interstitial band" },
+        "rewardedEcpmUsd": { "value": 15, "source": "genre-guide" }
+      }
+    },
+    "churn": {
+      "baseline": {
+        "d1": { "value": 0.38, "source": "genre-guide" },
+        "d7": { "value": 0.18, "source": "genre-guide" },
+        "d30": { "value": 0.1, "source": "genre-guide" }
+      },
+      "grindWallMinutes": 600
+    },
+    "thresholds": { "starvedDays": 3, "inflationMultiple": 60 },
+    "horizonDays": 30
+  },
+  "roleDefaults": {
+    "material": { "id": "parts", "kind": "soft", "start": 0 }
+  }
+}

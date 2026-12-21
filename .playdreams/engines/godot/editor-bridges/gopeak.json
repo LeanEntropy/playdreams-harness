@@ -1,0 +1,118 @@
+{
+  "note": "Editor-bridge ADAPTER, data only (read by .playdreams/scripts/lib/editor-bridge.mjs). The config setting editorBridge: absent = the engine default (this one), \"none\" = no bridge, \"<id>\" = that adapter. A project adds its own adapter as .playdreams/editor-bridges/<id>.json with the same keys.",
+  "id": "gopeak",
+  "engine": "godot",
+  "default": true,
+  "label": "GoPeak",
+  "summary": "connects Claude to a running Godot editor",
+  "owner": "architect",
+  "toolPrefix": "mcp__gopeak__",
+  "scriptWrites": {
+    "note": "The bridge tools that write a .gd file outside Write/Edit, by input shape: create = {projectPath, scriptPath, className?, extends?, content?}; modify = {projectPath, scriptPath, modifications[{type, name, params?, varType?, defaultValue?, returnType?, body?}]}. The write-time GDScript hook checks the lines each call synthesizes; .claude/settings.json routes these names to it.",
+    "create": ["script-create", "create_script"],
+    "modify": ["script-modify", "modify_script"]
+  },
+  "securityNote": "tool.security: every npm version (<= 2.3.8) and the 2.3.9/2.4.0 release tarballs carry GHSA-v24g-v3px-jxv7 (CWE-78 command injection via tool arguments), so below the floor is never installed or restored. GoPeak left npm at 2.4.1 and ships only as GitHub Release tarballs; the 2.4.1 tarball imports ws without declaring it (tool.extraDeps).",
+  "mcpServers": {
+    "gopeak": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".playdreams/scripts/mcp-env-launch.mjs",
+        "--pkg",
+        "gopeak:gopeak",
+        "--map",
+        "GODOT_PATH=GODOT_BIN"
+      ],
+      "env": {
+        "GOPEAK_TOOL_PROFILE": "compact"
+      },
+      "description": "OPTIONAL Godot editor bridge (GoPeak): runtime inspection and tuning, input injection, LSP/DAP, screenshots. Never a gate. Run `node .playdreams/scripts/tool-currency.mjs install` once and set GODOT_BIN in the project .env. Setup, port and launch: .playdreams/engines/godot/agent-extensions/_godot-mcp-preflight.md."
+    }
+  },
+  "port": {
+    "note": "GoPeak binds ONE bridge port with no multi-instance coordination; server and addon honour these env keys in this order.",
+    "env": [
+      "GODOT_BRIDGE_PORT",
+      "MCP_BRIDGE_PORT",
+      "GOPEAK_BRIDGE_PORT"
+    ],
+    "default": 6505,
+    "processMatch": [
+      "gopeak",
+      "godot-mcp"
+    ]
+  },
+  "tool": {
+    "class": "npm-mcp",
+    "name": "gopeak",
+    "pkg": "gopeak",
+    "bin": "gopeak",
+    "tree": ".playdreams/mcp-external",
+    "parser": "semver",
+    "track": "stable",
+    "latest": {
+      "source": "github-release",
+      "repo": "HaD0Yun/Doyunha-Gopeak",
+      "asset": "gopeak-{version}.tgz"
+    },
+    "security": {
+      "floor": "2.4.1",
+      "advisory": "GHSA-v24g-v3px-jxv7"
+    },
+    "extraDeps": {
+      "ws": "8.18.3"
+    },
+    "surface": {
+      "mcpTools": [
+        "editor-status",
+        "editor-run",
+        "scene-nodes",
+        "lsp-diagnostics"
+      ],
+      "mcpArgs": {
+        "editor-status": {},
+        "editor-run": {
+          "projectPath": "string"
+        },
+        "scene-nodes": {
+          "projectPath": "string",
+          "scenePath": "string"
+        },
+        "lsp-diagnostics": {
+          "projectPath": "string",
+          "scriptPath": "string"
+        }
+      }
+    },
+    "launch": {
+      "map": {
+        "GODOT_PATH": "GODOT_BIN"
+      },
+      "required": [],
+      "env": {
+        "GOPEAK_TOOL_PROFILE": "compact"
+      }
+    },
+    "steps": [
+      "In .playdreams/mcp-external/, run: npm install gopeak@https://github.com/HaD0Yun/Doyunha-Gopeak/releases/download/v{version}/gopeak-{version}.tgz ws@8.18.3 --save-exact --no-audit --no-fund",
+      "Restart Claude Code so the MCP server relaunches on the new version.",
+      "Check the server's tools appear in the new session (/mcp)."
+    ],
+    "url": "https://github.com/HaD0Yun/Doyunha-Gopeak/releases"
+  },
+  "legacyEntry": {
+    "note": "The stock pre-split launch form (the old .playdreams/mcp-servers copy), recognised by the mcp-external migration.",
+    "args": [
+      ".playdreams/scripts/mcp-env-launch.mjs",
+      "--map",
+      "GODOT_PATH=GODOT_BIN",
+      "--",
+      "node",
+      ".playdreams/mcp-servers/node_modules/gopeak/build/cli.js"
+    ],
+    "env": {
+      "GOPEAK_TOOL_PROFILE": "compact"
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "genre_id": "vr_rhythm_game",
+  "game_design_genre_id": "casual/lifestyle/music-rhythm",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "xr-controller-input",
+      "role": "XROrigin3D setup with left/right XRController3D, tool holders, UI raycasts, and haptic feedback"
+    },
+    {
+      "id": "beat-synchronization",
+      "role": "BeatSyncManager that plays a song, emits beat events on BPM ticks, and spawns beat objects in time"
+    },
+    {
+      "id": "scene-pooling-vr",
+      "role": "Object pool for beat target nodes (cubes/orbs) to avoid allocation hitches during gameplay"
+    },
+    {
+      "id": "vr-highscore-system",
+      "role": "Per-level highscore table with combo multiplier, accuracy tracking, and JSON persistence"
+    }
+  ],
+  "collision_layers": {
+    "world": 1,
+    "player_hands": 2,
+    "beat_targets": 3,
+    "obstacles": 4,
+    "ui_raycast": 5
+  },
+  "input_actions": {
+    "trigger_left": {
+      "xr": "Left Trigger",
+      "description": "Activate left saber / confirm UI selection"
+    },
+    "trigger_right": {
+      "xr": "Right Trigger",
+      "description": "Activate right saber / confirm UI selection"
+    },
+    "grip_left": {
+      "xr": "Left Grip",
+      "description": "Grab objects with left hand"
+    },
+    "grip_right": {
+      "xr": "Right Grip",
+      "description": "Grab objects with right hand"
+    },
+    "menu": {
+      "xr": "Left Menu Button",
+      "description": "Pause / open song select menu"
+    }
+  },
+  "physics": {
+    "gravity": 0.0,
+    "notes": "VR rhythm game. No gravity on player. Beat targets move toward the player on a fixed track at song-synchronized speed. Saber collision uses Area3D overlap with velocity threshold to register valid slices. Haptic feedback on hit via XRController3D.trigger_haptic_pulse()."
+  },
+  "autoloads": {
+    "Scoreboard": {
+      "path": "*res://autoloads/scoreboard.gd",
+      "purpose": "Session score, combo, multiplier, accuracy. Emits score_changed for HUD updates"
+    },
+    "HighscoreTable": {
+      "path": "*res://autoloads/highscore_table.gd",
+      "purpose": "Persistent per-song/difficulty highscore records in JSON"
+    },
+    "GameEvents": {
+      "path": "*res://autoloads/game_events.gd",
+      "purpose": "Global signals: beat_hit, beat_missed, song_started, song_ended, combo_reset"
+    }
+  },
+  "build_order": [
+    "xr-controller-input",
+    "beat-synchronization",
+    "scene-pooling-vr",
+    "vr-highscore-system"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "disabled",
+    "renderer": "forward_plus",
+    "xr_mode": "on",
+    "notes": "XR mode enabled in project settings. forward_plus renderer required for VR. Disable stretch mode for direct XR rendering."
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/xr_game.tscn",
+    "main_scene_script": "extends Node3D\n\n@onready var xr_origin: XROrigin3D = $XROrigin3D\n@onready var beat_sync: BeatSyncManager = $BeatSyncManager\n@onready var scene_pool: ScenePool = $ScenePool\n\nvar _xr_interface: XRInterface\n\nfunc _ready() -> void:\n\t_xr_interface = XRServer.find_interface(\"OpenXR\")\n\tif _xr_interface and _xr_interface.is_initialized():\n\t\tget_viewport().use_xr = true\n\telse:\n\t\tpush_error(\"OpenXR not available\")\n\n\tGameEvents.beat_hit.connect(_on_beat_hit)\n\tGameEvents.song_ended.connect(_on_song_ended)\n\nfunc start_song(song_data: Resource) -> void:\n\tScoreboard.restart()\n\tbeat_sync.play_song(song_data)\n\nfunc _on_beat_hit(hit_position: Vector3, quality: int) -> void:\n\tvar points := quality * 100\n\tScoreboard.add_points(hit_position, points)\n\nfunc _on_song_ended() -> void:\n\tvar level_key := beat_sync.current_song_id\n\tvar difficulty := beat_sync.current_difficulty\n\tif HighscoreTable.is_new_highscore(level_key, difficulty, Scoreboard.points):\n\t\tHighscoreTable.add_score(level_key, difficulty, \"Player\", Scoreboard.points)",
+    "scene_hierarchy": {
+      "XRGame (Node3D)": [
+        "XROrigin3D -> XRCamera3D, LeftController (XRController3D) -> Saber, RightController (XRController3D) -> Saber",
+        "BeatSyncManager (Node) -> SongPlayer (AudioStreamPlayer), BeatTimer",
+        "ScenePool (Node3D) - pre-allocated beat target instances",
+        "BeatTrack (Node3D) - lane positions where targets spawn and travel",
+        "Environment (WorldEnvironment) - dark neon aesthetic",
+        "CanvasLayer -> HUD (score, combo, accuracy)"
+      ],
+      "BeatTarget (Area3D)": [
+        "MeshInstance3D (cube/orb visual with direction arrow)",
+        "CollisionShape3D (slice detection)",
+        "AnimationPlayer (spawn, hit, miss effects)"
+      ],
+      "Saber (Node3D)": [
+        "MeshInstance3D (blade visual with glow material)",
+        "Area3D -> CollisionShape3D (blade hitbox)",
+        "Trail3D or MeshInstance3D (motion trail effect)"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not checking saber velocity on hit - stationary sabers should not count as slices",
+    "Beat targets spawning out of sync with music - always use AudioStreamPlayer.get_playback_position() not Time.get_ticks_msec()",
+    "XR not initializing - must call XRServer.find_interface() in _ready and check is_initialized() before enabling",
+    "Haptic feedback too strong or constant - use short pulses (0.1s) only on confirmed hits",
+    "Object pool returning visible nodes - always reset transform and hide before returning to pool"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

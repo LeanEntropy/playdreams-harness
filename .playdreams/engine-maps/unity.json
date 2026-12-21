@@ -1,0 +1,74 @@
+{
+  "engine": "unity",
+  "engineVersion": null,
+  "description": "Semantic UI -> Unity mapping for ui-resolve. Unity is ONE engine map with BOTH UI systems under `uiSystems` (ugui = UGUI + TextMeshPro; uitoolkit = UI Toolkit UXML/USS), chosen PER PROJECT via config.json `unityUiSystem` (falls back to `defaultUiSystem` = uitoolkit per the _unity-ui.md matrix; install records an existing project's system). ui-resolve's activeEngineMap flattens the chosen system onto the shared engine metadata so the rest of the resolver treats it exactly like the Godot map. Each system's `nodes` VALUES are the valid element node types; root types live in that system's `rootByScreenType` and are NEVER elements (no-root-leak guard). `fonts` maps a semantic role -> an engine font (TMP_FontAsset path for ugui; font asset / -unity-font-definition for uitoolkit); empty per the built-in-default policy (a project fills it).",
+  "defaultUiSystem": "uitoolkit",
+  "uiSystems": {
+    "ugui": {
+      "nodes": {
+        "text": "TextMeshProUGUI",
+        "richtext": "TextMeshProUGUI",
+        "button": "Button",
+        "image": "Image",
+        "texturebutton": "Button",
+        "vstack": "VerticalLayoutGroup",
+        "hstack": "HorizontalLayoutGroup",
+        "grid": "GridLayoutGroup",
+        "panel": "Image",
+        "box": "RectTransform",
+        "scroll": "ScrollRect",
+        "spacer": "RectTransform",
+        "fill": "Image",
+        "progress": "Slider",
+        "slider": "Slider",
+        "vslider": "Slider",
+        "toggle": "Toggle",
+        "checkbox": "Toggle",
+        "dropdown": "TMP_Dropdown",
+        "input": "TMP_InputField"
+      },
+      "styleType": "UGUIStyle",
+      "fonts": {},
+      "rootByScreenType": {
+        "menu": "Canvas",
+        "overlay": "Canvas",
+        "dialog": "Canvas",
+        "hud": "Canvas",
+        "fullscreen": "Canvas"
+      }
+    },
+    "uitoolkit": {
+      "nodes": {
+        "text": "Label",
+        "richtext": "Label",
+        "button": "Button",
+        "image": "VisualElement",
+        "texturebutton": "Button",
+        "vstack": "VisualElement",
+        "hstack": "VisualElement",
+        "grid": "VisualElement",
+        "panel": "VisualElement",
+        "box": "VisualElement",
+        "scroll": "ScrollView",
+        "spacer": "VisualElement",
+        "fill": "VisualElement",
+        "progress": "ProgressBar",
+        "slider": "Slider",
+        "vslider": "SliderInt",
+        "toggle": "Toggle",
+        "checkbox": "Toggle",
+        "dropdown": "DropdownField",
+        "input": "TextField"
+      },
+      "styleType": "USS",
+      "fonts": {},
+      "rootByScreenType": {
+        "menu": "UIDocument",
+        "overlay": "UIDocument",
+        "dialog": "UIDocument",
+        "hud": "UIDocument",
+        "fullscreen": "UIDocument"
+      }
+    }
+  }
+}

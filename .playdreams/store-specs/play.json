@@ -1,0 +1,55 @@
+{
+  "store": "play",
+  "displayName": "Google Play",
+  "backbone": "fastlane supply",
+  "api": "Android Publisher API (androidpublisher v3) — transactional edits workflow: edits.insert -> change -> edits.validate -> edits.commit",
+  "artifact": ".aab (preferred) or .apk",
+  "auth": {
+    "method": "Google Cloud service-account JSON",
+    "scope": "https://www.googleapis.com/auth/androidpublisher",
+    "twoFactor": "avoided — service-account auth is non-interactive",
+    "requiredEnv": ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", "GOOGLE_PLAY_PACKAGE_NAME"],
+    "note": "Download the JSON key from Google Cloud, grant it access in Play Console (Users & permissions / API access). GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is a PATH to the key, never the contents; keep it outside the repo."
+  },
+  "metadataDir": "fastlane/metadata/android",
+  "screenshotsDir": "fastlane/metadata/android",
+  "localeLayout": "fastlane/metadata/android/<locale>/ (title.txt, short_description.txt, full_description.txt, changelogs/<versionCode>.txt, images/)",
+  "quota": {
+    "official": "3000 queries/minute per bucket (Cloud Console)",
+    "perDay": "~200000 queries/day",
+    "perDayVerify": true
+  },
+  "fields": [
+    { "key": "title", "label": "App name", "file": "title.txt", "maxChars": 30, "perLocale": true, "required": true, "flows": ["new", "update"], "api": "edits.listings.update title", "fastlaneStep": "supply (metadata/android/<locale>/title.txt)" },
+    { "key": "shortDescription", "label": "Short description", "file": "short_description.txt", "maxChars": 80, "perLocale": true, "required": true, "flows": ["new", "update"], "api": "edits.listings.update shortDescription", "fastlaneStep": "supply" },
+    { "key": "fullDescription", "label": "Full description", "file": "full_description.txt", "maxChars": 4000, "perLocale": true, "required": true, "flows": ["new", "update"], "api": "edits.listings.update fullDescription", "fastlaneStep": "supply" },
+    { "key": "releaseNotes", "label": "What's new (release notes)", "file": "changelogs/", "isDir": true, "maxChars": 500, "verify": true, "perLocale": true, "required": false, "recommended": true, "flows": ["new", "update"], "api": "edits.tracks.update releases[].releaseNotes", "fastlaneStep": "supply (changelogs/<versionCode>.txt)", "note": "500-char cap is the known Play changelog limit; not cited in the research [verify]." }
+  ],
+  "assets": [
+    { "key": "icon", "file": "images/icon.png", "format": "32-bit PNG", "width": 512, "height": 512, "alpha": true, "count": [1, 1], "required": true, "flows": ["new", "update"], "api": "edits.images icon", "fastlaneStep": "supply" },
+    { "key": "featureGraphic", "file": "images/featureGraphic.png", "format": "JPG or 24-bit PNG", "width": 1024, "height": 500, "alpha": false, "count": [1, 1], "required": true, "flows": ["new", "update"], "api": "edits.images featureGraphic", "fastlaneStep": "supply", "note": "No alpha channel. promoGraphic is deprecated." },
+    { "key": "phoneScreenshots", "dir": "images/phoneScreenshots", "format": "JPEG or 24-bit PNG", "alpha": false, "minDim": 320, "maxDim": 3840, "maxAspect": 2.0, "count": [2, 8], "required": true, "flows": ["new", "update"], "api": "edits.images phoneScreenshots", "fastlaneStep": "supply", "note": "No alpha. Must depict real app content (both stores reject non-representative marketing imagery).",
+      "recommendation": { "minCount": 3, "orientation": "portrait", "aspect": [9, 16], "minWidth": 1080, "minHeight": 1920, "advisory": true, "note": "Featuring/recommendation eligibility: at least 3 portrait 9:16 shots at 1080x1920 or larger. Advisory — the hard listing minimum stays count[0]." },
+      "taglineBand": { "maxHeightPct": 0.2, "advisory": true, "note": "A baked marketing tagline band should cover at most 20% of the frame height so the shot still shows gameplay; marketing-shots bake warns above it." } },
+    { "key": "sevenInchScreenshots", "dir": "images/sevenInchScreenshots", "format": "JPEG or 24-bit PNG", "alpha": false, "minDim": 320, "maxDim": 3840, "tablet": true, "verify": true, "count": [0, 8], "required": false, "flows": ["new", "update"], "api": "edits.images sevenInchScreenshots", "note": "Required to be featured on / rated for 7-inch tablets. No fixed size — a portrait phone capture qualifies, so marketing-shots --tablets reuses the phone frames. minDim/maxDim inferred from the phone rule; not cited for tablets [verify]." },
+    { "key": "tenInchScreenshots", "dir": "images/tenInchScreenshots", "format": "JPEG or 24-bit PNG", "alpha": false, "minDim": 320, "maxDim": 3840, "tablet": true, "verify": true, "count": [0, 8], "required": false, "flows": ["new", "update"], "api": "edits.images tenInchScreenshots", "note": "Required for 10-inch tablet quality. No fixed size — a portrait phone capture qualifies, so marketing-shots --tablets reuses the phone frames. minDim/maxDim inferred from the phone rule; not cited for tablets [verify]." },
+    { "key": "tvBanner", "dir": "images/tvBanner", "format": "JPEG or 24-bit PNG", "count": [0, 1], "required": false, "flows": ["new", "update"], "api": "edits.images tvBanner", "note": "Android TV only." },
+    { "key": "wearScreenshots", "dir": "images/wearScreenshots", "format": "JPEG or 24-bit PNG", "count": [0, 8], "required": false, "flows": ["new", "update"], "api": "edits.images wearScreenshots", "note": "Wear OS only." }
+  ],
+  "video": { "kind": "YouTube URL (not an uploaded file)", "required": false, "note": "Set as a promo/preview YouTube link in the listing; no file upload." },
+  "build": {
+    "artifact": ".aab (edits.bundles.upload) or .apk (edits.apks.upload)",
+    "tracks": ["internal", "alpha", "beta", "production"],
+    "rollout": { "param": "releases[].userFraction", "statuses": ["draft", "inProgress", "halted", "completed"], "default": 0.1, "note": "Staged rollout keeps blast radius small; promote 0.1 -> 1.0 on a clean window." },
+    "fastlaneStep": "supply --aab <path> --track <track> --rollout <fraction>",
+    "validateStep": "supply --validate_only true (or edits.validate)"
+  },
+  "consoleOnly": [
+    { "key": "appDetails", "label": "App details — default language + contact email/phone/website", "automatable": true, "flows": ["new", "update"], "api": "edits.details.update (default language, contactEmail, contactPhone, contactWebsite)", "note": "Automatable via the Android Publisher edits.details resource, but fastlane supply does not manage it from metadata files by default — set it in the console or a custom edits.details call. Required once on a new app; revisit if contact info changes." },
+    { "key": "dataSafety", "label": "Data Safety form", "automatable": false, "flows": ["new", "update"], "verify": false, "note": "Console only (supports in-console CSV import); NO official Android Publisher API. A community fastlane plugin rides an undocumented endpoint — fragile/unsupported. Set once on a new app; on an update, re-check ONLY if data practices changed." },
+    { "key": "contentRating", "label": "Content rating (IARC questionnaire)", "automatable": false, "flows": ["new", "update"], "note": "Console only. Verified by API-surface absence. Set once on a new app; on an update, re-run ONLY if content changed." },
+    { "key": "targetAudience", "label": "Target audience / ads / news / category declarations", "automatable": false, "flows": ["new"], "note": "Console only." },
+    { "key": "appShell", "label": "Create the app record", "automatable": false, "flows": ["new"], "note": "Android Publisher API has NO create endpoint; the app shell is made in the Play Console UI." },
+    { "key": "pricingCountries", "label": "Pricing & countries / app-signing enrollment", "automatable": false, "flows": ["new"], "verify": true, "note": "Console (in-app product pricing has a separate monetization API; app free/paid + country availability is console). edits.countryavailability write-capability for full distribution setup is unconfirmed [verify]." }
+  ]
+}

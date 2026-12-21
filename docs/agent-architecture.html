@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Architecture</title>
+<meta name="description" content="How the PlayDreams harness splits work between Civi, Jen, Dani and fresh implementers, what needs your approval, and how the agents learn.">
+<style>
+:root{--bg:#fbfaf7;--fg:#22211f;--muted:#6b6862;--line:#e3e0d9;--card:#ffffff;--accent:#b4532a;--code:#f1eee8;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a18;--fg:#ebe8e2;--muted:#a19d95;--line:#35332f;--card:#232220;--accent:#e08a5f;--code:#2c2a27}}
+:root[data-theme="dark"]{--bg:#1b1a18;--fg:#ebe8e2;--muted:#a19d95;--line:#35332f;--card:#232220;--accent:#e08a5f;--code:#2c2a27}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 16px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px}
+h2{font-size:1.35rem;margin:2.2em 0 .6em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.6em 0 .4em}
+a{color:var(--accent)}
+code{font:.9em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto}
+pre code{background:none;padding:0;white-space:pre}
+.tbl{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:.94rem}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--code)}
+ul{padding-left:1.3em}li{margin:.25em 0}
+nav{font-size:.92rem;color:var(--muted);margin:16px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px}
+nav a{white-space:nowrap}
+.sub{color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Agent architecture</h1>
+<p class="sub">PlayDreams harness. Markdown version: <a href="agent-architecture.md">agent-architecture.md</a></p>
+<nav><a href="#who-is-in-the-room">Who is in the room</a><a href="#the-three-agents">The three agents</a><a href="#how-code-gets-built">How code gets built</a><a href="#bmad-gds-only-the-design-half">BMAD GDS: only the design half</a><a href="#lanes-and-gates">Lanes and gates</a><a href="#how-the-agents-learn">How the agents learn</a><a href="#release-approval">Release approval</a><a href="#subagent-cap">Subagent cap</a><a href="#measured-results">Measured results</a><a href="#takeaways">Takeaways</a></nav>
+<p>Three agents (Civi, Jen, Dani), one build path (<code>/write-plan</code>, then <code>/execute-plan</code>), and three gates that stop and ask you. Each agent owns its files, and each one learns between games. This page shows who does what, what needs your approval, and how the agents learn.</p>
+<p>The split behind all of it: <strong>the LLM reads, judges and writes; the code measures, refuses and records.</strong> Ownership, gates and memory budgets are enforced by hooks and scripts, not by asking a model to remember.</p>
+<h2 id="who-is-in-the-room">Who is in the room</h2>
+<ul>
+<li><strong>The orchestrator</strong> is your root Claude Code session. It routes work, reads the gate ledger (<code>.playdreams/var/state/scope-state.json</code>) before every dispatch and stamps it after every approval. It delegates real work to subagents.</li>
+<li><strong>Three agents</strong> with taste and owned files: Civi, Jen and Dani.</li>
+<li><strong>Implementers and reviewers</strong> are general workers, not named agents. Each runs as a fresh dispatch.</li>
+<li><strong>Tim</strong> is the display name of the vendored BMAD GDS game-architect persona. He runs the architecture workflow in the main session. He is not a fourth agent.</li>
+</ul>
+<h2 id="the-three-agents">The three agents</h2>
+<p>All three run on Opus. You can <strong>adopt</strong> one in your session (<code>/civi</code>, <code>/jen</code>, <code>/dani</code>) for conversation and light work, or the orchestrator <strong>dispatches</strong> one as an isolated subagent for a heavy deliverable (a full GDD, an art set, a store listing).</p>
+<div class="tbl"><table><thead><tr><th>Agent</th><th>Role</th><th>Owns (single writer)</th></tr></thead><tbody>
+<tr><td><strong>Civi</strong></td><td>Game designer: discovery, scope, GDD, features, narrative, economy, post-build reconciliation</td><td><code>docs/GDD.md</code>, <code>docs/features/*.md</code>, <code>docs/features/*.contract.json</code>, <code>docs/features/_unowned.json</code>, <code>docs/backlog.md</code>, <code>docs/balancing.csv</code>, <code>levels/**</code>, <code>game-pillars.json</code>, <code>economy-model.json</code> (+ generated <code>docs/economy/</code>), the design fields of the gate ledger, <code>.playdreams/var/civi/design-log.md</code></td></tr>
+<tr><td><strong>Jen</strong></td><td>Art director: visual direction, UI and theme, generated art, VFX plan, screenshot verdicts</td><td><code>.playdreams/var/jen/art-direction.json</code>, <code>.playdreams/var/jen/vfx-plan.json</code>, <code>scenes/ui/**</code>, <code>scripts/ui/**</code>, <code>assets/**</code>, <code>themes/**</code>, theme <code>.tres</code>, generated <code>art/</code>, <code>.playdreams/var/jen/art-log.md</code></td></tr>
+<tr><td><strong>Dani</strong></td><td>Growth lead: store presence, positioning, growth model, UA verdict and the UA follow-up loop</td><td><code>fastlane/**</code>, <code>store-bundle/</code>, <code>art/marketing/**</code>, <code>docs/marketing/**</code>, <code>.playdreams/var/dani/**</code> (growth model, growth observations, <code>growth-log.md</code>, <code>results/growth-review.json</code>)</td></tr>
+</tbody></table></div>
+<p>The rest of the ownership map:</p>
+<ul>
+<li><strong>The architecture workflow (Tim)</strong> writes <code>docs/technical-design.md</code>, for the length of the run.</li>
+<li><strong>The orchestrator</strong> writes the gate fields of the ledger.</li>
+<li><strong>Implementers</strong> write gameplay <code>.gd</code>, system, entity and autoload scenes, and <code>tests/</code>.</li>
+</ul>
+<p>Rules that come with it:</p>
+<ul>
+<li><strong>One writer per file.</strong> To change a file you don't own, you request it (<code>nextSteps</code> in a dispatch return); the owner makes the change. A hook classifies every write by owner.</li>
+<li><strong>Read-only across lines.</strong> Dani reads Civi's <code>economy-model.json</code> and never writes it. Civi reads Jen's Figma frames and never writes them. Civi and Jen can query the Godot engineering tools read-only, so a design or art call can be checked for feasibility without a dispatch.</li>
+<li><strong>A scene that needs both code and UI is sequenced.</strong> The implementer scaffolds it, then Jen restyles it. Never co-written.</li>
+<li><strong>Each skill has one owner</strong>, listed in <code>.playdreams/personas/capabilities.json</code> under <code>skills.owners</code> (civi, jen, dani, engineering or shared). The owner's context names its skills.</li>
+</ul>
+<p>Where they live: the canonical persona sources are <code>.playdreams/personas/&lt;agent&gt;/agent.md</code> plus the shared <code>_base/</code> partials and <code>roles.json</code>. <code>.claude/agents/*.md</code> is generated from them by <code>projection-build.mjs</code>. Never edit the generated copy. Your own persona tweaks go in <code>.playdreams/var/&lt;agent&gt;/persona.md</code>, which updates never overwrite.</p>
+<h2 id="how-code-gets-built">How code gets built</h2>
+<p>There is one build path: <strong><code>/write-plan</code>, then <code>/execute-plan</code>.</strong> Features, fixes and prototype builds all use it.</p>
+<p>Each implementer dispatch gets the <strong>implementer brief</strong>: the constraints for the task plus the test-design checklist.</p>
+<ul>
+<li>Skip it for one dispatch with a whole line <code>BRIEF: none</code> in the dispatch prompt.</li>
+<li>Turn it off everywhere with <code>HARNESS_IMPLEMENTER_BRIEF=0</code>.</li>
+</ul>
+<p>What <code>/execute-plan</code> enforces:</p>
+<ul>
+<li><strong>Feature pin.</strong> The work is tied to one feature contract.</li>
+<li><strong>Tests first.</strong> A real red, then green, with evidence from the runner (<code>node --test</code> or GUT).</li>
+<li><strong>Test integrity.</strong> It checks that tests were not weakened to pass.</li>
+<li><strong>Fix budget.</strong> A cap on reject-and-fix attempts per feature (default 3). It survives a restart. When it runs out, the harness stops and asks you.</li>
+<li><strong>Escalation.</strong> An implementer that fails twice on a feature is moved up one model tier by the router.</li>
+<li><strong>Reviews are opt-in.</strong> A review runs only on your yes. It is a fresh dispatch, never the implementer, at a model tier no weaker than the author's (a hook blocks a weaker one). Findings go to <code>.playdreams/var/reviews/</code>.</li>
+</ul>
+<p><strong>No engineering agent.</strong> A general worker with the brief matched a dedicated engineering role on acceptance and regression, with no gain in tokens or time (see Measured results). So the harness does not carry one.</p>
+<h2 id="bmad-gds-only-the-design-half">BMAD GDS: only the design half</h2>
+<p>The harness vendors a modified BMAD Game Dev Studio (GDS) under <code>_bmad/</code>. Only the design half is wired in:</p>
+<ul>
+<li><strong>Kept:</strong> brainstorm, game brief, GDD, narrative, document-project and investigate (run in an adopted Civi session), plus game architecture and implementation readiness (main-session skills).</li>
+<li><strong>Retired:</strong> the stories, sprint, dev-story and code-review workflows. The native loop above replaces them at the same quality and about 30% fewer tokens. Their files are still in the vendored tree, but no skill or command calls them.</li>
+</ul>
+<p>An unfinished GDS story gets a bridge plan at <code>docs/plans/gds-bridge-&lt;key&gt;.md</code> when you update. Finish it with <code>/execute-plan</code>.</p>
+<h2 id="lanes-and-gates">Lanes and gates</h2>
+<ul>
+<li><strong>Production lane</strong> (default). Three gates stop and ask you: <strong>A</strong> art direction (Jen), <strong>B</strong> the GDD (Civi), <strong>C</strong> implementation readiness (architecture). A "no" sends one revision to that gate's owner, then asks again. Nothing auto-approves.</li>
+<li><strong>Prototype lane.</strong> For original mechanics. A 1 to 2 page brief approved in conversation, no gates A/B/C, greybox art. <code>/promote</code> backfills the docs and moves the project to production.</li>
+<li><strong>Web track</strong> (Phaser 4 / three.js). Prototype-first, many prototypes per workspace, no ledger or gates.</li>
+</ul>
+<p>Every lane keeps the runtime gates (validate, smoke test). The game must always run.</p>
+<h2 id="how-the-agents-learn">How the agents learn</h2>
+<p>An agent that forgets everything between games makes the same mistake twice. So each agent keeps five layers of memory, and know-how can travel to the next game, but only through your hands (or the harness owner's).</p>
+<p><strong>1. The agent's own log (per project).</strong> Each agent has a log beside the files it owns:</p>
+<div class="tbl"><table><thead><tr><th>Agent</th><th>Log</th></tr></thead><tbody>
+<tr><td>Civi</td><td><code>.playdreams/var/civi/design-log.md</code> (numbered decisions and approved lessons)</td></tr>
+<tr><td>Jen</td><td><code>.playdreams/var/jen/art-log.md</code></td></tr>
+<tr><td>Dani</td><td><code>.playdreams/var/dani/growth-log.md</code> (also every UA kill / hold / scale decision)</td></tr>
+<tr><td>Architect / engineering</td><td><code>MEMORY.md</code>, section Project-Specific Gotchas</td></tr>
+</tbody></table></div>
+<p>Game decisions (a tuned value, a design ruling) stay here and never leave the project.</p>
+<p><strong>2. Lessons (automatic, no questions).</strong> When an agent learns something reusable, it ends its message with a typed line:</p>
+<pre><code>lesson: [pitfall universal ev=feature:f-12] Pool projectiles instead of instancing them each shot, because allocation spikes read as stutter.</code></pre>
+<ul>
+<li><strong>Four checks before writing one.</strong> Transfer (holds on another game), Mechanism (why, in one clause), Outcome (cite a feature, gate or verify record, or tag it <code>unproven</code>), New (not already known; otherwise write <code>used: &lt;id&gt;</code>).</li>
+<li><strong>Code does the rest.</strong> At the end of the turn a hook files the lesson under its owning agent (art to Jen, design to Civi, growth to Dani, code techniques to engineering) and applies it to that agent's local log. Nobody in the project is asked. <code>lesson-propose.mjs rollback &lt;id&gt;</code> withdraws one.</li>
+<li><strong>Automatic checks</strong> run before anything leaves: a privacy and leak scan (project name, feature ids, game file names, paths), claim shape, length and dedupe. A lesson that fails stays local, with the reason in <code>withheld.jsonl</code>.</li>
+<li><strong><code>/learn</code></strong> distils a whole session into <code>lesson:</code> lines when you want it.</li>
+</ul>
+<p><strong>3. The knowledge outbox and the shared KB.</strong> A lesson that passes the checks is queued in the knowledge outbox (<code>.playdreams/var/knowledge/outbox.jsonl</code>) and sent at the next telemetry sync. It reaches the <strong>shared field-knowledge base</strong> only after the harness owner approves it by hand. Approving it locally never does. Research works the same way: a research note stays in the project; its one optional <code>finding:</code> line, with its sources, can be sent for the owner to re-check.</p>
+<p><strong>4. Field knowledge (shipped with the harness).</strong> Owner-approved, project-free records live in <code>.playdreams/knowledge/&lt;agent&gt;/&lt;scope&gt;/...jsonl</code>, scoped universal, genre family or single genre. Each dispatch gets the records that match your game's genre, engine and stage. A file whose hash does not match <code>knowledge/index.json</code> is skipped, so an edited store can't inject anything.</p>
+<p><strong>5. Memory (per project, budgeted).</strong> The root <code>MEMORY.md</code> holds permanent game facts; <code>.playdreams/var/memory/</code> holds session notes and daily logs. Session start loads them, and a dispatched agent gets its log, pinned facts, your active owner rules and matching field knowledge in one <code>AGENT MEMORY</code> block. Every write is capped (6,000 characters per file) and never refuses; injection has its own cap.</p>
+<ul>
+<li><strong>Owner rules</strong> reach the right agent: <code>owner-rule.mjs add --role civi|jen|dani --rule "..."</code> records a standing rule that is replayed first in that agent's memory and never evicted.</li>
+<li><strong>Your Claude Code auto-memory</strong> (<code>~/.claude/...</code>) is never read by the harness and never reaches a dispatch.</li>
+</ul>
+<p><strong>Harness insights are a separate channel.</strong> A lesson makes an agent decide better. An insight says the harness itself should change (a script, a hook, a doc). The orchestrator logs insights to <code>.playdreams/var/tracking/harness-insights.jsonl</code>, project-free only.</p>
+<p>Details: <code>.playdreams/agent-extensions/_lessons.md</code>, <code>_memory-budget.md</code>, <code>_memory-continuity.md</code>, <code>_harness-insights.md</code>.</p>
+<h2 id="release-approval">Release approval</h2>
+<p>A store upload needs you to type the approval phrase for that release in chat: <code>approve release</code> followed by the release id the harness shows you. One approval covers one upload; an agent cannot mint, forge or reuse it. Each upload writes an immutable release manifest to <code>.playdreams/var/release/</code>. CI runs automatically and needs no approval.</p>
+<h2 id="subagent-cap">Subagent cap</h2>
+<p>The harness sets no cap on parallel subagents.</p>
+<h2 id="measured-results">Measured results</h2>
+<p>Benchmarks on Opus 5.5, 3 trials per task, GUT 9.6.0. Medians per trial.</p>
+<div class="tbl"><table><thead><tr><th>Comparison</th><th>Quality</th><th>Tokens</th><th>Time</th></tr></thead><tbody>
+<tr><td>Brief vs old wrapper</td><td>Equal: acceptance 9/9 both, regression 3/3 both</td><td>374,614 to 275,924 (-26%)</td><td>82s to 61s (-26%)</td></tr>
+<tr><td>Engineering role vs worker + brief</td><td>Equal: acceptance 9/9 both, regression 6/6 both</td><td>335,094 (worker) vs 311,441 (role): no real gain</td><td>86s vs 91s: no gain</td></tr>
+<tr><td>Native loop vs GDS dev-story</td><td>Equal: acceptance 9/9 both, regression 6/6 both</td><td>782,749 to 551,598 (-30%)</td><td>146s to 103s (-29%)</td></tr>
+</tbody></table></div>
+<p>The raw benchmark reports are kept by the maintainers and are not part of this repository.</p>
+<h2 id="takeaways">Takeaways</h2>
+<ul>
+<li>Three agents own the design, the art and the store. Code is built by fresh workers through one path.</li>
+<li>You approve gates A/B/C, reviews, spend and releases. Nothing else waits on you.</li>
+<li>Agents learn locally on their own. Nothing reaches the shared KB without the owner's approval.</li>
+</ul>
+</main>
+</body>
+</html>

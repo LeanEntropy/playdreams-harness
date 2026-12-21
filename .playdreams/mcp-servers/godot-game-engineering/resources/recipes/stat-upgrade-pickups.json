@@ -1,0 +1,77 @@
+{
+  "id": "stat-upgrade-pickups",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_upgrade": "scripts/data/upgrade.gd",
+    "script_pickup": "scripts/objects/pickup.gd",
+    "script_spawner": "scripts/objects/pickup_spawner.gd"
+  },
+  "scene_tree": {
+    "type": "Area2D",
+    "name": "Pickup",
+    "children": [
+      { "type": "Sprite2D", "name": "Sprite2D" },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# upgrade.gd - Stat upgrade as a Resource with leveled effects\n# Defines an upgrade type (move speed, jump height, etc.) with\n# level-based stat modifications. Each pickup of the same type\n# increments its level. Max level prevents further spawning.\n\nclass_name Upgrade\nextends Resource\n\nsignal level_changed(new_level: int)\n\nenum Effect {\n\tMOVE_SPEED,\n\tJUMP_HEIGHT,\n\tDOUBLE_JUMP,\n\tDASH,\n\tAIR_CONTROL,\n\tMAX_HEALTH,\n\tATTACK_DAMAGE,\n}\n\n@export var effect: Effect = Effect.MOVE_SPEED\n@export var display_name: String = \"Speed Boost\"\n@export var max_level: int = 3\n@export var icon: Texture2D\n\nvar current_level: int = 0\n\n\n## Check if this upgrade can still be picked up\nfunc can_upgrade() -> bool:\n\treturn current_level < max_level\n\n\n## Increment the level and apply the effect to the target\nfunc apply(target: Node) -> void:\n\tif not can_upgrade():\n\t\treturn\n\n\tcurrent_level += 1\n\t_apply_effect(target)\n\tlevel_changed.emit(current_level)\n\n\n## Apply the stat modification based on effect type and level\nfunc _apply_effect(target: Node) -> void:\n\tmatch effect:\n\t\tEffect.MOVE_SPEED:\n\t\t\tif \"move_speed\" in target:\n\t\t\t\ttarget.move_speed += 50.0\n\t\tEffect.JUMP_HEIGHT:\n\t\t\tif \"jump_velocity\" in target:\n\t\t\t\ttarget.jump_velocity -= 50.0  ## More negative = higher jump\n\t\tEffect.DOUBLE_JUMP:\n\t\t\tif \"max_jumps\" in target:\n\t\t\t\ttarget.max_jumps += 1\n\t\tEffect.DASH:\n\t\t\tif \"has_dash\" in target:\n\t\t\t\ttarget.has_dash = true\n\t\t\tif \"dash_speed\" in target:\n\t\t\t\ttarget.dash_speed += 100.0\n\t\tEffect.AIR_CONTROL:\n\t\t\tif \"air_control\" in target:\n\t\t\t\ttarget.air_control = minf(target.air_control + 0.15, 1.0)\n\t\tEffect.MAX_HEALTH:\n\t\t\tif \"max_health\" in target:\n\t\t\t\ttarget.max_health += 25\n\t\t\tif \"health\" in target:\n\t\t\t\ttarget.health += 25\n\t\tEffect.ATTACK_DAMAGE:\n\t\t\tif \"attack_damage\" in target:\n\t\t\t\ttarget.attack_damage += 10.0\n\n\n# ============================================================\n# pickup.gd - Collectible that applies an Upgrade on contact\n# ============================================================\n# class_name Pickup\n# extends Area2D\n#\n# signal collected(upgrade: Upgrade)\n#\n# @export var upgrade: Upgrade\n#\n# func _ready() -> void:\n# \tbody_entered.connect(_on_body_entered)\n# \tif upgrade and upgrade.icon:\n# \t\t$Sprite2D.texture = upgrade.icon\n#\n# func _on_body_entered(body: Node2D) -> void:\n# \tif body.has_method(\"pick_up\"):\n# \t\tbody.pick_up(upgrade)\n# \t\tcollected.emit(upgrade)\n# \t\tqueue_free()\n\n\n# ============================================================\n# pickup_spawner.gd - Manages upgrade pickup spawning\n# ============================================================\n# class_name PickupSpawner\n# extends Node\n#\n# @export var pickup_scene: PackedScene\n# @export var max_simultaneous: int = 3\n# @export var available_upgrades: Array[Upgrade] = []\n#\n# var spawned_count: int = 0\n# var _upgrade_tracker: Dictionary = {}  ## { Effect enum : Upgrade resource }\n#\n#\n# func _ready() -> void:\n# \tfor upgrade in available_upgrades:\n# \t\t_upgrade_tracker[upgrade.effect] = upgrade\n#\n#\n# ## Spawn a random upgrade pickup at the given position\n# func spawn_at(position: Vector2) -> bool:\n# \tif spawned_count >= max_simultaneous:\n# \t\treturn false\n#\n# \tvar eligible := _get_eligible_upgrades()\n# \tif eligible.is_empty():\n# \t\treturn false\n#\n# \tvar chosen: Upgrade = eligible.pick_random()\n# \tvar pickup := pickup_scene.instantiate() as Area2D\n# \tpickup.upgrade = chosen\n# \tpickup.global_position = position\n# \tpickup.collected.connect(_on_pickup_collected)\n# \tpickup.tree_exiting.connect(func(): spawned_count -= 1)\n# \tget_tree().root.add_child(pickup)\n# \tspawned_count += 1\n# \treturn true\n#\n#\n# func _get_eligible_upgrades() -> Array[Upgrade]:\n# \tvar result: Array[Upgrade] = []\n# \tfor upgrade in available_upgrades:\n# \t\tif upgrade.can_upgrade():\n# \t\t\tresult.append(upgrade)\n# \treturn result\n#\n#\n# func _on_pickup_collected(upgrade: Upgrade) -> void:\n# \tpass  # Optional: trigger UI notification\n\n\n# ============================================================\n# Player integration:\n# ============================================================\n# func pick_up(upgrade: Upgrade) -> void:\n# \tupgrade.apply(self)\n# \t# Optional: play pickup sound, show upgrade notification",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "collected",
+      "from": "Pickup",
+      "to": "PickupSpawner / HUD",
+      "method_signature": "func _on_collected(upgrade: Upgrade) -> void"
+    },
+    {
+      "signal": "level_changed",
+      "from": "Upgrade",
+      "to": "HUD upgrade display",
+      "method_signature": "func _on_level_changed(new_level: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": ["Upgrade icon textures (one per upgrade type)"],
+  "asset_fallback": "Icons are optional. Without them, pickups use a default Sprite2D or colored shape. Create simple colored circles (green for speed, blue for jump, etc.) as placeholder textures.",
+  "common_mistakes": [
+    "Upgrade keeps applying past max_level because can_upgrade is not checked - always call can_upgrade() before apply(). The spawner should also check can_upgrade before offering the upgrade for spawning.",
+    "Player stat modifications are lost on scene change because Upgrade resources reset - use shared Upgrade resources (preloaded or autoloaded) that persist across scenes, not per-pickup instances",
+    "Property not found errors because the target lacks the expected field - always use 'property_name in target' guard before accessing. This makes upgrades work with any character that has matching properties.",
+    "Spawner creates too many pickups because spawned_count is not decremented on pickup collection - connect to tree_exiting to decrement when the pickup leaves the scene tree",
+    "All pickups give the same upgrade because available_upgrades shares a single Resource instance - ensure each Upgrade in the array is a unique Resource (not duplicated references)"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Pickup scene has an Area2D with CollisionShape2D on the correct layer",
+      "Upgrade resources are configured with correct effect, max_level, and display_name",
+      "PickupSpawner has pickup_scene and available_upgrades assigned"
+    ],
+    "behavior_checks": [
+      "Collecting a pickup applies the correct stat modification",
+      "Upgrade level increments on each collection",
+      "Upgrades stop spawning after reaching max_level",
+      "Spawner respects max_simultaneous limit",
+      "Eligible upgrades list filters out maxed upgrades"
+    ],
+    "integration_checks": [
+      "Player stats change correctly after picking up upgrades",
+      "HUD shows current upgrade levels",
+      "Upgrade effects stack (level 2 speed is faster than level 1)",
+      "Pickups spawn at designated points during gameplay"
+    ]
+  },
+  "error_recovery": {
+    "Upgrade has no visible effect": "Print the target property before and after apply. Check that the match statement covers the correct Effect enum. Verify the player has the expected property name (move_speed, not speed).",
+    "Spawner never spawns anything": "Check that available_upgrades is not empty and that at least one upgrade has can_upgrade() == true. Print _get_eligible_upgrades() to debug. Verify max_simultaneous > 0.",
+    "Pickup does not trigger on contact": "Verify the Area2D collision layer/mask overlaps with the player's body layer. Check that body_entered signal is connected. The player must be a PhysicsBody2D (CharacterBody2D, etc.)."
+  },
+  "adaptation_guide": [
+    "Add upgrade selection: Instead of auto-applying, present 2-3 random upgrades as a choice UI. The player picks one. This adds roguelike decision-making. Pause the game while choosing.",
+    "Add upgrade rarity: Add a rarity field (common, rare, legendary) to Upgrade. Rare upgrades have stronger effects but lower spawn weight. Use a weighted random selection in the spawner based on rarity.",
+    "Add synergy bonuses: Track which upgrades the player has. When specific combinations are active (e.g., MOVE_SPEED + DASH), apply a bonus effect (dash distance increases with speed). Check synergies in apply() after incrementing level."
+  ]
+}

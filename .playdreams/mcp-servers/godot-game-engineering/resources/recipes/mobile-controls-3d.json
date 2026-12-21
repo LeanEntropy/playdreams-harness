@@ -1,0 +1,65 @@
+{
+  "id": "mobile-controls-3d",
+  "source": "PlayDreams template: tanks-3d",
+  "confidence": "verified",
+  "system": "input",
+  "genre_id": "tank_combat_3d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "code/UI/mobile_controls.gd",
+    "scene": "assets/UI/mobile_controls.tscn"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "MobileControls",
+    "properties": {
+      "layer": 100,
+      "process_mode": "PROCESS_MODE_ALWAYS"
+    }
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://code/UI/mobile_controls.gd\" id=\"1\"]\n\n[node name=\"MobileControls\" type=\"CanvasLayer\"]\nlayer = 100\nprocess_mode = 1\nscript = ExtResource(\"1\")]\n\n;; All UI elements (joystick, fire button) are built programmatically in _build_ui()",
+  "gdscript": "extends CanvasLayer\nclass_name MobileControls\n\n@export var joystick_radius: float = 80.0\n@export var joystick_dead_zone: float = 15.0\n@export var fire_button_radius: float = 50.0\n\nvar _joystick_touch_index: int = -1\nvar _fire_touch_index: int = -1\nvar _joystick_center: Vector2 = Vector2.ZERO\nvar _joystick_base: Panel\nvar _joystick_tip: Panel\nvar _fire_button: Panel\nvar _screen_size: Vector2\n\n\nfunc _ready() -> void:\n\tlayer = 100\n\tprocess_mode = Node.PROCESS_MODE_ALWAYS\n\tvar should_show: bool = _detect_mobile()\n\tif not should_show:\n\t\tset_process_input(false)\n\t\treturn\n\t_screen_size = get_viewport().get_visible_rect().size\n\t_build_ui()\n\tget_viewport().size_changed.connect(_on_viewport_resized)\n\n\nfunc _build_ui() -> void:\n\t_joystick_base = _make_circle(joystick_radius, Color(1, 1, 1, 0.15))\n\t_joystick_base.visible = false\n\tadd_child(_joystick_base)\n\t_joystick_tip = _make_circle(joystick_radius * 0.4, Color(1, 1, 1, 0.5))\n\t_joystick_tip.visible = false\n\tadd_child(_joystick_tip)\n\t_fire_button = _make_circle(fire_button_radius, Color(1, 0.3, 0.2, 0.3))\n\t_position_fire_button()\n\tadd_child(_fire_button)\n\tvar label := Label.new()\n\tlabel.text = \"FIRE\"\n\tlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n\tlabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n\tlabel.add_theme_font_size_override(\"font_size\", 16)\n\tlabel.add_theme_color_override(\"font_color\", Color(1, 1, 1, 0.7))\n\tlabel.size = _fire_button.size\n\tlabel.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\t_fire_button.add_child(label)\n\n\nfunc _input(event: InputEvent) -> void:\n\tif event is InputEventScreenTouch:\n\t\t_handle_touch(event)\n\telif event is InputEventScreenDrag:\n\t\t_handle_drag(event)\n\n\nfunc _handle_touch(event: InputEventScreenTouch) -> void:\n\tif event.pressed:\n\t\tif _is_in_fire_button(event.position):\n\t\t\t_fire_touch_index = event.index\n\t\t\tInput.action_press(\"shoot\")\n\t\t\t_fire_button.modulate = Color(1.5, 1.5, 1.5)\n\t\t\tget_viewport().set_input_as_handled()\n\t\t\treturn\n\t\tif event.position.x < _screen_size.x * 0.4 and _joystick_touch_index == -1:\n\t\t\t_joystick_touch_index = event.index\n\t\t\t_joystick_center = event.position\n\t\t\t_joystick_base.position = _joystick_center - Vector2(joystick_radius, joystick_radius)\n\t\t\t_joystick_tip.position = _joystick_center - _joystick_tip.size / 2.0\n\t\t\t_joystick_base.visible = true\n\t\t\t_joystick_tip.visible = true\n\t\t\tget_viewport().set_input_as_handled()\n\telse:\n\t\tif event.index == _joystick_touch_index:\n\t\t\t_joystick_touch_index = -1\n\t\t\t_joystick_base.visible = false\n\t\t\t_joystick_tip.visible = false\n\t\t\t_release_movement_actions()\n\t\t\tget_viewport().set_input_as_handled()\n\t\telif event.index == _fire_touch_index:\n\t\t\t_fire_touch_index = -1\n\t\t\tInput.action_release(\"shoot\")\n\t\t\t_fire_button.modulate = Color.WHITE\n\t\t\tget_viewport().set_input_as_handled()\n\n\nfunc _handle_drag(event: InputEventScreenDrag) -> void:\n\tif event.index == _joystick_touch_index:\n\t\tvar offset: Vector2 = event.position - _joystick_center\n\t\tif offset.length() > joystick_radius:\n\t\t\toffset = offset.normalized() * joystick_radius\n\t\tvar tip_size: Vector2 = _joystick_tip.size\n\t\t_joystick_tip.position = _joystick_center + offset - tip_size / 2.0\n\t\tif offset.length() < joystick_dead_zone:\n\t\t\t_release_movement_actions()\n\t\telse:\n\t\t\t_apply_movement_actions(offset / joystick_radius)\n\t\tget_viewport().set_input_as_handled()\n\n\nfunc _apply_movement_actions(stick: Vector2) -> void:\n\tif stick.y < -0.1:\n\t\tInput.action_press(\"forward\", absf(stick.y))\n\t\tInput.action_release(\"backward\")\n\telif stick.y > 0.1:\n\t\tInput.action_press(\"backward\", absf(stick.y))\n\t\tInput.action_release(\"forward\")\n\telse:\n\t\tInput.action_release(\"forward\")\n\t\tInput.action_release(\"backward\")\n\tif stick.x < -0.1:\n\t\tInput.action_press(\"left\", absf(stick.x))\n\t\tInput.action_release(\"right\")\n\telif stick.x > 0.1:\n\t\tInput.action_press(\"right\", absf(stick.x))\n\t\tInput.action_release(\"left\")\n\telse:\n\t\tInput.action_release(\"left\")\n\t\tInput.action_release(\"right\")\n\n\nfunc _release_movement_actions() -> void:\n\tInput.action_release(\"forward\")\n\tInput.action_release(\"backward\")\n\tInput.action_release(\"left\")\n\tInput.action_release(\"right\")\n\n\nfunc _is_in_fire_button(pos: Vector2) -> bool:\n\tvar center: Vector2 = _fire_button.position + Vector2(fire_button_radius, fire_button_radius)\n\treturn pos.distance_to(center) <= fire_button_radius * 1.3\n\n\nfunc _position_fire_button() -> void:\n\tvar margin: float = 40.0\n\t_fire_button.position = Vector2(\n\t\t_screen_size.x - fire_button_radius * 2 - margin,\n\t\t_screen_size.y - fire_button_radius * 2 - margin\n\t)\n\n\nfunc _on_viewport_resized() -> void:\n\t_screen_size = get_viewport().get_visible_rect().size\n\tif _fire_button:\n\t\t_position_fire_button()\n\n\nfunc _make_circle(radius: float, color: Color) -> Panel:\n\tvar panel := Panel.new()\n\tpanel.size = Vector2(radius * 2, radius * 2)\n\tvar style := StyleBoxFlat.new()\n\tstyle.bg_color = color\n\tstyle.set_corner_radius_all(int(radius))\n\tpanel.add_theme_stylebox_override(\"panel\", style)\n\tpanel.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\treturn panel\n\n\nstatic func detect_mobile() -> bool:\n\tvar os_name := OS.get_name()\n\tif os_name in [\"Android\", \"iOS\"]:\n\t\treturn true\n\tif os_name == \"Web\":\n\t\treturn DisplayServer.is_touchscreen_available()\n\treturn false\n\n\nfunc _detect_mobile() -> bool:\n\treturn MobileControls.detect_mobile()",
+  "project_godot_config": {
+    "input_devices": {
+      "pointing/emulate_touch_from_mouse": true
+    }
+  },
+  "signal_connections": [],
+  "depends_on": ["vehicle-controller-3d"],
+  "required_assets": [],
+  "asset_fallback": "All UI built programmatically with Panel + StyleBoxFlat. No images needed. Joystick and fire button are rounded Panel nodes.",
+  "common_mistakes": [
+    "Touch controls appear on desktop - must check OS.get_name() and DisplayServer.is_touchscreen_available() for web platform detection",
+    "Joystick input not reaching game - MobileControls uses Input.action_press/release to inject into the standard input system, input actions must be defined",
+    "Fire button touch bleeds into aim dragging - fire button touch must be tracked separately with _fire_touch_index and set_input_as_handled()",
+    "Controls not repositioning on screen resize - must connect viewport.size_changed and recalculate fire button position"
+  ],
+  "verification": {
+    "scene_checks": [
+      "MobileControls root is CanvasLayer with layer=100 (above all other UI)",
+      "process_mode is PROCESS_MODE_ALWAYS to work when paused"
+    ],
+    "behavior_checks": [
+      "Left 40% of screen activates virtual joystick on touch",
+      "Joystick drag maps to forward/backward/left/right input actions with analog strength",
+      "Fire button in bottom-right triggers 'shoot' action on press, releases on lift",
+      "Controls auto-hide on desktop, auto-show on mobile/touch platforms"
+    ],
+    "integration_checks": [
+      "Vehicle controller reads standard input actions - no special mobile handling needed",
+      "emulate_touch_from_mouse is enabled in project.godot for desktop testing",
+      "detect_mobile() static function is callable from other scripts"
+    ]
+  },
+  "error_recovery": {
+    "Touch controls not showing on mobile": "Verify OS.get_name() returns 'Android', 'iOS', or 'Web'. On web, DisplayServer.is_touchscreen_available() must return true.",
+    "Joystick stuck after lifting finger": "Ensure _handle_touch release branch resets _joystick_touch_index to -1 and calls _release_movement_actions().",
+    "Fire button does not work": "Check that 'shoot' input action is defined in project.godot. Verify _is_in_fire_button uses correct radius with 1.3x tolerance.",
+    "Controls overlap with game UI": "MobileControls layer is 100, well above standard CanvasLayer. Ensure other UI layers use lower numbers."
+  },
+  "adaptation_guide": [
+    "Add jump button: Create another circle button on the right side above fire. Connect to a 'jump' input action press/release.",
+    "Convert to 2D platformer controls: Replace 4-way joystick with left/right only (ignore Y axis). Add jump button. Remove fire button.",
+    "Add gesture support: Track swipe velocity in _handle_drag for dodge/dash mechanics. Use fast flick detection (high delta over short time)."
+  ]
+}

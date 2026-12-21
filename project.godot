@@ -1,0 +1,20 @@
+[gd_resource type="ProjectSettings" format=3]
+
+[application]
+config/name="New Game"
+run/main_scene=""
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+Screenshot="*res://autoloads/screenshot.gd"
+GameState="*res://autoloads/game_state.gd"
+
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep_width"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

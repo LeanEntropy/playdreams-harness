@@ -1,0 +1,260 @@
+{
+  "_what": "WHAT IS STILL DEFEATABLE. Every record here PASSES, deliberately, and each one is a standing statement of a hole rather than a thing anyone has to rediscover. The convention is `bad-informed.json`'s `_stillPasses`. A test asserts these keep passing — so the day one of them starts failing, somebody closed a hole and this file says which.",
+  "schemaVersion": 2,
+  "measurements": [
+    {
+      "id": "M-980",
+      "what": "confetti particle travel direction",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_stillPasses": "THE INHERITED HOLE (reference-measurements.mjs KNOWN UNFIXED, 2026-08-16). Both behavioural timescales are author-declared with no independent lower bound, and DEFLATING the cycle is the useful attack. These are the same 36 consecutive frames M-952 is refused for — 299 ms, one burst, every sample inside it — and declaring `cycleTimescaleMs: 140` makes that read as 2.14 periods. Nothing here is malformed; the coverage rule simply has a denominator the author supplies. The animation field does not close this and was deliberately not built to depend on its being closed.",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win confetti",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03701.png",
+          "clip-04__native117__f_03702.png",
+          "clip-04__native117__f_03703.png",
+          "clip-04__native117__f_03704.png",
+          "clip-04__native117__f_03705.png",
+          "clip-04__native117__f_03706.png",
+          "clip-04__native117__f_03707.png",
+          "clip-04__native117__f_03708.png",
+          "clip-04__native117__f_03709.png",
+          "clip-04__native117__f_03710.png",
+          "clip-04__native117__f_03711.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03713.png",
+          "clip-04__native117__f_03714.png",
+          "clip-04__native117__f_03715.png",
+          "clip-04__native117__f_03716.png",
+          "clip-04__native117__f_03717.png",
+          "clip-04__native117__f_03718.png",
+          "clip-04__native117__f_03719.png",
+          "clip-04__native117__f_03720.png",
+          "clip-04__native117__f_03721.png",
+          "clip-04__native117__f_03722.png",
+          "clip-04__native117__f_03723.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03725.png",
+          "clip-04__native117__f_03726.png",
+          "clip-04__native117__f_03727.png",
+          "clip-04__native117__f_03728.png",
+          "clip-04__native117__f_03729.png",
+          "clip-04__native117__f_03730.png",
+          "clip-04__native117__f_03731.png",
+          "clip-04__native117__f_03732.png",
+          "clip-04__native117__f_03733.png",
+          "clip-04__native117__f_03734.png",
+          "clip-04__native117__f_03735.png"
+        ]
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [
+            "direction"
+          ],
+          "undetermined": [
+            "host-surface",
+            "travel-path",
+            "spawn-region",
+            "duration",
+            "easing",
+            "stagger",
+            "scale",
+            "count",
+            "termination"
+          ]
+        }
+      },
+      "behavioural": {
+        "claim": "the confetti particles travel bottom-to-top",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 140,
+        "cycleTimescaleMs": 140,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03701.png",
+          "clip-04__native117__f_03702.png",
+          "clip-04__native117__f_03703.png",
+          "clip-04__native117__f_03704.png",
+          "clip-04__native117__f_03705.png",
+          "clip-04__native117__f_03706.png",
+          "clip-04__native117__f_03707.png",
+          "clip-04__native117__f_03708.png",
+          "clip-04__native117__f_03709.png",
+          "clip-04__native117__f_03710.png",
+          "clip-04__native117__f_03711.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03713.png",
+          "clip-04__native117__f_03714.png",
+          "clip-04__native117__f_03715.png",
+          "clip-04__native117__f_03716.png",
+          "clip-04__native117__f_03717.png",
+          "clip-04__native117__f_03718.png",
+          "clip-04__native117__f_03719.png",
+          "clip-04__native117__f_03720.png",
+          "clip-04__native117__f_03721.png",
+          "clip-04__native117__f_03722.png",
+          "clip-04__native117__f_03723.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03725.png",
+          "clip-04__native117__f_03726.png",
+          "clip-04__native117__f_03727.png",
+          "clip-04__native117__f_03728.png",
+          "clip-04__native117__f_03729.png",
+          "clip-04__native117__f_03730.png",
+          "clip-04__native117__f_03731.png",
+          "clip-04__native117__f_03732.png",
+          "clip-04__native117__f_03733.png",
+          "clip-04__native117__f_03734.png",
+          "clip-04__native117__f_03735.png"
+        ],
+        "spanMs": 299.15,
+        "intervalMs": 8.547
+      }
+    },
+    {
+      "id": "M-981",
+      "what": "win-screen composition",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_stillPasses": "THE CENTRAL LIMIT OF THE WHOLE FIELD, and it must not be overstated anywhere. A resolvable citation proves the frames were NAMED, never that anyone LOOKED at them. Seventeen correct frame filenames of the win screen are typeable from the extractor's directory listing without opening one image, and downward-falling confetti can be built beside them. What the state buys is that the claim is now FALSIFIABLE — a human opening the cited frame settles it in one look, and the record says which frame to open. It does not buy that the look happened. `evidenceImage` exists for exactly this reason and has the same ceiling: the looking is not automatable; carrying the evidence so looking is one click is.",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win celebration",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ]
+      }
+    },
+    {
+      "id": "M-982",
+      "what": "confetti particle travel direction",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_stillPasses": "`facets.established` IS AUTHOR-DECLARED. Nothing recomputes a direction of travel, an easing shape or a stagger from pixels — there is no estimator behind any facet, and building one is a different piece of work. Marking every facet `established` asserts that a look happened at each; the sampling rules make the look POSSIBLE (the window is wide enough, the frame rate can resolve it) and cannot make it ACTUAL. This is the same shape as `shading.provenance: author-reported`, and it carries the same remedy: it cannot be held at high confidence.",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win confetti",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ]
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [
+            "host-surface",
+            "direction",
+            "travel-path",
+            "spawn-region",
+            "duration",
+            "easing",
+            "stagger",
+            "scale",
+            "count",
+            "termination"
+          ],
+          "undetermined": []
+        }
+      },
+      "behavioural": {
+        "claim": "the confetti particles travel bottom-to-top across the burst",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 200,
+        "cycleTimescaleMs": 800,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ],
+        "spanMs": 1641.03,
+        "intervalMs": 102.564
+      }
+    }
+  ]
+}

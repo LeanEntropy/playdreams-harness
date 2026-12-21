@@ -1,0 +1,67 @@
+{
+  "id": "invincibility-frames",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/player.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# invincibility_frames.gd - Grant temporary invincibility after taking damage\n# Prevents the player from being hit repeatedly in quick succession.\n# Includes a visual flash effect to communicate the invulnerable state.\n\nextends CharacterBody2D\n\nsignal hit(damage: int)\nsignal died\n\n@export var max_health: int = 3\n@export var invincibility_duration: float = 2.0\n@export var flash_speed: float = 20.0  ## Higher = faster flashing\n\n@onready var visuals: Node2D = $Visuals  ## Parent node of all sprites\n\nvar health: int\nvar _is_invincible: bool = false\nvar _invincibility_timer: float = 0.0\n\n\nfunc _ready() -> void:\n\thealth = max_health\n\n\nfunc _physics_process(delta: float) -> void:\n\tif _is_invincible:\n\t\t_invincibility_timer -= delta\n\t\tif _invincibility_timer <= 0.0:\n\t\t\t_is_invincible = false\n\t_update_invincibility_visuals()\n\n\n## Call this when the player touches an enemy or hazard.\nfunc take_damage(amount: int = 1) -> void:\n\tif _is_invincible:\n\t\treturn\n\n\thealth -= amount\n\thit.emit(amount)\n\n\tif health <= 0:\n\t\tdied.emit()\n\t\treturn\n\n\t# Grant invincibility\n\t_is_invincible = true\n\t_invincibility_timer = invincibility_duration\n\n\n## Flash the player's visuals between full and half opacity.\nfunc _update_invincibility_visuals() -> void:\n\tif _is_invincible:\n\t\t# Alternate between 1.0 and 0.5 alpha using integer modulo on a fast counter\n\t\tvar flash_frame := int(_invincibility_timer * flash_speed)\n\t\tvisuals.modulate.a = 1.0 if flash_frame % 2 == 0 else 0.5\n\telse:\n\t\tvisuals.modulate.a = 1.0\n\n\n## Grant invincibility without taking damage (e.g., after respawn).\nfunc grant_invincibility(duration: float = -1.0) -> void:\n\t_is_invincible = true\n\t_invincibility_timer = duration if duration > 0 else invincibility_duration\n\n\n# ============================================================\n# Enemy hitbox detection (connect via Area2D signal)\n# ============================================================\n# func _on_hurtbox_body_entered(body: Node2D) -> void:\n#     if body.is_in_group(\"enemies\"):\n#         take_damage(1)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "hit",
+      "from": "Player",
+      "to": "HUD / SFX / Camera",
+      "method_signature": "func _on_player_hit(damage: int) -> void"
+    },
+    {
+      "signal": "died",
+      "from": "Player",
+      "to": "GameManager",
+      "method_signature": "func _on_player_died() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. The flash effect modulates the existing sprite alpha. Optionally add a hurt SFX and screen shake on hit.",
+  "common_mistakes": [
+    "Player takes damage every frame while overlapping an enemy because invincibility is not checked in take_damage() - always guard with if _is_invincible: return",
+    "Flash effect does not reset after invincibility ends because modulate.a is never set back to 1.0 - ensure the else branch resets alpha",
+    "Player appears invisible at half opacity because flash_speed is too low - use 15-25 for visible flashing, lower values look like permanent transparency",
+    "Invincibility timer counts UP instead of DOWN causing it to never expire - use -= delta not += delta",
+    "Player still collides with enemies during invincibility causing physics push - invincibility only prevents damage, not collision. To disable physics, temporarily change collision mask."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player sprites are children of a Visuals Node2D (not direct children of the CharacterBody2D)",
+      "Player has an Area2D hurtbox for enemy detection"
+    ],
+    "behavior_checks": [
+      "Taking damage starts the flash effect for invincibility_duration seconds",
+      "Player cannot take damage again during the flash",
+      "Flash stops and opacity returns to 1.0 after the duration",
+      "Health decreases by the damage amount on each hit",
+      "Player dies when health reaches 0"
+    ],
+    "integration_checks": [
+      "Enemy hitbox or body_entered signal calls player.take_damage()",
+      "hit signal is connected to HUD for health display update",
+      "died signal is connected to game manager for game-over flow"
+    ]
+  },
+  "error_recovery": {
+    "Player dies in one hit even with invincibility": "Check that take_damage guards with if _is_invincible: return at the top. Ensure _is_invincible is set to true before the function returns.",
+    "Flash never stops": "Verify _invincibility_timer is decremented with -= delta each frame. Check that _is_invincible is set to false when timer reaches 0.",
+    "Player takes no damage at all": "Check that the hurtbox Area2D signal is connected. Verify collision layers: hurtbox must mask the enemy layer."
+  },
+  "adaptation_guide": [
+    "Add knockback on hit: When take_damage is called, apply velocity = (global_position - enemy.global_position).normalized() * knockback_force to push the player away.",
+    "Add screen flash: Connect the hit signal to a ColorRect overlay. Tween its alpha from 0.3 to 0.0 over 0.2 seconds for a red flash.",
+    "Add damage-specific invincibility: Make invincibility_duration a parameter of take_damage(). Small hits give 1s, big hits give 3s."
+  ]
+}

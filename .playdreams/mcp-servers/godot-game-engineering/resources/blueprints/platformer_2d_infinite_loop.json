@@ -1,0 +1,111 @@
+{
+  "genre_id": "platformer_2d_infinite_loop",
+  "game_design_genre_id": "casual/arcade/platformer",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "platformer-movement-component",
+      "role": "UltimatePlatformerController2D with configurable speed, jump, dash, and wall-slide via exported properties"
+    },
+    {
+      "id": "infinite-scrolling-loop-component",
+      "role": "InfiniteScrollingLevel with 3-segment TileMapLayer cloning and LoopComponent for seamless object wrapping"
+    },
+    {
+      "id": "progressive-difficulty-scaling",
+      "role": "Per-loop stat increases: speed grows, jump height grows, enemies get faster each iteration"
+    }
+  ],
+  "collision_layers": {
+    "player": 1,
+    "ground": 2,
+    "enemies": 3,
+    "collectibles": 4,
+    "hazards": 5
+  },
+  "input_actions": {
+    "left": {
+      "keyboard": "A, Left Arrow",
+      "description": "Move left"
+    },
+    "right": {
+      "keyboard": "D, Right Arrow",
+      "description": "Move right"
+    },
+    "jump": {
+      "keyboard": "Space",
+      "description": "Jump"
+    },
+    "dash": {
+      "keyboard": "Shift",
+      "description": "Dash forward"
+    },
+    "up": {
+      "keyboard": "W, Up Arrow",
+      "description": "Look up"
+    },
+    "down": {
+      "keyboard": "S, Down Arrow",
+      "description": "Drop through one-way"
+    }
+  },
+  "physics": {
+    "gravity": 980.0,
+    "jump_velocity": -400.0,
+    "move_speed": 300.0,
+    "speed_increase_per_loop": 20.0,
+    "jump_increase_per_loop": 0.1,
+    "notes": "Infinite scrolling uses TileMapLayer duplication. Player teleports seamlessly at level boundaries. LoopComponent clones any Node2D (enemies, platforms) to appear on all 3 segments."
+  },
+  "autoloads": {
+    "Global": {
+      "path": "*res://scripts/global.gd",
+      "purpose": "Highscore tracking, persistent data between runs"
+    }
+  },
+  "build_order": [
+    "platformer-movement-component",
+    "infinite-scrolling-loop-component",
+    "progressive-difficulty-scaling"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "window_width_override": 1152,
+    "window_height_override": 648,
+    "stretch_mode": "viewport",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/game.tscn",
+    "main_scene_script": "class_name Game extends Node\n\nsignal player_entered_new_loop\nsignal player_entered_current_loop\nsignal player_entered_previous_loop\n\n@export var speed_increase_per_iteration: float = 20.0\n@export var jump_increase_per_iteration: float = 0.1\n\n@onready var player: CharacterBody2D = $Player\n@onready var level: Node2D = $Level\n@onready var death_screen: Control = $CanvasLayer/DeathScreen\n@onready var score_label: Label = $CanvasLayer/HUD/ScoreLabel\n\nvar score: int = 0\nvar current_loop: int = 0\nvar max_loop: int = 0\n\nfunc _ready() -> void:\n\tlevel.player_looped.connect(_on_player_looped)\n\tlevel.carrot_collected.connect(_on_collectible_collected)\n\nfunc death() -> void:\n\tif score > Global.highscore:\n\t\tGlobal.highscore = score\n\tdeath_screen.visible = true\n\nfunc _on_player_looped(forward: bool) -> void:\n\tcurrent_loop += 1 if forward else -1\n\tif current_loop > max_loop:\n\t\tmax_loop = current_loop\n\t\t_increase_difficulty()\n\t\tplayer_entered_new_loop.emit()\n\telif current_loop == max_loop:\n\t\tplayer_entered_current_loop.emit()\n\telse:\n\t\tplayer_entered_previous_loop.emit()\n\nfunc _increase_difficulty() -> void:\n\tplayer.max_speed += speed_increase_per_iteration\n\tplayer.jump_height += jump_increase_per_iteration\n\nfunc _on_collectible_collected() -> void:\n\tscore += 1\n\tscore_label.text = str(score)\n\nfunc _on_death_screen_restart() -> void:\n\tget_tree().reload_current_scene()",
+    "scene_hierarchy": {
+      "Game (Node)": [
+        "Level (InfiniteScrollingLevel) -> TileMapLayer, Enemies, Collectibles, MovingPlatforms",
+        "Player (CharacterBody2D) -> AnimatedSprite2D, CollisionShape2D, Camera2D",
+        "CanvasLayer -> HUD (ScoreLabel, LoopLabel), DeathScreen, PauseButton, ResumeButton"
+      ],
+      "Level (InfiniteScrollingLevel)": [
+        "TileMapLayer (original, auto-cloned left+right)",
+        "Enemies (Node2D) -> Enemy1 + LoopComponent, Enemy2 + LoopComponent",
+        "Collectibles (Node2D) -> Carrot + LoopComponent",
+        "MovingPlatforms (Node2D) -> MovingPlatform + LoopComponent"
+      ],
+      "LoopComponent": [
+        "Attached as child to any Node2D that needs seamless wrapping",
+        "Auto-creates left_instance and right_instance clones",
+        "Syncs transform, visibility, and animations every frame"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Forgetting to add LoopComponent to enemies and collectibles - they will not wrap and disappear at boundaries",
+    "Using global_position for loop boundary check instead of local - breaks when level is offset",
+    "Not duplicating with flags=0 in LoopComponent - scripts on clones cause double logic",
+    "Modifying clone properties directly instead of through LoopComponent.set_property() - clones desync"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "pause-menu"
+  ]
+}

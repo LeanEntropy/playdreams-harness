@@ -1,0 +1,78 @@
+{
+  "id": "typing-engine-wpm-accuracy",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoload/typing_engine.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# typing_engine.gd - Core typing game logic with WPM and accuracy tracking\n# Handles keystroke validation, real-time WPM calculation, and session metrics.\n# Supports dual text system: original text for validation, display text for corruption.\n# Register as an Autoload.\n\nextends Node\n\nsignal real_time_stats_updated(wpm: float, accuracy: float)\nsignal text_completed\nsignal keystroke_processed(is_correct: bool)\n\n# Dual text system\nvar current_text: String = \"\"  ## Original text for validation\nvar display_text: String = \"\"  ## Display text (may be corrupted)\nvar current_position: int = 0\n\n# Session metrics\nvar session_start_time: float = 0.0\nvar last_keystroke_time: float = 0.0\nvar total_keystrokes: int = 0\nvar correct_keystrokes: int = 0\nvar smoothed_wpm: float = 0.0\nvar current_accuracy: float = 100.0\n\n# Real-time calculation\nvar calculation_interval: float = 1.0  ## Update stats every N seconds\nvar _last_calculation_time: float = 0.0\n\n\nfunc _process(_delta: float) -> void:\n\tvar current_time: float = Time.get_unix_time_from_system()\n\tif session_start_time > 0 and current_time - _last_calculation_time >= calculation_interval:\n\t\t_calculate_real_time_metrics()\n\t\t_last_calculation_time = current_time\n\n\n## Generate practice text from a word list\nfunc generate_practice_text(word_count: int = 20) -> String:\n\tvar words: Array[String] = [\n\t\t\"the\", \"and\", \"for\", \"are\", \"but\", \"not\", \"you\", \"all\", \"can\", \"had\",\n\t\t\"her\", \"was\", \"one\", \"our\", \"out\", \"day\", \"get\", \"has\", \"him\", \"his\",\n\t\t\"about\", \"after\", \"again\", \"along\", \"being\", \"could\", \"every\", \"first\",\n\t\t\"found\", \"great\", \"house\", \"large\", \"might\", \"never\", \"other\", \"place\",\n\t\t\"right\", \"small\", \"sound\", \"still\", \"these\", \"think\", \"three\", \"under\",\n\t\t\"water\", \"where\", \"while\", \"world\", \"would\", \"write\", \"years\", \"young\"\n\t]\n\n\tvar generated_words: Array[String] = []\n\tfor i in word_count:\n\t\tgenerated_words.append(words.pick_random())\n\n\tcurrent_text = \" \".join(generated_words)\n\tdisplay_text = current_text\n\tcurrent_position = 0\n\treturn current_text\n\n\n## Set custom text for the typing session\nfunc set_text(original: String, display: String = \"\") -> void:\n\tcurrent_text = original\n\tdisplay_text = display if not display.is_empty() else original\n\tcurrent_position = 0\n\n\n## Process a single keystroke. Returns true if correct.\nfunc process_keystroke(typed_char: String) -> bool:\n\tif current_text.is_empty() or current_position >= current_text.length():\n\t\treturn false\n\n\tvar current_time: float = Time.get_unix_time_from_system()\n\tvar expected_char: String = current_text[current_position]\n\tvar is_correct: bool = typed_char.to_lower() == expected_char.to_lower()\n\n\t# Start timing on first keystroke\n\tif session_start_time == 0.0:\n\t\tsession_start_time = current_time\n\t\t_last_calculation_time = current_time\n\n\tlast_keystroke_time = current_time\n\n\t# Update counters\n\ttotal_keystrokes += 1\n\tif is_correct:\n\t\tcorrect_keystrokes += 1\n\t\tcurrent_position += 1\n\n\t# Update accuracy\n\tcurrent_accuracy = (float(correct_keystrokes) / float(total_keystrokes)) * 100.0\n\n\tkeystroke_processed.emit(is_correct)\n\n\t# Check completion\n\tif current_position >= current_text.length():\n\t\ttext_completed.emit()\n\n\treturn is_correct\n\n\n## Start a new typing session (resets all metrics)\nfunc start_session() -> void:\n\tsession_start_time = 0.0\n\t_last_calculation_time = 0.0\n\tlast_keystroke_time = 0.0\n\ttotal_keystrokes = 0\n\tcorrect_keystrokes = 0\n\tcurrent_position = 0\n\tsmoothed_wpm = 0.0\n\tcurrent_accuracy = 100.0\n\n\n## Calculate real-time WPM and accuracy\nfunc _calculate_real_time_metrics() -> void:\n\tif total_keystrokes == 0:\n\t\treturn\n\n\tvar time_elapsed: float = Time.get_unix_time_from_system() - session_start_time\n\tif time_elapsed <= 0:\n\t\treturn\n\n\t# Standard WPM: (characters / 5) per minute\n\tvar chars_per_minute: float = (float(correct_keystrokes) / time_elapsed) * 60.0\n\tsmoothed_wpm = chars_per_minute / 5.0\n\n\treal_time_stats_updated.emit(smoothed_wpm, current_accuracy)\n\n\n## Get current character the player should type\nfunc get_current_character() -> String:\n\tif current_position < current_text.length():\n\t\treturn current_text[current_position]\n\treturn \"\"\n\n\n## Get progress as a float from 0.0 to 1.0\nfunc get_typing_progress() -> float:\n\tif current_text.length() == 0:\n\t\treturn 0.0\n\treturn float(current_position) / float(current_text.length())\n\n\n## Export session data for statistics display\nfunc export_session_data() -> Dictionary:\n\treturn {\n\t\t\"duration\": Time.get_unix_time_from_system() - session_start_time,\n\t\t\"total_keystrokes\": total_keystrokes,\n\t\t\"correct_keystrokes\": correct_keystrokes,\n\t\t\"wpm\": smoothed_wpm,\n\t\t\"accuracy\": current_accuracy,\n\t\t\"progress\": get_typing_progress()\n\t}",
+  "project_godot_config": {
+    "autoloads": {
+      "TypingEngine": "res://scripts/autoload/typing_engine.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "real_time_stats_updated",
+      "from": "TypingEngine",
+      "to": "Stats display UI",
+      "method_signature": "func _on_stats_updated(wpm: float, accuracy: float) -> void"
+    },
+    {
+      "signal": "text_completed",
+      "from": "TypingEngine",
+      "to": "Level/session manager",
+      "method_signature": "func _on_text_completed() -> void"
+    },
+    {
+      "signal": "keystroke_processed",
+      "from": "TypingEngine",
+      "to": "Keyboard visualizer / SFX",
+      "method_signature": "func _on_keystroke_processed(is_correct: bool) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Text is generated from built-in word lists. UI is standard Label and RichTextLabel nodes showing typed/untyped characters with color coding.",
+  "common_mistakes": [
+    "WPM is NaN on the first keystroke because time_elapsed is 0 - guard with time_elapsed <= 0 check before division",
+    "Accuracy shows 100% even with errors because correct_keystrokes is compared to wrong total - use total_keystrokes (all keys pressed) not current_position (chars completed)",
+    "Session start time is set in start_session() instead of on first keystroke - this inflates WPM if player waits before typing. Set session_start_time = 0 and assign on first key.",
+    "process_keystroke advances position on wrong key causing skip - only increment current_position when is_correct is true",
+    "Real-time stats update every frame causing UI flicker - use a calculation_interval timer (1 second) to throttle updates"
+  ],
+  "verification": {
+    "scene_checks": [
+      "TypingEngine is registered as an Autoload",
+      "UI connects to real_time_stats_updated for WPM/accuracy display"
+    ],
+    "behavior_checks": [
+      "Correct keystrokes advance the cursor position",
+      "Wrong keystrokes increment total_keystrokes but not correct_keystrokes",
+      "WPM calculates as (correct_chars / 5) per minute of actual typing time",
+      "Accuracy = (correct / total) * 100",
+      "text_completed fires when all characters are typed"
+    ],
+    "integration_checks": [
+      "Keyboard visualizer highlights the expected key",
+      "Correct/wrong keystrokes play different sounds",
+      "Session end screen shows final WPM, accuracy, and duration",
+      "Progress bar fills based on get_typing_progress()"
+    ]
+  },
+  "error_recovery": {
+    "WPM shows unrealistically high numbers": "Check that session_start_time is in Unix seconds (Time.get_unix_time_from_system), not msec. Verify calculation divides by 5.0 for standard WPM.",
+    "Stats never update": "Verify _process is running (node is not paused). Check that session_start_time > 0 after the first keystroke.",
+    "Wrong character is highlighted": "current_position may be out of sync. Verify process_keystroke only increments on correct input."
+  },
+  "adaptation_guide": [
+    "Add error highlighting: Track error positions in an Array. When displaying text, color correct characters green, errors red, and remaining characters gray. Use RichTextLabel with BBCode.",
+    "Add difficulty levels: Generate text with longer words, punctuation, numbers, or mixed case at higher difficulties. Adjust the word list per difficulty tier.",
+    "Add timed mode: Set a countdown timer. When it expires, stop accepting input and calculate final stats. Compare against previous best score."
+  ]
+}

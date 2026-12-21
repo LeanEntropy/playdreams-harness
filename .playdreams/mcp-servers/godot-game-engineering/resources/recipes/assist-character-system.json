@@ -1,0 +1,79 @@
+{
+  "id": "assist-character-system",
+  "source": "holoVersus",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_assist_manager": "scripts/fighter/assist_manager.gd",
+    "script_assist_character": "scripts/fighter/assist_character.gd"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "AssistManager",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# assist_manager.gd - Tag-in assist character system for fighting games\n# Manages assist characters that can be summoned during battle.\n# Each assist has a cooldown, performs a scripted action, then exits.\n# Ported from holoVersus assist spawner pattern.\n\nclass_name AssistManager\nextends Node2D\n\nsignal assist_called(assist: AssistCharacter)\nsignal assist_finished(assist: AssistCharacter)\nsignal assist_ready(assist_index: int)\n\n@export var max_assists: int = 1  ## Number of assists available per round\n@export var cooldown_frames: int = 300  ## Frames between assist calls\n\nvar _assists: Array[AssistCharacter] = []\nvar _cooldown_timers: Array[int] = []\nvar _owner_position: Vector2 = Vector2.ZERO\nvar _owner_facing: int = 1\n\n\nfunc setup(assist_scenes: Array[PackedScene]) -> void:\n\t_assists.clear()\n\t_cooldown_timers.clear()\n\tfor scene in assist_scenes:\n\t\tvar assist := scene.instantiate() as AssistCharacter\n\t\t_assists.append(assist)\n\t\t_cooldown_timers.append(0)  # Ready immediately\n\n\nfunc update_owner(pos: Vector2, facing: int) -> void:\n\t_owner_position = pos\n\t_owner_facing = facing\n\n\n## Call an assist by index. Returns true if successful.\nfunc call_assist(index: int) -> bool:\n\tif index >= _assists.size():\n\t\treturn false\n\tif _cooldown_timers[index] > 0:\n\t\treturn false\n\n\tvar assist := _assists[index]\n\tvar spawn_offset := Vector2(_owner_facing * -60, -20)  # Behind the player\n\n\tassist.spawn(_owner_position + spawn_offset, _owner_facing)\n\tadd_child(assist)\n\t_cooldown_timers[index] = cooldown_frames\n\n\tassist.action_finished.connect(\n\t\tfunc() -> void:\n\t\t\tassist_finished.emit(assist)\n\t\t\tif assist.get_parent():\n\t\t\t\tremove_child(assist)\n\t, CONNECT_ONE_SHOT)\n\n\tassist_called.emit(assist)\n\treturn true\n\n\n## Check if an assist is ready.\nfunc is_assist_ready(index: int) -> bool:\n\tif index >= _cooldown_timers.size():\n\t\treturn false\n\treturn _cooldown_timers[index] <= 0\n\n\n## Get cooldown progress (0.0 = ready, 1.0 = just used).\nfunc get_cooldown_progress(index: int) -> float:\n\tif index >= _cooldown_timers.size():\n\t\treturn 0.0\n\tif _cooldown_timers[index] <= 0:\n\t\treturn 0.0\n\treturn float(_cooldown_timers[index]) / float(cooldown_frames)\n\n\nfunc _physics_process(_delta: float) -> void:\n\tfor i in _cooldown_timers.size():\n\t\tif _cooldown_timers[i] > 0:\n\t\t\t_cooldown_timers[i] -= 1\n\t\t\tif _cooldown_timers[i] <= 0:\n\t\t\t\tassist_ready.emit(i)\n\n\n# ============================================================\n# assist_character.gd - Base class for assist characters\n# ============================================================\n# class_name AssistCharacter\n# extends Node2D\n#\n# signal action_finished\n#\n# @export var assist_name: String = \"\"\n# @export var action_duration: int = 60  ## Total frames for the assist action\n#\n# var _frame: int = 0\n# var _facing: int = 1\n# var _active: bool = false\n#\n#\n# func spawn(pos: Vector2, facing: int) -> void:\n# \tglobal_position = pos\n# \t_facing = facing\n# \tscale.x = facing\n# \t_frame = 0\n# \t_active = true\n# \t_on_spawn()\n#\n#\n# func _physics_process(_delta: float) -> void:\n# \tif not _active:\n# \t\treturn\n# \t_frame += 1\n# \t_on_action_frame(_frame)\n# \tif _frame >= action_duration:\n# \t\t_active = false\n# \t\t_on_exit()\n# \t\taction_finished.emit()\n#\n#\n# ## Override: called when the assist spawns.\n# func _on_spawn() -> void:\n# \tpass\n#\n#\n# ## Override: called each frame during the action.\n# func _on_action_frame(_frame_num: int) -> void:\n# \tpass\n#\n#\n# ## Override: called when the assist exits.\n# func _on_exit() -> void:\n# \tpass",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "assist_called",
+      "from": "AssistManager",
+      "to": "Camera / Screen effects",
+      "method_signature": "func _on_assist_called(assist: AssistCharacter) -> void"
+    },
+    {
+      "signal": "assist_ready",
+      "from": "AssistManager",
+      "to": "HUD cooldown indicator",
+      "method_signature": "func _on_assist_ready(assist_index: int) -> void"
+    },
+    {
+      "signal": "action_finished",
+      "from": "AssistCharacter",
+      "to": "AssistManager (cleanup)",
+      "method_signature": "func _on_action_finished() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Each assist character needs a sprite and basic animation. For prototyping, use a colored circle that dashes forward and plays a hitbox animation.",
+  "common_mistakes": [
+    "Assist character not removed from scene after action_finished - always remove_child in the finished callback",
+    "Cooldown timer ticks during hitstun/pause - use _physics_process which respects process_mode, or manually check if the game is paused",
+    "Assist can be called during hitstun - check the calling fighter's state before allowing assist calls",
+    "Facing not applied to the assist - scale.x must be set to the facing direction so the assist faces the correct way",
+    "Multiple assists called simultaneously - check cooldown per assist slot independently"
+  ],
+  "verification": {
+    "scene_checks": [
+      "AssistManager is a child of each player's fighter node",
+      "AssistCharacter scenes are loaded and passed to setup()",
+      "Each AssistCharacter has action_finished signal connected"
+    ],
+    "behavior_checks": [
+      "call_assist returns false when on cooldown",
+      "Assist spawns behind the player and faces the opponent",
+      "Assist auto-exits after action_duration frames",
+      "Cooldown timer counts down correctly",
+      "assist_ready signal fires when cooldown reaches 0"
+    ],
+    "integration_checks": [
+      "HUD shows assist icon with cooldown overlay",
+      "Assist button input triggers call_assist in the fighter controller",
+      "Assist hitboxes interact with opponent's hurtboxes",
+      "Camera zooms or flashes when assist is called"
+    ]
+  },
+  "error_recovery": {
+    "Assist stays on screen forever": "action_finished was never emitted. Check that _frame increments and the duration check triggers. Add a safety timeout.",
+    "Assist spawns at wrong position": "update_owner must be called every frame with the player's current position and facing before call_assist.",
+    "Cooldown not resetting": "Verify _physics_process is running. Check that cooldown_timers[i] starts at cooldown_frames, not 0."
+  },
+  "adaptation_guide": [
+    "Add assist health: Assists can be hit by the opponent. If their HP reaches 0 during the action, they are knocked out and the cooldown doubles.",
+    "Add assist meter: Instead of a simple cooldown, require meter to call assists. Meter builds from landing hits.",
+    "Add tag-in system: Instead of a brief assist action, swap the active fighter with the assist character. The swapped-out fighter regenerates HP over time."
+  ]
+}

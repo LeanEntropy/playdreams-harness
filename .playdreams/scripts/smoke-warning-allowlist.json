@@ -1,0 +1,14 @@
+{
+  "note": "Engine runtime warnings the boot-smoke gate TOLERATES. Anything not matched here fails the smoke (run-smoke.mjs -> smoke-warnings.mjs). Deliberately near-empty and conservative: an entry belongs here ONLY when the warning is an artifact of the headless / import ENVIRONMENT, never of the game. A project extends this list in .playdreams/config.json -> smokeWarnings.allow (project-owned, never rewritten by the installer) rather than editing this file. Every entry MUST carry a reason.",
+  "entryShape": "{ \"match\": \"<case-insensitive substring>\", \"reason\": \"...\" } | { \"regex\": \"<JS source>\", \"flags\": \"i\", \"reason\": \"...\" }",
+  "allow": [
+    {
+      "match": "Text-to-speech is not supported on this platform",
+      "reason": "The headless display server ships no TTS backend. An environment fact of `godot --headless`, not a property of the game."
+    },
+    {
+      "match": "Cannot get class 'JavaClassWrapper'",
+      "reason": "The Android-only JavaClassWrapper singleton does not exist on the desktop/headless run the smoke performs; the Android export has it."
+    }
+  ]
+}

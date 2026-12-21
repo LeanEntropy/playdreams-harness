@@ -1,0 +1,89 @@
+{
+  "id": "shadertoy-postprocess",
+  "source": "shadertoy.com",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-04-14",
+  "license": "MIT + public domain (per-function)",
+  "license_text_excerpt": "Film grain: MIT. Lottes CRT: PUBLIC DOMAIN ('Please take and use, change, or whatever'). Glitch: MIT (Yui Kinomoto).",
+  "license_verified_date": "2026-04-14",
+  "original_author": "Various — per-function attribution preserved in shader source",
+  "shadertoy_url": "https://www.shadertoy.com/view/3sGSWV (grain) + XsjSzR (Lottes CRT) + XccBDB (glitch)",
+  "port_notes": "Post-process effects translated to Godot canvas_item shader using SCREEN_TEXTURE built-in. Apply to a full-screen ColorRect on a high CanvasLayer. Complements godotshaders-postprocess — does not duplicate it (different shader variants with different flavors: improved grain vs basic, Lottes reference CRT vs VHS, Kinomoto glitch vs arlez80 glitch).",
+  "file_paths": {
+    "shader": "shaders/shadertoy_postfx.gdshader",
+    "script": "scripts/visual/shadertoy_postfx.gd"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "PostFxLayer",
+    "properties": {
+      "layer": 95
+    },
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "PostFxRect",
+        "properties": {
+          "anchors_preset": 15,
+          "mouse_filter": 2
+        }
+      }
+    ],
+    "notes": "layer=95 keeps the post-process above normal gameplay but below transition/dialog overlays. ColorRect must cover the full viewport."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# shadertoy_postfx.gdshader - Curated Shadertoy post-process effects\n# Sources: Shadertoy entries 3sGSWV (grain), XsjSzR (Lottes CRT), XccBDB (glitch)\n# Licenses: MIT (grain, glitch), Public Domain (Lottes CRT)\n#\n# 3 effects selectable via effect_type uniform:\n#   0 = improved film grain (https://www.shadertoy.com/view/3sGSWV)\n#   1 = Lottes CRT          (https://www.shadertoy.com/view/XsjSzR)\n#   2 = Kinomoto glitch     (https://www.shadertoy.com/view/XccBDB)\n#\n# --- SHADER CODE (save as shadertoy_postfx.gdshader) ---\n# shader_type canvas_item;\n#\n# uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear;\n# uniform int effect_type : hint_range(0, 2) = 0;\n# // Shared params\n# uniform float intensity : hint_range(0.0, 1.0) = 0.5;\n# // Grain params\n# uniform float grain_size : hint_range(0.1, 4.0) = 1.5;\n# // CRT params\n# uniform float crt_curvature : hint_range(0.0, 0.1) = 0.03;\n# uniform float crt_scanline_intensity : hint_range(0.0, 1.0) = 0.6;\n# // Glitch params\n# uniform float glitch_amount : hint_range(0.0, 1.0) = 0.3;\n#\n# // --- Hash helpers ---\n# float hash21(vec2 p) {\n#     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n# }\n#\n# // ============================================================\n# // 0: Improved film grain\n# // Source: https://www.shadertoy.com/view/3sGSWV - MIT\n# // Highpass grain technique — more realistic than multiplicative noise\n# // ============================================================\n# vec3 apply_grain(vec2 uv, vec3 color) {\n#     vec2 p = uv / max(grain_size, 0.1);\n#     float n1 = hash21(p + vec2(TIME * 0.5, 0.0));\n#     float n2 = hash21(p + vec2(0.0, TIME * 0.5));\n#     float n3 = hash21(p + vec2(TIME * 0.5, TIME * 0.5));\n#     vec3 grain = vec3(n1, n2, n3) - 0.5;\n#     // Luminance-weighted grain: darker areas get more visible grain\n#     float lum = dot(color, vec3(0.299, 0.587, 0.114));\n#     float grain_mask = 1.0 - smoothstep(0.2, 0.9, lum);\n#     return color + grain * intensity * grain_mask;\n# }\n#\n# // ============================================================\n# // 1: Lottes CRT scan-line\n# // Source: https://www.shadertoy.com/view/XsjSzR by Timothy Lottes\n# // PUBLIC DOMAIN - 'Please take and use, change, or whatever'\n# // Simplified version — barrel distortion + scanlines + shadow mask\n# // ============================================================\n# vec2 crt_curve(vec2 uv) {\n#     uv = uv * 2.0 - 1.0;\n#     vec2 offset = abs(uv.yx) * crt_curvature;\n#     uv = uv + uv * offset * offset;\n#     return uv * 0.5 + 0.5;\n# }\n#\n# vec3 apply_crt(vec2 uv) {\n#     vec2 curved = crt_curve(uv);\n#     if (curved.x < 0.0 || curved.x > 1.0 || curved.y < 0.0 || curved.y > 1.0) {\n#         return vec3(0.0);\n#     }\n#     vec3 col = texture(SCREEN_TEXTURE, curved).rgb;\n#     // Scanlines: sine modulation based on vertical resolution\n#     float scanline = sin(curved.y * 1080.0 * 3.14159);\n#     scanline = 1.0 - crt_scanline_intensity * 0.5 * (1.0 - scanline * scanline);\n#     col *= scanline;\n#     // Shadow mask (RGB triad)\n#     float mask_x = curved.x * 1920.0;\n#     vec3 mask = vec3(1.0);\n#     float m = mod(floor(mask_x), 3.0);\n#     if (m < 1.0) mask = vec3(1.2, 0.9, 0.9);\n#     else if (m < 2.0) mask = vec3(0.9, 1.2, 0.9);\n#     else mask = vec3(0.9, 0.9, 1.2);\n#     col *= mix(vec3(1.0), mask, intensity * 0.5);\n#     return col;\n# }\n#\n# // ============================================================\n# // 2: Kinomoto digital glitch\n# // Source: https://www.shadertoy.com/view/XccBDB - MIT\n# // Datamosh-style digital artifacts: block displacement, RGB split,\n# // horizontal tear lines\n# // ============================================================\n# vec3 apply_glitch(vec2 uv, vec3 original_color) {\n#     vec2 uv2 = uv;\n#     float t = floor(TIME * 8.0);\n#     // Horizontal block displacement\n#     float block_y = floor(uv.y * 40.0);\n#     float block_trigger = hash21(vec2(block_y, t));\n#     if (block_trigger > 1.0 - glitch_amount * 0.3) {\n#         float displace = (hash21(vec2(block_y, t + 1.0)) - 0.5) * glitch_amount * 0.2;\n#         uv2.x += displace;\n#     }\n#     // Horizontal tear lines\n#     float tear_trigger = hash21(vec2(floor(uv.y * 200.0), t));\n#     if (tear_trigger > 1.0 - glitch_amount * 0.1) {\n#         uv2.x += (hash21(vec2(uv.y, t)) - 0.5) * glitch_amount * 0.05;\n#     }\n#     // RGB channel split\n#     float split = glitch_amount * 0.01;\n#     float r = texture(SCREEN_TEXTURE, uv2 + vec2(split, 0.0)).r;\n#     float g = texture(SCREEN_TEXTURE, uv2).g;\n#     float b = texture(SCREEN_TEXTURE, uv2 - vec2(split, 0.0)).b;\n#     vec3 glitched = vec3(r, g, b);\n#     return mix(original_color, glitched, intensity);\n# }\n#\n# void fragment() {\n#     vec3 orig = texture(SCREEN_TEXTURE, SCREEN_UV).rgb;\n#     vec3 col = orig;\n#     if (effect_type == 0) col = apply_grain(SCREEN_UV, orig);\n#     else if (effect_type == 1) col = apply_crt(SCREEN_UV);\n#     else if (effect_type == 2) col = apply_glitch(SCREEN_UV, orig);\n#     COLOR = vec4(col, 1.0);\n# }\n# --- END SHADER CODE ---\n\n# --- GDScript helper ---\n# shadertoy_postfx.gd - Convenience wrapper for Shadertoy post-process effects\n\nclass_name ShadertoyPostFx\nextends CanvasLayer\n\nenum Effect {\n\tFILM_GRAIN = 0,\n\tLOTTES_CRT = 1,\n\tKINOMOTO_GLITCH = 2,\n\tNONE = -1,\n}\n\nvar _rect: ColorRect\nvar _mat: ShaderMaterial\n\n\nfunc _ready() -> void:\n\tlayer = 95\n\t_rect = ColorRect.new()\n\t_rect.anchor_right = 1.0\n\t_rect.anchor_bottom = 1.0\n\t_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\tadd_child(_rect)\n\t_mat = ShaderMaterial.new()\n\t_mat.shader = preload(\"res://shaders/shadertoy_postfx.gdshader\")\n\t_rect.material = _mat\n\n\nfunc apply_effect(effect: Effect, intensity: float = 0.5) -> void:\n\tif effect == Effect.NONE:\n\t\t_rect.visible = false\n\t\treturn\n\t_rect.visible = true\n\t_mat.set_shader_parameter(\"effect_type\", int(effect))\n\t_mat.set_shader_parameter(\"intensity\", clampf(intensity, 0.0, 1.0))\n\n\n## Film grain with named parameters\nfunc apply_film_grain(intensity: float = 0.3, grain_size: float = 1.5) -> void:\n\tapply_effect(Effect.FILM_GRAIN, intensity)\n\t_mat.set_shader_parameter(\"grain_size\", grain_size)\n\n\n## Lottes CRT with named parameters\nfunc apply_crt(\n\tintensity: float = 0.8,\n\tcurvature: float = 0.03,\n\tscanline: float = 0.6\n) -> void:\n\tapply_effect(Effect.LOTTES_CRT, intensity)\n\t_mat.set_shader_parameter(\"crt_curvature\", curvature)\n\t_mat.set_shader_parameter(\"crt_scanline_intensity\", scanline)\n\n\n## Timed glitch (e.g. on hit or damage)\nfunc flash_glitch(amount: float = 0.5, duration: float = 0.3) -> void:\n\tapply_effect(Effect.KINOMOTO_GLITCH, 1.0)\n\t_mat.set_shader_parameter(\"glitch_amount\", amount)\n\tvar tween := create_tween()\n\ttween.tween_method(\n\t\tfunc(v: float): _mat.set_shader_parameter(\"glitch_amount\", v),\n\t\tamount, 0.0, duration\n\t)\n\ttween.tween_callback(func(): apply_effect(Effect.NONE))\n\n\nfunc clear_effect() -> void:\n\tapply_effect(Effect.NONE)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "No external assets — all effects are screen-space procedural."
+  ],
+  "asset_fallback": "N/A — all effects use SCREEN_TEXTURE and procedural noise.",
+  "common_mistakes": [
+    "ColorRect mouse_filter not IGNORE — post-fx overlays capture game input. Always set MOUSE_FILTER_IGNORE on the full-screen ColorRect.",
+    "CanvasLayer layer too low — layer < visible UI means UI gets post-processed (usually unwanted for menus/HUD). Use layer=95 to stay above gameplay but below HUD (layer=100+).",
+    "Lottes CRT curvature too high — values above 0.08 produce visible warping of crosshairs and UI elements. Keep at 0.02-0.04 for a subtle retro feel.",
+    "Glitch intensity=1.0 permanently — the glitch is meant as a brief effect. Use flash_glitch() helper, not apply_effect() with high intensity.",
+    "Running CRT in production without testing on mobile — the shadow mask division by mod is cheap but the scanline sine with *1080 multiplier can cause moire at non-1080 resolutions. Test on actual target resolutions.",
+    "Film grain intensity > 0.5 looks like static — keep at 0.1-0.4 for authentic film noise."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CanvasLayer exists with layer=95 above game world",
+      "ColorRect covers full viewport (anchors_preset=15) with MOUSE_FILTER_IGNORE",
+      "Shader has SCREEN_TEXTURE uniform with hint_screen_texture hint",
+      "effect_type uniform is 0, 1, or 2 (or -1 for none)"
+    ],
+    "behavior_checks": [
+      "Film grain animates (grain pattern changes every frame due to TIME)",
+      "Lottes CRT curves the screen corners inward and shows scanlines + RGB mask when looked at closely",
+      "Glitch produces visible horizontal displacements and RGB splits",
+      "flash_glitch() auto-disables after the duration",
+      "clear_effect() removes the post-process without artifacts"
+    ],
+    "integration_checks": [
+      "CRT effect toggleable from pause menu as an accessibility/retro option",
+      "Film grain enabled for noir/horror stages, disabled for arcade stages",
+      "Glitch triggered on player damage via signal connection",
+      "Post-fx does not affect UI layer (HUD rendered on layer 100+ appears un-post-processed)"
+    ]
+  },
+  "error_recovery": {
+    "Screen is entirely black when CRT enabled": "curvature is too high and the curved UV falls outside [0,1]. Reduce crt_curvature to 0.02 or lower.",
+    "Film grain not visible": "intensity too low OR luminance mask killing it (scene is too bright). Raise intensity to 0.4-0.5 or reduce the mask by editing the smoothstep range.",
+    "Glitch only plays once": "Expected — flash_glitch is one-shot. Connect to a signal that re-triggers on each event (hit, shock, etc.) rather than calling in _ready.",
+    "CRT moire pattern at non-1080p": "The 1080.0 multiplier in the scanline formula assumes 1080-height. Multiply by (actual_height / 1080) or pass viewport_height as a uniform for resolution-independent scanlines.",
+    "Glitch causes UV wrap at screen edges": "Negative UV samples in RGB split wrap around. Clamp uv2 with clamp(uv2, 0.0, 1.0) before texture() calls if edge artifacts appear."
+  },
+  "adaptation_guide": [
+    "Horror game baseline: enable apply_film_grain(0.3) always, apply_crt(0.5) for flashback sequences, flash_glitch() on jumpscares.",
+    "Arcade/retro game: permanently enable apply_crt() from game start. Tune curvature+scanline from options menu.",
+    "Narrative game damage feedback: on player hit, call flash_glitch(0.4, 0.2). Short and sharp.",
+    "Boss phase transition: chain apply_effect() calls with tweens — grain fades in, glitch flashes, CRT enables for new phase.",
+    "Layering: to combine effects (grain + CRT), use two stacked CanvasLayers each with their own ShadertoyPostFx node at different layer indices. The higher layer processes on top of the already-processed lower layer.",
+    "Performance: on mobile web, the CRT effect is the most expensive (multiple texture samples + branching). Disable CRT on mobile or provide a simplified variant.",
+    "Extending: to add chromatic aberration standalone, add a new effect_type=3 branch. For bloom/vignette, prefer godotshaders-postprocess recipe (already has these)."
+  ]
+}

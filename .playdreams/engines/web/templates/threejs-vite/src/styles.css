@@ -1,0 +1,127 @@
+:root {
+  color-scheme: dark;
+  --hud-font: "Segoe UI", Roboto, system-ui, sans-serif;
+  /* Safe-area insets (notch / home indicator), zero on devices without them. */
+  --safe-top: env(safe-area-inset-top);
+  --safe-right: env(safe-area-inset-right);
+  --safe-bottom: env(safe-area-inset-bottom);
+  --safe-left: env(safe-area-inset-left);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: #0b0e14;
+  overflow: hidden;
+}
+
+body {
+  /* Stop the browser hijacking touch drags for scroll/zoom over the game. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* HUD overlay — never eats pointer events (gameplay input passes through). */
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--hud-font);
+  color: #e6edf7;
+}
+
+.hud-corner {
+  position: absolute;
+  top: calc(16px + var(--safe-top));
+  font-size: 22px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.hud-left {
+  left: calc(16px + var(--safe-left));
+}
+
+.hud-right {
+  right: calc(16px + var(--safe-right));
+}
+
+#hud-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + var(--safe-bottom));
+  transform: translateX(-50%);
+  font-size: 15px;
+  color: #7d8aa6;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+#hud-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: pre-line;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+
+/* Full-screen impact flash. Starts transparent; the HUD sets opacity to 1 and it
+   fades back via this transition. */
+#flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 320ms ease-out;
+}
+
+/* Floating virtual stick (touch only; positioned at the touch point in JS). */
+.stick-base {
+  position: absolute;
+  width: 144px;
+  height: 144px;
+  margin: -72px 0 0 -72px;
+  border-radius: 50%;
+  background: rgba(102, 204, 255, 0.12);
+  border: 2px solid rgba(102, 204, 255, 0.35);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(102, 204, 255, 0.4);
+  transform: translate(-50%, -50%);
+}

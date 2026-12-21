@@ -1,0 +1,92 @@
+{
+  "screen": "title",
+  "screen_type": "fullscreen",
+  "viewport": {
+    "width": 720,
+    "height": 1280
+  },
+  "palette": {
+    "bronze": "#9d6232",
+    "gold": "#ffdf7a",
+    "cream": "#fff8e7",
+    "ink": "#1c1b19"
+  },
+  "typography": {
+    "button": {
+      "font": "res://assets/fonts/Baloo2.ttf",
+      "size": 40
+    },
+    "link": {
+      "font": null,
+      "size": 24
+    }
+  },
+  "styles": {
+    "pill_primary": {
+      "type": "StyleBoxFlat",
+      "bg_color": "#9d6232",
+      "corner_radius": 46,
+      "border_color": "#ffdf7a",
+      "border_width": 3,
+      "font_color": "#fff8e7",
+      "shadow_color": "#00000066",
+      "shadow_size": 6,
+      "shadow_offset": [
+        0,
+        4
+      ]
+    }
+  },
+  "elements": [
+    {
+      "id": "bg",
+      "node_type": "TextureRect",
+      "asset": "res://assets/art/title_a.png",
+      "anchor_preset": "full_rect"
+    },
+    {
+      "id": "play",
+      "node_type": "Button",
+      "text": "Play",
+      "style": "pill_primary",
+      "font_key": "button",
+      "font_size": 64,
+      "anchor": {
+        "preset": "top_left",
+        "offset_x": 210,
+        "offset_y": 1086
+      },
+      "min_size": [
+        300,
+        92
+      ]
+    },
+    {
+      "id": "panel",
+      "node_type": "PanelContainer",
+      "style": "pill_primary",
+      "anchor": {
+        "preset": "top_left",
+        "offset_x": 60,
+        "offset_y": 200
+      },
+      "min_size": [
+        600,
+        120
+      ],
+      "children": [
+        {
+          "id": "title_label",
+          "node_type": "Label",
+          "text": "Example Puzzle",
+          "font_key": "link",
+          "h_align": "center"
+        }
+      ]
+    }
+  ],
+  "resolved_from": {
+    "template": "title-screen",
+    "instance": "title"
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "genre_id": "tower_defense_2d",
+  "game_design_genre_id": "casual/arcade/tower-defense",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "wave-spawn-system",
+      "role": "Wave manager that spawns enemy groups in sections with configurable intervals and enemy types"
+    },
+    {
+      "id": "path-based-enemy-movement",
+      "role": "Enemies follow linked PathNode chain from spawn to exit, with per-type speed and health"
+    },
+    {
+      "id": "tower-placement-attacks",
+      "role": "Tower placement on markers, range-based targeting, attack cooldowns, tower types with unique attacks"
+    },
+    {
+      "id": "signal-bus-architecture",
+      "role": "Global SignalBus autoload for decoupled communication between waves, towers, enemies, and UI"
+    }
+  ],
+  "collision_layers": {
+    "world": 1,
+    "enemy": 2,
+    "caterpillar": 3,
+    "path_node": 4,
+    "tower_radius": 5,
+    "tower_attacks": 6
+  },
+  "input_actions": {
+    "ui_left_click": {
+      "mouse": "Left Click",
+      "description": "Select tower marker, place tower, interact with UI"
+    },
+    "ui_right_click": {
+      "mouse": "Right Click",
+      "description": "Cancel placement, deselect tower"
+    }
+  },
+  "physics": {
+    "gravity": 0.0,
+    "notes": "Top-down 2D. No gravity. Enemies move via script along PathNode chain, not physics. Tower range uses Area2D overlap detection."
+  },
+  "autoloads": {
+    "GlobalEnums": {
+      "path": "*res://game/core/autoloads/global_enums.gd",
+      "purpose": "Shared enums for enemy types, tower types, wave states"
+    },
+    "SignalBus": {
+      "path": "*res://game/core/autoloads/global_signal_bus.gd",
+      "purpose": "Global signal bus: wave_started, wave_ended, acorns_gained/spent, level_finished/failed"
+    },
+    "Instance": {
+      "path": "*res://game/core/autoloads/global_game_instance.gd",
+      "purpose": "Game instance state: current level reference, level progression tracking"
+    },
+    "UI": {
+      "path": "*res://game/core/autoloads/global_ui_manager.tscn",
+      "purpose": "UI layer manager: open_new_layer(), close_layer(), manages HUD and menus"
+    },
+    "Audio": {
+      "path": "*res://game/core/autoloads/global_audio_manager.gd",
+      "purpose": "Audio manager with music playback, highpass filter toggle, UI sounds"
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "wave-spawn-system",
+    "path-based-enemy-movement",
+    "tower-placement-attacks"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "expand",
+    "renderer": "forward_plus"
+  },
+  "project_structure": {
+    "main_scene": "res://game/levels/level_01.tscn",
+    "main_scene_script": "class_name Level extends Node\n\n@export_category(\"Level Settings\")\n@export var starting_acorns: int = 5\n@export_category(\"Level Waves\")\n@export var wave_structures: Array[Resource] = []\n\nvar current_acorns: int = 0\nvar current_wave: int = 0\nvar between_waves: bool = true\nvar enemies_alive_count: int = 0\nvar wave_spawn_complete: bool = false\nvar level_failed: bool = false\n\n@onready var towers: Node2D = %Towers\n@onready var path_nodes: Node2D = %PathNodes\n@onready var enemy_root: Node2D = %EnemyRoot\n@onready var tower_markers: Node2D = %TowerMarkers\n@onready var bullets: Node2D = %Bullets\n\nvar first_path_node: Node = null\nvar node_array: Array[Node] = []\n\nfunc _ready() -> void:\n\t_connect_path_nodes()\n\t_connect_signals()\n\tSignalBus.acorns_gained.emit(starting_acorns)\n\nfunc _connect_signals() -> void:\n\tSignalBus.start_wave_clicked.connect(_on_wave_start)\n\tSignalBus.wave_ended.connect(_on_wave_ended)\n\tSignalBus.level_finished.connect(_on_level_finished)\n\tSignalBus.level_failed.connect(_on_level_failed)\n\tSignalBus.acorns_gained.connect(func(amt: int): current_acorns += amt)\n\tSignalBus.acorns_spent.connect(func(amt: int): current_acorns -= amt)\n\nfunc _connect_path_nodes() -> void:\n\tnode_array = path_nodes.get_children()\n\tif node_array.size() < 2:\n\t\treturn\n\tfirst_path_node = node_array[0]\n\tfor i in range(node_array.size() - 1):\n\t\tnode_array[i].next_path_node = node_array[i + 1]\n\tnode_array[-1].exit_node = true\n\nfunc _on_wave_start() -> void:\n\tif not between_waves:\n\t\treturn\n\tbetween_waves = false\n\tenemies_alive_count = 0\n\twave_spawn_complete = false\n\tvar structure = wave_structures[current_wave]\n\tfor section in structure.wave_sections:\n\t\tfor enemy_type in section.enemies:\n\t\t\t_spawn_enemy(enemy_type)\n\t\t\tawait get_tree().create_timer(section.section_interval).timeout\n\t\t\tif level_failed:\n\t\t\t\treturn\n\twave_spawn_complete = true\n\t_check_wave_completion()\n\nfunc _spawn_enemy(enemy_type: int) -> void:\n\tvar enemy_scene: PackedScene = load(_get_enemy_path(enemy_type))\n\tvar enemy := enemy_scene.instantiate()\n\tenemy_root.add_child(enemy)\n\tenemy.setup(node_array)\n\tenemies_alive_count += 1\n\tenemy.killed.connect(_on_enemy_killed)\n\nfunc _get_enemy_path(enemy_type: int) -> String:\n\tmatch enemy_type:\n\t\t0: return \"res://game/enemies/enemy_basic.tscn\"\n\t\t1: return \"res://game/enemies/enemy_fast.tscn\"\n\t\t2: return \"res://game/enemies/enemy_tank.tscn\"\n\t\t_: return \"res://game/enemies/enemy_basic.tscn\"\n\nfunc _on_enemy_killed() -> void:\n\tenemies_alive_count -= 1\n\t_check_wave_completion()\n\nfunc _check_wave_completion() -> void:\n\tif wave_spawn_complete and enemies_alive_count == 0:\n\t\tSignalBus.wave_ended.emit()\n\nfunc _on_wave_ended() -> void:\n\tbetween_waves = true\n\tcurrent_wave += 1\n\tif current_wave >= wave_structures.size():\n\t\tSignalBus.level_finished.emit()\n\nfunc _on_level_finished() -> void:\n\tUI.open_new_layer(&\"LEVEL_FINISHED\")\n\nfunc _on_level_failed() -> void:\n\tlevel_failed = true\n\tUI.open_new_layer(&\"LEVEL_FINISHED\")",
+    "scene_hierarchy": {
+      "Level (Node)": [
+        "Background (TextureRect)",
+        "PathNodes (Node2D) -> PathNode1, PathNode2, ..., PathNodeN",
+        "TowerMarkers (Node2D) -> TowerMarker1, TowerMarker2, ...",
+        "Towers (Node2D) - towers added at runtime",
+        "EnemyRoot (Node2D) - enemies spawned at runtime",
+        "Bullets (Node2D) - projectiles added at runtime",
+        "Camera2D"
+      ],
+      "TowerMarker (Area2D)": [
+        "Sprite2D (marker indicator)",
+        "CollisionShape2D (click detection)"
+      ],
+      "BaseTower (Node2D)": [
+        "Sprite2D (tower visual)",
+        "RangeArea (Area2D) -> CollisionShape2D (detection radius)",
+        "AttackTimer (Timer)",
+        "AttackComponent (Node) - handles projectile spawning"
+      ],
+      "Enemy (CharacterBody2D)": [
+        "AnimatedSprite2D",
+        "CollisionShape2D",
+        "HealthComponent (Node)"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not connecting path nodes in order - enemies will teleport or get stuck",
+    "Forgetting to decrement enemies_alive_count when enemy reaches exit - wave never ends",
+    "Using physics for enemy movement instead of scripted path following - unnecessary complexity",
+    "Tower attacks hitting through walls - use raycast or LOS check before firing"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

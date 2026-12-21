@@ -1,0 +1,119 @@
+{
+  "genre_id": "progressive_horror",
+  "game_design_genre_id": "mid-core/horror/psychological-horror",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "text-corruption-system",
+      "role": "CorruptionManager with 4 character replacement sets that progressively corrupt displayed text based on day/intensity"
+    },
+    {
+      "id": "typing-engine-wpm-accuracy",
+      "role": "Typing engine that tracks WPM, accuracy, streak, with real-time feedback and error highlighting"
+    },
+    {
+      "id": "viewport-2d-in-3d",
+      "role": "SubViewport rendering 2D typing interface onto a 3D mesh (PC monitor) for immersive presentation"
+    },
+    {
+      "id": "player-state-manager",
+      "role": "PlayerStateManager with walk, sit, interact states; controls when typing is available vs exploration"
+    },
+    {
+      "id": "keypad-door-unlock",
+      "role": "Keypad interaction system for locked doors requiring code entry, with DoorManager tracking unlock state"
+    },
+    {
+      "id": "head-bobbing-system",
+      "role": "Procedural head bob during first-person walking with configurable amplitude and frequency"
+    }
+  ],
+  "collision_layers": {},
+  "input_actions": {
+    "move_forward": { "keyboard": "W, Up Arrow", "description": "Walk forward" },
+    "move_back": { "keyboard": "S, Down Arrow", "description": "Walk backward" },
+    "move_left": { "keyboard": "A, Left Arrow", "description": "Strafe left" },
+    "move_right": { "keyboard": "D, Right Arrow", "description": "Strafe right" },
+    "interact": { "keyboard": "E", "description": "Interact with objects (sit at desk, use keypad)" },
+    "sprint": { "keyboard": "Shift", "description": "Sprint while walking" },
+    "jump": { "keyboard": "Space", "description": "Jump" },
+    "ui_cancel": { "keyboard": "Escape", "description": "Stand up from desk, open menu" },
+    "restart_session": { "keyboard": "F5", "description": "Restart typing session" }
+  },
+  "physics": {
+    "gravity": 9.8,
+    "physics_engine": "Jolt Physics",
+    "notes": "3D first-person with CharacterBody3D. Mouse look for camera rotation. Typing occurs on 2D SubViewport rendered on 3D mesh."
+  },
+  "autoloads": {
+    "TypingEngine": {
+      "path": "*res://scripts/autoloads/typing_engine.gd",
+      "purpose": "Processes keyboard input for typing mode, tracks WPM, accuracy, streak, emits typing signals"
+    },
+    "StatsManager": {
+      "path": "*res://scripts/autoloads/stats_manager.gd",
+      "purpose": "Aggregates session stats (total words, best WPM, accuracy history) across days"
+    },
+    "CorruptionManager": {
+      "path": "*res://scripts/autoloads/corruption_manager.gd",
+      "purpose": "Controls text corruption intensity based on current day, applies character replacement to displayed strings"
+    },
+    "DayManager": {
+      "path": "*res://scripts/autoloads/day_manager.gd",
+      "purpose": "Tracks current day, manages day transitions, triggers escalating horror events per day"
+    },
+    "DoorManager": {
+      "path": "*res://scripts/autoloads/door_manager.gd",
+      "purpose": "Tracks which doors are locked/unlocked, validates keypad codes, emits door_opened signals"
+    }
+  },
+  "build_order": [
+    "player-state-manager",
+    "head-bobbing-system",
+    "typing-engine-wpm-accuracy",
+    "text-corruption-system",
+    "viewport-2d-in-3d",
+    "keypad-door-unlock"
+  ],
+  "display": {
+    "viewport_width": 1280,
+    "viewport_height": 720,
+    "stretch_mode": "viewport",
+    "renderer": "forward_plus"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node3D\n\n@onready var player: CharacterBody3D = $Player\n@onready var pc_monitor: MeshInstance3D = $Room/PCMonitor\n@onready var typing_viewport: SubViewport = $TypingViewport\n@onready var day_label: Label = $HUD/DayLabel\n\nfunc _ready() -> void:\n\t# Render typing UI onto 3D monitor mesh\n\tvar material := pc_monitor.get_active_material(0) as StandardMaterial3D\n\tif material:\n\t\tmaterial.albedo_texture = typing_viewport.get_texture()\n\t\n\tDayManager.day_changed.connect(_on_day_changed)\n\tDayManager.horror_event_triggered.connect(_on_horror_event)\n\tTypingEngine.session_completed.connect(_on_session_completed)\n\t\n\tInput.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)\n\t_on_day_changed(DayManager.current_day)\n\nfunc _on_day_changed(day: int) -> void:\n\tday_label.text = \"Day \" + str(day)\n\tCorruptionManager.set_intensity(day)\n\nfunc _on_horror_event(event_type: String) -> void:\n\tmatch event_type:\n\t\t\"flicker\":\n\t\t\t_flicker_lights()\n\t\t\"corruption_spike\":\n\t\t\tCorruptionManager.temporary_spike(2.0)\n\t\t\"sound\":\n\t\t\t$HorrorSFX.play()\n\nfunc _on_session_completed(wpm: float, accuracy: float) -> void:\n\tStatsManager.record_session(wpm, accuracy)\n\tDayManager.advance_day()\n\nfunc _flicker_lights() -> void:\n\tvar light: OmniLight3D = $Room/CeilingLight\n\tvar tween := create_tween()\n\tfor i in 6:\n\t\ttween.tween_property(light, \"light_energy\", 0.0, 0.05)\n\t\ttween.tween_property(light, \"light_energy\", 1.0, 0.05)\n\nfunc _input(event: InputEvent) -> void:\n\tif event.is_action_pressed(\"ui_cancel\"):\n\t\tif Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:\n\t\t\tInput.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)\n\t\telse:\n\t\t\tInput.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)",
+    "scene_hierarchy": {
+      "Main (Node3D)": [
+        "Room (Node3D) -> Walls, Floor, Ceiling, CeilingLight, PCDesk, PCMonitor",
+        "Player (CharacterBody3D) -> Camera3D (head bob), CollisionShape3D, InteractRaycast",
+        "TypingViewport (SubViewport) -> TypingUI (Control) -> TextDisplay, InputLine, StatsPanel",
+        "Doors (Node3D) -> Door1 (with KeypadArea), Door2",
+        "HUD (CanvasLayer) -> DayLabel, InteractPrompt",
+        "HorrorSFX (AudioStreamPlayer3D)"
+      ],
+      "Player States": [
+        "WALKING: WASD movement, mouse look, head bob active, can interact",
+        "SITTING: Locked at desk, typing viewport active, mouse cursor to typing",
+        "INTERACTING: Keypad input mode, UI overlay"
+      ],
+      "CorruptionManager Levels": [
+        "Day 1-2: No corruption (clean text)",
+        "Day 3-4: Mild (occasional character swaps from set 1)",
+        "Day 5-6: Moderate (more frequent, sets 1+2, occasional word scramble)",
+        "Day 7+: Severe (heavy corruption, all 4 sets, screen glitches)"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "SubViewport not updating on 3D mesh - set SubViewport.render_target_update_mode to ALWAYS",
+    "Typing input consumed by player movement - disable movement input when in SITTING state",
+    "Corruption applied to source text instead of display copy - always corrupt a copy, keep original",
+    "Horror events firing during menus or transitions - check DayManager.is_gameplay_active",
+    "Mouse look jitter when switching between captured and visible modes"
+  ],
+  "universal_dependencies": [
+    "pause-menu"
+  ]
+}

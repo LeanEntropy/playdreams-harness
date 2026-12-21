@@ -1,0 +1,8 @@
+{
+  "id": "metal",
+  "program": "metal",
+  "doc": "Brushed steel panel, riveted, with a rust bloom. Props and industrial set dressing. Conductor where clean, dielectric where rusted; very shallow relief.",
+  "category": "prop",
+  "bake": { "size": 512, "worldSizeM": 1, "reliefM": 0.006, "seed": 90210 },
+  "params": {}
+}

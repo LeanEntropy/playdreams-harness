@@ -1,0 +1,4 @@
+{
+  "_todo": "TODO(owner): the key list stays EMPTY until the owner generates the production signing key (the compat keygen command in the harness repo) and adds its PUBLIC half here as { \"keyId\": \"pd-compat-1\", \"alg\": \"ed25519\", \"publicKey\": \"<base64url>\" }. Adding or rotating a key is a release. With no key, clients ignore the remote policy and use the bundled .playdreams/tool-compat.json.",
+  "keys": []
+}

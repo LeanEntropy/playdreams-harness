@@ -1,0 +1,26 @@
+{
+  "featureId": "crafting-conversion",
+  "title": "Crafting / currency conversion (drains that grant)",
+  "aliases": ["crafting", "conversion", "forge", "fusion", "merge-crafting"],
+  "matchTerms": ["craft", "crafting", "convert", "forge", "fusion", "recipe", "materials"],
+  "intent": [
+    { "behaviour": "run the soft surplus through crafting chains toward the next gear tier", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" },
+    { "behaviour": "top up the missing recipe ingredient with hard currency near completion", "framing": "gain", "strength": "soft", "kpi": ["monetization"], "lever": "sunk-cost" }
+  ],
+  "adds": {
+    "currencies": [{ "role": "material", "fromRoleDefault": true }],
+    "drains": [
+      { "id": "craft", "currency": "@soft", "amount": { "$param": "cost" }, "per": "day", "probability": { "$param": "cadence" }, "optional": true, "grants": [{ "currency": "@self:material", "amount": { "$param": "yield" } }], "role": "craft-convert" }
+    ]
+  },
+  "params": {
+    "default": { "cost": 2500, "cadence": 0.5, "yield": { "value": 1, "source": "assumption", "note": "one crafted unit per recipe run (illustrative: 1 mid-tier material <- 2,500 soft + a stack of lower-tier materials)" } },
+    "byGenre": {
+      "casual/simulation": { "cost": 300, "cadence": 0.7 }
+    }
+  },
+  "ranges": {
+    "conversionHops": { "low": 1, "high": 4, "source": "direct", "note": "methodology conversion tab: 1000 Diamonds = $5 = 100 Gold Bars = 500,000 coins = ... — 1-5 currencies with conversion edges is the norm across the 25 games" }
+  },
+  "provenance": { "source": "assumption", "note": "Illustrative values: a mid-tier material costs ~2,500 soft plus lower-tier materials, the next tier ~4x that; a conversion ratio held steady across a whole tier is itself the design. The grants edge feeds the multi-hop $/unit derivation (learning 8)" }
+}

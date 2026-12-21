@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Growth Observations",
+  "description": "Dani's MEASURED UA cohorts (.playdreams/var/dani/growth-observations.json — Dani single-writes it). One row per real spend cohort: what was spent, what it bought, and how it retained. This is the only measured input to the conquest gate — every field is observed, never modeled (the modeled side lives in growth-model.json). Absent or empty cohorts is the honest default and reads as 'no measured cohort', not an error.",
+  "type": "object",
+  "required": ["cohorts"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": { "type": "integer", "minimum": 1 },
+        "updatedAt": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "cohorts": { "type": "array", "items": { "$ref": "#/definitions/cohort" } }
+  },
+  "definitions": {
+    "cohort": {
+      "type": "object",
+      "required": ["id", "channel", "spendUsd", "installs", "cpiUsd", "d1", "d7", "collectedAt"],
+      "additionalProperties": false,
+      "description": "One measured spend cohort. dateRange[0] anchors budget-step ordering; collectedAt drives the freshness window (a future date is not fresh).",
+      "properties": {
+        "id": { "type": "string" },
+        "channel": { "type": "string", "description": "Matches an acquisition.channels[].id in the growth model." },
+        "storefront": { "type": "string" },
+        "platform": { "enum": ["android", "ios", "web"] },
+        "dateRange": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "[from, to] YYYY-MM-DD campaign window. dateRange[0] is the step-ordering anchor."
+        },
+        "spendUsd": { "type": "number", "minimum": 0 },
+        "installs": { "type": "integer", "minimum": 0 },
+        "cpiUsd": { "type": "number", "minimum": 0 },
+        "d1": { "type": "number", "minimum": 0, "maximum": 1 },
+        "d7": { "type": "number", "minimum": 0, "maximum": 1 },
+        "revenueUsd": { "type": "number", "minimum": 0 },
+        "revenueIsProxy": {
+          "type": "boolean",
+          "description": "True when revenue is inferred (a proxy) rather than read from the store's revenue report — the gate accepts a labeled proxy, never an unlabeled one."
+        },
+        "source": {
+          "enum": ["direct"],
+          "description": "Observations are measured. There is no 'assumption' source here — an assumed cohort belongs in the model, not the observations."
+        },
+        "collectedAt": { "type": "string", "description": "YYYY-MM-DD the numbers were pulled." },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

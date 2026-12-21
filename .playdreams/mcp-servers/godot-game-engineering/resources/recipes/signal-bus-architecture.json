@@ -1,0 +1,59 @@
+{
+  "id": "signal-bus-architecture",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoload/signal_bus.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# signal_bus.gd - Global signal bus (Autoload singleton)\n# Centralizes game-wide signals so nodes can communicate without\n# direct references to each other. Any node can emit or connect.\n# Signals are typed with parameters for clarity and safety.\n# Register as an Autoload named \"SignalBus\".\n\nextends Node\n\n# --- Player signals ---\nsignal player_health_changed(current: int, maximum: int)\nsignal player_died()\nsignal player_respawned(position: Vector2)\n\n# --- Score and progression ---\nsignal score_changed(new_score: int)\nsignal level_completed(level_id: String)\nsignal checkpoint_reached(checkpoint_id: String)\n\n# --- Inventory and items ---\nsignal item_collected(item_id: String, amount: int)\nsignal item_used(item_id: String)\nsignal currency_changed(new_amount: int)\n\n# --- UI and navigation ---\nsignal dialogue_requested(speaker: String, text: String)\nsignal scene_transition_requested(scene_path: String)\nsignal pause_state_changed(is_paused: bool)\n\n# --- Enemy and combat ---\nsignal enemy_killed(enemy_type: String, position: Vector2)\nsignal wave_started(wave_number: int)\nsignal wave_completed(wave_number: int)\n\n\n# ============================================================\n# Usage examples:\n# ============================================================\n#\n# Emitting signals (from any node):\n# ---------------------------------\n# SignalBus.score_changed.emit(new_score)\n# SignalBus.enemy_killed.emit(\"skeleton\", global_position)\n# SignalBus.dialogue_requested.emit(\"NPC\", \"Hello!\")\n#\n#\n# Connecting to signals (in any _ready):\n# --------------------------------------\n# func _ready() -> void:\n#     SignalBus.score_changed.connect(_on_score_changed)\n#     SignalBus.enemy_killed.connect(_on_enemy_killed)\n#\n# func _on_score_changed(new_score: int) -> void:\n#     score_label.text = str(new_score)\n#\n# func _on_enemy_killed(enemy_type: String, position: Vector2) -> void:\n#     spawn_loot(position)",
+  "project_godot_config": {
+    "autoloads": {
+      "SignalBus": "res://scripts/autoload/signal_bus.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. This is a pure code pattern with no visual elements.",
+  "common_mistakes": [
+    "Connecting to a signal multiple times because _ready is called again after re-parenting - use connect with CONNECT_ONE_SHOT or check is_connected first",
+    "Forgetting to disconnect signals when a node is freed - signals to freed nodes cause errors. Use the node's tree_exiting signal to disconnect, or use Callable binding",
+    "Putting game logic in the signal bus itself - the signal bus should only declare signals, never contain behavior. Keep it a pure declaration file.",
+    "Using too many signals for fine-grained events (e.g., player_moved every frame) - signal buses are for discrete events, not continuous state. Use direct references for per-frame data.",
+    "Signal parameter types are not documented, leading to wrong arguments - always type signal parameters (signal foo(bar: int)) for clarity and editor support",
+    "Godot 4.6: Do not give the signal-bus script a class_name that matches its autoload entry name — causes 'Parse Error: Class X hides an autoload singleton'. Either omit class_name, or use a different class_name (e.g., class_name SignalBusNode with autoload entry 'SignalBus'). Direct access works for signals, methods, constants, and variables once the collision is avoided (verified in 4.6.2)."
+  ],
+  "verification": {
+    "scene_checks": [
+      "SignalBus is registered as an Autoload in Project Settings",
+      "SignalBus script contains only signal declarations (no functions or variables)"
+    ],
+    "behavior_checks": [
+      "Emitting a signal from any node triggers all connected handlers",
+      "Multiple nodes can connect to the same signal independently",
+      "Signal parameters are correctly typed and match connected handlers",
+      "Freeing a connected node does not cause errors on subsequent emissions"
+    ],
+    "integration_checks": [
+      "HUD connects to score_changed, player_health_changed",
+      "Achievement system connects to enemy_killed, level_completed",
+      "Audio manager connects to item_collected for pickup sounds",
+      "Save system connects to checkpoint_reached to auto-save"
+    ]
+  },
+  "error_recovery": {
+    "Signal never fires": "Check that the emitter uses SignalBus.signal_name.emit(), not a local signal. Verify the Autoload name matches exactly.",
+    "Connected handler is not called": "Verify the connection was made in _ready() and the node is in the scene tree. Print SignalBus.signal_name.get_connections() to debug.",
+    "Error: Cannot call method on freed instance": "A connected node was freed without disconnecting. Add tree_exiting.connect(func(): SignalBus.signal_name.disconnect(handler)) in _ready."
+  },
+  "adaptation_guide": [
+    "Add signal groups: Organize signals into inner classes or separate scripts (CombatBus, UIBus, ProgressionBus) for large games with many signals.",
+    "Add signal logging: In debug mode, connect a logger to all signals that prints the signal name and arguments. Useful for tracking event flow.",
+    "Add signal replay: Record all emitted signals with timestamps. Replay them for debugging or replay systems."
+  ]
+}

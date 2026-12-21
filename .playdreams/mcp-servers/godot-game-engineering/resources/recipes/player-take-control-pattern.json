@@ -1,0 +1,69 @@
+{
+  "id": "player-take-control-pattern",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_object": "scripts/objects/controllable_object.gd",
+    "script_player": "scripts/player/player.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# controllable_object.gd - Object that takes control of player movement\n# When the player interacts with this object, it overrides the player's\n# normal physics. The object's tick() method drives player movement\n# until the object relinquishes control.\n\nclass_name ControllableObject\nextends Node2D\n\nsignal control_started(player: CharacterBody2D)\nsignal control_ended(player: CharacterBody2D)\n\n@export var auto_activate: bool = false  ## Take control on contact\n\nvar controlling_player: CharacterBody2D = null\n\n\n## Take control of the player\nfunc take_control(player: CharacterBody2D) -> void:\n\tif controlling_player:\n\t\treturn  # Already controlling someone\n\n\tcontrolling_player = player\n\tif player.has_method(\"set_controlled_by\"):\n\t\tplayer.set_controlled_by(self)\n\tcontrol_started.emit(player)\n\n\n## Release the player back to normal movement\nfunc relinquish_control() -> void:\n\tif not controlling_player:\n\t\treturn\n\n\tvar player := controlling_player\n\tcontrolling_player = null\n\tif player.has_method(\"clear_controlled_by\"):\n\t\tplayer.clear_controlled_by(self)\n\tcontrol_ended.emit(player)\n\n\n## Called every physics frame while controlling the player\n## Override in subclasses to implement custom movement\nfunc tick(player: CharacterBody2D, delta: float) -> void:\n\tpass  # Override in subclass\n\n\n# ============================================================\n# Example: Sliding platform that carries the player\n# ============================================================\n# class_name SlidingPlatform\n# extends ControllableObject\n#\n# @export var slide_speed: float = 200.0\n# @export var slide_direction: Vector2 = Vector2.RIGHT\n# @export var slide_duration: float = 2.0\n# var _elapsed: float = 0.0\n#\n# func tick(player: CharacterBody2D, delta: float) -> void:\n# \t_elapsed += delta\n# \tplayer.position += slide_direction * slide_speed * delta\n# \tif _elapsed >= slide_duration:\n# \t\trelinquish_control()\n# \t\t_elapsed = 0.0\n\n\n# ============================================================\n# Player integration:\n# ============================================================\n# var _controlled_by: ControllableObject = null\n#\n# func set_controlled_by(obj: ControllableObject) -> void:\n# \t_controlled_by = obj\n#\n# func clear_controlled_by(obj: ControllableObject) -> void:\n# \tassert(_controlled_by == obj)\n# \t_controlled_by = null\n#\n# func _physics_process(delta: float) -> void:\n# \tif _controlled_by:\n# \t\t_controlled_by.tick(self, delta)\n# \t\treturn  # Skip normal movement\n# \t# ... normal movement code ...\n\n\n# ============================================================\n# Example: Bounce pad that launches the player\n# ============================================================\n# class_name BouncePad\n# extends ControllableObject\n#\n# @export var launch_velocity: Vector2 = Vector2(0, -500)\n# @export var control_duration: float = 0.3\n# var _elapsed: float = 0.0\n#\n# func take_control(player: CharacterBody2D) -> void:\n# \tsuper.take_control(player)\n# \tplayer.velocity = launch_velocity\n# \t_elapsed = 0.0\n#\n# func tick(player: CharacterBody2D, delta: float) -> void:\n# \t_elapsed += delta\n# \t# Apply gravity during launch but prevent player input\n# \tplayer.velocity.y += 980.0 * delta\n# \tplayer.move_and_slide()\n# \tif _elapsed >= control_duration:\n# \t\trelinquish_control()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "control_started",
+      "from": "ControllableObject",
+      "to": "Player / animation system",
+      "method_signature": "func _on_control_started(player: CharacterBody2D) -> void"
+    },
+    {
+      "signal": "control_ended",
+      "from": "ControllableObject",
+      "to": "Player / animation system",
+      "method_signature": "func _on_control_ended(player: CharacterBody2D) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. ControllableObject is a code pattern. Subclasses define their own visuals. The player integration is a few lines added to the existing player script.",
+  "common_mistakes": [
+    "Player keeps moving normally while controlled because the _controlled_by check is after normal movement code - the controlled check must be FIRST in _physics_process with an early return",
+    "Two objects try to control the player simultaneously because there is no guard - check controlling_player is null before taking control. Only one object can control at a time.",
+    "Player is stuck because relinquish_control is never called - always add a timeout or exit condition in tick(). Never rely solely on external triggers to end control.",
+    "clear_controlled_by fails the assert because a different object tries to release - pass self to clear_controlled_by and assert it matches. This catches control ownership bugs early.",
+    "Player velocity is preserved from the control phase causing unexpected movement - reset or modify velocity in relinquish_control as needed for smooth transitions"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player has _controlled_by field and set/clear methods",
+      "ControllableObject subclass has a tick() implementation",
+      "Interaction trigger (Area2D) connects to take_control"
+    ],
+    "behavior_checks": [
+      "take_control stops normal player movement",
+      "tick() drives player movement each frame during control",
+      "relinquish_control restores normal player movement",
+      "Cannot take control when already controlled by another object",
+      "Signals fire on control start and end"
+    ],
+    "integration_checks": [
+      "Sliding platforms carry the player along a path",
+      "Bounce pads launch the player with controlled trajectory",
+      "Scripted sequences override player input temporarily",
+      "Normal gameplay resumes immediately after control ends"
+    ]
+  },
+  "error_recovery": {
+    "Player is permanently stuck in controlled state": "Add a safety timeout in tick() that calls relinquish_control after a maximum duration. Add a debug key that force-clears _controlled_by.",
+    "Control transfers to wrong object": "The assert in clear_controlled_by catches this. If it fires, print which object holds control and which is trying to release. Ensure take_control is only called once.",
+    "Player teleports after control ends": "The controlling object may have moved the player to an unexpected position. In relinquish_control, optionally tween the player back to a safe position or let them continue from the current spot."
+  },
+  "adaptation_guide": [
+    "Add control priorities: Give each ControllableObject a priority int. Higher priority objects can override lower priority controllers. This handles cases where the player enters a cutscene trigger while on a moving platform.",
+    "Add control queuing: If the player is already controlled, queue the new controller. When the current controller relinquishes, the next in queue takes over. Useful for chaining scripted events.",
+    "Add camera control: ControllableObject can also control the camera during its tick. Move the camera to a cinematic angle, zoom in/out, or follow a custom path. Restore the player camera on relinquish."
+  ]
+}

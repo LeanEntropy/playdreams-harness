@@ -1,0 +1,124 @@
+{
+  "genre_id": "space_combat_3d",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "space-flight-6axis",
+      "role": "6-axis space flight controller with pitch, yaw, roll, thrust, strafe, brake, boost, and mouse/keyboard aim modes"
+    },
+    {
+      "id": "signal-bus-architecture",
+      "role": "Global signal bus for enemy_destroyed, missile_locked, player_damaged, wave_cleared, mission_complete events"
+    }
+  ],
+  "collision_layers": {
+    "world": 1,
+    "player_ship": 2,
+    "enemy_ships": 3,
+    "player_projectiles": 4,
+    "enemy_projectiles": 5,
+    "missiles": 6,
+    "asteroids": 7,
+    "pickups": 8
+  },
+  "input_actions": {
+    "thrust_forward": { "keyboard": "W", "description": "Apply forward thrust" },
+    "thrust_backward": { "keyboard": "S", "description": "Apply reverse thrust" },
+    "strafe_left": { "keyboard": "A", "description": "Strafe left" },
+    "strafe_right": { "keyboard": "D", "description": "Strafe right" },
+    "strafe_up": { "keyboard": "Space", "description": "Strafe up" },
+    "strafe_down": { "keyboard": "Ctrl", "description": "Strafe down" },
+    "pitch_up": { "keyboard": "Up Arrow", "description": "Pitch nose up (keyboard mode)" },
+    "pitch_down": { "keyboard": "Down Arrow", "description": "Pitch nose down (keyboard mode)" },
+    "yaw_left": { "keyboard": "Left Arrow", "description": "Yaw left (keyboard mode)" },
+    "yaw_right": { "keyboard": "Right Arrow", "description": "Yaw right (keyboard mode)" },
+    "roll_left": { "keyboard": "Q", "description": "Roll counter-clockwise" },
+    "roll_right": { "keyboard": "E", "description": "Roll clockwise" },
+    "fire": { "mouse": "Left Click", "keyboard": "J", "description": "Fire primary weapon (guns)" },
+    "missile": { "mouse": "Right Click", "keyboard": "K", "description": "Fire missile (requires lock-on)" },
+    "boost": { "keyboard": "Shift", "description": "Activate afterburner boost" },
+    "brake": { "keyboard": "X", "description": "Apply brakes (decelerate toward zero)" },
+    "toggle_mouse_aim": { "keyboard": "M", "description": "Toggle between mouse-aim and keyboard-aim modes" },
+    "target_nearest": { "keyboard": "T", "description": "Target nearest enemy" },
+    "menu": { "keyboard": "Escape", "description": "Pause menu" }
+  },
+  "physics": {
+    "gravity": 0.0,
+    "max_speed": 50.0,
+    "thrust_force": 20.0,
+    "notes": "Zero-gravity 3D space flight. Ship maintains velocity until counter-thrust or braking (Newtonian). CharacterBody3D with manual velocity management. Rotation uses rotate_object_local() for pitch/yaw/roll. Projectiles are RayCast3D (hitscan lasers) or Area3D (missiles with homing). Asteroids are StaticBody3D or RigidBody3D obstacles."
+  },
+  "autoloads": {
+    "SignalBus": {
+      "path": "*res://autoloads/signal_bus.gd",
+      "purpose": "Global signals: enemy_destroyed, missile_locked, player_damaged, wave_cleared, mission_complete, target_changed"
+    },
+    "GameState": {
+      "path": "*res://autoloads/game_state.gd",
+      "purpose": "Mission state: current objective, enemies remaining, player hull HP, shields, ammo, score"
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "space-flight-6axis"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "canvas_items",
+    "renderer": "forward_plus",
+    "notes": "forward_plus for space environment effects (nebula skybox, particle trails, explosion lighting). Environment should use a dark skybox with stars and distant nebula."
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node\n\nfunc _ready() -> void:\n\tSignalBus.mission_complete.connect(_on_mission_complete)\n\tSignalBus.player_damaged.connect(_on_player_damaged)\n\t_show_main_menu()\n\nfunc _show_main_menu() -> void:\n\t_clear_scene()\n\tvar menu := preload(\"res://scenes/ui/main_menu.tscn\").instantiate()\n\tadd_child(menu)\n\nfunc start_mission(mission_path: String) -> void:\n\t_clear_scene()\n\tGameState.new_mission()\n\tvar mission := load(mission_path).instantiate()\n\tadd_child(mission)\n\nfunc _on_mission_complete() -> void:\n\t_clear_scene()\n\tvar debrief := preload(\"res://scenes/ui/mission_debrief.tscn\").instantiate()\n\tadd_child(debrief)\n\nfunc _on_player_damaged(amount: int) -> void:\n\tif GameState.hull_hp <= 0:\n\t\t_clear_scene()\n\t\tvar game_over := preload(\"res://scenes/ui/game_over.tscn\").instantiate()\n\t\tadd_child(game_over)\n\nfunc _clear_scene() -> void:\n\tfor child in get_children():\n\t\tchild.queue_free()",
+    "scene_hierarchy": {
+      "Mission (Node3D)": [
+        "Environment (WorldEnvironment) -> space skybox, ambient light",
+        "DirectionalLight3D (distant sun)",
+        "Player (CharacterBody3D) -> Model (Node3D), ShipCamera (Camera3D), AimRaycast, CollisionShape3D",
+        "Enemies (Node3D) -> EnemyShip instances with AI",
+        "Asteroids (Node3D) -> asteroid field obstacles",
+        "Projectiles (Node3D) -> laser and missile instances",
+        "Particles (Node3D) -> engine trails, explosions",
+        "CanvasLayer -> HUD (crosshair, speed, hull HP, shields, radar, missile lock indicator, target bracket)"
+      ],
+      "PlayerShip (CharacterBody3D)": [
+        "Model (Node3D) -> ship mesh, engine glow",
+        "ShipCamera (Camera3D) -> third-person or cockpit view",
+        "AimRaycast (RayCast3D) -> targeting and hitscan weapons",
+        "CollisionShape3D (hull collision)",
+        "GunPoints (Node3D) -> Marker3D positions for projectile spawn",
+        "EngineTrail (GPUParticles3D) -> exhaust particles",
+        "ShieldEffect (MeshInstance3D) -> transparent sphere, flashes on hit"
+      ],
+      "EnemyShip (CharacterBody3D)": [
+        "Model (Node3D) -> enemy ship mesh",
+        "CollisionShape3D",
+        "Health (Node) -> hull HP, destroyed signal",
+        "AIController (Node) -> patrol, pursue, attack, evade states",
+        "GunPoints (Node3D) -> weapon fire positions",
+        "DetectionArea (Area3D) -> aggro range"
+      ],
+      "Missile (Area3D)": [
+        "MeshInstance3D (missile model)",
+        "CollisionShape3D (impact detection)",
+        "GPUParticles3D (smoke trail)",
+        "HomingScript -> steers toward locked target with turn rate limit"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Applying gravity in space - set gravity to 0. Ship velocity persists until counter-thrust (Newtonian flight)",
+    "Camera fixed behind ship during rolls - camera should follow ship orientation smoothly with lerp/slerp",
+    "Projectiles using global forward instead of ship forward - spawn at gun points and use -global_basis.z for direction",
+    "Homing missiles turning too sharply - limit turn rate so missiles can be outmaneuvered",
+    "No speed indicator - players need HUD speedometer because there is no ground reference in space",
+    "Asteroids too dense for gameplay - space them enough that boost maneuvers are viable"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

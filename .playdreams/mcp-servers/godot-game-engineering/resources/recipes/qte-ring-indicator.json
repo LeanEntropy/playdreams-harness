@@ -1,0 +1,71 @@
+{
+  "id": "qte-ring-indicator",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/ui/qte_indicator.gd"
+  },
+  "scene_tree": {
+    "type": "Control",
+    "name": "QTEIndicator",
+    "children": [
+      { "type": "Sprite2D", "name": "QTERing" },
+      { "type": "Sprite2D", "name": "SweetSpot" },
+      { "type": "Timer", "name": "Timer" },
+      { "type": "Button", "name": "ActionButton" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# qte_indicator.gd - Shrinking ring Quick Time Event\n# A ring shrinks toward a sweet spot circle. The player must press\n# the action button when the ring overlaps the sweet spot.\n# Emits success/failure via signal.\n\nclass_name QTEIndicator\nextends Control\n\nsignal qte_finished(success: bool)\n\n@export var shrink_duration: float = 1.5  ## Seconds for ring to fully shrink\n@export var initial_ring_scale: Vector2 = Vector2(0.7, 0.7)  ## Starting size\n@export var sweet_spot_scale: Vector2 = Vector2(0.15, 0.15)  ## Target size\n\n@onready var qte_ring: Sprite2D = $QTERing\n@onready var sweet_spot: Sprite2D = $SweetSpot\n@onready var timer: Timer = $Timer\n@onready var action_button: Button = $ActionButton\n\nvar is_active: bool = false\nvar success: bool = false\n\n\nfunc _ready() -> void:\n\ttimer.one_shot = true\n\ttimer.timeout.connect(_on_timeout)\n\taction_button.pressed.connect(_on_action_pressed)\n\thide()\n\n\nfunc _process(delta: float) -> void:\n\tif not is_active:\n\t\treturn\n\n\t# Shrink the ring uniformly\n\tvar shrink_rate: float = (initial_ring_scale.x - sweet_spot_scale.x) / shrink_duration\n\tqte_ring.scale.x -= shrink_rate * delta\n\tqte_ring.scale.y -= shrink_rate * delta\n\n\t# Clamp to prevent negative scale\n\tqte_ring.scale.x = maxf(qte_ring.scale.x, 0.0)\n\tqte_ring.scale.y = maxf(qte_ring.scale.y, 0.0)\n\n\n## Start a new QTE challenge\nfunc start_qte() -> void:\n\tif is_active:\n\t\treturn\n\n\tsuccess = false\n\tis_active = true\n\tqte_ring.scale = initial_ring_scale\n\tsweet_spot.scale = sweet_spot_scale\n\ttimer.start(shrink_duration)\n\tshow()\n\n\n## Player pressed the action button\nfunc _on_action_pressed() -> void:\n\tif not is_active:\n\t\treturn\n\n\t_stop_qte()\n\n\t# Check if ring is within sweet spot range\n\tif qte_ring.scale.x <= sweet_spot.scale.x:\n\t\tsuccess = true\n\telse:\n\t\tsuccess = false\n\n\t_finish()\n\n\n## Timer expired without input\nfunc _on_timeout() -> void:\n\tif not is_active:\n\t\treturn\n\n\tsuccess = false\n\t_stop_qte()\n\t_finish()\n\n\nfunc _stop_qte() -> void:\n\tis_active = false\n\ttimer.stop()\n\n\nfunc _finish() -> void:\n\tqte_ring.scale = initial_ring_scale\n\thide()\n\tqte_finished.emit(success)\n\n\n# ============================================================\n# Integration with a battle system:\n# ============================================================\n# When an enemy attacks:\n# qte_indicator.start_qte()\n# await qte_indicator.qte_finished\n# if qte_indicator.success:\n# \tprint(\"Dodged!\")\n# else:\n# \tplayer.take_damage(enemy_damage)\n\n\n# ============================================================\n# Also supports keyboard input:\n# ============================================================\n# func _unhandled_input(event: InputEvent) -> void:\n# \tif is_active and event.is_action_pressed(\"ui_accept\"):\n# \t\t_on_action_pressed()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "qte_finished",
+      "from": "QTEIndicator",
+      "to": "BattleManager / gameplay system",
+      "method_signature": "func _on_qte_finished(success: bool) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": ["Ring sprite (circular outline texture)", "Sweet spot sprite (smaller circle or ring)"],
+  "asset_fallback": "Create simple circle outlines in any image editor. The QTE ring is a large circle outline (128x128 px). The sweet spot is a smaller circle (64x64 px). Both are centered Sprite2D nodes overlapping.",
+  "common_mistakes": [
+    "Ring shrinks at different speeds on different frame rates because delta is not used - always multiply shrink_rate by delta for frame-rate independence",
+    "QTE can be triggered multiple times simultaneously because is_active is not checked - guard start_qte with if is_active: return",
+    "Success check is inverted because the comparison direction is wrong - the ring starts large and shrinks. Success is when ring scale <= sweet spot scale (ring has reached the target)",
+    "QTE stays visible after completion because hide() is not called - always hide() in _finish() regardless of success or failure",
+    "Button press registers after QTE ends because is_active is cleared too late - set is_active = false before emitting the signal"
+  ],
+  "verification": {
+    "scene_checks": [
+      "QTERing and SweetSpot sprites are centered and overlapping",
+      "Timer is one_shot = true with correct duration",
+      "ActionButton is positioned for easy clicking/tapping"
+    ],
+    "behavior_checks": [
+      "Ring shrinks smoothly from initial_ring_scale toward zero",
+      "Pressing the button when ring overlaps sweet spot returns success",
+      "Pressing too early (ring > sweet spot) returns failure",
+      "Not pressing at all (timeout) returns failure",
+      "QTE resets cleanly for the next use"
+    ],
+    "integration_checks": [
+      "Battle system awaits qte_finished before applying damage",
+      "Successful QTE negates or reduces incoming damage",
+      "Multiple QTEs in sequence work without state leaking",
+      "QTE difficulty can be adjusted by changing shrink_duration"
+    ]
+  },
+  "error_recovery": {
+    "QTE never finishes": "Check that either _on_action_pressed or _on_timeout calls _finish(). Verify Timer.one_shot is true and timer.start() is called.",
+    "Ring does not shrink visibly": "initial_ring_scale may be too close to sweet_spot_scale. Start with a large difference (0.7 vs 0.15) for visible movement. Check that _process runs (is_active must be true).",
+    "Success is always true or always false": "Print qte_ring.scale and sweet_spot.scale at the moment of button press. Verify the comparison direction (ring.x <= spot.x)."
+  },
+  "adaptation_guide": [
+    "Add difficulty levels: Vary shrink_duration (faster = harder) and sweet_spot_scale (smaller = harder). Create Easy/Normal/Hard presets. Scale difficulty with enemy level or game progression.",
+    "Add directional QTE: Instead of a single button, require the player to press the correct arrow key. Show an arrow icon that changes each QTE. Random direction adds variety to dodge mechanics.",
+    "Add multi-hit combo: Chain 2-4 QTEs in sequence for powerful attacks. Each successive QTE is slightly faster. If any QTE fails, the combo breaks. Total damage scales with combo length."
+  ]
+}

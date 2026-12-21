@@ -1,0 +1,64 @@
+{
+  "id": "tile-data-mahjong",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "tile_data",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-03-13",
+  "file_paths": {
+    "script": "scripts/data/TileData.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends Resource\nclass_name TileData\n## Defines a single mahjong tile's identity and matching rules\n\n@export var suit: Enums.TileSuit = Enums.TileSuit.BAMBOO\n@export var rank: int = 1  ## 1-9 for numbered suits, 1-4 for winds, 1-3 for dragons\n@export var tile_id: int = -1  ## Unique instance ID (0..143 for standard 144-tile set)\n\n## Texture path for this tile face (resolved at runtime)\nvar texture_path: String = \"\"\n\n# =============================================================================\n# TILE SET GENERATION\n# =============================================================================\n\nstatic func generate_standard_set() -> Array[TileData]:\n\t\"\"\"Generate the standard 144-tile mahjong set.\"\"\"\n\tvar tiles: Array[TileData] = []\n\tvar id_counter: int = 0\n\t\n\t# Numbered suits: Bamboo, Character, Dot (9 ranks x 4 copies each = 108)\n\tfor suit_val in [Enums.TileSuit.BAMBOO, Enums.TileSuit.CHARACTER, Enums.TileSuit.DOT]:\n\t\tfor rank_val in range(1, 10):\n\t\t\tfor _copy in range(4):\n\t\t\t\tvar tile := TileData.new()\n\t\t\t\ttile.suit = suit_val\n\t\t\t\ttile.rank = rank_val\n\t\t\t\ttile.tile_id = id_counter\n\t\t\t\ttile.texture_path = _get_texture_path(suit_val, rank_val)\n\t\t\t\ttiles.append(tile)\n\t\t\t\tid_counter += 1\n\t\n\t# Winds: 4 types x 4 copies = 16\n\tfor rank_val in range(1, 5):\n\t\tfor _copy in range(4):\n\t\t\tvar tile := TileData.new()\n\t\t\ttile.suit = Enums.TileSuit.WIND\n\t\t\ttile.rank = rank_val\n\t\t\ttile.tile_id = id_counter\n\t\t\ttile.texture_path = _get_texture_path(Enums.TileSuit.WIND, rank_val)\n\t\t\ttiles.append(tile)\n\t\t\tid_counter += 1\n\t\n\t# Dragons: 3 types x 4 copies = 12\n\tfor rank_val in range(1, 4):\n\t\tfor _copy in range(4):\n\t\t\tvar tile := TileData.new()\n\t\t\ttile.suit = Enums.TileSuit.DRAGON\n\t\t\ttile.rank = rank_val\n\t\t\ttile.tile_id = id_counter\n\t\t\ttile.texture_path = _get_texture_path(Enums.TileSuit.DRAGON, rank_val)\n\t\t\ttiles.append(tile)\n\t\t\tid_counter += 1\n\t\n\t# Flowers: 4 unique tiles (each is unique, matches any other flower)\n\tfor rank_val in range(1, 5):\n\t\tvar tile := TileData.new()\n\t\ttile.suit = Enums.TileSuit.FLOWER\n\t\ttile.rank = rank_val\n\t\ttile.tile_id = id_counter\n\t\ttile.texture_path = _get_texture_path(Enums.TileSuit.FLOWER, rank_val)\n\t\ttiles.append(tile)\n\t\tid_counter += 1\n\t\n\t# Seasons: 4 unique tiles (each is unique, matches any other season)\n\tfor rank_val in range(1, 5):\n\t\tvar tile := TileData.new()\n\t\ttile.suit = Enums.TileSuit.SEASON\n\t\ttile.rank = rank_val\n\t\ttile.tile_id = id_counter\n\t\ttile.texture_path = _get_texture_path(Enums.TileSuit.SEASON, rank_val)\n\t\ttiles.append(tile)\n\t\tid_counter += 1\n\t\n\treturn tiles  # Total: 144 tiles\n\n# =============================================================================\n# MATCHING LOGIC\n# =============================================================================\n\nfunc matches(other: TileData) -> bool:\n\t\"\"\"Check if this tile can be matched with another tile.\"\"\"\n\tif other == null:\n\t\treturn false\n\tif tile_id == other.tile_id:\n\t\treturn false  # Cannot match with self\n\t# Bonus suits (Flower, Season): any tile of the same suit matches\n\tif Enums.is_bonus_suit(suit) and suit == other.suit:\n\t\treturn true\n\t# Standard suits: must match both suit and rank\n\treturn suit == other.suit and rank == other.rank\n\nfunc get_display_name() -> String:\n\tvar suit_name := Enums.suit_to_string(suit)\n\tif Enums.is_bonus_suit(suit):\n\t\treturn \"%s %d\" % [suit_name, rank]\n\tmatch suit:\n\t\tEnums.TileSuit.WIND:\n\t\t\tvar wind_names := [\"East\", \"South\", \"West\", \"North\"]\n\t\t\treturn wind_names[rank - 1] if rank >= 1 and rank <= 4 else \"Wind ?\"\n\t\tEnums.TileSuit.DRAGON:\n\t\t\tvar dragon_names := [\"Red\", \"Green\", \"White\"]\n\t\t\treturn \"%s Dragon\" % (dragon_names[rank - 1] if rank >= 1 and rank <= 3 else \"?\")\n\t\t_:\n\t\t\treturn \"%s %d\" % [suit_name, rank]\n\nfunc get_match_key() -> String:\n\t\"\"\"Returns a key used to group matchable tiles. Bonus suits share a key.\"\"\"\n\tif Enums.is_bonus_suit(suit):\n\t\treturn Enums.suit_to_string(suit)\n\treturn \"%s_%d\" % [Enums.suit_to_string(suit), rank]\n\nstatic func _get_texture_path(suit_val: Enums.TileSuit, rank_val: int) -> String:\n\tvar suit_name := Enums.suit_to_string(suit_val).to_lower()\n\treturn \"res://assets/tiles/%s_%d.png\" % [suit_name, rank_val]",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [
+    "shared-enums-mahjong",
+    "game-config-resource"
+  ],
+  "required_assets": [
+    "assets/tiles/bamboo_1.png",
+    "assets/tiles/character_1.png",
+    "assets/tiles/dot_1.png",
+    "assets/tiles/wind_1.png",
+    "assets/tiles/dragon_1.png",
+    "assets/tiles/flower_1.png",
+    "assets/tiles/season_1.png"
+  ],
+  "asset_fallback": "Tile visuals can use procedural fallbacks with colored rectangles and text labels showing suit and rank. The texture_path is resolved at runtime and gracefully handles missing images.",
+  "common_mistakes": [
+    "Generating 4 copies of Flower and Season tiles instead of 1 each - bonus suits have only 4 unique tiles total, not 4 copies of each rank",
+    "Using == comparison on TileData objects instead of the matches() method - object identity and match eligibility are different concepts",
+    "Forgetting the self-match guard in matches() which allows a tile to match with itself when clicked twice",
+    "Using tile_id for matching instead of suit+rank - tile_id is a unique instance identifier, not a type identifier"
+  ],
+  "verification": {
+    "scene_checks": [
+      "TileData.gd exists at scripts/data/TileData.gd with class_name TileData",
+      "TileData extends Resource"
+    ],
+    "behavior_checks": [
+      "generate_standard_set() returns exactly 144 tiles",
+      "Bamboo/Character/Dot suits have 36 tiles each (9 ranks x 4 copies)",
+      "Flower and Season suits have 4 tiles each (4 unique, no copies)",
+      "matches() returns false for self-comparison (same tile_id)",
+      "matches() returns true for two Flowers of different ranks"
+    ],
+    "integration_checks": [
+      "BoardLayout uses generate_standard_set() to create the tile pool",
+      "Matching logic in GameManager delegates to TileData.matches()",
+      "get_match_key() is used for hint system to find available pairs"
+    ]
+  },
+  "error_recovery": {
+    "generate_standard_set returns wrong count": "Count tiles per category: 108 numbered + 16 winds + 12 dragons + 4 flowers + 4 seasons = 144. Check loop ranges if count is off.",
+    "Bonus suit matching fails": "Verify Enums.is_bonus_suit() returns true for FLOWER and SEASON. The matches() method must check bonus suits before the suit+rank comparison.",
+    "Texture path not found": "Tile rendering should check ResourceLoader.exists() before loading. Fall back to procedural rendering with suit color and rank text."
+  },
+  "adaptation_guide": [
+    "Add custom tile sets by subclassing TileData or creating a TileSetConfig resource that defines which suits and ranks to include. Pass the config to a modified generate_set() method.",
+    "Support tile themes by adding a theme_id property and modifying _get_texture_path to include the theme folder: res://assets/tiles/{theme}/{suit}_{rank}.png.",
+    "Add special tiles (e.g., joker, golden) by extending the TileSuit enum and adding special matching rules in matches() with a priority check before standard logic."
+  ]
+}

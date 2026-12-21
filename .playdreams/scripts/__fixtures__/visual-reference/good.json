@@ -1,0 +1,165 @@
+{
+  "_what": "THE SAME SHAPES, DONE HONESTLY. Every record here validates. Note what the honest version of the win screen looks like: the coin reward is `no-reference-in-footage` with a gapKind and medium confidence, because the reference plays it on HOME and never on the win screen. The cheap state is the correct one, and it costs one enum value to say so.",
+  "schemaVersion": 2,
+  "measurements": [
+    {
+      "id": "M-960",
+      "what": "win-screen composition",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win celebration",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png"
+        ]
+      }
+    },
+    {
+      "id": "M-961",
+      "what": "confetti particle travel direction and size",
+      "value": [
+        -1,
+        14
+      ],
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win confetti",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ]
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [
+            "direction",
+            "scale",
+            "duration",
+            "host-surface"
+          ],
+          "undetermined": [
+            "travel-path",
+            "spawn-region",
+            "easing",
+            "stagger",
+            "count",
+            "termination"
+          ]
+        }
+      },
+      "behavioural": {
+        "claim": "the confetti particles travel bottom-to-top across the burst",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 200,
+        "cycleTimescaleMs": 800,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ],
+        "spanMs": 1641.03,
+        "intervalMs": 102.564
+      }
+    },
+    {
+      "id": "M-962",
+      "what": "coin reward flight on the win screen",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "visualReference": {
+        "state": "no-reference-in-footage",
+        "subject": "Coin reward flight",
+        "gapKind": "coverage"
+      }
+    },
+    {
+      "id": "M-963",
+      "what": "our own pause-tray slide",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "visualReference": {
+        "state": "not-copied",
+        "subject": "Pause tray slide"
+      }
+    }
+  ]
+}

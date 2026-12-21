@@ -1,0 +1,107 @@
+{
+  "id": "gem-entity-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "gem_entity",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/board/Gem.gd",
+    "scene": "scenes/Gem.tscn"
+  },
+  "scene_tree": {
+    "type": "Area2D",
+    "name": "Gem",
+    "properties": {
+      "collision_layer": 1,
+      "collision_mask": 0,
+      "input_pickable": true
+    },
+    "children": [
+      { "type": "Sprite2D", "name": "Sprite2D" },
+      { "type": "Sprite2D", "name": "SpecialOverlay", "properties": { "z_index": 1 } },
+      { "type": "Sprite2D", "name": "SelectionRing", "properties": { "z_index": 2, "visible": false } },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D", "properties": { "shape": "RectangleShape2D(size=64x64)" } }
+    ]
+  },
+  "tscn_snippet": "[gd_scene load_steps=3 format=3 uid=\"uid://dg6x3qy4h5vc8\"]\n\n[ext_resource type=\"Script\" path=\"res://scripts/board/Gem.gd\" id=\"1_gem\"]\n\n[sub_resource type=\"RectangleShape2D\" id=\"RectangleShape2D_collision\"]\nsize = Vector2(64, 64)\n\n[node name=\"Gem\" type=\"Area2D\"]\ncollision_layer = 1\ncollision_mask = 0\ninput_pickable = true\nscript = ExtResource(\"1_gem\")\n\n[node name=\"Sprite2D\" type=\"Sprite2D\" parent=\".\"]\n\n[node name=\"SpecialOverlay\" type=\"Sprite2D\" parent=\".\"]\nz_index = 1\n\n[node name=\"SelectionRing\" type=\"Sprite2D\" parent=\".\"]\nz_index = 2\nvisible = false\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nshape = SubResource(\"RectangleShape2D_collision\")",
+  "gdscript": "extends Area2D\nclass_name Gem\n## Individual gem piece for the match-3 board\n\nsignal clicked(gem: Gem)\nsignal swiped(gem: Gem, direction: Vector2)\n\nvar gem_color: Enums.GemColor = Enums.GemColor.NONE\nvar special_type: Enums.SpecialType = Enums.SpecialType.NONE\nvar grid_position: Vector2i = Vector2i.ZERO\nvar is_falling: bool = false\nvar is_selected: bool = false\nvar _tile_scale: float = 1.0\nvar _sprite_scale: float = 1.0\n\nvar _swipe_start_pos: Vector2 = Vector2.ZERO\nvar _touch_started: bool = false\nconst SWIPE_THRESHOLD := 30.0\n\n@onready var sprite: Sprite2D = $Sprite2D\n@onready var special_overlay: Sprite2D = $SpecialOverlay\n@onready var selection_ring: Sprite2D = $SelectionRing\n\nfunc _ready() -> void:\n\tinput_event.connect(_on_input_event)\n\tmouse_entered.connect(_on_mouse_entered)\n\tmouse_exited.connect(_on_mouse_exited)\n\tif selection_ring:\n\t\tselection_ring.visible = false\n\tif special_overlay:\n\t\tspecial_overlay.visible = false\n\tcall_deferred(\"_update_visual\")\n\nfunc _input(event: InputEvent) -> void:\n\tif not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):\n\t\treturn\n\tif event.pressed:\n\t\tvar local_pos := to_local(event.global_position)\n\t\tif _get_click_rect().has_point(local_pos):\n\t\t\t_swipe_start_pos = event.global_position\n\t\t\t_touch_started = true\n\telif _touch_started:\n\t\tvar swipe_vector: Vector2 = event.global_position - _swipe_start_pos\n\t\tif swipe_vector.length() >= SWIPE_THRESHOLD:\n\t\t\tswiped.emit(self, _get_swipe_direction(swipe_vector))\n\t\telse:\n\t\t\t_handle_click()\n\t\t_touch_started = false\n\nfunc setup(color: Enums.GemColor, pos: Vector2i, scale_factor: float = 1.0) -> void:\n\tgem_color = color\n\tgrid_position = pos\n\t_tile_scale = scale_factor\n\tspecial_type = Enums.SpecialType.NONE\n\t_update_visual()\n\nfunc set_special(type: Enums.SpecialType) -> void:\n\tspecial_type = type\n\t_update_special_overlay()\n\nfunc set_selected(selected: bool) -> void:\n\tis_selected = selected\n\tif selection_ring:\n\t\tselection_ring.visible = selected\n\t\tif selected:\n\t\t\t_animate_selection_ring()\n\nfunc is_color_bomb() -> bool:\n\treturn special_type == Enums.SpecialType.COLOR_BOMB\n\nfunc is_special() -> bool:\n\treturn special_type != Enums.SpecialType.NONE\n\nfunc matches_color(other_color: Enums.GemColor) -> bool:\n\treturn is_color_bomb() or gem_color == other_color\n\nfunc _can_animate() -> bool:\n\treturn not is_queued_for_deletion() and is_inside_tree()\n\nfunc animate_to_position(target_pos: Vector2, duration: float = ConfigManager.get_drop_duration()) -> Tween:\n\tif not _can_animate():\n\t\treturn null\n\tis_falling = true\n\tvar tween := create_tween()\n\ttween.tween_property(self, \"position\", target_pos, duration).set_ease(Tween.EASE_OUT)\n\ttween.tween_callback(func(): is_falling = false)\n\treturn tween\n\nfunc animate_swap_to(target_pos: Vector2, duration: float = ConfigManager.get_swap_duration()) -> Tween:\n\tif not _can_animate():\n\t\treturn null\n\tvar tween := create_tween()\n\ttween.tween_property(self, \"position\", target_pos, duration).set_ease(Tween.EASE_IN_OUT)\n\treturn tween\n\nfunc animate_destroy() -> Tween:\n\tif not _can_animate():\n\t\treturn null\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\tvar duration := ConfigManager.get_explode_duration()\n\tif sprite:\n\t\ttween.tween_property(sprite, \"scale\", Vector2.ZERO, duration)\n\t\ttween.tween_property(sprite, \"rotation\", TAU, duration)\n\ttween.tween_property(self, \"modulate:a\", 0.0, duration)\n\treturn tween\n\nfunc animate_spawn() -> Tween:\n\tif not _can_animate():\n\t\treturn null\n\tif sprite:\n\t\tsprite.scale = Vector2.ZERO\n\tmodulate = Color.WHITE\n\tvar tween := create_tween()\n\tif sprite:\n\t\ttween.tween_property(sprite, \"scale\", Vector2(_sprite_scale, _sprite_scale), ConfigManager.get_spawn_duration()).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\ttween.tween_callback(func(): is_falling = false)\n\treturn tween\n\nfunc animate_match_highlight() -> Tween:\n\tif not _can_animate() or not sprite:\n\t\treturn null\n\tvar original_modulate := sprite.modulate\n\tvar tween := create_tween()\n\tvar time := ConfigManager.get_match_highlight_time()\n\tfor i in 2:\n\t\ttween.tween_property(sprite, \"modulate\", Color.WHITE, time)\n\t\ttween.tween_property(sprite, \"modulate\", original_modulate, time)\n\treturn tween\n\nfunc animate_special_activation() -> Tween:\n\tif not _can_animate():\n\t\treturn null\n\tvar flash_dur := ConfigManager.get_special_flash_duration()\n\tvar shrink_dur := ConfigManager.get_special_shrink_duration()\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\tif sprite:\n\t\ttween.tween_property(sprite, \"modulate\", Color(2.0, 2.0, 2.0), flash_dur)\n\t\ttween.tween_property(sprite, \"scale\", sprite.scale * 1.3, shrink_dur)\n\ttween.chain()\n\tif sprite:\n\t\ttween.tween_property(sprite, \"scale\", Vector2.ZERO, shrink_dur)\n\t\ttween.tween_property(sprite, \"modulate:a\", 0.0, shrink_dur)\n\treturn tween\n\nfunc animate_special_creation() -> Tween:\n\tif not _can_animate() or not sprite:\n\t\treturn null\n\tSoundManager.play_special()\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\ttween.tween_property(sprite, \"modulate\", Color(2.5, 2.5, 2.5), 0.08)\n\ttween.tween_property(sprite, \"scale\", Vector2(_sprite_scale * 1.4, _sprite_scale * 1.4), 0.08).set_ease(Tween.EASE_OUT)\n\ttween.chain()\n\ttween.set_parallel(true)\n\ttween.tween_property(sprite, \"modulate\", Color.WHITE, 0.12)\n\ttween.tween_property(sprite, \"scale\", Vector2(_sprite_scale, _sprite_scale), 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\treturn tween\n\nfunc _update_visual() -> void:\n\tif not sprite:\n\t\treturn\n\tif gem_color == Enums.GemColor.NONE:\n\t\tvisible = false\n\t\treturn\n\tvisible = true\n\tvar theme_texture := ConfigManager.get_gem_texture(gem_color)\n\tif theme_texture:\n\t\tsprite.texture = theme_texture\n\t\tsprite.modulate = Color.WHITE\n\t\tvar tex_size := float(theme_texture.get_width())\n\t\tvar target_size := float(ConfigManager.get_base_gem_size()) * _tile_scale\n\t\t_sprite_scale = target_size / tex_size\n\t\tsprite.scale = Vector2(_sprite_scale, _sprite_scale)\n\telse:\n\t\tsprite.texture = _create_circle_texture()\n\t\tsprite.modulate = ConfigManager.get_gem_fallback_color(gem_color)\n\t\t_sprite_scale = _tile_scale\n\t\tsprite.scale = Vector2(_sprite_scale, _sprite_scale)\n\t_update_special_overlay()\n\nfunc _update_special_overlay() -> void:\n\tif not special_overlay:\n\t\treturn\n\tif special_type == Enums.SpecialType.NONE:\n\t\tspecial_overlay.visible = false\n\t\treturn\n\tspecial_overlay.visible = true\n\tspecial_overlay.scale = Vector2(_sprite_scale, _sprite_scale)\n\tvar overlay_path := \"res://assets/gems/special_%d.png\" % special_type\n\tif ResourceLoader.exists(overlay_path):\n\t\tspecial_overlay.texture = load(overlay_path)\n\t\treturn\n\tspecial_overlay.texture = _create_special_indicator()\n\tmatch special_type:\n\t\tEnums.SpecialType.STRIPED_H, Enums.SpecialType.STRIPED_V:\n\t\t\tspecial_overlay.modulate = Color(1.0, 1.0, 1.0, 0.7)\n\t\tEnums.SpecialType.WRAPPED:\n\t\t\tspecial_overlay.modulate = Color(1.0, 0.8, 0.2, 0.8)\n\t\tEnums.SpecialType.COLOR_BOMB:\n\t\t\tsprite.modulate = Color(0.2, 0.2, 0.2)\n\t\t\tspecial_overlay.modulate = Color.WHITE\n\nfunc _get_swipe_direction(swipe_vector: Vector2) -> Vector2:\n\treturn Vector2(sign(swipe_vector.x), 0) if abs(swipe_vector.x) > abs(swipe_vector.y) else Vector2(0, sign(swipe_vector.y))\n\nfunc _get_click_rect() -> Rect2:\n\tvar half_size := ConfigManager.get_base_gem_size() * _tile_scale / 2.0\n\treturn Rect2(-half_size, -half_size, half_size * 2, half_size * 2)\n\nfunc _handle_click() -> void:\n\tif not is_falling and not GameManager.processing_moves:\n\t\tclicked.emit(self)\n\nfunc _on_input_event(_viewport: Node, _event: InputEvent, _shape_idx: int) -> void:\n\tpass\n\nfunc _on_mouse_entered() -> void:\n\tif is_falling or GameManager.processing_moves or not sprite:\n\t\treturn\n\tcreate_tween().tween_property(sprite, \"scale\", Vector2(_sprite_scale * 1.1, _sprite_scale * 1.1), ConfigManager.get_hover_scale_duration())\n\nfunc _on_mouse_exited() -> void:\n\tif is_falling or not sprite:\n\t\treturn\n\tcreate_tween().tween_property(sprite, \"scale\", Vector2(_sprite_scale, _sprite_scale), ConfigManager.get_hover_scale_duration())",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "clicked",
+      "from": "Gem",
+      "to": "GameBoard",
+      "method_signature": "func _on_gem_clicked(gem: Gem) -> void"
+    },
+    {
+      "signal": "swiped",
+      "from": "Gem",
+      "to": "GameBoard",
+      "method_signature": "func _on_gem_swiped(gem: Gem, direction: Vector2) -> void"
+    },
+    {
+      "signal": "input_event",
+      "from": "Area2D (self)",
+      "to": "Gem",
+      "method_signature": "func _on_input_event(_viewport: Node, _event: InputEvent, _shape_idx: int) -> void"
+    },
+    {
+      "signal": "mouse_entered",
+      "from": "Area2D (self)",
+      "to": "Gem",
+      "method_signature": "func _on_mouse_entered() -> void"
+    },
+    {
+      "signal": "mouse_exited",
+      "from": "Area2D (self)",
+      "to": "Gem",
+      "method_signature": "func _on_mouse_exited() -> void"
+    }
+  ],
+  "depends_on": [
+    "enums-shared-match3",
+    "config-system-match3"
+  ],
+  "required_assets": [
+    "assets/gems/special_1.png",
+    "assets/gems/special_2.png",
+    "assets/gems/special_3.png",
+    "assets/gems/special_4.png"
+  ],
+  "asset_fallback": "All gem visuals have procedural fallbacks. Base gems use metallic ring textures with color modulation. Special overlays use procedural line/shape patterns. No asset files are strictly required.",
+  "common_mistakes": [
+    "Calling _update_visual() before sprite @onready is initialized - use call_deferred() in _ready()",
+    "Not guarding _can_animate() before creating tweens - causes errors on freed or orphaned gems",
+    "Creating multiple tweens on the same property without killing previous ones - they stack and fight",
+    "Forgetting to reset modulate after destroy animation if the gem gets reused from a pool"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Gem.tscn has Area2D root with Sprite2D, SpecialOverlay, SelectionRing, and CollisionShape2D children",
+      "CollisionShape2D uses RectangleShape2D sized to match BASE_GEM_SIZE",
+      "input_pickable is true on the Area2D root"
+    ],
+    "behavior_checks": [
+      "setup() updates color, position, scale and resets special type",
+      "Swipe detection distinguishes horizontal vs vertical based on dominant axis",
+      "Click vs swipe is determined by SWIPE_THRESHOLD distance",
+      "All animate_* methods return null safely when gem is queued for deletion"
+    ],
+    "integration_checks": [
+      "Gem signals (clicked, swiped) are connected by GameBoard._create_gem()",
+      "Hover effect respects GameManager.processing_moves flag",
+      "Theme textures from ConfigManager.get_gem_texture() are applied when available"
+    ]
+  },
+  "error_recovery": {
+    "Gem appears invisible despite valid color": "Check that _update_visual() runs after sprite is ready. Verify visible is not set to false by a GemColor.NONE state. Check modulate alpha is 1.0.",
+    "Swipe not detected on mobile/touch": "SWIPE_THRESHOLD may be too high for small screens. Scale threshold by viewport DPI or reduce to 15-20 pixels.",
+    "Hover animation stacks causing gems to grow indefinitely": "Each hover creates a new tween. If mouse enters/exits rapidly, tweens accumulate. Store tween reference and kill previous before creating new one."
+  },
+  "adaptation_guide": [
+    "Replace procedural gem visuals with AnimatedSprite2D for animated gems - swap Sprite2D for AnimatedSprite2D and load SpriteFrames resources per color.",
+    "Add gem destruction particles by spawning a GPUParticles2D in animate_destroy() with color matching the gem, then queue_free the particles after emission.",
+    "Support touch-and-drag selection (not just swipe) by tracking finger position in _input and highlighting gems under the finger path."
+  ]
+}

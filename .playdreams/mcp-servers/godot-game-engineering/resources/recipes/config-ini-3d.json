@@ -1,0 +1,68 @@
+{
+  "id": "config-ini-3d",
+  "source": "PlayDreams template: tanks-3d",
+  "confidence": "verified",
+  "system": "configuration",
+  "genre_id": "tank_combat_3d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "code/game_config.gd",
+    "scene": "code/logger.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "GameConfig",
+    "properties": {
+      "script": "game_config.gd"
+    }
+  },
+  "tscn_snippet": ";; GameConfig is an autoload, not a scene.\n;; Add to project.godot [autoload] section:\n;; GameConfig=\"*res://code/game_config.gd\"",
+  "gdscript": "extends Node\n\nsignal config_loaded\nvar is_loaded: bool = false\nvar config := ConfigFile.new()\n\nfunc get_value(section: String, key: String, default = null):\n\treturn config.get_value(section, key, default)\n\nfunc _ready() -> void:\n\tvar err := config.load(\"res://game_config.cfg\")\n\tif err != OK:\n\t\tpush_warning(\"GameConfig: Failed to load game_config.cfg, using defaults\")\n\t\treturn\n\tis_loaded = true\n\tconfig_loaded.emit()",
+  "project_godot_config": {
+    "autoload": {
+      "GameConfig": "*res://code/game_config.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "config_loaded",
+      "from": "GameConfig (autoload)",
+      "to": "Main",
+      "method_signature": "await GameConfig.config_loaded if not GameConfig.is_loaded"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Create a game_config.cfg text file in project root. Uses INI format: [section] followed by key=value lines. All values have defaults so missing file is safe.",
+  "common_mistakes": [
+    "Accessing GameConfig.get_value() before config is loaded - must await config_loaded signal or check is_loaded flag in _ready()",
+    "Using @export for values that should be data-driven - ConfigFile is for designer-tweakable values that change without recompile",
+    "Putting config.cfg in res://code/ instead of project root - convention is res://game_config.cfg for easy access",
+    "Not providing a default value in get_value() - returns null which causes type errors downstream"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameConfig is registered as autoload in project.godot [autoload] section",
+      "game_config.cfg exists in project root (optional - defaults work without it)"
+    ],
+    "behavior_checks": [
+      "GameConfig.get_value('section', 'key', default) returns the default when key is missing",
+      "config_loaded signal fires after successful load",
+      "is_loaded is false if config file is missing (graceful degradation)"
+    ],
+    "integration_checks": [
+      "Other scripts access config via GameConfig.get_value() autoload singleton",
+      "Main scene awaits config_loaded before using config-dependent values"
+    ]
+  },
+  "error_recovery": {
+    "Config values return null": "Always pass a default value as 3rd argument to get_value(). Check that section and key names match the cfg file exactly (case-sensitive).",
+    "Config file not found warning": "This is non-fatal. The system works with defaults. Create res://game_config.cfg with [section] headers and key=value pairs to override.",
+    "Autoload order issues": "GameConfig should be first in autoload list. Other autoloads that depend on it must await config_loaded or check is_loaded."
+  },
+  "adaptation_guide": [
+    "Switch to @export pattern: Replace ConfigFile with @export vars on the autoload. Simpler but requires recompile for changes. Good for small projects.",
+    "Add runtime config editing: Add set_value(section, key, value) and save() methods. Useful for settings menus that persist player preferences.",
+    "Add environment overrides: Check OS.get_environment() or command-line args first, fall back to cfg file. Useful for CI/CD and server deployments."
+  ]
+}

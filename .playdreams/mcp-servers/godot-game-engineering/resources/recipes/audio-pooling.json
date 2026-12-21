@@ -1,0 +1,57 @@
+{
+  "id": "audio-pooling",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_manager": "scripts/audio/audio_manager.gd",
+    "script_player": "scripts/audio/audio_stream_player_efficient.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# audio_manager.gd - Distance-based audio pooling\n# Limits the number of simultaneously playing audio sources to avoid\n# audio clipping and performance issues. Sorts all registered players\n# by distance to the listener, pauses the farthest ones.\n# Registered as an Autoload singleton.\n\nclass_name AudioPoolManager\nextends Node\n\nconst MAX_ACTIVE_PLAYERS: int = 5\n\nvar _players: Array[AudioStreamPlayer2D] = []\nvar _listener_target: Node2D = null  ## Set to the player/camera\n\n\nfunc set_listener(target: Node2D) -> void:\n\t_listener_target = target\n\n\nfunc register(player: AudioStreamPlayer2D) -> void:\n\t_players.append(player)\n\tplayer.tree_exiting.connect(func(): _players.erase(player))\n\n\nfunc _physics_process(_delta: float) -> void:\n\t# Only sort every ~1 second (60 physics frames) to save performance\n\tif Engine.get_physics_frames() % 60 != 0:\n\t\treturn\n\tif not _listener_target:\n\t\treturn\n\n\tvar target_pos: Vector2 = _listener_target.global_position\n\n\t# Sort by distance to listener (closest first)\n\t_players.sort_custom(func(a: AudioStreamPlayer2D, b: AudioStreamPlayer2D) -> bool:\n\t\treturn a.global_position.distance_squared_to(target_pos) < \\\n\t\t\tb.global_position.distance_squared_to(target_pos)\n\t)\n\n\t# Pause far-away players, unpause close ones\n\tfor i in _players.size():\n\t\t_players[i].stream_paused = i >= MAX_ACTIVE_PLAYERS\n\n\n# ============================================================\n# Usage in an audio-emitting node:\n# ============================================================\n# @onready var sfx_player: AudioStreamPlayer2D = $AudioStreamPlayer2D\n#\n# func _ready() -> void:\n#     AudioPoolManager.register(sfx_player)\n#     sfx_player.stream = preload(\"res://audio/sfx/ambient_hum.ogg\")\n#     sfx_player.play()",
+  "project_godot_config": {
+    "autoloads": {
+      "AudioPoolManager": "res://scripts/audio/audio_manager.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No visual assets needed. Works with any AudioStreamPlayer2D nodes in the scene. For testing, use Godot's built-in tone generator or any .ogg/.wav files.",
+  "common_mistakes": [
+    "Sorting every frame instead of every N frames - sorting is O(n log n) and wastes CPU. Use Engine.get_physics_frames() % 60 to sort roughly once per second",
+    "Using distance_to instead of distance_squared_to for sorting - squared distance avoids a sqrt call per comparison and is sufficient for ordering",
+    "Forgetting to clean up when audio nodes are freed - connect tree_exiting to erase the player from the array",
+    "Setting stream_paused on a non-playing player which then cannot be resumed - only pause players that are actually playing, or accept that paused players resume from their paused position",
+    "MAX_ACTIVE_PLAYERS is too low and critical gameplay sounds are cut off - reserve slots for high-priority sounds or use a priority system"
+  ],
+  "verification": {
+    "scene_checks": [
+      "AudioPoolManager is registered as an Autoload singleton",
+      "Audio-emitting nodes call AudioPoolManager.register() in _ready()"
+    ],
+    "behavior_checks": [
+      "Only MAX_ACTIVE_PLAYERS audio sources play simultaneously",
+      "Closest audio sources to the listener are prioritized",
+      "Distant audio sources are paused, not stopped (resume when closer)",
+      "Freed audio nodes are automatically removed from the pool"
+    ],
+    "integration_checks": [
+      "set_listener() is called with the player node at game start",
+      "All AudioStreamPlayer2D nodes in the scene register with the manager",
+      "Performance: sorting runs once per ~1 second, not every frame"
+    ]
+  },
+  "error_recovery": {
+    "No audio plays at all": "Check that set_listener() was called with a valid Node2D. Without a listener, _physics_process returns early.",
+    "Audio cuts out abruptly": "MAX_ACTIVE_PLAYERS may be too low. Increase it or add a priority system for critical sounds.",
+    "Freed node errors in sort": "The tree_exiting cleanup should prevent this. Verify all audio nodes call register() and that the erase lambda fires."
+  },
+  "adaptation_guide": [
+    "Add priority levels: Give each registered player a priority (LOW, NORMAL, HIGH). Sort by priority first, then by distance within each tier. HIGH priority sounds always play.",
+    "Add fade-in/fade-out: Instead of abruptly pausing, tween the volume_db to -80 over 0.2s before pausing. Tween back up when unpausing.",
+    "Add AudioStreamPlayer (non-2D) support: Create a separate pool for non-positional audio with a fixed max count. UI sounds and music use this pool."
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "rev",
+    "sourceGlb",
+    "topoHash",
+    "labelsSha",
+    "faces",
+    "vertices",
+    "anchors",
+    "element",
+    "mode",
+    "visibleOnly",
+    "view",
+    "screenshot"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^sel-[a-f0-9-]{36}$"
+    },
+    "rev": {
+      "type": "string",
+      "pattern": "^r[a-z0-9-]+$"
+    },
+    "sourceGlb": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "topoHash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "labelsSha": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "faces": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prim",
+          "tris"
+        ],
+        "properties": {
+          "prim": {
+            "const": 0
+          },
+          "tris": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          }
+        }
+      }
+    },
+    "vertices": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prim",
+          "ids"
+        ],
+        "properties": {
+          "prim": {
+            "const": 0
+          },
+          "ids": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          }
+        }
+      }
+    },
+    "anchors": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+    },
+    "element": {
+      "enum": [
+        "hair",
+        "head",
+        "top",
+        "hands",
+        "trousers",
+        "socks",
+        "boots",
+        "mixed"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "click",
+        "brush",
+        "lasso",
+        "element",
+        "flood",
+        "region"
+      ]
+    },
+    "visibleOnly": {
+      "type": "boolean"
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "camera",
+        "target",
+        "fov",
+        "clip",
+        "time",
+        "restPose"
+      ],
+      "properties": {
+        "camera": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": -1000000000
+          }
+        },
+        "target": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": -1000000000
+          }
+        },
+        "fov": {
+          "type": "number",
+          "minimum": 1
+        },
+        "clip": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "restPose": {
+          "type": "boolean"
+        }
+      }
+    },
+    "screenshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "path"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^selections/sel-[a-f0-9-]{36}[.]png$"
+        }
+      }
+    }
+  }
+}

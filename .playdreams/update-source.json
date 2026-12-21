@@ -1,0 +1,6 @@
+{
+  "$comment": "Where /update-playdreams-harness and the update banner fetch new versions. Stamped per distribution: this is the public distribution, a public repo, so update checks send no token. Copied into game projects on install/update, so a project follows the repo that installed it.",
+  "distribution": "public",
+  "repo": "https://github.com/LeanEntropy/playdreams-harness.git",
+  "private": false
+}

@@ -1,0 +1,50 @@
+{
+  "id": "typewriter-text-reveal",
+  "source": "external_library",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-07-09",
+  "file_paths": {
+    "script": "scripts/effects/typewriter_reveal.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# typewriter_reveal.gd\n# Char-by-char text reveal for Label / RichTextLabel via 'visible_characters', with\n# an optional per-character click \"blip\" and skip-on-input (press to reveal all).\n# Dialogue boxes, intro crawls, terminal-style status lines.\n# Source: https://github.com/Kelpekk/Juicee (MIT) — ported from addons/juicee/effects/typewriter_effect.gd\n# Web-safe: tween-free manual reveal + audio-bus playback, no shaders/particles.\n#\n# USAGE:\n#   var tw := TypewriterReveal.new()\n#   add_child(tw)\n#   tw.click_sounds = [preload(\"res://audio/blip.wav\")]  # optional\n#   await tw.reveal($DialogLabel, \"He turned to face you, blade drawn.\")\n\nclass_name TypewriterReveal\nextends Node\n\nsignal finished\n\n## Characters revealed per second.\n@export var chars_per_second: float = 30.0\n## Optional click sounds — one picked at random per revealed character. Empty = silent.\n@export var click_sounds: Array[AudioStream] = []\n## Click volume in dB.\n@export var click_volume_db: float = -6.0\n## Random pitch spread for variety (1.0 = none).\n@export var click_pitch_variance: float = 1.15\n## Don't blip on whitespace characters.\n@export var skip_whitespace_clicks: bool = true\n## Input action that instantly reveals the whole string. Empty StringName = no skip.\n@export var skip_action: StringName = &\"ui_accept\"\n\nvar _skip: bool = false\n\n## Force the in-progress reveal to complete immediately (programmatic skip).\nfunc skip() -> void:\n    _skip = true\n\n## Reveal 'text' on 'label' (a Label or RichTextLabel). If 'text' is empty the\n## label's current text is used. Awaitable; emits 'finished' when done.\nfunc reveal(label: Control, text: String = \"\") -> void:\n    if not is_instance_valid(label) or not label.is_inside_tree():\n        push_warning(\"TypewriterReveal: label is not a valid in-tree Control\")\n        return\n    if not (\"visible_characters\" in label):\n        push_warning(\"TypewriterReveal: target has no visible_characters (use Label or RichTextLabel)\")\n        return\n\n    var text_source: String = text if not text.is_empty() else str(label.text)\n    if text_source.is_empty():\n        return\n\n    label.text = text_source\n    label.visible_characters = 0\n    var total_chars: int = text_source.length()\n\n    var sfx: AudioStreamPlayer = null\n    if not click_sounds.is_empty():\n        sfx = AudioStreamPlayer.new()\n        sfx.volume_db = click_volume_db\n        label.add_child(sfx)\n\n    _skip = false\n    var tree: SceneTree = label.get_tree()\n    var per_char: float = 1.0 / maxf(1.0, chars_per_second)\n    var accum: float = 0.0\n    var shown: int = 0\n    var last_us: int = Time.get_ticks_usec()\n\n    while shown < total_chars and is_instance_valid(label) and not _skip:\n        if not skip_action.is_empty() and Input.is_action_just_pressed(skip_action):\n            _skip = true\n            break\n        await tree.process_frame\n        var now_us: int = Time.get_ticks_usec()\n        accum += float(now_us - last_us) / 1000000.0\n        last_us = now_us\n        while accum >= per_char and shown < total_chars:\n            accum -= per_char\n            var ch: String = text_source.substr(shown, 1)\n            shown += 1\n            label.visible_characters = shown\n            if sfx and not (skip_whitespace_clicks and ch.strip_edges().is_empty()):\n                sfx.stream = click_sounds.pick_random()\n                sfx.pitch_scale = randf_range(1.0 / click_pitch_variance, click_pitch_variance)\n                sfx.play()\n\n    if is_instance_valid(label):\n        label.visible_characters = -1  # -1 reveals every remaining character\n    if is_instance_valid(sfx):\n        sfx.queue_free()\n    finished.emit()\n",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets for the reveal itself. Optional click_sounds are any short .wav/.ogg blips (leave empty for a silent typewriter). Web-safe with no modification.",
+  "common_mistakes": [
+    "skip_action not defined in the Input Map - Input.is_action_just_pressed on an unknown action errors. Leave skip_action as an empty StringName to disable, or add the action.",
+    "reveal() called before the label (or this node) is in the tree - it bails with a warning. Add both to the scene first.",
+    "RichTextLabel with BBCode - visible_characters counts glyphs; if timing looks off with tags, set visible_characters_behavior to VISIBLE_CHARS_BEFORE_SHAPING.",
+    "click_sounds left empty then wondering why it is silent - that is intended; assign at least one AudioStream for the blip.",
+    "At very high chars_per_second many characters reveal per frame and the blips machine-gun; lower chars_per_second or cap to one blip per frame."
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "reveal() shows characters one-by-one at chars_per_second and emits finished when the whole string is visible.",
+      "Pressing skip_action (or calling skip()) instantly reveals the full string and ends the reveal.",
+      "With click_sounds set, a blip plays per non-whitespace character with slight random pitch.",
+      "An empty text argument falls back to the label's existing text."
+    ],
+    "integration_checks": [
+      "A dialogue system awaits reveal() then waits for input to advance.",
+      "Works identically on Label and RichTextLabel (both expose visible_characters).",
+      "Runs on the web renderer (no shaders / GPU particles)."
+    ]
+  },
+  "adaptation_guide": [
+    "Punctuation pauses: after revealing a '.', ',' or '!', subtract extra time (accum -= per_char * 3.0) so sentences breathe.",
+    "Speech-like pitch: map vowels vs consonants to different pitch ranges for a more voiced blip.",
+    "Line callbacks: split the text on newline characters and emit a signal at each break to drive a portrait or camera cut.",
+    "Skip-then-advance UX: first press completes the line via skip(), second press advances the dialogue - the near-universal convention."
+  ],
+  "error_recovery": {
+    "Nothing reveals": "label not in tree, or the text argument and label.text are both empty. Ensure both node and label are in the scene and text is set.",
+    "Reveal is instant": "chars_per_second very high, or skip_action firing (a held/auto-repeat button). Lower chars_per_second and use a non-repeating action.",
+    "Blips machine-gun on fast text": "at high chars_per_second many chars reveal per frame. Break the inner while after the first blip, or lower chars_per_second."
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Economy Knowledge Base",
+  "description": "Validates the three economy-KB file shapes: a genre layer (economy-kb/genres/<archetype>.json — the soft core loop + role defaults), a feature layer (economy-kb/features/<feature-id>.json — one economy delta + its incentive `intent`), and genre-map.json (taxonomy path -> archetype + canonical features). economy-kb.mjs validates each file against the MATCHING definition (genreLayer / featureLayer / genreMap); the root oneOf lets a standalone check pick the shape. Looser than economy-model-schema.json by design: `base`/`adds` rows carry KB-only `role` tags and `@`-references (`@soft`, `@self:energy`) that bind only at compose, so their rows are validated as objects, not as strict model entities.",
+  "oneOf": [
+    { "$ref": "#/definitions/genreLayer" },
+    { "$ref": "#/definitions/featureLayer" },
+    { "$ref": "#/definitions/genreMap" }
+  ],
+  "definitions": {
+    "genreLayer": {
+      "description": "An archetype: the soft core loop only (everything a feature owns is stripped to the feature layer) + genre-flavored role defaults + per-feature overrides.",
+      "type": "object",
+      "required": ["archetypeId", "kbVersion", "base"],
+      "additionalProperties": false,
+      "properties": {
+        "archetypeId": { "type": "string" },
+        "kbVersion": { "type": "integer", "minimum": 1 },
+        "channelLean": {
+          "enum": ["ads", "iap", "hybrid", "either"],
+          "description": "The archetype's inherent monetization channel (v3 monetization layer): hyper-casual ads · midcore-rpg / casino-slots iap · casual-puzzle either (the fork genre) · idle-incremental hybrid. KB-only — never emitted into a model; the channel audit re-derives it from meta.archetype at report time (keeping compose output byte-identical). \"either\" emits no genre flags."
+        },
+        "base": { "$ref": "#/definitions/collections" },
+        "roleDefaults": {
+          "description": "Genre-flavored currency defaults for roles a FEATURE introduces (casual hard-primary = gems start 20; mid-core = crystals start 100). Keyed by role.",
+          "type": "object",
+          "additionalProperties": { "type": "object" }
+        },
+        "featureOverrides": {
+          "description": "Highest-precedence param overrides, keyed by feature id (e.g. energy.regenMinutes for this archetype).",
+          "type": "object",
+          "additionalProperties": { "type": "object" }
+        }
+      }
+    },
+    "collections": {
+      "description": "Economy-model collections tagged with KB-only roles/@-refs. Rows are validated as objects only (they bind at compose). Used for a genre `base` and a feature `adds`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "currencies": { "type": "array", "items": { "type": "object" } },
+        "faucets": { "type": "array", "items": { "type": "object" } },
+        "drains": { "type": "array", "items": { "type": "object" } },
+        "progression": { "type": "object" },
+        "segments": { "type": "array", "items": { "type": "object" } },
+        "monetization": { "type": "object" },
+        "gacha": { "type": "array", "items": { "type": "object" } },
+        "invariants": { "type": "array", "items": { "type": "object" } },
+        "churn": { "type": "object" },
+        "thresholds": { "type": "object" },
+        "sensitivity": { "type": "object" },
+        "rtp": { "type": "number" },
+        "horizonDays": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "featureLayer": {
+      "description": "One economy delta per feature: what it introduces (role-relative), its incentive intent, genre-conditional params, teardown ranges, and dependency wiring.",
+      "type": "object",
+      "required": ["featureId", "title", "intent", "adds"],
+      "additionalProperties": false,
+      "properties": {
+        "featureId": { "type": "string" },
+        "title": { "type": "string" },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "matchTerms": { "type": "array", "items": { "type": "string" } },
+        "requires": { "type": "array", "items": { "type": "string" } },
+        "recommends": { "type": "array", "items": { "type": "string" } },
+        "conflicts": { "type": "array", "items": { "type": "string" } },
+        "needsRoles": { "type": "array", "items": { "type": "string" } },
+        "appliesWhen": {
+          "description": "Applicability guard (v3 monetization layer): the composer SKIPS this feature (a report.skipped line, never silent) when the resolved level model isn't in the list. Absent = always applies.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "levelModel": { "type": "array", "items": { "$ref": "#/definitions/levelModel" } }
+          }
+        },
+        "intent": {
+          "description": "The feature's incentive facets, first facet PRIMARY (required — the 'why' of the feature).",
+          "type": "array",
+          "items": { "$ref": "#/definitions/intentFacet" }
+        },
+        "adds": { "$ref": "#/definitions/collections" },
+        "patches": {
+          "description": "Keyed edits to base-owned entities (e.g. iap-shop sets segments.<id>.iap). Downgrade to suggestions on incremental apply.",
+          "type": "object"
+        },
+        "params": { "$ref": "#/definitions/params" },
+        "ranges": { "$ref": "#/definitions/ranges" },
+        "provenance": { "$ref": "#/definitions/provenance" }
+      }
+    },
+    "intentFacet": {
+      "description": "One incentive facet: a target behaviour, its gain/loss framing, soft/hard strength, KPI(s), and the psychological lever.",
+      "type": "object",
+      "required": ["behaviour", "framing", "strength", "kpi", "lever"],
+      "additionalProperties": false,
+      "properties": {
+        "behaviour": { "type": "string" },
+        "framing": { "enum": ["gain", "loss", "both"] },
+        "strength": { "enum": ["soft", "hard"] },
+        "kpi": { "type": "array", "items": { "enum": ["retention", "monetization"] } },
+        "lever": {
+          "enum": ["loss-aversion", "fomo", "variable-reward", "sunk-cost", "social-proof", "goal-gradient", "endowment"]
+        }
+      }
+    },
+    "params": {
+      "description": "Genre-conditional numbers. Precedence at compose: archetype.featureOverrides > byGenre[longest-prefix] > default.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "type": "object" },
+        "byGenre": { "type": "object", "additionalProperties": { "type": "object" } }
+      }
+    },
+    "ranges": {
+      "description": "KB-only teardown spans, folded into a benchmark note at compose. Keyed by a descriptive name (e.g. unitUsd).",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/range" }
+    },
+    "range": {
+      "type": "object",
+      "required": ["low", "high", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "low": { "type": "number" },
+        "high": { "type": "number" },
+        "source": { "enum": ["direct", "genre-guide", "assumption"] },
+        "note": { "type": "string" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["source"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "enum": ["direct", "genre-guide", "assumption"] },
+        "note": { "type": "string" }
+      }
+    },
+    "genreMap": {
+      "description": "taxonomy path (any depth, or 'default') -> archetype + canonical feature list. Lookup walks longest-prefix.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/genreMapEntry" }
+    },
+    "genreMapEntry": {
+      "type": "object",
+      "required": ["archetype", "canonicalFeatures"],
+      "additionalProperties": false,
+      "properties": {
+        "archetype": { "type": "string" },
+        "canonicalFeatures": { "type": "array", "items": { "type": "string" } },
+        "levelModel": {
+          "description": "Default level model (v3 monetization layer) for a key where the genre definitionally implies it — the composer stamps progression.levelModel from it unless --level-model overrides. v1 data: only casual/puzzle/match-3 -> \"moves\". Never set on a mixed-genre key (casual/puzzle hosts word games and solitaire too).",
+          "$ref": "#/definitions/levelModel"
+        }
+      }
+    },
+    "levelModel": {
+      "description": "Level-structure enum (v3 monetization layer), shared by featureLayer.appliesWhen and the genre-map entry. Mirrors the model schema's progression.levelModel values.",
+      "enum": ["moves", "time", "objective", "endless"]
+    }
+  }
+}

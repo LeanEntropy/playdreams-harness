@@ -1,0 +1,55 @@
+{
+  "id": "water-physics-spring-mass",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/environment/water_surface.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# water_surface.gd - 2D dynamic water physics using spring-mass simulation\n# Creates a realistic water surface with waves that respond to disturbances.\n# Each sample point is a spring that returns to equilibrium.\n# Neighbor coupling propagates waves along the surface.\n# Rendered as a Polygon2D with gradient coloring + Line2D surface.\n\nclass_name WaterSurface\nextends Node\n\n@export var width: float = 2048.0  ## Total width of water surface\n@export var samples: int = 200  ## Number of spring points (more = smoother)\n@export var base_y: float = 300.0  ## Calm water level (Y position)\n@export var spring_k: float = 40.0  ## Spring stiffness (higher = snappier return)\n@export var spring_damping: float = 6.0  ## Velocity damping (higher = calmer)\n@export var coupling: float = 8.0  ## Neighbor coupling (higher = faster wave propagation)\n\n@export_group(\"Appearance\")\n@export var water_depth: float = 400.0\n@export var surface_color: Color = Color(0.3, 0.6, 1.0, 0.8)\n@export var deep_color: Color = Color(0.1, 0.3, 0.6, 0.9)\n@export var surface_line_width: float = 2.0\n@export var surface_line_color: Color = Color(0.8, 0.9, 1.0, 1.0)\n\n@export_group(\"Base Motion\")\n@export var ambient_waves: Array[Dictionary] = [\n\t{\"amplitude\": 8.0, \"frequency\": 0.004, \"speed\": 1.5, \"phase\": 0.0},\n\t{\"amplitude\": 3.5, \"frequency\": 0.020, \"speed\": 3.8, \"phase\": 1.0}\n]\n\nvar _dx: float\nvar _positions_x: PackedFloat32Array\nvar _displacements: PackedFloat32Array\nvar _velocities: PackedFloat32Array\nvar _elapsed: float = 0.0\n\nvar _polygon: Polygon2D\nvar _surface_line: Line2D\n\n\nfunc _ready() -> void:\n\tsamples = maxi(samples, 2)\n\t_dx = width / float(samples - 1)\n\n\t_positions_x.resize(samples)\n\t_displacements.resize(samples)\n\t_velocities.resize(samples)\n\n\tfor i in samples:\n\t\t_positions_x[i] = i * _dx\n\t\t_displacements[i] = 0.0\n\t\t_velocities[i] = 0.0\n\n\t_setup_polygon()\n\t_setup_surface_line()\n\n\nfunc _process(delta: float) -> void:\n\t_elapsed += delta\n\t_update_springs(delta)\n\t_update_polygon()\n\t_update_surface_line()\n\n\n## Spring-mass simulation: each point is pulled to equilibrium\n## and coupled to its neighbors for wave propagation.\nfunc _update_springs(delta: float) -> void:\n\tfor i in samples:\n\t\tvar disp := _displacements[i]\n\t\tvar acc := -spring_k * disp - spring_damping * _velocities[i]\n\n\t\t# Neighbor coupling\n\t\tvar left := _displacements[i - 1] if i > 0 else disp\n\t\tvar right := _displacements[i + 1] if i < samples - 1 else disp\n\t\tacc += coupling * (left + right - 2.0 * disp)\n\n\t\t_velocities[i] += acc * delta\n\n\tfor i in samples:\n\t\t_displacements[i] += _velocities[i] * delta\n\n\n## Get the water height at any x position (with interpolation)\nfunc get_height(world_x: float) -> float:\n\tvar local_x := clampf(world_x, 0.0, width)\n\tvar f := local_x / _dx\n\tvar i := clampi(int(f), 0, samples - 2)\n\tvar alpha := clampf(f - i, 0.0, 1.0)\n\n\tvar h0 := _base_height(_positions_x[i]) + _displacements[i]\n\tvar h1 := _base_height(_positions_x[i + 1]) + _displacements[i + 1]\n\treturn lerpf(h0, h1, alpha)\n\n\n## Get the surface normal at a position (for buoyancy direction)\nfunc get_normal(world_x: float) -> Vector2:\n\tvar offset := _dx * 2.0\n\tvar h_left := get_height(clampf(world_x - offset, 0.0, width))\n\tvar h_right := get_height(clampf(world_x + offset, 0.0, width))\n\tvar tangent := Vector2(2.0 * offset, h_right - h_left).normalized()\n\treturn Vector2(-tangent.y, tangent.x).normalized()\n\n\n## Add a splash/disturbance at a position\nfunc add_splash(world_x: float, amplitude: float, radius: float = 64.0) -> void:\n\tvar left_idx := clampi(int((world_x - radius) / _dx), 0, samples - 1)\n\tvar right_idx := clampi(int((world_x + radius) / _dx), 0, samples - 1)\n\n\tfor i in range(left_idx, right_idx + 1):\n\t\tvar dist := absf(_positions_x[i] - world_x)\n\t\tvar falloff := exp(-pow(dist / radius, 2))\n\t\t_displacements[i] += amplitude * falloff\n\n\nfunc _base_height(x: float) -> float:\n\tvar sum := 0.0\n\tfor wave in ambient_waves:\n\t\tsum += wave.amplitude * sin(wave.frequency * x - wave.speed * _elapsed + wave.phase)\n\treturn base_y + sum\n\n\nfunc _setup_polygon() -> void:\n\t_polygon = Polygon2D.new()\n\tadd_child(_polygon)\n\n\nfunc _setup_surface_line() -> void:\n\t_surface_line = Line2D.new()\n\t_surface_line.width = surface_line_width\n\t_surface_line.default_color = surface_line_color\n\t_surface_line.joint_mode = Line2D.LINE_JOINT_ROUND\n\tadd_child(_surface_line)\n\n\nfunc _update_polygon() -> void:\n\tvar points: PackedVector2Array = []\n\tvar colors: PackedColorArray = []\n\tvar bottom_y := base_y + water_depth\n\n\tfor i in samples:\n\t\tvar h := _base_height(_positions_x[i]) + _displacements[i]\n\t\tpoints.append(Vector2(_positions_x[i], h))\n\t\tvar t := clampf((h - base_y + 20.0) / water_depth, 0.0, 1.0)\n\t\tcolors.append(surface_color.lerp(deep_color, t))\n\n\tpoints.append(Vector2(width, bottom_y))\n\tcolors.append(deep_color)\n\tpoints.append(Vector2(0, bottom_y))\n\tcolors.append(deep_color)\n\n\t_polygon.polygon = points\n\t_polygon.vertex_colors = colors\n\n\nfunc _update_surface_line() -> void:\n\t_surface_line.clear_points()\n\tfor i in samples:\n\t\tvar h := _base_height(_positions_x[i]) + _displacements[i]\n\t\t_surface_line.add_point(Vector2(_positions_x[i], h))",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No external assets needed. The water is rendered procedurally using Polygon2D (body) and Line2D (surface). Colors are configurable via @export. For a more polished look, add a shader to the Polygon2D.",
+  "common_mistakes": [
+    "Water explodes because spring_k or coupling is too high relative to the timestep - keep spring_k between 20-60 and coupling between 4-12",
+    "Surface is perfectly flat because displacements are never disturbed - call add_splash() when objects hit the water",
+    "Performance drops with too many samples - 200-500 samples is sufficient for most games. Each sample does O(1) work per frame.",
+    "get_height returns wrong values because world_x is not in local coordinates - the x coordinates are 0 to width, transform world positions to local before querying",
+    "Water renders behind other objects - set the Polygon2D z_index appropriately or add it to the correct scene tree layer"
+  ],
+  "verification": {
+    "scene_checks": [
+      "WaterSurface node is in the scene with appropriate width and base_y",
+      "Polygon2D and Line2D children are created in _ready"
+    ],
+    "behavior_checks": [
+      "Water has ambient wave motion from the sine waves",
+      "add_splash() creates a visible disturbance that propagates outward",
+      "Disturbances decay over time (spring damping brings surface to rest)",
+      "get_height() returns correct interpolated height at any x position",
+      "get_normal() returns correct surface normal for buoyancy"
+    ],
+    "integration_checks": [
+      "Objects entering water call add_splash() at their x position",
+      "Floating objects use get_height() to match the water surface",
+      "Buoyancy force is applied using get_normal() direction",
+      "Splash particles spawn at the water surface height"
+    ]
+  },
+  "error_recovery": {
+    "Water is a flat line": "Check that ambient_waves has at least one entry with non-zero amplitude. Verify _elapsed is incrementing in _process.",
+    "Water oscillates wildly": "spring_damping is too low. Increase it to 6-10 to calm the surface. Also check that spring_k is not extreme.",
+    "Splash has no effect": "add_splash amplitude may be too small relative to the spring constants. Try amplitude of 20-50 for visible splashes."
+  },
+  "adaptation_guide": [
+    "Add buoyancy for objects: In the object's _physics_process, check if y > water.get_height(x). If submerged, apply an upward force proportional to submersion depth. Apply drag to velocity.",
+    "Add splash particles: When add_splash is called, also instantiate GPUParticles2D at the splash position. Set the initial velocity to match the splash amplitude.",
+    "Add reflection shader: Apply a shader to the Polygon2D that samples the screen texture above the water line and mirrors it with distortion based on the displacement."
+  ]
+}

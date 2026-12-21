@@ -1,0 +1,2 @@
+# Godot: skip the vendored BMAD tree during resource import.
+# Prevents .import/.translation/.uid sidecar pollution when Godot runs on the harness root.

@@ -1,0 +1,957 @@
+[
+ {
+  "id": "gdscript/export-annotation+",
+  "code": "extends Node\nexport var speed = 100\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/export-annotation",
+    "severity": "error",
+    "line": 2,
+    "message": "Export annotation syntax"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/export-annotation-",
+  "code": "extends Node\n@export var speed = 100\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/onready-annotation+",
+  "code": "extends Node\nonready var sprite = $Sprite2D\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/onready-annotation",
+    "severity": "error",
+    "line": 2,
+    "message": "Onready annotation syntax"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/onready-annotation-",
+  "code": "extends Node\n@onready var sprite = $Sprite2D\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/signal-connect-old+",
+  "code": "extends Node\nbutton.connect(\"pressed\", self, \"_on_button_pressed\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/signal-connect-old",
+    "severity": "error",
+    "line": 2,
+    "message": "Signal connect old syntax"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/signal-connect-old-",
+  "code": "extends Node\nbutton.pressed.connect(_on_button_pressed)\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/yield-to-await+",
+  "code": "extends Node\nyield(get_tree().create_timer(1.0), \"timeout\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/yield-to-await",
+    "severity": "error",
+    "line": 2,
+    "message": "Yield to await conversion"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/yield-to-await-",
+  "code": "extends Node\nawait get_tree().create_timer(1.0).timeout\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/emit-signal-old+",
+  "code": "extends Node\nemit_signal(\"health_changed\", new_health)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/emit-signal-old",
+    "severity": "error",
+    "line": 2,
+    "message": "Emit signal old syntax"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/emit-signal-old-",
+  "code": "extends Node\nhealth_changed.emit(new_health)\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/kinematic-body-2d+",
+  "code": "extends Node\nextends KinematicBody2D\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/kinematic-body-2d",
+    "severity": "error",
+    "line": 2,
+    "message": "KinematicBody2D renamed"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/kinematic-body-2d-",
+  "code": "extends Node\nextends CharacterBody2D\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/kinematic-body-3d+",
+  "code": "extends Node\nextends KinematicBody3D\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/kinematic-body-3d",
+    "severity": "error",
+    "line": 2,
+    "message": "KinematicBody3D renamed"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/kinematic-body-3d-",
+  "code": "extends Node\nextends CharacterBody3D\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/spatial-to-node3d+",
+  "code": "extends Node\nextends Spatial\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/spatial-to-node3d",
+    "severity": "error",
+    "line": 2,
+    "message": "Spatial renamed to Node3D"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/spatial-to-node3d-",
+  "code": "extends Node\nextends Node3D\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/move-and-slide-old+",
+  "code": "extends Node\nvelocity = move_and_slide(velocity, Vector2.UP)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/move-and-slide-old",
+    "severity": "error",
+    "line": 2,
+    "message": "move_and_slide old syntax"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/move-and-slide-old-",
+  "code": "extends Node\nvelocity = velocity\nmove_and_slide()\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/instance-to-instantiate+",
+  "code": "extends Node\nvar enemy = enemy_scene.instance()\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/instance-to-instantiate",
+    "severity": "error",
+    "line": 2,
+    "message": "instance() to instantiate()"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/instance-to-instantiate-",
+  "code": "extends Node\nvar enemy = enemy_scene.instantiate()\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/setget-deprecated+",
+  "code": "extends Node\nvar health setget set_health, get_health\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/setget-deprecated",
+    "severity": "error",
+    "line": 2,
+    "message": "setget syntax deprecated"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/setget-deprecated-",
+  "code": "extends Node\nvar health: int:\n    get: return health\n    set(value): health = value\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/tool-annotation+",
+  "code": "extends Node\ntool\nextends Node\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/tool-annotation",
+    "severity": "error",
+    "line": 2,
+    "message": "tool keyword to @tool annotation"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/tool-annotation-",
+  "code": "extends Node\n@tool\nextends Node\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/remote-annotations+",
+  "code": "extends Node\nremote func sync_position():\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/remote-annotations",
+    "severity": "error",
+    "line": 2,
+    "message": "Remote keywords to @rpc annotation"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/remote-annotations-",
+  "code": "extends Node\n@rpc(\"any_peer\") func sync_position():\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/range-len-deprecated+",
+  "code": "extends Node\nfor i in range(len(array)):\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/range-len-deprecated",
+    "severity": "warning",
+    "line": 2,
+    "message": "range(len()) deprecated pattern"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/range-len-deprecated-",
+  "code": "extends Node\nfor i in range(array.size()):\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/preload-constant+",
+  "code": "extends Node\nvar MyScene = preload(\"res://scene.tscn\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/preload-constant",
+    "severity": "warning",
+    "line": 2,
+    "message": "Preloaded resources should be const"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/preload-constant-",
+  "code": "extends Node\nconst MyScene = preload(\"res://scene.tscn\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/os-execute+",
+  "code": "extends Node\nOS.execute(\"cmd\", [\"/c\", \"dir\"])\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-execute",
+    "severity": "error",
+    "line": 2,
+    "message": "OS.execute() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "security/os-execute-",
+  "code": "extends Node\n# Use signals and scene tree for game logic instead\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/os-create-process+",
+  "code": "extends Node\nOS.create_process(\"external_app\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-create-process",
+    "severity": "error",
+    "line": 2,
+    "message": "OS.create_process() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "security/os-create-process-",
+  "code": "extends Node\n# Use signals for inter-system communication\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/os-kill+",
+  "code": "extends Node\nOS.kill(pid)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-kill",
+    "severity": "error",
+    "line": 2,
+    "message": "OS.kill() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "security/os-kill-",
+  "code": "extends Node\n# Process management is not available in web games\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/os-shell-open+",
+  "code": "extends Node\nOS.shell_open(user_input_url)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-shell-open",
+    "severity": "error",
+    "line": 2,
+    "message": "OS.shell_open() can open arbitrary URLs"
+   }
+  ]
+ },
+ {
+  "id": "security/os-shell-open-",
+  "code": "extends Node\nJavaScriptBridge.eval(\"window.open('https://example.com')\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/js-eval-dynamic+",
+  "code": "extends Node\nJavaScriptBridge.eval(some_variable)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/js-eval-dynamic",
+    "severity": "error",
+    "line": 2,
+    "message": "JavaScriptBridge.eval() with dynamic content"
+   }
+  ]
+ },
+ {
+  "id": "security/js-eval-dynamic-",
+  "code": "extends Node\nJavaScriptBridge.eval(\"console.log('hello')\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/expression-execute+",
+  "code": "extends Node\nvar expr = Expression.new()\nexpr.parse(user_string)\nexpr.execute([])\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/expression-execute",
+    "severity": "error",
+    "line": 4,
+    "message": "Expression.execute() evaluates arbitrary code"
+   }
+  ]
+ },
+ {
+  "id": "security/expression-execute-",
+  "code": "extends Node\n# Use direct function calls or match statements instead\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/path-traversal+",
+  "code": "extends Node\nFileAccess.open(\"res://../../../etc/passwd\", FileAccess.READ)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/path-traversal",
+    "severity": "error",
+    "line": 2,
+    "message": "Path traversal in FileAccess.open()"
+   }
+  ]
+ },
+ {
+  "id": "security/path-traversal-",
+  "code": "extends Node\nFileAccess.open(\"user://saves/game.dat\", FileAccess.READ)\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/file-absolute-path+",
+  "code": "extends Node\nFileAccess.open(\"/etc/passwd\", FileAccess.READ)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/file-absolute-path",
+    "severity": "warning",
+    "line": 2,
+    "message": "Absolute file paths are not portable"
+   }
+  ]
+ },
+ {
+  "id": "security/file-absolute-path-",
+  "code": "extends Node\nFileAccess.open(\"user://saves/data.json\", FileAccess.READ)\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/http-no-https+",
+  "code": "extends Node\nvar url = \"http://api.example.com/data\"\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/http-no-https",
+    "severity": "warning",
+    "line": 2,
+    "message": "Use HTTPS instead of HTTP"
+   }
+  ]
+ },
+ {
+  "id": "security/http-no-https-",
+  "code": "extends Node\nvar url = \"https://api.example.com/data\"\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "security/gdscript-new+",
+  "code": "extends Node\nvar script = GDScript.new()\nscript.source_code = user_code\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/gdscript-new",
+    "severity": "warning",
+    "line": 2,
+    "message": "Dynamic script creation with GDScript.new()"
+   }
+  ]
+ },
+ {
+  "id": "security/gdscript-new-",
+  "code": "extends Node\nvar script = preload(\"res://scripts/my_script.gd\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/preload-constant",
+    "severity": "warning",
+    "line": 2,
+    "message": "Preloaded resources should be const"
+   }
+  ]
+ },
+ {
+  "id": "security/classdb-instantiate+",
+  "code": "extends Node\nvar node = ClassDB.instantiate(class_name_var)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/classdb-instantiate",
+    "severity": "warning",
+    "line": 2,
+    "message": "ClassDB.instantiate() with dynamic class names"
+   }
+  ]
+ },
+ {
+  "id": "security/classdb-instantiate-",
+  "code": "extends Node\nvar scene = preload(\"res://scenes/enemy.tscn\")\nvar node = scene.instantiate()\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/preload-constant",
+    "severity": "warning",
+    "line": 2,
+    "message": "Preloaded resources should be const"
+   }
+  ]
+ },
+ {
+  "id": "security/resource-load-variable+",
+  "code": "extends Node\nvar res = load(user_provided_path)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "security/resource-load-variable",
+    "severity": "warning",
+    "line": 2,
+    "message": "Loading resources with variable paths"
+   }
+  ]
+ },
+ {
+  "id": "security/resource-load-variable-",
+  "code": "extends Node\nvar res = preload(\"res://scenes/level.tscn\")\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/preload-constant",
+    "severity": "warning",
+    "line": 2,
+    "message": "Preloaded resources should be const"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/class-name-autoload+",
+  "code": "extends Node\nextends Node\nclass_name ConfigManager  # when autoload entry is also named ConfigManager\n",
+  "path": "res://autoload/x.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/class-name-autoload",
+    "severity": "error",
+    "line": 3,
+    "message": "class_name on autoloaded script"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/class-name-autoload-",
+  "code": "extends Node\nextends Node\n# No class_name — autoload name in project.godot is the identifier\n# OR: class_name ConfigManagerNode (if autoload entry is 'ConfigManager', class_name must differ)\n",
+  "path": "res://autoload/x.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/excessive-programmatic-nodes+",
+  "code": "extends Node\nvar label = Label.new()\nadd_child(label)\nvar btn = Button.new()\nadd_child(btn)\nvar panel = PanelContainer.new()\nadd_child(panel)\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/excessive-programmatic-nodes-",
+  "code": "extends Node\n# Use a .tscn scene file for complex node hierarchies\n# @onready var label = $Label\n# @onready var btn = $Button\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "gdscript/draw-replacing-sprites+",
+  "code": "extends Node\nfunc _draw() -> void:\n    draw_circle(Vector2.ZERO, radius, color)\n",
+  "path": "res://scripts/a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/draw-replacing-sprites",
+    "severity": "warning",
+    "line": 2,
+    "message": "_draw() used for entity rendering"
+   }
+  ]
+ },
+ {
+  "id": "gdscript/draw-replacing-sprites-",
+  "code": "extends Node\n# Use Sprite2D with textures for entity rendering\n# _draw() is for procedural graphics, debug overlays, or Line2D alternatives\n",
+  "path": "res://scripts/a.gd",
+  "expected": []
+ },
+ {
+  "id": "allow-line",
+  "code": "func f():\n\tOS.execute(\"x\", [])  # validate-allow: security/os-execute\n\tOS.kill(1)\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-kill",
+    "severity": "error",
+    "line": 3,
+    "message": "OS.kill() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "allow-header",
+  "code": "# Tool.\n# validate-allow: security/os-execute, security/os-kill\nextends Node\nfunc f():\n\tOS.execute(\"x\", [])\n\tOS.kill(1)\n\tOS.create_process(\"y\", [])\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-create-process",
+    "severity": "error",
+    "line": 7,
+    "message": "OS.create_process() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "allow-mid-file-not-header",
+  "code": "extends Node\n# validate-allow: security/os-execute\nfunc f():\n\tOS.execute(\"x\", [])\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-execute",
+    "severity": "error",
+    "line": 4,
+    "message": "OS.execute() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "const-load",
+  "code": "const P := \"res://a.tscn\"\nfunc f():\n\tvar s = load(P)\n",
+  "path": "res://a.gd",
+  "expected": []
+ },
+ {
+  "id": "const-load-concat",
+  "code": "const P := \"res://a/\"\nfunc f(x):\n\tvar s = load(P + x)\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/resource-load-variable",
+    "severity": "warning",
+    "line": 3,
+    "message": "Loading resources with variable paths"
+   }
+  ]
+ },
+ {
+  "id": "threshold-over",
+  "code": "extends Node\nfunc _ready():\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n",
+  "path": "res://scripts/board.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/excessive-programmatic-nodes",
+    "severity": "warning",
+    "line": 8,
+    "message": "Excessive programmatic node creation (6 occurrences, threshold: 4)"
+   }
+  ]
+ },
+ {
+  "id": "threshold-under",
+  "code": "extends Node\nfunc _ready():\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n",
+  "path": "res://scripts/board.gd",
+  "expected": []
+ },
+ {
+  "id": "threshold-tests",
+  "code": "extends Node\nfunc _ready():\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n",
+  "path": "res://tests/test_board.gd",
+  "expected": []
+ },
+ {
+  "id": "threshold-tests-win",
+  "code": "extends Node\nfunc _ready():\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n",
+  "path": "C:\\proj\\tests\\t.gd",
+  "expected": []
+ },
+ {
+  "id": "threshold-nopath",
+  "code": "extends Node\nfunc _ready():\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n",
+  "expected": [
+   {
+    "rule_id": "gdscript/excessive-programmatic-nodes",
+    "severity": "warning",
+    "line": 8,
+    "message": "Excessive programmatic node creation (6 occurrences, threshold: 4)"
+   }
+  ]
+ },
+ {
+  "id": "threshold-line-ack",
+  "code": "extends Node\nfunc _ready():\n\tadd_child(Node.new())  # validate-allow: gdscript/excessive-programmatic-nodes\n\tadd_child(Node.new())  # validate-allow: gdscript/excessive-programmatic-nodes\n\tadd_child(Node.new())  # validate-allow: gdscript/excessive-programmatic-nodes\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n\tadd_child(Node.new())\n",
+  "path": "res://b.gd",
+  "expected": []
+ },
+ {
+  "id": "web-android",
+  "code": "func f(u):\n\tJavaScriptBridge.eval(u)\n\tOS.execute(u, [])\n",
+  "path": "res://a.gd",
+  "targets": [
+   "android"
+  ],
+  "expected": [
+   {
+    "rule_id": "security/os-execute",
+    "severity": "error",
+    "line": 3,
+    "message": "OS.execute() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "web-unknown",
+  "code": "func f(u):\n\tJavaScriptBridge.eval(u)\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/js-eval-dynamic",
+    "severity": "error",
+    "line": 2,
+    "message": "JavaScriptBridge.eval() with dynamic content"
+   }
+  ]
+ },
+ {
+  "id": "web-empty",
+  "code": "func f(u):\n\tJavaScriptBridge.eval(u)\n",
+  "path": "res://a.gd",
+  "targets": [],
+  "expected": [
+   {
+    "rule_id": "security/js-eval-dynamic",
+    "severity": "error",
+    "line": 2,
+    "message": "JavaScriptBridge.eval() with dynamic content"
+   }
+  ]
+ },
+ {
+  "id": "web-web",
+  "code": "func f(u):\n\tJavaScriptBridge.eval(u)\n",
+  "path": "res://a.gd",
+  "targets": [
+   "web"
+  ],
+  "expected": [
+   {
+    "rule_id": "security/js-eval-dynamic",
+    "severity": "error",
+    "line": 2,
+    "message": "JavaScriptBridge.eval() with dynamic content"
+   }
+  ]
+ },
+ {
+  "id": "hash-in-string",
+  "code": "func f():\n\tvar s = \"#\"; OS.execute(\"a\", [])\n\tOS.kill(2)\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-kill",
+    "severity": "error",
+    "line": 3,
+    "message": "OS.kill() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "comment-hides",
+  "code": "func f():\n\tpass # OS.execute(\"a\", [])\n",
+  "path": "res://a.gd",
+  "expected": []
+ },
+ {
+  "id": "crlf",
+  "code": "extends KinematicBody2D\r\nexport var a = 1\r\nfunc f():\r\n\tyield(get_tree(), \"idle_frame\")\r\n\tOS.execute(\"x\", [])\r\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/export-annotation",
+    "severity": "error",
+    "line": 2,
+    "message": "Export annotation syntax"
+   },
+   {
+    "rule_id": "gdscript/yield-to-await",
+    "severity": "error",
+    "line": 4,
+    "message": "Yield to await conversion"
+   },
+   {
+    "rule_id": "gdscript/kinematic-body-2d",
+    "severity": "error",
+    "line": 1,
+    "message": "KinematicBody2D renamed"
+   },
+   {
+    "rule_id": "security/os-execute",
+    "severity": "error",
+    "line": 5,
+    "message": "OS.execute() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "multi-rule-one-line",
+  "code": "func f():\n\tOS.execute(\"a\", []); OS.execute(\"b\", []); OS.kill(3)\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-execute",
+    "severity": "error",
+    "line": 2,
+    "message": "OS.execute() is forbidden"
+   },
+   {
+    "rule_id": "security/os-kill",
+    "severity": "error",
+    "line": 2,
+    "message": "OS.kill() is forbidden"
+   }
+  ]
+ },
+ {
+  "id": "godot3-file",
+  "code": "tool\nextends Spatial\nonready var s = $S\nvar hp setget set_hp\nremote func sync():\n\tvar e = scene.instance()\n\tvelocity = move_and_slide(velocity, Vector3.UP)\n\tfor i in range(len(arr)):\n\t\tpass\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/onready-annotation",
+    "severity": "error",
+    "line": 3,
+    "message": "Onready annotation syntax"
+   },
+   {
+    "rule_id": "gdscript/spatial-to-node3d",
+    "severity": "error",
+    "line": 2,
+    "message": "Spatial renamed to Node3D"
+   },
+   {
+    "rule_id": "gdscript/move-and-slide-old",
+    "severity": "error",
+    "line": 7,
+    "message": "move_and_slide old syntax"
+   },
+   {
+    "rule_id": "gdscript/instance-to-instantiate",
+    "severity": "error",
+    "line": 6,
+    "message": "instance() to instantiate()"
+   },
+   {
+    "rule_id": "gdscript/setget-deprecated",
+    "severity": "error",
+    "line": 4,
+    "message": "setget syntax deprecated"
+   },
+   {
+    "rule_id": "gdscript/tool-annotation",
+    "severity": "error",
+    "line": 1,
+    "message": "tool keyword to @tool annotation"
+   },
+   {
+    "rule_id": "gdscript/remote-annotations",
+    "severity": "error",
+    "line": 5,
+    "message": "Remote keywords to @rpc annotation"
+   },
+   {
+    "rule_id": "gdscript/range-len-deprecated",
+    "severity": "warning",
+    "line": 8,
+    "message": "range(len()) deprecated pattern"
+   }
+  ]
+ },
+ {
+  "id": "security-mix",
+  "code": "var url = \"http://x.com\"\nvar g = GDScript.new()\nvar n = ClassDB.instantiate(c)\nfunc f():\n\tFileAccess.open(\"/etc/x\", FileAccess.READ)\n\tFileAccess.open(\"res://../x\", FileAccess.READ)\n\texpr.execute([])\n\tOS.shell_open(u)\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "security/os-shell-open",
+    "severity": "error",
+    "line": 8,
+    "message": "OS.shell_open() can open arbitrary URLs"
+   },
+   {
+    "rule_id": "security/expression-execute",
+    "severity": "error",
+    "line": 7,
+    "message": "Expression.execute() evaluates arbitrary code"
+   },
+   {
+    "rule_id": "security/path-traversal",
+    "severity": "error",
+    "line": 6,
+    "message": "Path traversal in FileAccess.open()"
+   },
+   {
+    "rule_id": "security/file-absolute-path",
+    "severity": "warning",
+    "line": 5,
+    "message": "Absolute file paths are not portable"
+   },
+   {
+    "rule_id": "security/http-no-https",
+    "severity": "warning",
+    "line": 1,
+    "message": "Use HTTPS instead of HTTP"
+   },
+   {
+    "rule_id": "security/gdscript-new",
+    "severity": "warning",
+    "line": 2,
+    "message": "Dynamic script creation with GDScript.new()"
+   },
+   {
+    "rule_id": "security/classdb-instantiate",
+    "severity": "warning",
+    "line": 3,
+    "message": "ClassDB.instantiate() with dynamic class names"
+   }
+  ]
+ },
+ {
+  "id": "draw",
+  "code": "extends Node2D\nfunc _draw():\n\tpass\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/draw-replacing-sprites",
+    "severity": "warning",
+    "line": 2,
+    "message": "_draw() used for entity rendering"
+   }
+  ]
+ },
+ {
+  "id": "preload-var",
+  "code": "var A = preload(\"res://a.tscn\")\nconst B = preload(\"res://b.tscn\")\n",
+  "path": "res://a.gd",
+  "expected": [
+   {
+    "rule_id": "gdscript/preload-constant",
+    "severity": "warning",
+    "line": 1,
+    "message": "Preloaded resources should be const"
+   }
+  ]
+ },
+ {
+  "id": "empty",
+  "code": "",
+  "path": "res://a.gd",
+  "expected": []
+ }
+]

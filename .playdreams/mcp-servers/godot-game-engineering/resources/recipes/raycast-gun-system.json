@@ -1,0 +1,84 @@
+{
+  "id": "raycast-gun-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_gun_manager": "scripts/weapons/gun_manager.gd",
+    "script_gun_data": "scripts/weapons/gun_data.gd"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "GunManager",
+    "children": [
+      { "type": "RayCast3D", "name": "GunRaycast" },
+      { "type": "Node3D", "name": "MuzzlePoint" },
+      { "type": "AudioStreamPlayer3D", "name": "FireSound" },
+      { "type": "Timer", "name": "CooldownTimer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# gun_manager.gd - Hitscan weapon system using RayCast3D\n# Fires a raycast each shot, detects Hurtbox collisions for damage.\n# Uses GunData resource for weapon stats. Supports fire rate cooldown,\n# clip/reserve ammo, and visual tracer spawning.\n\nclass_name GunManager\nextends Node3D\n\nsignal fired(hit_position: Vector3)\nsignal hit_target(target: Node3D, damage: float)\nsignal ammo_changed(clip: int, reserve: int)\nsignal clip_empty\n\n@export var fire_rate: float = 10.0  ## Shots per second\n@export var damage: float = 25.0\n@export var clip_size: int = 30\n@export var reserve_max: int = 120\n@export var raycast_range: float = 100.0\n@export var tracer_scene: PackedScene  ## Optional bullet tracer visual\n\n@onready var raycast: RayCast3D = $GunRaycast\n@onready var muzzle: Node3D = $MuzzlePoint\n@onready var fire_sound: AudioStreamPlayer3D = $FireSound\n\nvar clip_ammo: int\nvar reserve_ammo: int\nvar _cooldown: float = 0.0\nvar _can_fire: bool = true\n\n\nfunc _ready() -> void:\n\tclip_ammo = clip_size\n\treserve_ammo = reserve_max\n\traycast.target_position = Vector3(0, 0, -raycast_range)\n\traycast.enabled = true\n\n\nfunc _process(delta: float) -> void:\n\tif _cooldown > 0.0:\n\t\t_cooldown -= delta\n\t\tif _cooldown <= 0.0:\n\t\t\t_can_fire = true\n\n\n## Configure this gun from a GunData resource\nfunc load_from_data(data: GunData) -> void:\n\tfire_rate = data.fire_rate\n\tdamage = data.damage\n\tclip_size = data.clip_size\n\treserve_max = data.reserve_max\n\tclip_ammo = clip_size\n\treserve_ammo = reserve_max\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\n\n## Attempt to fire the weapon. Returns true if a shot was fired.\nfunc fire() -> bool:\n\tif not _can_fire:\n\t\treturn false\n\tif clip_ammo <= 0:\n\t\tclip_empty.emit()\n\t\treturn false\n\n\t# Consume ammo and start cooldown\n\tclip_ammo -= 1\n\t_cooldown = 1.0 / fire_rate\n\t_can_fire = false\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\n\t# Play fire sound\n\tif fire_sound and fire_sound.stream:\n\t\tfire_sound.play()\n\n\t# Perform raycast hit detection\n\traycast.force_raycast_update()\n\tvar hit_pos: Vector3 = muzzle.global_position + muzzle.global_basis.z * -raycast_range\n\n\tif raycast.is_colliding():\n\t\tvar collider := raycast.get_collider()\n\t\thit_pos = raycast.get_collision_point()\n\n\t\t# Check for Hurtbox pattern (Area3D with take_damage method)\n\t\tif collider.has_method(\"take_damage\"):\n\t\t\tcollider.take_damage(damage)\n\t\t\thit_target.emit(collider, damage)\n\n\t# Spawn tracer visual\n\tif tracer_scene:\n\t\t_spawn_tracer(hit_pos)\n\n\tfired.emit(hit_pos)\n\treturn true\n\n\n## Reload the weapon. Returns true if reload is possible.\nfunc start_reload() -> bool:\n\tif clip_ammo >= clip_size:\n\t\treturn false\n\tif reserve_ammo <= 0:\n\t\treturn false\n\treturn true\n\n\n## Complete the reload (call after reload animation/timer finishes)\nfunc finish_reload() -> void:\n\tvar amount_needed: int = clip_size - clip_ammo\n\tvar amount_available: int = mini(amount_needed, reserve_ammo)\n\tclip_ammo += amount_available\n\treserve_ammo -= amount_available\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\n\n## Add ammo to reserve (from pickups)\nfunc add_reserve_ammo(amount: int) -> void:\n\treserve_ammo = mini(reserve_ammo + amount, reserve_max)\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\n\nfunc _spawn_tracer(target_pos: Vector3) -> void:\n\tvar tracer := tracer_scene.instantiate() as Node3D\n\tget_tree().root.add_child(tracer)\n\ttracer.global_position = muzzle.global_position\n\tif tracer.has_method(\"fire_at\"):\n\t\ttracer.fire_at(target_pos)\n\n\n# ============================================================\n# gun_data.gd - Weapon stats as a Resource\n# ============================================================\n# class_name GunData\n# extends Resource\n#\n# @export var weapon_name: String = \"Pistol\"\n# @export var fire_rate: float = 5.0\n# @export var damage: float = 25.0\n# @export var clip_size: int = 12\n# @export var reserve_max: int = 60\n# @export var gun_scene: PackedScene  ## Visual model\n# @export var fire_sound: AudioStream\n#\n#\n# ## Factory: create a GunManager instance from this data\n# func create_manager() -> GunManager:\n# \tvar instance := gun_scene.instantiate() as GunManager\n# \tinstance.load_from_data(self)\n# \treturn instance\n\n\n# ============================================================\n# Hurtbox pattern (on enemies):\n# ============================================================\n# extends Area3D\n# class_name Hurtbox\n#\n# signal damage_received(amount: float)\n#\n# func take_damage(amount: float) -> void:\n# \tdamage_received.emit(amount)\n\n\n# ============================================================\n# Player integration:\n# ============================================================\n# In the player's _unhandled_input:\n# if event is InputEventMouseButton and event.pressed:\n# \tif event.button_index == MOUSE_BUTTON_LEFT:\n# \t\tgun_manager.fire()\n# \telif event.button_index == MOUSE_BUTTON_RIGHT:\n# \t\tif gun_manager.start_reload():\n# \t\t\t# Start reload animation, call finish_reload() when done",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "fired",
+      "from": "GunManager",
+      "to": "Tracer / VFX system",
+      "method_signature": "func _on_fired(hit_position: Vector3) -> void"
+    },
+    {
+      "signal": "hit_target",
+      "from": "GunManager",
+      "to": "Damage / score system",
+      "method_signature": "func _on_hit_target(target: Node3D, damage: float) -> void"
+    },
+    {
+      "signal": "ammo_changed",
+      "from": "GunManager",
+      "to": "HUD ammo display",
+      "method_signature": "func _on_ammo_changed(clip: int, reserve: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No external assets needed. The RayCast3D handles hit detection. For visuals, use a simple MeshInstance3D as a gun model. The Hurtbox is a standard Area3D with a CollisionShape3D on enemy nodes.",
+  "common_mistakes": [
+    "Raycast does not detect anything because it is disabled - set raycast.enabled = true in _ready and call force_raycast_update() before checking collisions",
+    "Fire rate feels wrong because cooldown uses seconds instead of shots-per-second - cooldown should be 1.0 / fire_rate, not fire_rate directly",
+    "Bullets pass through enemies because the raycast collision mask does not include the enemy layer - set the RayCast3D collision mask to include the layer your Hurtbox Area3D is on",
+    "Ammo count goes negative because the clip_ammo <= 0 check happens after decrement - always check before decrementing",
+    "Rapid clicking fires faster than fire_rate because _can_fire resets too early - use a cooldown timer that counts down in _process rather than a one-shot timer"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GunManager has a RayCast3D child with sufficient target_position length",
+      "MuzzlePoint is positioned at the gun barrel end",
+      "RayCast3D collision mask includes enemy hurtbox layers"
+    ],
+    "behavior_checks": [
+      "Firing consumes 1 clip_ammo per shot",
+      "Cannot fire when clip is empty (clip_empty signal fires instead)",
+      "Cooldown prevents firing faster than fire_rate",
+      "Raycast detects and damages Hurtbox colliders",
+      "Reload transfers ammo from reserve to clip correctly"
+    ],
+    "integration_checks": [
+      "HUD updates when ammo_changed signal fires",
+      "Different GunData resources create guns with different stats",
+      "Tracer visuals spawn from muzzle to hit point",
+      "Enemy health decreases when hit by raycast"
+    ]
+  },
+  "error_recovery": {
+    "Shots do not register hits": "Check that force_raycast_update() is called before is_colliding(). Verify the RayCast3D collision mask matches the Hurtbox collision layer. Print raycast.is_colliding() to debug.",
+    "Fire rate is inconsistent": "Ensure _cooldown is decremented by delta in _process, not _physics_process. Using _physics_process ties fire rate to physics tick rate instead of real time.",
+    "Tracer spawns at wrong position": "MuzzlePoint must be a child of GunManager positioned at the barrel. Use global_position for world-space tracer placement."
+  },
+  "adaptation_guide": [
+    "Add projectile mode: Instead of hitscan, instantiate a RigidBody3D projectile at the muzzle. Apply an impulse in the forward direction. The projectile handles its own collision and damage on impact. Toggle between hitscan and projectile via a GunData flag.",
+    "Add spread pattern: Before firing, rotate the raycast by a random offset within a cone angle. Increase spread while moving or firing continuously. Reset spread when idle. Shotguns fire multiple raycasts in one shot.",
+    "Add weapon switching: Maintain an array of GunData resources. On switch, hide the current gun model and show the next. Transfer the active GunManager reference. Add a switch cooldown to prevent rapid swapping."
+  ]
+}

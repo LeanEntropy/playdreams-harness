@@ -1,0 +1,53 @@
+{
+  "id": "juice-animation-catalog",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/effects/juice.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# juice.gd - Collection of reusable juice/polish effects using Tweens\n# Provides static methods for common game-feel animations.\n# No scene dependencies - works with any Node2D or Control.\n# Call from anywhere: Juice.bounce(sprite), Juice.screen_shake(camera)\n# Register as an Autoload for global access.\n\nclass_name Juice\nextends Node\n\n\n## Scale bounce: pop up then return to original size\nstatic func bounce(node: Node, scale_factor: float = 1.3, duration: float = 0.2) -> Tween:\n\tvar original_scale: Vector2 = node.scale\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"scale\", original_scale * scale_factor, duration * 0.4) \\\n\t\t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)\n\ttween.tween_property(node, \"scale\", original_scale, duration * 0.6) \\\n\t\t.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)\n\treturn tween\n\n\n## Color flash: briefly change modulate then return to white\nstatic func flash(node: Node, color: Color = Color.RED, duration: float = 0.15) -> Tween:\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"modulate\", color, duration * 0.3)\n\ttween.tween_property(node, \"modulate\", Color.WHITE, duration * 0.7)\n\treturn tween\n\n\n## Rotation wiggle: quick back-and-forth rotation\nstatic func wiggle(node: Node, degrees: float = 5.0, duration: float = 0.15) -> Tween:\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"rotation\", deg_to_rad(degrees), duration * 0.25)\n\ttween.tween_property(node, \"rotation\", deg_to_rad(-degrees), duration * 0.25)\n\ttween.tween_property(node, \"rotation\", deg_to_rad(degrees * 0.5), duration * 0.25)\n\ttween.tween_property(node, \"rotation\", 0.0, duration * 0.25)\n\treturn tween\n\n\n## Screen shake: randomly offset the camera then return\nstatic func screen_shake(camera: Camera2D, intensity: float = 5.0, duration: float = 0.2) -> Tween:\n\tvar original_offset := camera.offset\n\tvar tween := camera.create_tween()\n\tvar steps := int(duration * 30)\n\n\tfor i in steps:\n\t\tvar progress := float(i) / float(steps)\n\t\tvar fade := intensity * (1.0 - progress)\n\t\tvar offset := Vector2(\n\t\t\trandf_range(-fade, fade),\n\t\t\trandf_range(-fade, fade)\n\t\t)\n\t\ttween.tween_property(camera, \"offset\", original_offset + offset, duration / steps)\n\n\ttween.tween_property(camera, \"offset\", original_offset, 0.05)\n\treturn tween\n\n\n## Slide in from off-screen\nstatic func slide_in(node: Node, from_offset: Vector2 = Vector2(0, -100), duration: float = 0.3) -> Tween:\n\tvar target_pos: Vector2 = node.position\n\tnode.position = target_pos + from_offset\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"position\", target_pos, duration) \\\n\t\t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)\n\treturn tween\n\n\n## Fade in: alpha from 0 to 1\nstatic func fade_in(node: Node, duration: float = 0.3) -> Tween:\n\tnode.modulate.a = 0.0\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"modulate:a\", 1.0, duration)\n\treturn tween\n\n\n## Fade out and optionally free the node\nstatic func fade_out(node: Node, duration: float = 0.3, free_after: bool = false) -> Tween:\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"modulate:a\", 0.0, duration)\n\tif free_after:\n\t\ttween.tween_callback(node.queue_free)\n\treturn tween\n\n\n## Pulse: continuous scale oscillation (returns tween for caller to stop)\nstatic func pulse(node: Node, scale_factor: float = 1.1, duration: float = 0.5) -> Tween:\n\tvar original_scale: Vector2 = node.scale\n\tvar tween := node.create_tween().set_loops()\n\ttween.tween_property(node, \"scale\", original_scale * scale_factor, duration * 0.5) \\\n\t\t.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)\n\ttween.tween_property(node, \"scale\", original_scale, duration * 0.5) \\\n\t\t.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)\n\treturn tween\n\n\n## Score count-up: animate a Label from start to end value\nstatic func count_up(label: Label, start: int, target: int, duration: float = 1.0) -> Tween:\n\tvar tween := label.create_tween()\n\ttween.tween_method(func(val: int): label.text = str(val), start, target, duration)\n\treturn tween\n\n\n## Rainbow cycle: loop through colors on a node's modulate\nstatic func rainbow(node: Node, duration: float = 2.0) -> Tween:\n\tvar colors := [Color.RED, Color.ORANGE, Color.YELLOW, Color.GREEN, Color.BLUE, Color.PURPLE]\n\tvar tween := node.create_tween().set_loops()\n\tvar step := duration / colors.size()\n\tfor color in colors:\n\t\ttween.tween_property(node, \"modulate\", color, step)\n\treturn tween",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. All effects are code-based using Tweens. Works with any Node2D, Sprite2D, Label, or Control node.",
+  "common_mistakes": [
+    "Multiple tweens conflict on the same property (e.g., two bounces on the same node) - kill the previous tween before starting a new one",
+    "Screen shake never returns to the original offset because the tween is interrupted - always store and restore the original camera.offset",
+    "Bounce uses absolute scale values instead of relative to the node's current scale - always read node.scale at the start, not hardcode Vector2.ONE",
+    "Infinite tweens (pulse, rainbow) are never stopped causing memory leaks - the caller must store the tween reference and call kill() when done",
+    "Effects on freed nodes cause errors - check is_instance_valid before creating tweens on nodes that may be freed"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "bounce() scales up then returns to original size",
+      "flash() briefly changes color then returns to white",
+      "screen_shake() moves the camera offset and returns to original",
+      "fade_out with free_after=true removes the node after fading",
+      "count_up() animates the label text from start to target"
+    ],
+    "integration_checks": [
+      "Score display calls Juice.bounce on point gain",
+      "Enemy hit calls Juice.flash on the damaged sprite",
+      "Big events call Juice.screen_shake on the camera",
+      "UI elements use Juice.slide_in when appearing"
+    ]
+  },
+  "error_recovery": {
+    "Animation looks wrong": "Check that the node's pivot_offset is centered. Scale and rotation animate around the pivot point.",
+    "Tween does nothing": "The node may not be in the scene tree. Tweens require the node to be active and processing.",
+    "Screen shake is permanent": "The tween was killed before completing. Add a safety reset: camera.offset = original_offset in a deferred call."
+  },
+  "adaptation_guide": [
+    "Add particle burst: Create a method that instantiates a GPUParticles2D, plays once (one_shot=true), then auto-frees. Use for hit effects, collectibles, explosions.",
+    "Add slow-motion: Add a hitstop method that sets Engine.time_scale = 0.05 for a brief duration then restores it. Creates impactful hit moments.",
+    "Add chain effects: Return the Tween from each method so callers can chain: Juice.bounce(node).chain().tween_callback(some_function).",
+    "Jiggle / jelly-squish (spring-mass on scale): the tween presets above are canned curves; for a physical wobble that reacts to impulse strength, run a per-frame spring on 'scale' instead. Source: https://github.com/Kelpekk/Juicee (MIT).\nstatic func jiggle(host: Node, node: Node2D, impulse := Vector2(0.4, -0.4), stiffness := 8.0, damping := 2.5, duration := 0.7) -> void:\n    var rest: Vector2 = node.scale\n    var offset := Vector2.ZERO\n    var vel := impulse\n    var t := 0.0\n    var step := 1.0 / 60.0\n    while t < duration and is_instance_valid(node):\n        var force := -stiffness * offset - damping * vel\n        vel += force * step\n        offset += vel * step\n        node.scale = rest + Vector2(rest.x * offset.x, rest.y * offset.y)\n        await host.get_tree().create_timer(step).timeout\n        t += step\n    if is_instance_valid(node):\n        node.scale = rest\nFor the GENERAL Vector2/float spring (buttons, panels, any property, with settle-threshold early-out) use the standalone 'spring-property-effect' recipe rather than inlining this. Web-safe: pure code."
+  ]
+}

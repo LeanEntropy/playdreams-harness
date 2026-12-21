@@ -1,0 +1,213 @@
+# PlayDreams harness — App Store listing (metadata + screenshots) for an iOS project.
+#
+# SCAFFOLDED, THEN OWNED BY THE PROJECT. `ios-ci-init.mjs --workflow listing` filled the @@…@@
+# placeholders once and will not touch this file again. Read
+# `.playdreams/engines/godot/agent-extensions/_ios-export.md` before changing the guard or the gates.
+#
+# WHAT IT IS FOR. The App Store Connect API key lives as GitHub secrets, not on a laptop, so the
+# listing needs a route that runs where the key is. This job builds and signs nothing — `deliver` is a
+# REST client — so it runs on ubuntu, not macOS.
+#
+# FOUR MODES, and the default touches nothing:
+#   verify   audit the listing tree and prove the API key reaches the app (uploads nothing)
+#   inspect  read-only: the screenshot sets and asset delivery states App Store Connect holds
+#   repair   delete byte-identical duplicate screenshots and reorder sets (typed phrase required)
+#   publish  push metadata (and screenshots) into the version record (typed phrase required)
+#
+# WHAT IT NEVER TOUCHES. The binary, App Review submission, the live version, pricing, the age
+# rating, in-app purchases, the app record itself. Those flags are pinned in the generated Fastfile
+# (`store-deploy.mjs init --store apple`) and in `store-deploy.mjs upload`, not trusted to defaults.
+#
+# PREREQUISITE in GitHub: the protected Environment `store-release` with required reviewers (see the
+# `environment:` line of the job). PREREQUISITES in the repo: `Gemfile` + `Gemfile.lock` and `fastlane/` from
+# `node .playdreams/scripts/store-deploy.mjs init --store apple`, and the listing tree under
+# `fastlane/metadata/` (Dani's `store-listing-authoring` skill writes it).
+name: iOS store listing
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "verify (default, uploads nothing) | inspect (read-only) | repair (needs the phrase) | publish (needs the phrase)"
+        type: choice
+        required: true
+        default: verify
+        options:
+          - verify
+          - inspect
+          - repair
+          - publish
+      app_version:
+        description: "The App Store version record to read or write (e.g. 1.2.0). No default: name it every run."
+        required: true
+      include_screenshots:
+        description: "publish only. Upload the screenshots as well as the text."
+        type: boolean
+        required: false
+        default: true
+      overwrite_screenshots:
+        description: "publish only. DELETES every screenshot Apple holds for the uploaded locales first."
+        type: boolean
+        required: false
+        default: false
+      confirm:
+        description: "repair and publish only. Type exactly: PUBLISH LISTING"
+        required: false
+        default: ""
+
+# The product page is app-level and shared: two concurrent pushes would interleave writes into one
+# version record. Never cancel-in-progress — a cancelled push leaves a half-written listing.
+concurrency:
+  group: ios-listing
+  cancel-in-progress: false
+
+env:
+  APPLE_APP_BUNDLE_ID: "@@APPLE_APP_BUNDLE_ID@@"
+  FASTLANE_SKIP_UPDATE_CHECK: "1"
+  FASTLANE_HIDE_CHANGELOG: "1"
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    # THE RELEASE APPROVAL. This job runs in the PROTECTED GitHub Environment `store-release`: create
+    # it under Settings > Environments with "Required reviewers" (yourself, and anyone else who may
+    # ship) and "Prevent self-review" off only if you are the sole reviewer. Every run then waits for a
+    # reviewer's click before any step starts, and that click is what store-deploy.mjs and the
+    # Fastfile lanes accept as the person's approval (lib/release-gate.mjs ciDispatch). Without the
+    # environment, or with this name changed, a workflow_dispatch run is NOT an approval: the upload
+    # refuses (ci_unprotected). GitHub exposes no environment-name variable, hence the env line below.
+    environment: store-release
+    env:
+      PLAYDREAMS_RELEASE_ENVIRONMENT: store-release
+    # deliver waits on Apple's screenshot processing (480s per pass, retried); the job must outlive
+    # that wait so a stuck upload fails with the asset states in the log instead of being cancelled.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # THE TYPED CONFIRMATION, first, before any toolchain or credential is touched. A dropdown
+      # click is one mis-click from `verify`; a phrase nobody types by accident is not.
+      - name: Guard the publish and repair paths
+        env:
+          MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if { [ "$MODE" = "publish" ] || [ "$MODE" = "repair" ]; } && [ "$CONFIRM" != "PUBLISH LISTING" ]; then
+            echo "::error::mode=$MODE requires the confirm input to read exactly 'PUBLISH LISTING'. The listing is app-level: a change reaches every user once the version ships."
+            exit 1
+          fi
+          echo "mode=$MODE"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # Blocking in EVERY mode: a publish is gated on the same audit verify reports (required fields,
+      # char budgets, screenshot sizes, no alpha, Apple keyword rules, the app-level files).
+      - name: Validate the listing tree (blocking)
+        run: node .playdreams/scripts/store-deploy.mjs validate --store apple --project .
+
+      # Ruby BEFORE any bundler call: ubuntu images ship no bundler. bundler-cache stays off because
+      # it would run `bundle install` before the lockfile below has this runner's platform.
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: false
+
+      # A lockfile generated on Windows or macOS lists only that platform. Added on the runner's
+      # checkout only; the tracked lockfile is never changed.
+      - name: Install the fastlane toolchain
+        run: |
+          set -euo pipefail
+          bundle lock --add-platform x86_64-linux
+          bundle install --jobs 4 --retry 3
+
+      - name: Verify (uploads nothing)
+        if: inputs.mode == 'verify'
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_KEY_P8_BASE64: ${{ secrets.APPLE_ASC_KEY_P8_BASE64 }}
+        run: bundle exec fastlane ios verify_listing
+
+      - name: Inspect screenshot state (read-only)
+        if: inputs.mode == 'inspect'
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_KEY_P8_BASE64: ${{ secrets.APPLE_ASC_KEY_P8_BASE64 }}
+          APP_VERSION: ${{ inputs.app_version }}
+        run: bundle exec fastlane ios screenshot_state app_version:"$APP_VERSION"
+
+      # The lane's own release approval is a second, independent lock: outside a workflow_dispatch
+      # run in the protected `store-release` environment it refuses without the typed approval.
+      - name: Repair screenshot sets
+        if: inputs.mode == 'repair'
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_KEY_P8_BASE64: ${{ secrets.APPLE_ASC_KEY_P8_BASE64 }}
+          APP_VERSION: ${{ inputs.app_version }}
+        run: bundle exec fastlane ios repair_screenshots app_version:"$APP_VERSION"
+
+      # Through store-deploy.mjs, not the lane, so the listing snapshot and the publish-ledger line
+      # are written before anything is pushed. The key goes to RUNNER_TEMP (never the checkout) as
+      # the JSON deliver reads, plus the .p8 path store-deploy's credential check expects; the
+      # cleanup step removes both whatever happens.
+      - name: Publish the listing
+        if: inputs.mode == 'publish'
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_KEY_P8_BASE64: ${{ secrets.APPLE_ASC_KEY_P8_BASE64 }}
+          APP_VERSION: ${{ inputs.app_version }}
+          INCLUDE_SCREENSHOTS: ${{ inputs.include_screenshots }}
+          OVERWRITE_SCREENSHOTS: ${{ inputs.overwrite_screenshots }}
+          # Sequential screenshot uploads: with deliver's parallel default, Apple can register the
+          # commit for only some of the files and leave the rest stuck without a checksum.
+          DELIVER_NUMBER_OF_THREADS: "1"
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY_DIR="$RUNNER_TEMP/asc-key"
+          mkdir -p "$KEY_DIR"
+          echo "$APPLE_ASC_KEY_P8_BASE64" | base64 --decode > "$KEY_DIR/AuthKey.p8"
+          node -e 'const e=process.env;require("fs").writeFileSync(process.argv[1],JSON.stringify({key_id:e.APPLE_ASC_KEY_ID,issuer_id:e.APPLE_ASC_ISSUER_ID,key:e.APPLE_ASC_KEY_P8_BASE64,is_key_content_base64:true,in_house:false}))' "$KEY_DIR/api-key.json"
+          export APPLE_ASC_KEY_P8="$KEY_DIR/AuthKey.p8" APP_STORE_CONNECT_API_KEY_PATH="$KEY_DIR/api-key.json"
+          ARGS=(--app-version "$APP_VERSION")
+          if [ "$INCLUDE_SCREENSHOTS" != "true" ]; then ARGS+=(--skip-screenshots); fi
+          if [ "$OVERWRITE_SCREENSHOTS" = "true" ]; then ARGS+=(--overwrite-screenshots); fi
+          node .playdreams/scripts/store-deploy.mjs upload --store apple --release update --publish-metadata \
+            --project . "${ARGS[@]}"
+
+      # What Apple actually holds is the proof of a publish or repair, not deliver's exit code. Runs
+      # even when the push failed, so a stuck upload always leaves the per-asset states in the log.
+      - name: Screenshot state after the push (read-only)
+        if: always() && (inputs.mode == 'publish' || inputs.mode == 'repair')
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_KEY_P8_BASE64: ${{ secrets.APPLE_ASC_KEY_P8_BASE64 }}
+          APP_VERSION: ${{ inputs.app_version }}
+        run: bundle exec fastlane ios screenshot_state app_version:"$APP_VERSION"
+
+      # Ordered BEFORE any artifact upload: the key must be gone before a step exists that could
+      # carry it off the runner.
+      - name: Clean up the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc-key" || true
+
+      # The record of the run: fastlane's report on failure, and after a publish the listing snapshot
+      # and publish-ledger line store-deploy wrote. Never anything under RUNNER_TEMP.
+      - name: Upload the listing record
+        if: always() && (failure() || inputs.mode == 'publish')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-listing-record
+          path: |
+            fastlane/report.xml
+            .playdreams/var/release/publish-snapshots/
+            .playdreams/var/release/publish-ledger.jsonl
+          if-no-files-found: ignore
+          retention-days: 30

@@ -1,0 +1,62 @@
+[gd_scene load_steps=5 format=3 uid="uid://pdxue2j9"]
+
+[ext_resource type="Script" path="res://scripts/ui/title.gd" id="1_title"]
+[ext_resource type="Texture2D" path="res://assets/art/title_a.png" id="tex_1"]
+[ext_resource type="FontFile" path="res://assets/fonts/Baloo2.ttf" id="f_1"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill_primary"]
+bg_color = Color(0.616, 0.384, 0.196, 1.000)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1.000, 0.875, 0.478, 1.000)
+corner_radius_top_left = 46
+corner_radius_top_right = 46
+corner_radius_bottom_right = 46
+corner_radius_bottom_left = 46
+shadow_color = Color(0.000, 0.000, 0.000, 0.400)
+shadow_size = 6
+shadow_offset = Vector2(0, 4)
+
+[node name="Title" type="Control"]
+script = ExtResource("1_title")
+
+[node name="bg" type="TextureRect" parent="."]
+layout_mode = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("tex_1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="play" type="Button" parent="."]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 210
+offset_top = 1086
+offset_right = 510
+offset_bottom = 1178
+theme_override_fonts/font = ExtResource("f_1")
+text = "Play"
+theme_override_font_sizes/font_size = 64
+theme_override_styles/normal = SubResource("StyleBoxFlat_pill_primary")
+theme_override_colors/font_color = Color(1.000, 0.973, 0.906, 1.000)
+
+[node name="panel" type="PanelContainer" parent="."]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 60
+offset_top = 200
+offset_right = 660
+offset_bottom = 320
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill_primary")
+
+[node name="title_label" type="Label" parent="panel"]
+layout_mode = 2
+text = "Example Puzzle"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 24

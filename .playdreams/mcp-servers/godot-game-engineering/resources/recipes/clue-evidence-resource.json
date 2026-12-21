@@ -1,0 +1,55 @@
+{
+  "id": "clue-evidence-resource",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_clue": "scripts/data/clue_data.gd",
+    "script_solution": "scripts/data/solution_data.gd",
+    "script_stage": "scripts/data/stage_data.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# clue_data.gd - Individual clue/evidence as a Resource\n# Represents a single discoverable clue with a word/phrase and\n# a discovered state. Clues are grouped into solutions and stages.\n\nclass_name ClueData\nextends Resource\n\n@export var word: String  ## The clue text (word or phrase)\n@export var discovered: bool = false\n\n\n# ============================================================\n# solution_data.gd - A combination of clues forming a solution\n# ============================================================\n# class_name SolutionData\n# extends Resource\n#\n# @export var clues: Array[ClueData]  ## Ordered list of clues\n#\n#\n# ## Check if all clues in this solution are discovered\n# func is_complete() -> bool:\n# \tfor clue in clues:\n# \t\tif not clue.discovered:\n# \t\t\treturn false\n# \treturn true\n#\n#\n# ## Get the solution as a combined string\n# func get_text() -> String:\n# \tvar words: PackedStringArray = []\n# \tfor clue in clues:\n# \t\twords.append(clue.word)\n# \treturn \" \".join(words)\n\n\n# ============================================================\n# solution_container.gd - Groups correct and incorrect solutions\n# ============================================================\n# class_name SolutionContainer\n# extends Resource\n#\n# @export var correct_solution: SolutionData  ## The right answer\n# @export var special_solution: SolutionData  ## Easter egg / alternate answer\n# @export var incorrect_solutions: Array[SolutionData]  ## Wrong answers\n# @export var incorrect_feedback_audio: AudioStream\n#\n#\n# ## Validate a submitted solution against stored solutions\n# func validate(submitted: Array[ClueData]) -> int:\n# \tif _matches(submitted, correct_solution):\n# \t\treturn 1  # Correct\n# \tif special_solution and _matches(submitted, special_solution):\n# \t\treturn 2  # Special/alternate\n# \tfor incorrect in incorrect_solutions:\n# \t\tif _matches(submitted, incorrect):\n# \t\t\treturn -1  # Known wrong answer\n# \treturn 0  # Unknown/invalid\n#\n#\n# func _matches(submitted: Array[ClueData], solution: SolutionData) -> bool:\n# \tif submitted.size() != solution.clues.size():\n# \t\treturn false\n# \tfor i in submitted.size():\n# \t\tif submitted[i].word.to_lower() != solution.clues[i].word.to_lower():\n# \t\t\treturn false\n# \treturn true\n\n\n# ============================================================\n# stage_data.gd - A puzzle stage containing clues and solutions\n# ============================================================\n# class_name StageData\n# extends Resource\n#\n# @export var clues: Array[ClueData]  ## All clues available in this stage\n# @export var question: String  ## The puzzle prompt\n# @export var solution_container: SolutionContainer  ## Solution validation\n# @export var pre_placed_clues: Dictionary[int, String]  ## Slot index -> pre-filled word\n# @export var completed: bool = false\n#\n# @export_multiline var correct_dialog: String\n# @export_multiline var incorrect_dialog: String\n# @export_multiline var special_dialog: String\n#\n#\n# ## Initialize clues into a global registry\n# func init(registry: Dictionary) -> void:\n# \tfor clue in clues:\n# \t\tregistry[clue.word.to_lower()] = clue\n#\n#\n# ## Get count of clues already discovered at stage start\n# func get_initial_discovered_count() -> int:\n# \tvar count := 0\n# \tfor clue in clues:\n# \t\tif clue.discovered:\n# \t\t\tcount += 1\n# \treturn count",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. All data is stored in Resources created in the Godot editor. Create ClueData .tres files with word strings, group them into SolutionData .tres files, then wrap in SolutionContainer .tres files.",
+  "common_mistakes": [
+    "String comparison fails because case is not normalized - always compare with to_lower() on both sides",
+    "Pre-placed clues overwrite player discoveries because discovered state is shared across stages - duplicate ClueData resources per stage or reset discovered on stage start",
+    "Solution validation order matters but is not enforced - check array length first, then compare element-by-element in order",
+    "Clue registry uses the wrong key and misses lookups - use word.to_lower() consistently as the dictionary key"
+  ],
+  "verification": {
+    "scene_checks": [
+      "StageData resources have clues and solution_container assigned",
+      "SolutionContainer has at least a correct_solution",
+      "ClueData resources have non-empty word strings"
+    ],
+    "behavior_checks": [
+      "Discovering a clue sets discovered = true",
+      "Submitting the correct solution returns success",
+      "Submitting a known incorrect solution returns specific feedback",
+      "Special/alternate solution is recognized separately"
+    ],
+    "integration_checks": [
+      "Clue UI shows discovered clues as available for placement",
+      "Solution slots accept drag-and-drop of discovered clues",
+      "Stage completion triggers dialog and progression",
+      "Pre-placed clues appear in slots at stage start"
+    ]
+  },
+  "error_recovery": {
+    "Validation always returns 0": "Print the submitted words and solution words to compare. Check that the arrays have the same length and the same order. Verify to_lower() normalization.",
+    "Clues do not appear in the registry": "Ensure init() is called on the StageData before querying. Check that the registry dictionary is the same instance used by the UI.",
+    "Duplicate clue words across stages conflict": "Use stage-scoped registries or prefix clue words with a stage ID. Alternatively, use the ClueData resource reference (identity) rather than the word string as the key."
+  },
+  "adaptation_guide": [
+    "Add clue discovery through exploration: Place Area3D triggers in the game world. When the player enters the area, mark the associated ClueData as discovered. Add a particle effect or sound cue on discovery.",
+    "Add sentence builder UI: Create a drag-and-drop interface with slots. Each slot accepts a ClueData. When all slots are filled, validate the combination against SolutionContainer. Show correct/incorrect dialog.",
+    "Add progressive hint system: After N failed attempts, reveal one clue from the correct solution. Track attempt count in StageData. This prevents players from being stuck indefinitely."
+  ]
+}

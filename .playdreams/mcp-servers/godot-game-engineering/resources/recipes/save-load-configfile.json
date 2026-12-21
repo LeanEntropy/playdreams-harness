@@ -1,0 +1,54 @@
+{
+  "id": "save-load-configfile",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "persistence",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoloads/save_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# save_manager.gd - ConfigFile-based save/load system\n# Register as Autoload: SaveManager\nextends Node\n\nconst SAVE_PATH: String = \"user://savegame.cfg\"\n\n# Sections and keys are strings. Values can be any Variant.\n# ConfigFile stores typed data (int, float, String, Vector2, Color, etc.)\n\n\n## Save a single value to a section/key pair\nfunc save_value(section: String, key: String, value: Variant) -> void:\n\tvar cfg := ConfigFile.new()\n\tvar err := cfg.load(SAVE_PATH)\n\tif err != OK and err != ERR_FILE_NOT_FOUND:\n\t\tpush_warning(\"Could not load save file: %d\" % err)\n\tcfg.set_value(section, key, value)\n\terr = cfg.save(SAVE_PATH)\n\tif err != OK:\n\t\tpush_error(\"Failed to save: %d\" % err)\n\n\n## Load a single value from a section/key pair\nfunc load_value(section: String, key: String, default: Variant = null) -> Variant:\n\tvar cfg := ConfigFile.new()\n\tvar err := cfg.load(SAVE_PATH)\n\tif err != OK:\n\t\treturn default\n\tif not cfg.has_section_key(section, key):\n\t\treturn default\n\treturn cfg.get_value(section, key, default)\n\n\n## Save all settings from a dictionary: { section: { key: value } }\nfunc save_all(data: Dictionary) -> void:\n\tvar cfg := ConfigFile.new()\n\tfor section in data.keys():\n\t\tvar section_data: Dictionary = data[section]\n\t\tfor key in section_data.keys():\n\t\t\tcfg.set_value(section, key, section_data[key])\n\tvar err := cfg.save(SAVE_PATH)\n\tif err != OK:\n\t\tpush_error(\"Failed to save: %d\" % err)\n\n\n## Load all data as a nested dictionary: { section: { key: value } }\nfunc load_all() -> Dictionary:\n\tvar cfg := ConfigFile.new()\n\tvar err := cfg.load(SAVE_PATH)\n\tif err != OK:\n\t\treturn {}\n\tvar result := {}\n\tfor section in cfg.get_sections():\n\t\tresult[section] = {}\n\t\tfor key in cfg.get_section_keys(section):\n\t\t\tresult[section][key] = cfg.get_value(section, key)\n\treturn result\n\n\n## Check if a save file exists\nfunc has_save() -> bool:\n\treturn FileAccess.file_exists(SAVE_PATH)\n\n\n## Delete the save file\nfunc delete_save() -> void:\n\tif FileAccess.file_exists(SAVE_PATH):\n\t\tvar dir := DirAccess.open(\"user://\")\n\t\tif dir:\n\t\t\tdir.remove(SAVE_PATH.get_file())\n\n\n## Erase a specific section from the save\nfunc erase_section(section: String) -> void:\n\tvar cfg := ConfigFile.new()\n\tvar err := cfg.load(SAVE_PATH)\n\tif err != OK:\n\t\treturn\n\tif cfg.has_section(section):\n\t\tcfg.erase_section(section)\n\t\tcfg.save(SAVE_PATH)",
+  "project_godot_config": {
+    "autoloads": {
+      "SaveManager": "res://scripts/autoloads/save_manager.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. ConfigFile is built into Godot and writes to user:// which is always available.",
+  "common_mistakes": [
+    "Loading a fresh save file that does not exist yet returns ERR_FILE_NOT_FOUND - always check for this error code and return defaults instead of crashing",
+    "Overwriting data by creating a new ConfigFile instead of loading the existing one first - always load before setting new values if you want to preserve other sections",
+    "ConfigFile stores Variant types but get_value returns Variant - always provide the correct default type to avoid type mismatches",
+    "Section or key names with special characters may cause issues - stick to snake_case alphanumeric strings",
+    "On web exports, user:// writes to IndexedDB. ConfigFile works but file operations may be asynchronous in some edge cases."
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "save_value('player', 'score', 100) then load_value('player', 'score') returns 100",
+      "load_value on missing key returns the provided default",
+      "delete_save() removes the file and has_save() returns false",
+      "save_all with multiple sections creates all sections correctly"
+    ],
+    "integration_checks": [
+      "SaveManager autoload is registered in project.godot",
+      "Game systems call save_value/load_value with consistent section and key names",
+      "Save file at user://savegame.cfg is created after first save"
+    ]
+  },
+  "error_recovery": {
+    "Save file is corrupted or unreadable": "ConfigFile.load() returns an error. Catch it, delete the corrupted file with delete_save(), and start fresh with defaults.",
+    "Values are wrong type after loading": "ConfigFile preserves Variant types from when they were saved. If a float was saved but you expect int, use int() cast on load. Always provide a typed default.",
+    "Save data lost on web export": "IndexedDB can be cleared by the browser. Consider showing a warning on web. For critical data, implement export/import as base64 strings the player can copy."
+  },
+  "adaptation_guide": [
+    "Add encryption: Replace ConfigFile with ConfigFile.new() and use save_encrypted_pass(SAVE_PATH, 'secret_key') / load_encrypted_pass(SAVE_PATH, 'secret_key') for basic save encryption.",
+    "Add multiple save slots: Change SAVE_PATH to accept a slot parameter: 'user://save_slot_%d.cfg' % slot_index. Add list_saves() that scans user:// for matching files.",
+    "Add auto-save: Create a Timer node in the autoload that calls save_all() every N seconds. Connect to SceneTree.auto_accept_quit to save before quit."
+  ]
+}

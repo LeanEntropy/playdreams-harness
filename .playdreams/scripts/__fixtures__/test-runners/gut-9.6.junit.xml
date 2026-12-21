@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="GutTests" failures="3" tests="6" >
+  <testsuite name="tests/test_streak.gd" tests="5" failures="2" skipped="1" time="0.00162" >
+      <testcase name="test_grace" assertions="1" status="fail" classname="tests/test_streak.gd" time="0.000554" >
+      <failure message="failed"><![CDATA[[1] expected to equal [2]:  grace keeps the streak
+            at line 5]]></failure></testcase>
+      <testcase name="test_ok" assertions="1" status="pass" classname="tests/test_streak.gd" time="0.00011" >
+      </testcase>
+      <testcase name="test_later" assertions="0" status="pending" classname="tests/test_streak.gd" time="0.000228" >
+      <skipped message="pending"><![CDATA[later]]></skipped></testcase>
+      <testcase name="test_hollow" assertions="0" status="no asserts" classname="tests/test_streak.gd" time="0.000185" >
+      </testcase>
+      <testcase name="test_throws" assertions="2" status="fail" classname="tests/test_streak.gd" time="0.000543" >
+      <failure message="failed"><![CDATA[Unexpected Errors:
+      [1] <push_error>boom
+            at line -1]]></failure></testcase>
+  </testsuite>
+  <testsuite name="tests/test_streak.gd.TestReset" tests="1" failures="1" skipped="0" time="0.000267" >
+      <testcase name="test_resets" assertions="1" status="fail" classname="tests/test_streak.gd.TestReset" time="0.000267" >
+      <failure message="failed"><![CDATA[reset
+            at line 34]]></failure></testcase>
+  </testsuite>
+</testsuites>

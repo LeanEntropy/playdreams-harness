@@ -1,0 +1,71 @@
+{
+  "genre_id": "puzzle_mahjong_solitaire",
+  "source": "PlayDreams original",
+  "game_design_genre_id": "casual/puzzle/solitaire-mahjong",
+  "scope": "first_playable",
+  "systems": [
+    "shared_enums",
+    "game_config",
+    "tile_data",
+    "board_logic",
+    "board_layout",
+    "board_manager",
+    "tile_entity",
+    "score_manager",
+    "game_manager",
+    "animation_manager",
+    "hud",
+    "overlay_screens"
+  ],
+  "collision_layers": {},
+  "input_actions": {
+    "click": {
+      "mouse": "InputEventMouseButton(button_index=MOUSE_BUTTON_LEFT)",
+      "description": "Select or match tiles by clicking on free tiles"
+    }
+  },
+  "physics": {},
+  "autoloads": {},
+  "build_order": [
+    "shared-enums-mahjong",
+    "game-config-resource",
+    "tile-data-mahjong",
+    "free-tile-detection-layered",
+    "board-layout-json-loader",
+    "solvable-layered-board-generation",
+    "tile-matching-board-manager",
+    "mahjong-tile-entity",
+    "combo-streak-scoring",
+    "game-manager-basic",
+    "match-animation-windup",
+    "basic-hud"
+  ],
+  "display": {
+    "viewport_width": 720,
+    "viewport_height": 1280,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "keep_width",
+    "orientation": "portrait",
+    "rendering_method": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node2D\n## Main scene: wires BoardManager, ScoreManager, HUD, AnimationManager, GameManager\n\nvar _config: GameConfig\nvar _board: BoardManager\nvar _score: ScoreManager\nvar _hud: HUD\nvar _anim: AnimationManager\nvar _game: GameManager\n\nfunc _ready() -> void:\n\t_setup_systems()\n\t_connect_signals()\n\t_start_game()\n\nfunc _setup_systems() -> void:\n\t_config = load(\"res://config/game_config.tres\") as GameConfig\n\t_board = BoardManager.new()\n\t_board.name = \"BoardManager\"\n\tadd_child(_board)\n\t_anim = AnimationManager.new()\n\t_anim.name = \"AnimationManager\"\n\t_anim.config = _config\n\tadd_child(_anim)\n\t_score = ScoreManager.new()\n\t_score.name = \"ScoreManager\"\n\t_score.config = _config\n\tadd_child(_score)\n\t_game = GameManager.new()\n\t_game.name = \"GameManager\"\n\tadd_child(_game)\n\t_hud = preload(\"res://scenes/hud.tscn\").instantiate()\n\t_hud.config = _config\n\tadd_child(_hud)\n\nfunc _connect_signals() -> void:\n\t_board.match_made.connect(_on_match_made)\n\t_board.board_cleared.connect(_on_board_cleared)\n\t_board.no_moves_available.connect(_on_no_moves)\n\t_board.tiles_remaining_changed.connect(_hud.update_tiles_remaining)\n\t_score.score_changed.connect(_hud.update_score)\n\t_score.combo_changed.connect(_hud.update_combo)\n\t_score.milestone_reached.connect(_on_milestone)\n\t_hud.pause_pressed.connect(_on_pause)\n\t_hud.hint_pressed.connect(_on_hint)\n\t_game.state_changed.connect(_on_state_changed)\n\nfunc _process(_delta: float) -> void:\n\tif _game.is_playing() and _hud.is_time_up():\n\t\t_game.change_state(Enums.GameState.LOST)\n\nfunc _start_game() -> void:\n\t_score.reset()\n\tvar level: String = _config.starting_level if _config else \"garden\"\n\t_board.start_game(level)\n\t_board.set_input_enabled(true)\n\t_hud.start_timer()\n\t_game.change_state(Enums.GameState.PLAYING)\n\nfunc _on_match_made(_pos_a: Vector3i, _pos_b: Vector3i, tile_a: MahjongTile, tile_b: MahjongTile) -> void:\n\tvar match_score: int = _score.get_current_match_value()\n\tvar midpoint: Vector2 = (tile_a.global_position + tile_b.global_position) / 2.0\n\t_anim.animate_match(tile_a, tile_b, func():\n\t\t_anim.show_score_popup(match_score, midpoint)\n\t)\n\t_score.add_match()\n\nfunc _on_board_cleared() -> void:\n\t_hud.stop_timer()\n\t_game.change_state(Enums.GameState.WON)\n\nfunc _on_no_moves() -> void:\n\t_hud.stop_timer()\n\t_game.change_state(Enums.GameState.LOST)\n\nfunc _on_milestone(_combo_level: int, _bonus: int, message: String) -> void:\n\t_anim.show_praise(message)\n\nfunc _on_hint() -> void:\n\tif _game.is_playing():\n\t\t_board.show_hint()\n\nfunc _on_pause() -> void:\n\tif _game.is_playing():\n\t\t_game.change_state(Enums.GameState.PAUSED)\n\t\t_board.set_input_enabled(false)\n\t\t_hud.stop_timer()\n\nfunc _on_state_changed(new_state: Enums.GameState) -> void:\n\tmatch new_state:\n\t\tEnums.GameState.WON:\n\t\t\t_board.set_input_enabled(false)\n\t\tEnums.GameState.LOST:\n\t\t\t_board.set_input_enabled(false)",
+    "scene_hierarchy": {
+      "Main (Node2D)": [
+        "GameBackground (Node2D) -> gradient + ambient particles",
+        "BoardManager (Node2D) -> tile spawning, click handling, board state",
+        "AnimationManager (Node2D) -> match tweens, particles, score popups",
+        "ScoreManager (Node) -> scoring, combos, milestones",
+        "GameManager (Node) -> state machine (READY/PLAYING/PAUSED/WON/LOST)",
+        "HUD (CanvasLayer) -> timer, score, streak meter, buttons",
+        "PauseScreen (CanvasLayer, layer=10) -> pause overlay with countdown",
+        "GameFinishScreen (CanvasLayer, layer=10) -> score breakdown display"
+      ]
+    }
+  },
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

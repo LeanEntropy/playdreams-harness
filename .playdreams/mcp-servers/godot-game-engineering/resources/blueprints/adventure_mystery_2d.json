@@ -1,0 +1,115 @@
+{
+  "genre_id": "adventure_mystery_2d",
+  "game_design_genre_id": "casual/adventure/point-and-click",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "room-stack-navigation",
+      "role": "SceneManager with push/pop room stack, viewport texture transitions, and scene preloading"
+    },
+    {
+      "id": "drag-and-drop-validation",
+      "role": "Draggable UI elements with target zone validation, snap-to-position, and success/fail callbacks"
+    },
+    {
+      "id": "signal-bus-architecture",
+      "role": "SignalBus autoload for inventory_changed, clue_discovered, room_entered, dialog_started events"
+    },
+    {
+      "id": "save-load-json",
+      "role": "JSON save/load with to_dict/from_dict pattern for inventory, progress, and room state"
+    },
+    {
+      "id": "dynamic-music-stems",
+      "role": "AudioStreamSynchronized with dynamic stem enable/disable based on room tension level"
+    }
+  ],
+  "collision_layers": {},
+  "input_actions": {
+    "left_click": {
+      "mouse": "Left Click",
+      "description": "Interact with objects, pick up items, navigate"
+    },
+    "right_click": {
+      "mouse": "Right Click",
+      "description": "Examine object, show description"
+    },
+    "ui_cancel": {
+      "keyboard": "Escape",
+      "description": "Close dialog, open inventory, pause"
+    }
+  },
+  "physics": {},
+  "autoloads": {
+    "InventoryManager": {
+      "path": "*res://scripts/autoload/inventory_manager.gd",
+      "purpose": "Manages collected items, clues, and evidence with add/remove/has_item methods and JSON persistence"
+    },
+    "SignalBus": {
+      "path": "*res://scripts/autoload/signal_bus.gd",
+      "purpose": "Typed signals: item_collected(item_id), clue_discovered(clue_id), room_changed(room_id), dialog_triggered(npc_id)"
+    },
+    "SceneManager": {
+      "path": "*res://scenes/autoload/scene_manager.tscn",
+      "purpose": "Room stack with push_room(), pop_room(), viewport capture transitions"
+    },
+    "AudioManager": {
+      "path": "*res://scenes/autoload/audio_manager.tscn",
+      "purpose": "Dynamic music with AudioStreamSynchronized, stem toggling, crossfade between room tracks"
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "save-load-json",
+    "room-stack-navigation",
+    "drag-and-drop-validation",
+    "dynamic-music-stems"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "canvas_items",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node\n\nfunc _ready() -> void:\n\tInventoryManager.load_data()\n\tSignalBus.room_changed.connect(_on_room_changed)\n\tSignalBus.clue_discovered.connect(_on_clue_discovered)\n\tSceneManager.push_room(\"res://scenes/rooms/title_screen.tscn\")\n\nfunc _on_room_changed(room_id: String) -> void:\n\tAudioManager.transition_to_room_music(room_id)\n\nfunc _on_clue_discovered(clue_id: String) -> void:\n\tInventoryManager.add_clue(clue_id)\n\tInventoryManager.save_data()\n\t# Check if all clues for current puzzle are found\n\tvar puzzle_id := InventoryManager.get_puzzle_for_clue(clue_id)\n\tif puzzle_id and InventoryManager.is_puzzle_solvable(puzzle_id):\n\t\tSignalBus.puzzle_ready.emit(puzzle_id)",
+    "scene_hierarchy": {
+      "Main (Node)": [
+        "SceneManager handles room stack (rooms added/removed as children)"
+      ],
+      "Room (Node2D)": [
+        "Background (TextureRect or Sprite2D)",
+        "InteractableObjects (Node2D) -> Interactable1, Interactable2, ...",
+        "ExitZones (Node2D) -> ExitToRoom2 (Area2D), ExitToRoom3 (Area2D)",
+        "NPCs (Node2D) -> NPC1 (with dialog data)"
+      ],
+      "Interactable (Area2D)": [
+        "Sprite2D (object visual)",
+        "CollisionShape2D (click detection)",
+        "Script: on_interact() -> emits clue signal or gives item"
+      ],
+      "InventoryUI (CanvasLayer)": [
+        "PanelContainer -> GridContainer -> ItemSlot instances",
+        "ClueBoard (Control) -> connected clues visualization",
+        "Toggle with Escape or inventory button"
+      ],
+      "DragDropZone (Control)": [
+        "DropTarget (Control) - accepts specific item types",
+        "DraggableItem (Control) - follows mouse, snaps to valid targets",
+        "ValidationLabel - shows success/fail feedback"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not saving inventory after collecting clues - progress lost on room change",
+    "Room stack growing unbounded - pop rooms when player backtracks, don't just push",
+    "Drag items not returning to original position on invalid drop - use tween back",
+    "Music stems not syncing when toggled - AudioStreamSynchronized requires all streams same length",
+    "Interactable click zones too small on high-DPI displays - scale collision shapes with viewport"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "web-save-load"
+  ]
+}

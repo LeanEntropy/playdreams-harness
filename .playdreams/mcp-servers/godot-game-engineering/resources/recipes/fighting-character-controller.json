@@ -1,0 +1,86 @@
+{
+  "id": "fighting-character-controller",
+  "source": "holoVersus",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_fighter": "scripts/fighter/fighter_controller.gd",
+    "script_fighter_state": "scripts/fighter/fighter_state.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Fighter",
+    "children": [
+      { "type": "Sprite2D", "name": "Sprite" },
+      { "type": "AnimationPlayer", "name": "AnimPlayer" },
+      { "type": "Area2D", "name": "Hitbox" },
+      { "type": "Area2D", "name": "Hurtbox" },
+      { "type": "Node", "name": "StateMachine" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# fighter_controller.gd - Fighting game character with state machine\n# Handles movement, attacks, blocking, dashing, and hitstun.\n# Uses a frame-based state machine where each action has startup, active,\n# and recovery frames. Input is processed as a bitfield for netcode compatibility.\n\nclass_name FighterController\nextends CharacterBody2D\n\nsignal state_changed(new_state: StringName)\nsignal hit_landed(target: FighterController, damage: int)\nsignal took_damage(amount: int)\n\nconst GRAVITY := 980.0\nconst GROUND_SPEED := 300.0\nconst JUMP_VELOCITY := -500.0\nconst AIR_SPEED := 250.0\nconst DASH_SPEED := 600.0\nconst DASH_DURATION := 8  ## Frames\nconst HITSTUN_FRICTION := 0.85\n\n## Input bitfield constants\nconst INPUT_UP := 1\nconst INPUT_DOWN := 2\nconst INPUT_LEFT := 4\nconst INPUT_RIGHT := 8\nconst INPUT_LIGHT := 16\nconst INPUT_HEAVY := 32\nconst INPUT_SPECIAL := 64\nconst INPUT_BLOCK := 128\nconst INPUT_DASH := 256\n\nvar facing: int = 1  ## 1 = right, -1 = left\nvar hp: int = 100\nvar max_hp: int = 100\nvar hitstun_frames: int = 0\nvar blockstun_frames: int = 0\nvar _current_state: StringName = &\"idle\"\nvar _state_frame: int = 0  ## Frames spent in current state\nvar _combo_count: int = 0\n\n@onready var sprite: Sprite2D = $Sprite\n@onready var anim_player: AnimationPlayer = $AnimPlayer\n@onready var hitbox: Area2D = $Hitbox\n@onready var hurtbox: Area2D = $Hurtbox\n\n\n## Process one frame of input. Called by the game loop with the input bitfield.\nfunc process_input(input: int, delta: float) -> void:\n\t_state_frame += 1\n\n\t# Hitstun takes priority\n\tif hitstun_frames > 0:\n\t\thitstun_frames -= 1\n\t\tvelocity.x *= HITSTUN_FRICTION\n\t\tvelocity.y += GRAVITY * delta\n\t\tmove_and_slide()\n\t\treturn\n\n\t# Blockstun\n\tif blockstun_frames > 0:\n\t\tblockstun_frames -= 1\n\t\tmove_and_slide()\n\t\treturn\n\n\tmatch _current_state:\n\t\t&\"idle\":\n\t\t\t_state_idle(input, delta)\n\t\t&\"walk\":\n\t\t\t_state_walk(input, delta)\n\t\t&\"jump\":\n\t\t\t_state_jump(input, delta)\n\t\t&\"dash\":\n\t\t\t_state_dash(input, delta)\n\t\t&\"attack_startup\":\n\t\t\t_state_attack_startup(input, delta)\n\t\t&\"attack_active\":\n\t\t\t_state_attack_active(input, delta)\n\t\t&\"attack_recovery\":\n\t\t\t_state_attack_recovery(input, delta)\n\t\t&\"block\":\n\t\t\t_state_block(input, delta)\n\n\n## Apply damage and hitstun to this fighter.\nfunc receive_hit(damage: int, knockback: Vector2, hitstun: int) -> void:\n\tif _current_state == &\"block\":\n\t\tblockstun_frames = hitstun / 2\n\t\tvelocity = knockback * 0.3\n\t\treturn\n\n\thp -= damage\n\thitstun_frames = hitstun\n\tvelocity = knockback\n\t_combo_count = 0\n\ttook_damage.emit(damage)\n\t_change_state(&\"hitstun\")\n\n\nfunc _state_idle(input: int, delta: float) -> void:\n\tvelocity.x = 0.0\n\t_apply_gravity(delta)\n\n\tif input & INPUT_DASH:\n\t\t_change_state(&\"dash\")\n\telif input & INPUT_LIGHT or input & INPUT_HEAVY:\n\t\t_start_attack(input)\n\telif input & INPUT_BLOCK:\n\t\t_change_state(&\"block\")\n\telif input & INPUT_UP and is_on_floor():\n\t\tvelocity.y = JUMP_VELOCITY\n\t\t_change_state(&\"jump\")\n\telif input & (INPUT_LEFT | INPUT_RIGHT):\n\t\t_change_state(&\"walk\")\n\n\tmove_and_slide()\n\n\nfunc _state_walk(input: int, delta: float) -> void:\n\tvar dir := 0.0\n\tif input & INPUT_RIGHT:\n\t\tdir = 1.0\n\telif input & INPUT_LEFT:\n\t\tdir = -1.0\n\n\tif dir == 0.0:\n\t\t_change_state(&\"idle\")\n\t\treturn\n\n\tvelocity.x = dir * GROUND_SPEED\n\tfacing = 1 if dir > 0 else -1\n\tsprite.flip_h = facing < 0\n\t_apply_gravity(delta)\n\tmove_and_slide()\n\n\tif input & INPUT_LIGHT or input & INPUT_HEAVY:\n\t\t_start_attack(input)\n\n\nfunc _state_jump(input: int, delta: float) -> void:\n\tvar dir := 0.0\n\tif input & INPUT_RIGHT:\n\t\tdir = 1.0\n\telif input & INPUT_LEFT:\n\t\tdir = -1.0\n\tvelocity.x = dir * AIR_SPEED\n\t_apply_gravity(delta)\n\tmove_and_slide()\n\n\tif is_on_floor():\n\t\t_change_state(&\"idle\")\n\telif input & INPUT_LIGHT or input & INPUT_HEAVY:\n\t\t_start_attack(input)\n\n\nfunc _state_dash(input: int, delta: float) -> void:\n\tvelocity.x = facing * DASH_SPEED\n\t_apply_gravity(delta)\n\tmove_and_slide()\n\n\tif _state_frame >= DASH_DURATION:\n\t\t_change_state(&\"idle\")\n\n\nfunc _state_attack_startup(_input: int, delta: float) -> void:\n\t_apply_gravity(delta)\n\tmove_and_slide()\n\tif _state_frame >= 4:  # 4 frames startup\n\t\t_change_state(&\"attack_active\")\n\t\thitbox.monitoring = true\n\n\nfunc _state_attack_active(_input: int, delta: float) -> void:\n\t_apply_gravity(delta)\n\tmove_and_slide()\n\tif _state_frame >= 3:  # 3 frames active\n\t\thitbox.monitoring = false\n\t\t_change_state(&\"attack_recovery\")\n\n\nfunc _state_attack_recovery(_input: int, delta: float) -> void:\n\t_apply_gravity(delta)\n\tmove_and_slide()\n\tif _state_frame >= 6:  # 6 frames recovery\n\t\t_change_state(&\"idle\")\n\n\nfunc _state_block(_input: int, delta: float) -> void:\n\tvelocity.x = 0.0\n\t_apply_gravity(delta)\n\tmove_and_slide()\n\tif not (_input & INPUT_BLOCK):\n\t\t_change_state(&\"idle\")\n\n\nfunc _start_attack(input: int) -> void:\n\t_change_state(&\"attack_startup\")\n\n\nfunc _change_state(new_state: StringName) -> void:\n\t_current_state = new_state\n\t_state_frame = 0\n\tstate_changed.emit(new_state)\n\n\nfunc _apply_gravity(delta: float) -> void:\n\tif not is_on_floor():\n\t\tvelocity.y += GRAVITY * delta",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_1": "Fighters",
+      "layer_2": "Hitboxes",
+      "layer_3": "Hurtboxes",
+      "layer_4": "Projectiles"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "state_changed",
+      "from": "FighterController",
+      "to": "Animation / Debug display",
+      "method_signature": "func _on_state_changed(new_state: StringName) -> void"
+    },
+    {
+      "signal": "hit_landed",
+      "from": "FighterController",
+      "to": "Combo counter / Hitstop system",
+      "method_signature": "func _on_hit_landed(target: FighterController, damage: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Requires character sprites with at least idle, walk, jump, attack, block, and hitstun animations. For prototyping, use colored rectangles with different shapes per state.",
+  "common_mistakes": [
+    "Input processed as continuous instead of bitfield - fighting games need per-frame discrete input for netcode determinism. Never use Input.is_action_pressed in the game loop.",
+    "Hitbox stays active after the active frames end - always disable hitbox.monitoring when transitioning out of attack_active",
+    "Hitstun can be cancelled by input - hitstun must take absolute priority over any input processing",
+    "Facing direction not updated when opponent crosses over - fighters should auto-face the opponent between attacks",
+    "State frame not reset on state change - _state_frame must be set to 0 in _change_state or attacks will have wrong timing"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Fighter has CharacterBody2D with collision shape",
+      "Hitbox and Hurtbox Area2D nodes have correct collision layers/masks",
+      "AnimationPlayer has animations for all states"
+    ],
+    "behavior_checks": [
+      "Idle -> Walk -> Idle transitions work with directional input",
+      "Jump reaches consistent height with JUMP_VELOCITY",
+      "Attacks have distinct startup, active, and recovery phases",
+      "Block reduces damage and knockback",
+      "Hitstun prevents all action for the correct number of frames"
+    ],
+    "integration_checks": [
+      "Two fighters can hit each other with proper damage and knockback",
+      "Combo counter increments on consecutive hits during hitstun",
+      "Health bars update on took_damage signal",
+      "Round ends when HP reaches 0"
+    ]
+  },
+  "error_recovery": {
+    "Fighter stuck in a state": "Check that all states have exit conditions. Add a fallback timeout that returns to idle after max_state_duration frames.",
+    "Hits do not register": "Verify hitbox collision_layer matches opponent hurtbox collision_mask. Check that monitoring is enabled during active frames.",
+    "Movement feels sluggish": "Tune GROUND_SPEED, AIR_SPEED, and GRAVITY. Fighting games typically use higher speeds than platformers."
+  },
+  "adaptation_guide": [
+    "Add command inputs: Track input history for special move detection (quarter-circle-forward + attack = fireball). Compare recent input buffer against move command patterns.",
+    "Add hitstop: When a hit lands, freeze both fighters for N frames (proportional to damage). This gives attacks weight and impact.",
+    "Add air combos: Allow certain attacks to launch the opponent into the air. Track air combo count and apply gravity scaling to prevent infinites."
+  ]
+}

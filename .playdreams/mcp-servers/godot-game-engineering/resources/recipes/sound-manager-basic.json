@@ -1,0 +1,76 @@
+{
+  "id": "sound-manager-basic",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "audio",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/sound_manager.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "SoundManager",
+    "properties": {
+      "script": "sound_manager.gd"
+    }
+  },
+  "tscn_snippet": ";; SoundManager is an autoload.\n;; Add to project.godot [autoload] section:\n;; SoundManager=\"*res://scripts/sound_manager.gd\"",
+  "gdscript": "extends Node\n\nsignal sound_toggled(enabled: bool)\nsignal music_toggled(enabled: bool)\n\nvar sound_enabled: bool = true\nvar music_enabled: bool = true\nvar _sound_players: Array[AudioStreamPlayer] = []\nvar _music_player: AudioStreamPlayer\nvar _audio_unlocked: bool = false\nconst MAX_SOUND_PLAYERS := 8\n\n\nfunc _ready() -> void:\n\tfor i in MAX_SOUND_PLAYERS:\n\t\tvar player := AudioStreamPlayer.new()\n\t\tadd_child(player)\n\t\t_sound_players.append(player)\n\t_music_player = AudioStreamPlayer.new()\n\tadd_child(_music_player)\n\tif OS.has_feature(\"web\"):\n\t\t_setup_web_audio_unlock()\n\telse:\n\t\t_audio_unlocked = true\n\n\nfunc _setup_web_audio_unlock() -> void:\n\t_audio_unlocked = false\n\tset_process_unhandled_input(true)\n\n\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif not _audio_unlocked and OS.has_feature(\"web\"):\n\t\tif event is InputEventMouseButton or event is InputEventKey or event is InputEventScreenTouch:\n\t\t\t_audio_unlocked = true\n\t\t\tset_process_unhandled_input(false)\n\n\nfunc play_sound(sound: AudioStream, volume_db: float = 0.0) -> void:\n\tif not sound_enabled or sound == null or not _audio_unlocked:\n\t\treturn\n\tvar player := _get_available_player()\n\tif player:\n\t\tplayer.stream = sound\n\t\tplayer.volume_db = volume_db\n\t\tplayer.play()\n\n\nfunc play_music(music: AudioStream, volume_db: float = -6.0, fade_in: bool = true) -> void:\n\tif not music_enabled or music == null or not _audio_unlocked:\n\t\treturn\n\t_music_player.stream = music\n\tif fade_in:\n\t\t_music_player.volume_db = -40.0\n\t\t_music_player.play()\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(_music_player, \"volume_db\", volume_db, 1.0)\n\telse:\n\t\t_music_player.volume_db = volume_db\n\t\t_music_player.play()\n\n\nfunc stop_music(fade_out: bool = true) -> void:\n\tif fade_out and _music_player.playing:\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(_music_player, \"volume_db\", -40.0, 0.5)\n\t\ttween.tween_callback(_music_player.stop)\n\telse:\n\t\t_music_player.stop()\n\n\nfunc toggle_sound() -> void:\n\tsound_enabled = not sound_enabled\n\tsound_toggled.emit(sound_enabled)\n\n\nfunc toggle_music() -> void:\n\tmusic_enabled = not music_enabled\n\tif not music_enabled:\n\t\tstop_music(false)\n\tmusic_toggled.emit(music_enabled)\n\n\nfunc _get_available_player() -> AudioStreamPlayer:\n\tfor player in _sound_players:\n\t\tif not player.playing:\n\t\t\treturn player\n\treturn _sound_players[0]",
+  "project_godot_config": {
+    "autoload": {
+      "SoundManager": "*res://scripts/sound_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "sound_toggled",
+      "from": "SoundManager",
+      "to": "SettingsUI",
+      "method_signature": "func _on_sound_toggled(enabled: bool) -> void"
+    },
+    {
+      "signal": "music_toggled",
+      "from": "SoundManager",
+      "to": "SettingsUI",
+      "method_signature": "func _on_music_toggled(enabled: bool) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No built-in sounds. Load AudioStream resources (.ogg, .wav) and pass to play_sound(). OGG for music, WAV for short SFX.",
+  "common_mistakes": [
+    "Audio does not play on web - browsers require a user gesture before audio can play. The _setup_web_audio_unlock() handles this by waiting for first input event",
+    "All sounds play at same volume - use volume_db parameter. Remember dB is logarithmic: -6 is half volume, -12 is quarter volume",
+    "Music restarts when already playing the same track - check if _music_player.stream == music before calling play_music() again",
+    "Sound pool exhausted during rapid fire - MAX_SOUND_PLAYERS=8 handles most cases, but adjust higher for bullet-hell games. Oldest player is reused."
+  ],
+  "verification": {
+    "scene_checks": [
+      "SoundManager is registered as autoload in project.godot",
+      "8 AudioStreamPlayer children created in _ready()",
+      "1 dedicated music AudioStreamPlayer created"
+    ],
+    "behavior_checks": [
+      "play_sound() plays from first available player in pool",
+      "play_music() with fade_in tweens from -40dB to target volume",
+      "stop_music() with fade_out tweens to -40dB then stops",
+      "On web, audio does not play until after first user interaction"
+    ],
+    "integration_checks": [
+      "Game scripts call SoundManager.play_sound(preloaded_sfx)",
+      "Settings menu calls SoundManager.toggle_sound() and toggle_music()",
+      "Web export: audio unlocks on first click/tap/key press"
+    ]
+  },
+  "error_recovery": {
+    "No audio on web": "Ensure _setup_web_audio_unlock() runs on web. Audio requires user gesture. First click/tap/keypress sets _audio_unlocked = true.",
+    "Audio plays but is silent": "Check volume_db values. 0.0 is full volume, -40.0 is effectively silent. Verify AudioStream resource is not empty.",
+    "Music overlaps": "stop_music() before play_music() if changing tracks. Or check _music_player.stream in play_music() to skip if same track.",
+    "Sounds cut off": "MAX_SOUND_PLAYERS may be too low. Increase to 16 for SFX-heavy games. The pool reuses the oldest player when all are busy."
+  },
+  "adaptation_guide": [
+    "Add audio buses: Create SFX and Music buses in Godot audio bus layout. Assign player.bus = 'SFX' or 'Music'. Allows independent volume control via AudioServer.",
+    "Add positional audio: Replace AudioStreamPlayer with AudioStreamPlayer2D or 3D. Pass position to play_sound_at(sound, position) variant.",
+    "Add volume settings: Store volume as float 0.0-1.0, convert with linear_to_db(). Save to ConfigFile for persistence across sessions."
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "id": "mahjong-tile-entity",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "tile_entity",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-03-13",
+  "file_paths": {
+    "script": "scripts/board/MahjongTile.gd",
+    "scene": "scenes/MahjongTile.tscn"
+  },
+  "scene_tree": {
+    "type": "Area2D",
+    "name": "MahjongTile",
+    "properties": {
+      "collision_layer": 1,
+      "collision_mask": 0,
+      "input_pickable": true
+    },
+    "children": [
+      { "type": "Sprite2D", "name": "TileBase", "properties": { "z_index": 0 } },
+      { "type": "Sprite2D", "name": "TileFace", "properties": { "z_index": 1 } },
+      { "type": "Sprite2D", "name": "ShadowSprite", "properties": { "z_index": -1 } },
+      { "type": "Sprite2D", "name": "SelectionHighlight", "properties": { "z_index": 2, "visible": false } },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D", "properties": { "shape": "RectangleShape2D(size=64x80)" } }
+    ]
+  },
+  "tscn_snippet": "[gd_scene load_steps=3 format=3 uid=\"uid://mahjong_tile_01\"]\n\n[ext_resource type=\"Script\" path=\"res://scripts/board/MahjongTile.gd\" id=\"1_tile\"]\n\n[sub_resource type=\"RectangleShape2D\" id=\"RectangleShape2D_col\"]\nsize = Vector2(64, 80)\n\n[node name=\"MahjongTile\" type=\"Area2D\"]\ncollision_layer = 1\ncollision_mask = 0\ninput_pickable = true\nscript = ExtResource(\"1_tile\")\n\n[node name=\"TileBase\" type=\"Sprite2D\" parent=\".\"]\nz_index = 0\n\n[node name=\"TileFace\" type=\"Sprite2D\" parent=\".\"]\nz_index = 1\n\n[node name=\"ShadowSprite\" type=\"Sprite2D\" parent=\".\"]\nz_index = -1\n\n[node name=\"SelectionHighlight\" type=\"Sprite2D\" parent=\".\"]\nz_index = 2\nvisible = false\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nshape = SubResource(\"RectangleShape2D_col\")",
+  "gdscript": "extends Area2D\nclass_name MahjongTile\n## Visual and interactive representation of a single mahjong tile on the board.\n\nsignal tile_clicked(tile: MahjongTile)\nsignal tile_hovered(tile: MahjongTile)\nsignal tile_unhovered(tile: MahjongTile)\n\nvar tile_data: TileData = null\nvar grid_col: int = 0\nvar grid_row: int = 0\nvar grid_layer: int = 0\nvar tile_state: Enums.TileState = Enums.TileState.FACE_UP\nvar is_free: bool = true\nvar is_selected: bool = false\n\n@onready var tile_base: Sprite2D = $TileBase\n@onready var tile_face: Sprite2D = $TileFace\n@onready var shadow_sprite: Sprite2D = $ShadowSprite\n@onready var selection_highlight: Sprite2D = $SelectionHighlight\n@onready var collision_shape: CollisionShape2D = $CollisionShape2D\n\nvar _base_scale: float = 1.0\nvar _hover_tween: Tween = null\n\nfunc _ready() -> void:\n\tinput_event.connect(_on_input_event)\n\tmouse_entered.connect(_on_mouse_entered)\n\tmouse_exited.connect(_on_mouse_exited)\n\tif selection_highlight:\n\t\tselection_highlight.visible = false\n\tcall_deferred(\"_update_visual\")\n\nfunc setup(data: TileData, col: int, row: int, layer: int, scale_factor: float = 1.0) -> void:\n\ttile_data = data\n\tgrid_col = col\n\tgrid_row = row\n\tgrid_layer = layer\n\t_base_scale = scale_factor\n\ttile_state = Enums.TileState.FACE_UP\n\tis_selected = false\n\t_update_visual()\n\t_update_depth_sorting()\n\nfunc set_free_state(free: bool) -> void:\n\tis_free = free\n\tif tile_base:\n\t\ttile_base.modulate = Color.WHITE if free else Color(0.7, 0.7, 0.7, 1.0)\n\tif collision_shape:\n\t\tcollision_shape.disabled = not free\n\nfunc set_selected(selected: bool) -> void:\n\tis_selected = selected\n\tif selection_highlight:\n\t\tselection_highlight.visible = selected\n\tif selected and tile_base:\n\t\ttile_base.modulate = Color(1.0, 1.0, 0.7, 1.0)\n\telif tile_base:\n\t\ttile_base.modulate = Color.WHITE if is_free else Color(0.7, 0.7, 0.7, 1.0)\n\nfunc set_hint_highlight(show_hint: bool) -> void:\n\tif tile_base:\n\t\tif show_hint:\n\t\t\tvar tween := create_tween().set_loops()\n\t\t\ttween.tween_property(tile_base, \"modulate\", Color(0.7, 1.0, 0.7, 1.0), Enums.HINT_PULSE_DURATION * 0.5)\n\t\t\ttween.tween_property(tile_base, \"modulate\", Color.WHITE, Enums.HINT_PULSE_DURATION * 0.5)\n\t\telse:\n\t\t\ttile_base.modulate = Color.WHITE if is_free else Color(0.7, 0.7, 0.7, 1.0)\n\nfunc matches_with(other: MahjongTile) -> bool:\n\tif other == null or tile_data == null or other.tile_data == null:\n\t\treturn false\n\treturn tile_data.matches(other.tile_data)\n\nfunc get_world_center() -> Vector2:\n\treturn global_position\n\nfunc _can_interact() -> bool:\n\treturn is_free and tile_state == Enums.TileState.FACE_UP\n\n# =============================================================================\n# ANIMATIONS\n# =============================================================================\n\nfunc animate_remove(target_pos: Vector2 = Vector2.ZERO) -> Tween:\n\tif not is_inside_tree():\n\t\treturn null\n\ttile_state = Enums.TileState.MATCHED\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\tvar duration := Enums.TILE_REMOVE_DURATION\n\ttween.tween_property(self, \"scale\", Vector2.ZERO, duration).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)\n\ttween.tween_property(self, \"modulate:a\", 0.0, duration * 0.8)\n\tif target_pos != Vector2.ZERO:\n\t\ttween.tween_property(self, \"position\", target_pos, duration * 0.6).set_ease(Tween.EASE_IN)\n\ttween.chain().tween_callback(func():\n\t\ttile_state = Enums.TileState.REMOVED\n\t)\n\treturn tween\n\nfunc animate_appear(delay: float = 0.0) -> Tween:\n\tif not is_inside_tree():\n\t\treturn null\n\tscale = Vector2.ZERO\n\tmodulate.a = 0.0\n\tvar tween := create_tween()\n\tif delay > 0.0:\n\t\ttween.tween_interval(delay)\n\ttween.set_parallel(true)\n\ttween.tween_property(self, \"scale\", Vector2(_base_scale, _base_scale), 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\ttween.tween_property(self, \"modulate:a\", 1.0, 0.2)\n\treturn tween\n\nfunc animate_shuffle(new_position: Vector2) -> Tween:\n\tif not is_inside_tree():\n\t\treturn null\n\tvar tween := create_tween()\n\ttween.tween_property(self, \"position\", new_position, 0.4).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)\n\treturn tween\n\n# =============================================================================\n# VISUALS\n# =============================================================================\n\nfunc _update_visual() -> void:\n\tif not tile_face or tile_data == null:\n\t\treturn\n\t# Try loading the tile face texture\n\tif tile_data.texture_path != \"\" and ResourceLoader.exists(tile_data.texture_path):\n\t\ttile_face.texture = load(tile_data.texture_path)\n\telse:\n\t\ttile_face.texture = _create_fallback_face()\n\t# Apply base tile texture\n\tif tile_base:\n\t\tvar base_path := \"res://assets/tiles/tile_base.png\"\n\t\tif ResourceLoader.exists(base_path):\n\t\t\ttile_base.texture = load(base_path)\n\t\telse:\n\t\t\ttile_base.texture = _create_fallback_base()\n\t# Shadow for depth effect\n\tif shadow_sprite:\n\t\tshadow_sprite.modulate = Enums.TILE_DEPTH_OFFSET * Color(0.0, 0.0, 0.0, 0.04 * grid_layer)\n\t\tshadow_sprite.position = Vector2(Enums.TILE_DEPTH_OFFSET, Enums.TILE_DEPTH_OFFSET) * grid_layer\n\t_apply_scale()\n\nfunc _update_depth_sorting() -> void:\n\t# Higher layers render on top; within a layer, lower rows render on top\n\tz_index = grid_layer * 100 + grid_row\n\nfunc _apply_scale() -> void:\n\tscale = Vector2(_base_scale, _base_scale)\n\nfunc _create_fallback_face() -> ImageTexture:\n\tvar img := Image.create(Enums.BASE_TILE_WIDTH, Enums.BASE_TILE_HEIGHT, false, Image.FORMAT_RGBA8)\n\timg.fill(Color(0.95, 0.93, 0.85))\n\treturn ImageTexture.create_from_image(img)\n\nfunc _create_fallback_base() -> ImageTexture:\n\tvar img := Image.create(Enums.BASE_TILE_WIDTH + 4, Enums.BASE_TILE_HEIGHT + 4, false, Image.FORMAT_RGBA8)\n\timg.fill(Color(0.82, 0.75, 0.62))\n\treturn ImageTexture.create_from_image(img)\n\n# =============================================================================\n# INPUT\n# =============================================================================\n\nfunc _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:\n\tif not _can_interact():\n\t\treturn\n\tif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:\n\t\ttile_clicked.emit(self)\n\nfunc _on_mouse_entered() -> void:\n\tif not _can_interact():\n\t\treturn\n\ttile_hovered.emit(self)\n\tif _hover_tween:\n\t\t_hover_tween.kill()\n\t_hover_tween = create_tween()\n\t_hover_tween.tween_property(self, \"scale\", Vector2(_base_scale * 1.05, _base_scale * 1.05), 0.1)\n\nfunc _on_mouse_exited() -> void:\n\ttile_unhovered.emit(self)\n\tif _hover_tween:\n\t\t_hover_tween.kill()\n\t_hover_tween = create_tween()\n\t_hover_tween.tween_property(self, \"scale\", Vector2(_base_scale, _base_scale), 0.1)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "tile_clicked",
+      "from": "MahjongTile",
+      "to": "BoardManager",
+      "method_signature": "func _on_tile_clicked(tile: MahjongTile) -> void"
+    },
+    {
+      "signal": "tile_hovered",
+      "from": "MahjongTile",
+      "to": "BoardManager",
+      "method_signature": "func _on_tile_hovered(tile: MahjongTile) -> void"
+    },
+    {
+      "signal": "tile_unhovered",
+      "from": "MahjongTile",
+      "to": "BoardManager",
+      "method_signature": "func _on_tile_unhovered(tile: MahjongTile) -> void"
+    },
+    {
+      "signal": "input_event",
+      "from": "Area2D (self)",
+      "to": "MahjongTile",
+      "method_signature": "func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void"
+    },
+    {
+      "signal": "mouse_entered",
+      "from": "Area2D (self)",
+      "to": "MahjongTile",
+      "method_signature": "func _on_mouse_entered() -> void"
+    },
+    {
+      "signal": "mouse_exited",
+      "from": "Area2D (self)",
+      "to": "MahjongTile",
+      "method_signature": "func _on_mouse_exited() -> void"
+    }
+  ],
+  "depends_on": [
+    "shared-enums-mahjong",
+    "tile-data-mahjong"
+  ],
+  "required_assets": [
+    "assets/tiles/tile_base.png"
+  ],
+  "asset_fallback": "All tile visuals have procedural fallbacks. Base tiles use a tan/ivory ImageTexture. Face textures fall back to a plain cream rectangle. No asset files are strictly required.",
+  "common_mistakes": [
+    "Creating tweens without killing previous ones on the same property - hover tweens especially stack if mouse enters/exits rapidly, causing scale to drift",
+    "Not disabling collision_shape when tile is blocked - blocked tiles should not receive input events, disable the CollisionShape2D",
+    "Calling _update_visual() before @onready nodes are initialized - use call_deferred in _ready() to ensure children are available",
+    "Forgetting z_index depth sorting - tiles on higher layers must render above lower layers, and row position breaks ties within a layer"
+  ],
+  "verification": {
+    "scene_checks": [
+      "MahjongTile.tscn has Area2D root with TileBase, TileFace, ShadowSprite, SelectionHighlight, and CollisionShape2D children",
+      "CollisionShape2D uses RectangleShape2D sized to BASE_TILE_WIDTH x BASE_TILE_HEIGHT",
+      "input_pickable is true on the Area2D root"
+    ],
+    "behavior_checks": [
+      "setup() assigns tile_data, grid position, and updates visual",
+      "set_free_state(false) dims the tile and disables collision",
+      "set_selected(true) shows selection highlight and tints the base",
+      "matches_with() delegates to TileData.matches() correctly",
+      "animate_remove() transitions tile to REMOVED state after animation"
+    ],
+    "integration_checks": [
+      "tile_clicked signal is connected by BoardManager when creating tiles",
+      "Hover effect kills previous tween before starting new one",
+      "Depth sorting via z_index ensures correct visual layering"
+    ]
+  },
+  "error_recovery": {
+    "Tile appears invisible after setup": "Check that _update_visual() runs after @onready nodes are initialized. Verify modulate alpha is 1.0 and scale is not Vector2.ZERO.",
+    "Click does not register on tile": "Verify input_pickable is true, collision_shape is not disabled, and _can_interact() returns true. Check that is_free is set correctly by BoardManager.",
+    "Hover animation causes tile to grow indefinitely": "Ensure _hover_tween is killed before creating a new one. Store the tween reference and call kill() in _on_mouse_entered and _on_mouse_exited."
+  },
+  "adaptation_guide": [
+    "Add tile flip animation by creating an animate_flip() method that scales X to 0 (hiding face), swaps texture, then scales X back to 1. Use for face-down reveal mechanics.",
+    "Replace Sprite2D with AnimatedSprite2D for animated tile faces (e.g., shimmering dragons). Load SpriteFrames per suit type in _update_visual().",
+    "Add accessibility by connecting tile_hovered to a screen reader that announces tile_data.get_display_name() and free/blocked state."
+  ]
+}

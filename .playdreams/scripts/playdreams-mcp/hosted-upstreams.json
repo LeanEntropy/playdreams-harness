@@ -1,0 +1,8 @@
+{
+  "$comment": "Hosted upstreams of the playdreams MCP server (plan, Hosted forwarding). URLs are today's (.playdreams/mcp-base.json). Read from the project root by hosted-forward.mjs.",
+  "upstreams": [
+    { "group": "gdk", "server": "pd-game-design-knowledge", "url": "https://pd-gdk.civentropy.workers.dev/mcp" },
+    { "group": "assets", "server": "pd-asset-bank", "url": "https://asset-bank-mcp.civentropy.workers.dev" },
+    { "group": "templates", "server": "pd-code-templates", "url": "https://templates-mcp.civentropy.workers.dev" }
+  ]
+}

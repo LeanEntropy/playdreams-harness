@@ -1,0 +1,144 @@
+{
+  "id": "player-4dir-movement",
+  "source": "PlayDreams template: 2d-character-creator-simple-movement",
+  "confidence": "verified",
+  "system": "player_movement",
+  "genre_id": "topdown_customization_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/player.gd",
+    "scene": "scenes/player.tscn"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Player",
+    "children": [
+      {
+        "type": "Node2D",
+        "name": "Skeleton",
+        "children": [
+          {
+            "type": "Sprite2D",
+            "name": "Body",
+            "properties": {
+              "hframes": 8,
+              "vframes": 8,
+              "frame": 32
+            }
+          },
+          {
+            "type": "Sprite2D",
+            "name": "Outfit",
+            "properties": {
+              "hframes": 8,
+              "vframes": 8
+            }
+          },
+          {
+            "type": "Sprite2D",
+            "name": "Hair",
+            "properties": {
+              "hframes": 8,
+              "vframes": 8
+            }
+          },
+          {
+            "type": "Sprite2D",
+            "name": "Accessory",
+            "properties": {
+              "hframes": 8,
+              "vframes": 8
+            }
+          },
+          {
+            "type": "Label",
+            "name": "NameLabel",
+            "properties": {
+              "horizontal_alignment": 1,
+              "vertical_alignment": 1
+            }
+          }
+        ]
+      },
+      {
+        "type": "CollisionShape2D",
+        "name": "CollisionShape2D",
+        "properties": {
+          "position": "Vector2(0, 16)",
+          "shape": "RectangleShape2D(size=Vector2(24, 16))"
+        }
+      },
+      {
+        "type": "AnimationPlayer",
+        "name": "AnimationPlayer"
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/player.gd\" id=\"1_player\"]\n[ext_resource type=\"Texture2D\" path=\"res://assets/body/char_body.png\" id=\"2_body\"]\n\n[sub_resource type=\"RectangleShape2D\" id=\"RectangleShape2D_1\"]\nsize = Vector2(24, 16)\n\n[node name=\"Player\" type=\"CharacterBody2D\"]\nscript = ExtResource(\"1_player\")\n\n[node name=\"Skeleton\" type=\"Node2D\" parent=\".\"]\n\n[node name=\"Body\" type=\"Sprite2D\" parent=\"Skeleton\"]\ntexture = ExtResource(\"2_body\")\nhframes = 8\nvframes = 8\nframe = 32\n\n[node name=\"Outfit\" type=\"Sprite2D\" parent=\"Skeleton\"]\nhframes = 8\nvframes = 8\nframe = 32\n\n[node name=\"Hair\" type=\"Sprite2D\" parent=\"Skeleton\"]\nhframes = 8\nvframes = 8\nframe = 32\n\n[node name=\"Accessory\" type=\"Sprite2D\" parent=\"Skeleton\"]\nhframes = 8\nvframes = 8\nframe = 32\n\n[node name=\"NameLabel\" type=\"Label\" parent=\"Skeleton\"]\noffset_left = -50.0\noffset_top = -50.0\noffset_right = 50.0\noffset_bottom = -30.0\nhorizontal_alignment = 1\nvertical_alignment = 1\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nposition = Vector2(0, 16)\nshape = SubResource(\"RectangleShape2D_1\")\n\n[node name=\"AnimationPlayer\" type=\"AnimationPlayer\" parent=\".\"]",
+  "gdscript": "extends CharacterBody2D\n\n@onready var body: Sprite2D = $Skeleton/Body\n@onready var hair: Sprite2D = $Skeleton/Hair\n@onready var outfit: Sprite2D = $Skeleton/Outfit\n@onready var accessory: Sprite2D = $Skeleton/Accessory\n@onready var name_label: Label = $Skeleton/NameLabel\n@onready var animation_player: AnimationPlayer = $AnimationPlayer\n\n@export var speed: float = 200.0\n\nvar last_direction: Vector2 = Vector2.DOWN\n\n\nfunc _ready() -> void:\n\tinitialize_player()\n\n\nfunc _physics_process(_delta: float) -> void:\n\tvar direction := Vector2.ZERO\n\tdirection.x = Input.get_axis(\"ui_left\", \"ui_right\")\n\tdirection.y = Input.get_axis(\"ui_up\", \"ui_down\")\n\n\tif direction != Vector2.ZERO:\n\t\tlast_direction = direction\n\n\tvelocity = direction.normalized() * speed\n\n\tif direction != Vector2.ZERO:\n\t\tif abs(direction.x) > abs(direction.y):\n\t\t\tif direction.x < 0:\n\t\t\t\tanimation_player.play(\"walk_left\")\n\t\t\telse:\n\t\t\t\tanimation_player.play(\"walk_right\")\n\t\telse:\n\t\t\tif direction.y < 0:\n\t\t\t\tanimation_player.play(\"walk_up\")\n\t\t\telse:\n\t\t\t\tanimation_player.play(\"walk_down\")\n\telse:\n\t\tif abs(last_direction.x) > abs(last_direction.y):\n\t\t\tif last_direction.x < 0:\n\t\t\t\tanimation_player.play(\"idle_left\")\n\t\t\telse:\n\t\t\t\tanimation_player.play(\"idle_right\")\n\t\telse:\n\t\t\tif last_direction.y < 0:\n\t\t\t\tanimation_player.play(\"idle_up\")\n\t\t\telse:\n\t\t\t\tanimation_player.play(\"idle_down\")\n\n\tmove_and_slide()\n\n\nfunc initialize_player() -> void:\n\tbody.texture = Global.bodies_collection[Global.selected_body]\n\tbody.hframes = 8\n\tbody.vframes = 8\n\tbody.modulate = Global.selected_body_color\n\n\tif Global.selected_hair != \"none\":\n\t\thair.texture = Global.hair_collection[Global.selected_hair]\n\t\thair.hframes = 8\n\t\thair.vframes = 8\n\t\thair.modulate = Global.selected_hair_color\n\telse:\n\t\thair.texture = null\n\n\toutfit.texture = Global.outfit_collection[Global.selected_outfit]\n\toutfit.hframes = 8\n\toutfit.vframes = 8\n\toutfit.modulate = Global.selected_outfit_color\n\n\tif Global.selected_accessory != \"none\":\n\t\taccessory.texture = Global.accessory_collection[Global.selected_accessory]\n\t\taccessory.hframes = 8\n\t\taccessory.vframes = 8\n\t\taccessory.modulate = Global.selected_accessory_color\n\telse:\n\t\taccessory.texture = null\n\n\tname_label.text = Global.player_name",
+  "project_godot_config": {
+    "input": {
+      "ui_left": {
+        "keyboard": "Left Arrow",
+        "keyboard_alt": "A"
+      },
+      "ui_right": {
+        "keyboard": "Right Arrow",
+        "keyboard_alt": "D"
+      },
+      "ui_up": {
+        "keyboard": "Up Arrow",
+        "keyboard_alt": "W"
+      },
+      "ui_down": {
+        "keyboard": "Down Arrow",
+        "keyboard_alt": "S"
+      }
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [
+    "global-state-autoload",
+    "layered-sprite-component"
+  ],
+  "required_assets": [
+    "assets/body/char_body.png"
+  ],
+  "asset_fallback": "Use any 8x8 spritesheet (8 columns x 8 rows) with directional walk/idle animations. Rows map to directions: down=4, up=5, right=6, left=7. Each row has 6 walk frames + 1 idle frame at the row start.",
+  "common_mistakes": [
+    "Forgetting move_and_slide() after setting velocity - the CharacterBody2D will not actually move",
+    "Not normalizing the direction vector - diagonal movement will be ~1.41x faster than cardinal movement",
+    "Setting hframes/vframes wrong for the spritesheet - must match the actual grid layout (8x8 for this template)",
+    "Using _process() instead of _physics_process() for movement - causes jitter and inconsistent speed at varying framerates"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player scene root is CharacterBody2D with script attached",
+      "Skeleton Node2D contains Body, Outfit, Hair, Accessory Sprite2D children",
+      "AnimationPlayer has 8 animations: idle_down/up/left/right + walk_down/up/left/right",
+      "CollisionShape2D has valid RectangleShape2D"
+    ],
+    "behavior_checks": [
+      "WASD and arrow keys move player in 4 directions",
+      "Diagonal movement is normalized to same speed as cardinal",
+      "Walk animations play while moving, idle animations when stopped",
+      "Player faces last movement direction when idle"
+    ],
+    "integration_checks": [
+      "initialize_player() reads Global autoload for cosmetic selections",
+      "All sprite layers (body, outfit, hair, accessory) animate in sync via AnimationPlayer",
+      "Optional layers (hair, accessory) handle 'none' selection by setting texture = null"
+    ]
+  },
+  "error_recovery": {
+    "Player slides but animations do not play": "Verify AnimationPlayer has all 8 animation names exactly matching: walk_down, walk_up, walk_left, walk_right, idle_down, idle_up, idle_left, idle_right.",
+    "Sprite layers are offset from each other": "All sprite layers must be children of the same Skeleton Node2D and have the same position. The AnimationPlayer must animate :frame on all layers with identical keyframes.",
+    "Player moves faster diagonally": "Ensure direction.normalized() is used. Without normalization, Vector2(1,1) has magnitude ~1.41 vs Vector2(1,0) magnitude 1.0.",
+    "Cosmetics do not appear": "Check that Global autoload is set up in project.godot and collections have valid texture paths. Verify initialize_player() is called in _ready()."
+  },
+  "adaptation_guide": [
+    "Remove cosmetic layers: If not using character customization, remove the Skeleton children except Body and remove initialize_player(). Use a single AnimatedSprite2D instead.",
+    "Add 8-direction movement: Extend the direction checking to include diagonal animations (walk_down_left, walk_up_right, etc.) by checking both x and y components simultaneously.",
+    "Add sprint: Add a 'sprint' input action. When held, multiply speed by a sprint_multiplier (e.g., 1.5). Optionally play faster walk animations using animation_player.speed_scale."
+  ]
+}

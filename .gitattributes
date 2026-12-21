@@ -1,0 +1,33 @@
+# Keep shell git-hooks LF even on Windows (core.autocrlf=true would corrupt the shebang).
+.githooks/** text eol=lf
+# Golden-fixture files are compared byte-for-byte against LF emitter output —
+# a CRLF checkout (autocrlf on Windows) makes the golden test fail spuriously.
+.playdreams/scripts/__fixtures__/** text eol=lf
+# Keep all harness scripts LF — biome's formatter enforces LF and CRLF checkouts on Windows
+# (core.autocrlf=true) otherwise drift the biome CI gate on every fresh clone.
+*.mjs text eol=lf
+
+# The whole harness-managed surface stays LF, in git and on disk. Without this an update
+# on a core.autocrlf=true box rewrites ~70 files to CRLF ("LF will be replaced by CRLF"),
+# leaves a mixed-EOL tree, and past migrator bugs fed on exactly that state.
+# text=auto (not a bare `text`) so the vendored MCP binaries — .wasm and friends under
+# .playdreams/mcp-servers/ — are still detected as binary and never EOL-converted.
+.playdreams/** text=auto eol=lf
+.claude/** text=auto eol=lf
+
+# Belt-and-braces for the binary assets that live inside those trees.
+*.wasm binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+
+# Append-only JSONL logs: both sides of a harness merge legitimately append their own
+# entries, so a plain 3-way merge conflicts on every shared update. Union-merge keeps both.
+*.jsonl merge=union
+
+# Committed reference images (art-refs.mjs) are content-addressed: never EOL-convert or text-diff.
+.playdreams/var/art/refs/** binary

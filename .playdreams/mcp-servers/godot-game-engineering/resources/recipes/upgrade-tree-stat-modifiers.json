@@ -1,0 +1,51 @@
+{
+  "id": "upgrade-tree-stat-modifiers",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "economy",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/data/stat_modifier_upgrade.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# stat_modifier.gd - A single stat change from an upgrade\nclass_name StatModifier\nextends Resource\n\n@export var stat: StringName = &\"\"  ## e.g. \"speed\", \"lift\", \"drag\"\n@export var value: int = 0  ## Additive bonus level (0-10 range typical)\n\n\nfunc get_display_name() -> String:\n\treturn String(stat).capitalize()\n\n\n# ============================================================\n# upgrade_item.gd - An upgrade that modifies multiple stats\n# ============================================================\nclass_name UpgradeItem\nextends Resource\n\nenum Category { EQUIPMENT_A, EQUIPMENT_B, EQUIPMENT_C }\n\n@export var category: Category = Category.EQUIPMENT_A\n@export var display_name: String = \"\"\n@export var description: String = \"\"\n@export var cost: int = 0\n@export var icon: Texture2D\n@export var stat_modifiers: Array[StatModifier] = []\n\n\n## Get the modifier value for a specific stat\nfunc get_stat_modifier(stat_name: StringName) -> int:\n\tvar total := 0\n\tfor modifier in stat_modifiers:\n\t\tif modifier.stat == stat_name:\n\t\t\ttotal += modifier.value\n\treturn total\n\n\nfunc get_category() -> Category:\n\treturn category\n\n\n# ============================================================\n# stats_manager.gd - Manages base stats + equipped upgrade bonuses\n# ============================================================\n# extends Resource (or Node autoload)\n#\n# enum StatType { SPEED, DRAG, LIFT, FUEL, JUMP_HEIGHT, TOP_SPEED }\n#\n# ## Base stat resources (one per stat)\n# @export var base_stats: Dictionary = {}  # { StatType: { base: float, per_level: float, level: int } }\n#\n# ## Currently equipped upgrades (one per category slot)\n# var equipped_upgrades: Array[UpgradeItem] = []\n#\n# func get_stat_value(stat: StatType) -> float:\n#     var stat_name := StatType.keys()[stat].to_lower()\n#     var base_data: Dictionary = base_stats.get(stat, { \"base\": 0.0, \"per_level\": 1.0, \"level\": 0 })\n#     var base_level: int = base_data.level\n#     var bonus: int = 0\n#     for upgrade in equipped_upgrades:\n#         if upgrade != null:\n#             bonus += upgrade.get_stat_modifier(StringName(stat_name))\n#     return base_data.base + base_data.per_level * (base_level + bonus)\n#\n# func equip_upgrade(upgrade: UpgradeItem) -> void:\n#     var slot: int = int(upgrade.category)\n#     if slot < equipped_upgrades.size():\n#         equipped_upgrades[slot] = upgrade\n#\n# func get_equipped(category: UpgradeItem.Category) -> UpgradeItem:\n#     var slot: int = int(category)\n#     if slot < equipped_upgrades.size():\n#         return equipped_upgrades[slot]\n#     return null\n#\n# func set_stat_level(stat: StatType, level: int) -> void:\n#     if base_stats.has(stat):\n#         base_stats[stat].level = level\n#\n# func reset_all() -> void:\n#     for key in base_stats.keys():\n#         base_stats[key].level = 0\n#     equipped_upgrades.fill(null)\n\n\n# ============================================================\n# Usage in gameplay:\n# ============================================================\n# # Get final stat with all bonuses:\n# var speed := stats_manager.get_stat_value(StatsManager.StatType.SPEED)\n#\n# # Equip an upgrade:\n# stats_manager.equip_upgrade(wings_upgrade)\n#\n# # In shop, show stat bars:\n# for modifier in upgrade.stat_modifiers:\n#     show_stat_bar(modifier.stat, modifier.value, 10)  # max 10",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": ["currency-system-signals"],
+  "required_assets": [],
+  "asset_fallback": "Create UpgradeItem .tres resources with StatModifier sub-resources. Each upgrade defines which stats it modifies and by how much. No art assets required for the system itself.",
+  "common_mistakes": [
+    "Stat modifier not applied because the stat name string does not match between StatModifier.stat and the lookup - use StringName constants or an enum for consistency",
+    "Equipped upgrade in wrong slot because Category enum order changed - always map Category to slot index explicitly",
+    "get_stat_value returns 0 because base_stats dictionary is not initialized - populate base_stats with default values for each stat type",
+    "Multiple upgrades in the same category because equip_upgrade does not unequip the old one - the provided implementation replaces by slot index",
+    "Stat bars in UI show wrong values because they show raw modifier.value instead of (base_level + bonus)"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "Equipping an upgrade with speed +3 increases get_stat_value(SPEED) by 3 levels",
+      "Equipping a different upgrade in the same category replaces the old one",
+      "get_stat_modifier on an upgrade returns correct total for a given stat",
+      "reset_all clears all levels and equipped upgrades"
+    ],
+    "integration_checks": [
+      "UpgradeItem .tres resources have stat_modifiers arrays populated",
+      "Shop UI reads stat_modifiers to show stat preview bars",
+      "Gameplay systems use get_stat_value() to read final stat values",
+      "Save/load system serializes equipped upgrade IDs and base stat levels"
+    ]
+  },
+  "error_recovery": {
+    "Stat value does not change after equip": "Check that the stat name in StatModifier matches exactly. Print the modifier list to debug.",
+    "Wrong upgrade equipped": "Verify the category enum maps to the correct slot index. Check that equip_upgrade uses int(upgrade.category) as the slot.",
+    "Stats reset to 0 on reload": "Ensure equipped upgrades and base stat levels are serialized in the save system. Reload them in _ready()."
+  },
+  "adaptation_guide": [
+    "Add multiplicative modifiers: Add a 'multiply' float field to StatModifier alongside the additive 'value'. In get_stat_value, apply additive bonuses first, then multiply.",
+    "Add stat preview in shop: Before buying an upgrade, calculate what the new stat values would be and show them in green/red next to current values.",
+    "Add upgrade stacking: Allow multiple upgrades per category by changing equipped_upgrades to an Array[Array[UpgradeItem]]. Sum all modifiers from all equipped upgrades in each slot."
+  ]
+}

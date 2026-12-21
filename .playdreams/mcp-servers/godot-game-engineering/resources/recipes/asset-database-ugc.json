@@ -1,0 +1,69 @@
+{
+  "id": "asset-database-ugc",
+  "source": "Tabletop-Club",
+  "confidence": "verified",
+  "system": "data",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_asset_db": "scripts/data/asset_database.gd",
+    "script_asset_entry": "scripts/data/asset_entry.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# asset_database.gd - User-generated content asset library\n# Scans directories for user-provided assets (images, models, audio).\n# Validates file types, builds an in-memory registry, and provides\n# search/filter access. Ported from Tabletop-Club's AssetDB (Godot 3.x -> 4.6).\n\nclass_name AssetDatabase\nextends Node\n\nsignal scan_completed(asset_count: int)\nsignal scan_progress(file_path: String, current: int, total: int)\n\nconst VALID_IMAGE_EXTENSIONS: Array[String] = [\"png\", \"jpg\", \"jpeg\", \"webp\", \"svg\"]\nconst VALID_MODEL_EXTENSIONS: Array[String] = [\"glb\", \"gltf\", \"obj\"]\nconst VALID_AUDIO_EXTENSIONS: Array[String] = [\"ogg\", \"mp3\", \"wav\"]\n\nvar _assets: Dictionary = {}  ## { category: Array[AssetEntry] }\nvar _asset_dirs: Array[String] = []\n\n\n## Register a directory to scan for user assets.\nfunc add_asset_directory(dir_path: String) -> void:\n\t_asset_dirs.append(dir_path)\n\n\n## Scan all registered directories and build the asset database.\nfunc scan_all() -> void:\n\t_assets.clear()\n\tvar total_files := _count_files()\n\tvar scanned := 0\n\tfor dir_path in _asset_dirs:\n\t\tscanned = _scan_directory(dir_path, scanned, total_files)\n\tvar count := 0\n\tfor entries: Array in _assets.values():\n\t\tcount += entries.size()\n\tscan_completed.emit(count)\n\n\n## Get all assets in a category.\nfunc get_assets(category: String) -> Array:\n\treturn _assets.get(category, [])\n\n\n## Search assets by name across all categories.\nfunc search(query: String) -> Array:\n\tvar results: Array = []\n\tvar lower_query := query.to_lower()\n\tfor entries: Array in _assets.values():\n\t\tfor entry: AssetEntry in entries:\n\t\t\tif entry.display_name.to_lower().contains(lower_query):\n\t\t\t\tresults.append(entry)\n\treturn results\n\n\n## Get all category names.\nfunc get_categories() -> Array[String]:\n\tvar cats: Array[String] = []\n\tfor key: String in _assets.keys():\n\t\tcats.append(key)\n\treturn cats\n\n\nfunc _scan_directory(base_path: String, scanned: int, total: int) -> int:\n\tvar dir := DirAccess.open(base_path)\n\tif not dir:\n\t\tpush_warning(\"Cannot open asset directory: %s\" % base_path)\n\t\treturn scanned\n\n\tdir.list_dir_begin()\n\tvar item := dir.get_next()\n\twhile item != \"\":\n\t\tvar full_path := base_path.path_join(item)\n\t\tif dir.current_is_dir():\n\t\t\t# Subdirectory name becomes the category\n\t\t\tscanned = _scan_category(full_path, item, scanned, total)\n\t\telse:\n\t\t\t# Files in root go into a \"general\" category\n\t\t\t_try_register_file(full_path, \"general\")\n\t\t\tscanned += 1\n\t\t\tscan_progress.emit(full_path, scanned, total)\n\t\titem = dir.get_next()\n\treturn scanned\n\n\nfunc _scan_category(dir_path: String, category: String, scanned: int, total: int) -> int:\n\tvar dir := DirAccess.open(dir_path)\n\tif not dir:\n\t\treturn scanned\n\tdir.list_dir_begin()\n\tvar item := dir.get_next()\n\twhile item != \"\":\n\t\tvar full_path := dir_path.path_join(item)\n\t\tif not dir.current_is_dir():\n\t\t\t_try_register_file(full_path, category)\n\t\t\tscanned += 1\n\t\t\tscan_progress.emit(full_path, scanned, total)\n\t\titem = dir.get_next()\n\treturn scanned\n\n\nfunc _try_register_file(file_path: String, category: String) -> void:\n\tvar ext := file_path.get_extension().to_lower()\n\tvar asset_type := \"\"\n\tif ext in VALID_IMAGE_EXTENSIONS:\n\t\tasset_type = \"image\"\n\telif ext in VALID_MODEL_EXTENSIONS:\n\t\tasset_type = \"model\"\n\telif ext in VALID_AUDIO_EXTENSIONS:\n\t\tasset_type = \"audio\"\n\telse:\n\t\treturn  # Skip unsupported files\n\n\tvar entry := AssetEntry.new()\n\tentry.file_path = file_path\n\tentry.display_name = file_path.get_file().get_basename()\n\tentry.category = category\n\tentry.asset_type = asset_type\n\n\tif not _assets.has(category):\n\t\t_assets[category] = []\n\t_assets[category].append(entry)\n\n\nfunc _count_files() -> int:\n\tvar count := 0\n\tfor dir_path in _asset_dirs:\n\t\tvar dir := DirAccess.open(dir_path)\n\t\tif dir:\n\t\t\tcount += _count_recursive(dir, dir_path)\n\treturn max(count, 1)  # Avoid division by zero\n\n\nfunc _count_recursive(dir: DirAccess, path: String) -> int:\n\tvar count := 0\n\tdir.list_dir_begin()\n\tvar item := dir.get_next()\n\twhile item != \"\":\n\t\tif dir.current_is_dir():\n\t\t\tvar sub_dir := DirAccess.open(path.path_join(item))\n\t\t\tif sub_dir:\n\t\t\t\tcount += _count_recursive(sub_dir, path.path_join(item))\n\t\telse:\n\t\t\tcount += 1\n\t\titem = dir.get_next()\n\treturn count\n\n\n# ============================================================\n# asset_entry.gd - Metadata for a single user asset\n# ============================================================\n\n# class_name AssetEntry\n# extends RefCounted\n#\n# var file_path: String = \"\"\n# var display_name: String = \"\"\n# var category: String = \"\"\n# var asset_type: String = \"\"  ## \"image\", \"model\", \"audio\"\n# var metadata: Dictionary = {}  ## Custom user metadata",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "scan_completed",
+      "from": "AssetDatabase",
+      "to": "Loading screen / Asset browser UI",
+      "method_signature": "func _on_scan_completed(asset_count: int) -> void"
+    },
+    {
+      "signal": "scan_progress",
+      "from": "AssetDatabase",
+      "to": "Progress bar",
+      "method_signature": "func _on_scan_progress(file_path: String, current: int, total: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No bundled assets needed. The database scans user-provided directories. For testing, create a folder structure like: assets/cards/, assets/tokens/, assets/sounds/ with sample files.",
+  "common_mistakes": [
+    "Scanning blocks the main thread - for large asset libraries, use a thread or scan in batches across frames via await get_tree().process_frame",
+    "File extensions not lowercased - compare ext.to_lower() to avoid missing PNG vs png",
+    "DirAccess.open returns null for invalid paths - always check before using the returned object",
+    "Assets loaded eagerly consume too much memory - store file paths in AssetEntry and load resources on demand when the player selects them",
+    "Symlink loops cause infinite recursion - track visited directories or limit scan depth"
+  ],
+  "verification": {
+    "scene_checks": [
+      "AssetDatabase is an autoload or initialized before the asset browser UI",
+      "Asset directories are registered before scan_all is called"
+    ],
+    "behavior_checks": [
+      "scan_all populates _assets with entries from all registered directories",
+      "get_assets returns only entries in the requested category",
+      "search finds assets by partial name match (case-insensitive)",
+      "Unsupported file types are silently skipped",
+      "scan_progress emits for each file scanned"
+    ],
+    "integration_checks": [
+      "Asset browser UI displays categories and assets from the database",
+      "Selecting an asset loads it into the game (texture, model, or audio)",
+      "Progress bar updates during scanning",
+      "Users can add asset packs by placing folders in the expected directory"
+    ]
+  },
+  "error_recovery": {
+    "Asset directory does not exist": "push_warning and skip the missing directory. Do not crash.",
+    "Corrupt asset file": "Wrap resource loading in a null check. If load() returns null, skip the asset and log a warning.",
+    "Too many assets slow down the browser": "Implement pagination or virtual scrolling in the UI. Only load thumbnails for visible entries."
+  },
+  "adaptation_guide": [
+    "Add asset thumbnails: Generate and cache thumbnail images for each asset. Store them in user://thumbnails/ keyed by file hash.",
+    "Add asset packs: Support ZIP archives as asset packs. Extract to a temp directory and scan as a normal asset directory.",
+    "Add Steam Workshop integration: Download subscribed workshop items to a local directory and register that directory with the asset database.",
+    "Ported from Godot 3.x: Original used Directory (not DirAccess), File (not FileAccess). All converted to 4.6 equivalents."
+  ]
+}

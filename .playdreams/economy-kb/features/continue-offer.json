@@ -1,0 +1,47 @@
+{
+  "featureId": "continue-offer",
+  "title": "Near-win continue (more moves at the fail)",
+  "aliases": ["more-moves", "extra-moves", "near-win-continue", "out-of-moves-offer"],
+  "matchTerms": ["more moves", "extra moves", "out of moves", "near win", "continue offer", "+5 moves"],
+  "appliesWhen": { "levelModel": ["moves"] },
+  "conflicts": ["retry"],
+  "recommends": ["rewarded-ads", "iap-shop"],
+  "needsRoles": ["hard-primary"],
+  "intent": [
+    { "behaviour": "buy more moves at the near-win fail — out of moves only a few short of winning — to keep the almost-won run", "framing": "loss", "strength": "soft", "kpi": ["monetization"], "lever": "sunk-cost" },
+    { "behaviour": "watch a rewarded ad for fewer moves when the wallet says no — the bridge branch", "framing": "gain", "strength": "soft", "kpi": ["monetization", "retention"], "lever": "loss-aversion" }
+  ],
+  "adds": {
+    "drains": [
+      {
+        "id": "continue-moves",
+        "currency": "@hard",
+        "amount": { "$param": "price" },
+        "per": "level_fail",
+        "probability": { "$param": "acceptRate" },
+        "optional": true,
+        "continueOffer": {
+          "winAfterContinue": { "$param": "winAfterContinue" },
+          "adShare": { "$param": "adShare" },
+          "movesForCurrency": { "$param": "movesForCurrency" },
+          "movesForAd": { "$param": "movesForAd" }
+        },
+        "role": "continue-offer"
+      }
+    ]
+  },
+  "params": {
+    "default": {
+      "price": 9,
+      "acceptRate": 0.5,
+      "winAfterContinue": { "value": 0.8, "source": "assumption", "note": "share of accepted continues that convert the fail into a completion" },
+      "adShare": { "value": 0.4, "source": "assumption", "note": "of accepted offers, fraction resolved via rewarded ad instead of currency" },
+      "movesForCurrency": 5,
+      "movesForAd": 3
+    }
+  },
+  "ranges": {
+    "acceptRate": { "low": 0.35, "high": 0.7, "source": "genre-guide", "note": "near-win fails convert highest of all fail types (match-3 difficulty guide)" }
+  },
+  "provenance": { "source": "genre-guide", "note": "match-3 guide §7 Channel Strategy (5 moves soft / 3 moves ad; ~70-80% of IAP-first revenue) + Candy family 9-gold '+5 moves' price point" }
+}

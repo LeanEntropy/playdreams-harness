@@ -1,0 +1,36 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".playdreams/scripts/mcp-env-launch.mjs",
+        "--pkg",
+        "@upstash/context7-mcp:context7-mcp"
+      ],
+      "description": "Up-to-date library docs (Godot 4.6+, Unity/C#, anything); engine-agnostic. Run `node .playdreams/scripts/tool-currency.mjs install` once; it launches through mcp-env-launch.mjs, never npx. Detail: .playdreams/agent-extensions/_tool-currency.md § How MCP servers launch."
+    },
+    "playdreams": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".playdreams/scripts/playdreams-mcp/server.mjs"
+      ]
+    },
+    "gopeak": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".playdreams/scripts/mcp-env-launch.mjs",
+        "--pkg",
+        "gopeak:gopeak",
+        "--map",
+        "GODOT_PATH=GODOT_BIN"
+      ],
+      "env": {
+        "GOPEAK_TOOL_PROFILE": "compact"
+      },
+      "description": "OPTIONAL Godot editor bridge (GoPeak): runtime inspection and tuning, input injection, LSP/DAP, screenshots. Never a gate. Run `node .playdreams/scripts/tool-currency.mjs install` once and set GODOT_BIN in the project .env. Setup, port and launch: .playdreams/engines/godot/agent-extensions/_godot-mcp-preflight.md."
+    }
+  }
+}

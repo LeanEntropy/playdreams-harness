@@ -1,0 +1,55 @@
+{
+  "id": "state-commons-pattern",
+  "source": "KYRO (MIT, https://github.com/100-Devs-1-Game/KYRO)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/core/state_commons.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# state_commons.gd - Shared movement functions for state machine states\n# A RefCounted helper that provides reusable movement operations\n# (forward, strafe, gravity, damping) used across multiple player states.\n# Avoids duplicating movement code in every state script.\n\nclass_name StateCommons\nextends RefCounted\n\nvar player: CharacterBody3D\nvar head: Node3D\n\n# Movement parameters (set by the player on creation)\nvar forward_speed: float = 10.0\nvar strafe_speed: float = 8.0\nvar gravity: float = 20.0\nvar damping: float = 0.85\nvar boost_speed_modifier: float = 1.5\n\n\nfunc _init(player_ref: CharacterBody3D, head_ref: Node3D) -> void:\n\tplayer = player_ref\n\thead = head_ref\n\n\n## Apply forward movement along the player's facing direction\n## boost_active: multiplies speed when true\nfunc do_forward_movement(delta: float, boost_active: bool = false) -> void:\n\tvar speed := forward_speed\n\tif boost_active:\n\t\tspeed *= boost_speed_modifier\n\n\t# Project the head's forward onto the floor plane\n\tvar forward := -head.global_basis.z\n\tvar floor_normal := _get_floor_normal()\n\tvar move_dir := forward.slide(floor_normal).normalized()\n\n\tvar target_velocity := move_dir * speed\n\tplayer.velocity.x = target_velocity.x\n\tplayer.velocity.z = target_velocity.z\n\n\n## Apply strafe movement (left/right relative to facing)\nfunc do_strafe_movement(input_axis: float, delta: float) -> void:\n\tif is_zero_approx(input_axis):\n\t\treturn\n\n\tvar right := head.global_basis.x\n\tvar strafe_dir := right * input_axis\n\tplayer.velocity.x += strafe_dir.x * strafe_speed * delta\n\tplayer.velocity.z += strafe_dir.z * strafe_speed * delta\n\n\n## Apply gravity when not on floor\nfunc do_gravity(delta: float) -> void:\n\tif not player.is_on_floor():\n\t\tplayer.velocity.y -= gravity * delta\n\n\n## Apply velocity damping (friction/air resistance)\nfunc do_damping(delta: float) -> void:\n\tplayer.velocity.x *= damping\n\tplayer.velocity.z *= damping\n\n\n## Call move_and_slide and check for post-slide conditions\n## Returns the number of slide collisions\nfunc do_move_and_slide() -> int:\n\tplayer.move_and_slide()\n\treturn player.get_slide_collision_count()\n\n\n## Check slide collisions for wall contact\n## Returns the wall normal if a wall was hit, or Vector3.ZERO\nfunc check_wall_contact(wall_angle_tolerance: float = 0.15) -> Vector3:\n\tfor i in player.get_slide_collision_count():\n\t\tvar collision := player.get_slide_collision(i)\n\t\tvar normal := collision.get_normal()\n\t\tif abs(normal.dot(Vector3.UP)) < wall_angle_tolerance:\n\t\t\treturn normal\n\treturn Vector3.ZERO\n\n\n## Dampen a specific axis of a vector (useful for canceling wall-ward velocity)\nstatic func dampen_vector_axis(vec: Vector3, axis: Vector3, factor: float) -> Vector3:\n\tvar projection := vec.dot(axis) * axis\n\treturn vec - projection * factor\n\n\n## Set a specific axis component of a vector\nstatic func set_vector_axis(vec: Vector3, axis: Vector3, value: float) -> Vector3:\n\tvar projection := vec.dot(axis) * axis\n\treturn vec - projection + axis * value\n\n\n## Get the scalar value of a vector along an axis\nstatic func get_vector_axis_value(vec: Vector3, axis: Vector3) -> float:\n\treturn vec.dot(axis)\n\n\nfunc _get_floor_normal() -> Vector3:\n\tif player.is_on_floor():\n\t\treturn player.get_floor_normal()\n\treturn Vector3.UP\n\n\n# ============================================================\n# Usage in a state script:\n# ============================================================\n# extends Node\n#\n# var commons: StateCommons\n#\n# func enter(player: CharacterBody3D) -> void:\n# \tcommons = player.state_commons  # Shared instance from player\n#\n# func physics_process(delta: float) -> void:\n# \tcommons.do_forward_movement(delta)\n# \tcommons.do_strafe_movement(input_axis, delta)\n# \tcommons.do_gravity(delta)\n# \tcommons.do_damping(delta)\n# \tcommons.do_move_and_slide()\n\n\n# ============================================================\n# Player setup:\n# ============================================================\n# var state_commons: StateCommons\n#\n# func _ready() -> void:\n# \tstate_commons = StateCommons.new(self, $Head)\n# \tstate_commons.forward_speed = 10.0\n# \tstate_commons.strafe_speed = 8.0\n# \tstate_commons.gravity = 20.0\n# \tstate_commons.damping = 0.85\n# \tstate_commons.boost_speed_modifier = 1.5",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. StateCommons is a pure code pattern. It is a RefCounted object created by the player and shared with all state scripts.",
+  "common_mistakes": [
+    "Movement is applied in both the state and commons causing double-speed - states should call commons methods exclusively for movement. Never add velocity directly in a state when commons handles it",
+    "StateCommons references become null because it extends Node and gets freed - use RefCounted (not Node) so it lives as long as any reference exists. It never goes in the scene tree.",
+    "Forward movement ignores slopes because floor_normal is not used - project the movement direction onto the floor plane with slide(floor_normal) to follow terrain",
+    "Damping feels different at various frame rates because it is not delta-adjusted - for fixed damping use pow(damping, delta * 60) instead of raw multiplication, or apply in _physics_process where delta is consistent",
+    "Static utility functions cannot be called because they are on an instance - mark vector utilities as static func so they can be called as StateCommons.dampen_vector_axis() without an instance"
+  ],
+  "verification": {
+    "scene_checks": [
+      "StateCommons is instantiated with valid player and head references",
+      "Player creates state_commons in _ready before any states access it",
+      "Movement parameters match intended game feel"
+    ],
+    "behavior_checks": [
+      "do_forward_movement moves player along head facing direction",
+      "do_strafe_movement adds perpendicular movement based on input",
+      "do_gravity applies downward force only when airborne",
+      "do_damping reduces horizontal velocity each frame",
+      "check_wall_contact correctly identifies wall normals from slide collisions"
+    ],
+    "integration_checks": [
+      "Multiple states share the same StateCommons instance",
+      "Changing movement parameters on commons affects all states immediately",
+      "Boost modifier applies correctly when activated by a state",
+      "Vector axis utilities correctly project and dampen specific directions"
+    ]
+  },
+  "error_recovery": {
+    "Player does not move at all": "Check that states call do_move_and_slide() after setting velocity. Without move_and_slide(), velocity changes have no effect on position.",
+    "Movement direction is wrong": "Verify head reference points to the correct Node3D. The forward direction is -head.global_basis.z. If the head rotates with mouse look, this tracks correctly.",
+    "States fight over velocity": "Only one state should be active at a time. Ensure the state machine transitions cleanly and only the active state calls commons methods each frame."
+  },
+  "adaptation_guide": [
+    "Add movement modes: Create multiple StateCommons instances with different parameters (normal, swimming, flying). The player swaps which commons is active based on the environment. States do not need to change.",
+    "Add acceleration curve: Instead of setting velocity directly in do_forward_movement, lerp toward the target velocity. Add an acceleration parameter. This creates smoother starts and stops.",
+    "Add surface type detection: In _get_floor_normal, also detect the physics material of the floor. Adjust damping based on surface type (ice = low damping, mud = high damping). Expose a surface_damping_modifier property."
+  ]
+}

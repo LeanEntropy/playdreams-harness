@@ -1,0 +1,57 @@
+{
+  "id": "screen-shake",
+  "source": "common_pattern",
+  "confidence": "verified",
+  "system": "game_feel",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/screen_shake.gd"
+  },
+  "scene_tree": {
+    "type": "Camera2D",
+    "name": "Camera2D",
+    "properties": {
+      "script": "screen_shake.gd"
+    }
+  },
+  "tscn_snippet": ";; Attach this script to your Camera2D or Camera3D.\n;; For 2D: extends Camera2D\n;; For 3D: change offset to h_offset/v_offset on Camera3D\n;;\n;; Can also be used as an autoload that finds the active camera.",
+  "gdscript": "extends Camera2D\n\n## Screen shake effect using camera offset.\n## Call shake() to trigger. Supports intensity and duration.\n\n@export var decay_rate: float = 5.0\n@export var max_offset: float = 20.0\n\nvar _shake_intensity: float = 0.0\nvar _shake_duration: float = 0.0\nvar _shake_timer: float = 0.0\n\n\nfunc shake(intensity: float = 10.0, duration: float = 0.2) -> void:\n\t_shake_intensity = minf(intensity, max_offset)\n\t_shake_duration = duration\n\t_shake_timer = duration\n\n\nfunc _process(delta: float) -> void:\n\tif _shake_timer <= 0.0:\n\t\toffset = Vector2.ZERO\n\t\treturn\n\t_shake_timer -= delta\n\tvar progress: float = _shake_timer / _shake_duration\n\tvar current_intensity: float = _shake_intensity * progress\n\toffset = Vector2(\n\t\trandf_range(-current_intensity, current_intensity),\n\t\trandf_range(-current_intensity, current_intensity)\n\t)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Uses built-in Camera2D offset property.",
+  "common_mistakes": [
+    "Forgetting to reset offset to Vector2.ZERO when shake ends - camera stays displaced permanently if not reset",
+    "Shake intensity too high clips content off screen - clamp with max_offset to prevent camera from revealing areas outside the game world",
+    "Using random offset without delta-based decay - causes jarring snap instead of smooth fade-out. Always decay intensity over time.",
+    "Shake on Camera3D uses different properties - use h_offset and v_offset instead of offset.x/y for Camera3D"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Script is attached to Camera2D (or Camera3D with adapted offset properties)",
+      "Camera2D is the active camera (make_current() or enabled flag)"
+    ],
+    "behavior_checks": [
+      "shake(10.0, 0.2) causes random camera offset for 0.2 seconds",
+      "Intensity decays linearly from full to zero over the duration",
+      "offset resets to Vector2.ZERO after shake ends",
+      "Multiple shake() calls use the stronger intensity (does not stack)"
+    ],
+    "integration_checks": [
+      "Player hit/damage calls camera.shake(8.0, 0.15)",
+      "Explosion/impact calls camera.shake(15.0, 0.3)",
+      "UI feedback calls camera.shake(3.0, 0.1) for light rumble"
+    ]
+  },
+  "error_recovery": {
+    "Camera offset permanently displaced": "Ensure _process resets offset to Vector2.ZERO when _shake_timer <= 0. Check that no other script modifies camera offset.",
+    "Shake does not appear": "Verify the script is on the ACTIVE camera. Check that shake() is called with non-zero intensity. Print _shake_timer to debug.",
+    "Shake is too smooth/too jarring": "Adjust decay_rate and duration. Short duration (0.1-0.2s) with high intensity (10-20) feels impactful. Long duration with low intensity feels rumbling."
+  },
+  "adaptation_guide": [
+    "Convert to Camera3D: Replace offset = Vector2(...) with h_offset = randf_range(...) and v_offset = randf_range(...). Same decay logic applies.",
+    "Add trauma-based shake: Use a 'trauma' value (0-1) that decays over time. Intensity = trauma^2. Add trauma on hit, it naturally decays. More organic than flat shake.",
+    "Add directional shake: Instead of random offset, bias the shake in the direction of impact. Pass a direction parameter to shake() and weight the random range."
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "id": "wallride-physics",
+  "source": "KYRO (MIT, https://github.com/100-Devs-1-Game/KYRO)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/wallride.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody3D",
+    "name": "Player",
+    "children": [
+      {
+        "type": "Node3D",
+        "name": "Head",
+        "children": [
+          { "type": "Camera3D", "name": "Camera3D" }
+        ]
+      },
+      { "type": "CollisionShape3D", "name": "CollisionShape3D" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# wallride.gd - Wall riding physics for first-person movement\n# Detects walls via slide collision normals, reduces gravity while riding,\n# applies camera roll tilt, and enables wall-jump with impulse off the wall.\n# Includes coyote time for forgiving wall-jump timing.\n\nextends Node\n\nsignal wallride_started(wall_normal: Vector3)\nsignal wallride_ended\nsignal wall_jumped(jump_direction: Vector3)\n\n@export_group(\"Detection\")\n@export var wall_angle_tolerance: float = 0.15  ## Dot product threshold for wall vs floor/ceiling\n@export var min_speed: float = 3.0  ## Minimum speed to start wallriding\n\n@export_group(\"Physics\")\n@export var gravity_reduction: float = 0.7  ## Multiplier: 0.0 = no gravity, 1.0 = full gravity\n@export var gravity_decay_time: float = 1.5  ## Seconds before gravity reduction fades\n@export var forward_speed_modifier: float = 1.2  ## Speed boost while wallriding\n\n@export_group(\"Wall Jump\")\n@export var jump_impulse: float = 6.0  ## Upward force on wall jump\n@export var wall_push_force: float = 4.0  ## Force pushing away from wall\n@export var coyote_time: float = 0.15  ## Seconds after leaving wall where jump still works\n\n@export_group(\"Camera\")\n@export var camera_roll_angle: float = 5.0  ## Degrees of camera tilt\n@export var camera_roll_speed: float = 8.0  ## How fast the roll transitions\n\nvar player: CharacterBody3D\nvar camera: Camera3D\n\nvar is_wallriding: bool = false\nvar wall_normal: Vector3 = Vector3.ZERO\nvar wallride_axis: Vector3 = Vector3.ZERO  ## Direction along the wall\nvar _wallride_time: float = 0.0\nvar _coyote_timer: float = 0.0\nvar _last_wall_normal: Vector3 = Vector3.ZERO\nvar _target_roll: float = 0.0\n\n\nfunc initialize(player_ref: CharacterBody3D, camera_ref: Camera3D) -> void:\n\tplayer = player_ref\n\tcamera = camera_ref\n\n\nfunc _process(delta: float) -> void:\n\t# Smooth camera roll\n\tif camera:\n\t\tvar current_roll := camera.rotation.z\n\t\tcamera.rotation.z = lerp(current_roll, _target_roll, camera_roll_speed * delta)\n\n\nfunc physics_update(delta: float) -> void:\n\tif not player:\n\t\treturn\n\n\t# Update coyote timer\n\tif _coyote_timer > 0.0:\n\t\t_coyote_timer -= delta\n\n\t# Check for wall contact from slide collisions\n\tvar found_wall := false\n\tfor i in player.get_slide_collision_count():\n\t\tvar collision := player.get_slide_collision(i)\n\t\tvar normal := collision.get_normal()\n\n\t\t# Wall detection: normal is mostly horizontal (not floor or ceiling)\n\t\tif _is_wall_normal(normal):\n\t\t\tfound_wall = true\n\t\t\twall_normal = normal\n\t\t\twallride_axis = wall_normal.cross(Vector3.UP).normalized()\n\t\t\tbreak\n\n\tvar horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()\n\n\tif found_wall and not player.is_on_floor() and horizontal_speed >= min_speed:\n\t\tif not is_wallriding:\n\t\t\t_start_wallride()\n\t\t_wallride_time += delta\n\telif is_wallriding:\n\t\t_end_wallride()\n\n\t# Apply gravity reduction while wallriding\n\tif is_wallriding:\n\t\tvar decay := clampf(_wallride_time / gravity_decay_time, 0.0, 1.0)\n\t\tvar current_reduction := lerpf(gravity_reduction, 1.0, decay)\n\t\tplayer.velocity.y *= current_reduction\n\n\n## Attempt a wall jump. Returns true if successful.\nfunc try_wall_jump() -> bool:\n\tvar active_normal := Vector3.ZERO\n\n\tif is_wallriding:\n\t\tactive_normal = wall_normal\n\telif _coyote_timer > 0.0:\n\t\tactive_normal = _last_wall_normal\n\telse:\n\t\treturn false\n\n\t# Apply jump impulse: up + away from wall\n\tplayer.velocity.y = jump_impulse\n\tvar push := active_normal * wall_push_force\n\tplayer.velocity.x += push.x\n\tplayer.velocity.z += push.z\n\n\t_coyote_timer = 0.0\n\tif is_wallriding:\n\t\t_end_wallride()\n\n\twall_jumped.emit(active_normal)\n\treturn true\n\n\n## Check if a surface normal represents a wall (not floor or ceiling)\nfunc _is_wall_normal(normal: Vector3) -> bool:\n\tvar dot := abs(normal.dot(Vector3.UP))\n\treturn dot < wall_angle_tolerance\n\n\nfunc _start_wallride() -> void:\n\tis_wallriding = true\n\t_wallride_time = 0.0\n\n\t# Dampen velocity component into the wall (prevent sliding off)\n\tvar into_wall := player.velocity.dot(-wall_normal)\n\tif into_wall > 0.0:\n\t\tplayer.velocity -= -wall_normal * into_wall * 0.8\n\n\t# Camera tilt direction based on which side the wall is on\n\tvar right := player.global_basis.x\n\tvar wall_side := wall_normal.dot(right)\n\t_target_roll = deg_to_rad(camera_roll_angle) * sign(wall_side)\n\n\twallride_started.emit(wall_normal)\n\n\nfunc _end_wallride() -> void:\n\tis_wallriding = false\n\t_last_wall_normal = wall_normal\n\t_coyote_timer = coyote_time\n\twall_normal = Vector3.ZERO\n\twallride_axis = Vector3.ZERO\n\t_target_roll = 0.0\n\twallride_ended.emit()\n\n\n# ============================================================\n# Player integration:\n# ============================================================\n# In the player's _physics_process:\n# wallride.physics_update(delta)\n# move_and_slide()\n#\n# In _unhandled_input:\n# if event.is_action_pressed(\"jump\"):\n# \tif wallride.try_wall_jump():\n# \t\treturn  # Consumed by wall jump\n# \telif is_on_floor():\n# \t\tvelocity.y = jump_force  # Normal jump\n\n\n# ============================================================\n# Level design notes:\n# ============================================================\n# - Walls must have StaticBody3D with collision shapes\n# - Smooth walls work best (avoid complex concave shapes)\n# - Place walls on both sides of corridors for chain wallrides\n# - Vertical shafts with alternating walls create climbing sections",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "wallride_started",
+      "from": "Wallride",
+      "to": "VFX / audio system",
+      "method_signature": "func _on_wallride_started(wall_normal: Vector3) -> void"
+    },
+    {
+      "signal": "wall_jumped",
+      "from": "Wallride",
+      "to": "Animation / particle system",
+      "method_signature": "func _on_wall_jumped(jump_direction: Vector3) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Wallride detection uses CharacterBody3D slide collisions and surface normals. Camera roll is applied directly to Camera3D rotation.z. Level walls are standard StaticBody3D nodes.",
+  "common_mistakes": [
+    "Wallride triggers on floors because the normal dot product check is wrong - use abs(normal.dot(Vector3.UP)) < tolerance where tolerance is small (0.1-0.2). Floor normals have dot ~1.0, walls ~0.0",
+    "Player sticks to walls permanently because gravity reduction is too strong - use a decay curve that increases gravity over time. After gravity_decay_time seconds, gravity should return to normal",
+    "Wall jump does not push away from wall because the impulse is applied along the wrong axis - push force must be along wall_normal (away from surface), not the player's forward direction",
+    "Camera roll snaps instead of smoothing because lerp is not multiplied by delta - use lerp(current, target, speed * delta) for frame-rate independent smoothing",
+    "Coyote time wall jump fires even when grounded because is_on_floor is not checked - clear coyote timer when player lands on the floor"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player CharacterBody3D has collision shapes that contact walls",
+      "Camera3D is accessible for roll tilt application",
+      "Level walls are StaticBody3D with proper collision layers"
+    ],
+    "behavior_checks": [
+      "Wallride activates when touching a wall while airborne and moving fast enough",
+      "Gravity is reduced while wallriding (player falls slower)",
+      "Gravity reduction decays over time (cannot wallride forever)",
+      "Wall jump pushes player up and away from the wall",
+      "Coyote time allows wall jump shortly after leaving a wall"
+    ],
+    "integration_checks": [
+      "Camera tilts toward the wall during wallride",
+      "Camera roll returns to 0 smoothly after wallride ends",
+      "Wallride chains work across alternating walls",
+      "VFX/audio triggers on wallride_started and wall_jumped signals"
+    ]
+  },
+  "error_recovery": {
+    "Player phases through walls instead of riding": "CharacterBody3D must call move_and_slide() to generate slide collisions. Without it, get_slide_collision_count() returns 0. Ensure physics_update is called before move_and_slide.",
+    "Wallride never ends": "Check that _end_wallride is called when found_wall is false. Verify the wall detection loop iterates all collisions correctly.",
+    "Wall jump has no effect": "Ensure velocity is modified directly (player.velocity.y = jump_impulse, not +=). Check that wall_push_force is large enough relative to player speed."
+  },
+  "adaptation_guide": [
+    "Add wall slide: A slower version of wallride that activates at low speeds. Instead of maintaining forward momentum, the player slides down the wall at reduced gravity. Transition to wallride when the player gains speed.",
+    "Add wall run (vertical): Detect walls where the player is moving upward. Apply a brief upward impulse and reduced gravity. The player runs up the wall for a limited time before gravity wins. Great for reaching high platforms.",
+    "Add speed boost on wallride chain: Track consecutive wallrides without touching the ground. Each successive wallride adds a speed multiplier (1.1x, 1.2x, etc.). Reset on ground contact. Rewards skillful movement."
+  ]
+}

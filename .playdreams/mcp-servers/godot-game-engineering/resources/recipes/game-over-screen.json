@@ -1,0 +1,89 @@
+{
+  "id": "game-over-screen",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/ui/game_over_screen.gd",
+    "scene": "scenes/ui/game_over.tscn"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "GameOverScreen",
+    "children": [
+      {
+        "type": "Panel",
+        "name": "Panel",
+        "properties": {
+          "anchors_preset": "PRESET_CENTER"
+        },
+        "children": [
+          {
+            "type": "VBoxContainer",
+            "name": "VBoxContainer",
+            "children": [
+              { "type": "Label", "name": "TitleLabel", "properties": { "text": "Game Over" } },
+              { "type": "Label", "name": "ScoreLabel", "properties": { "text": "Score: 0" } },
+              { "type": "Button", "name": "PlayAgainButton", "properties": { "text": "Play Again" } },
+              { "type": "Button", "name": "MenuButton", "properties": { "text": "Main Menu" } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/ui/game_over_screen.gd\" id=\"1\"]\n\n[node name=\"GameOverScreen\" type=\"CanvasLayer\"]\nscript = ExtResource(\"1\")\n\n[node name=\"Panel\" type=\"Panel\" parent=\".\"]\nanchors_preset = 8\nanchor_left = 0.5\nanchor_top = 0.5\nanchor_right = 0.5\nanchor_bottom = 0.5\noffset_left = -160.0\noffset_top = -120.0\noffset_right = 160.0\noffset_bottom = 120.0\n\n[node name=\"VBoxContainer\" type=\"VBoxContainer\" parent=\"Panel\"]\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nalignment = 1\n\n[node name=\"TitleLabel\" type=\"Label\" parent=\"Panel/VBoxContainer\"]\ntext = \"Game Over\"\nhorizontal_alignment = 1\n\n[node name=\"ScoreLabel\" type=\"Label\" parent=\"Panel/VBoxContainer\"]\ntext = \"Score: 0\"\nhorizontal_alignment = 1\n\n[node name=\"PlayAgainButton\" type=\"Button\" parent=\"Panel/VBoxContainer\"]\ntext = \"Play Again\"\n\n[node name=\"MenuButton\" type=\"Button\" parent=\"Panel/VBoxContainer\"]\ntext = \"Main Menu\"",
+  "gdscript": "extends CanvasLayer\n\nsignal play_again_pressed\nsignal menu_pressed\n\n@onready var title_label: Label = $Panel/VBoxContainer/TitleLabel\n@onready var score_label: Label = $Panel/VBoxContainer/ScoreLabel\n@onready var play_again_button: Button = $Panel/VBoxContainer/PlayAgainButton\n@onready var menu_button: Button = $Panel/VBoxContainer/MenuButton\n\n\nfunc _ready() -> void:\n\tvisible = false\n\tprocess_mode = Node.PROCESS_MODE_WHEN_PAUSED\n\tplay_again_button.pressed.connect(func(): play_again_pressed.emit())\n\tmenu_button.pressed.connect(func(): menu_pressed.emit())\n\n\nfunc show_game_over(won: bool, final_score: int) -> void:\n\tif won:\n\t\ttitle_label.text = \"You Win!\"\n\t\ttitle_label.add_theme_color_override(\"font_color\", Color.GREEN)\n\telse:\n\t\ttitle_label.text = \"Game Over\"\n\t\ttitle_label.add_theme_color_override(\"font_color\", Color.RED)\n\tscore_label.text = \"Score: %d\" % final_score\n\tvisible = true\n\n\nfunc hide_screen() -> void:\n\tvisible = false",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "play_again_pressed",
+      "from": "GameOverScreen",
+      "to": "Main",
+      "method_signature": "func _on_play_again() -> void"
+    },
+    {
+      "signal": "menu_pressed",
+      "from": "GameOverScreen",
+      "to": "Main",
+      "method_signature": "func _on_menu() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Uses default Panel theme. Customize Panel StyleBoxFlat for custom background color and rounded corners.",
+  "common_mistakes": [
+    "Game over screen buttons unresponsive when tree is paused - must set process_mode to PROCESS_MODE_WHEN_PAUSED so UI input works during pause",
+    "Showing game over screen before it is ready - call show_game_over() from a signal connection, not directly in _ready()",
+    "Play again reloads scene but game over screen stays visible - screen is a CanvasLayer, destroyed on scene reload. If autoload, must call hide_screen() manually"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameOverScreen root is CanvasLayer with visible=false by default",
+      "Panel contains VBoxContainer with TitleLabel, ScoreLabel, and buttons",
+      "process_mode is PROCESS_MODE_WHEN_PAUSED"
+    ],
+    "behavior_checks": [
+      "show_game_over(true, 100) displays 'You Win!' in green with 'Score: 100'",
+      "show_game_over(false, 50) displays 'Game Over' in red with 'Score: 50'",
+      "Clicking Play Again emits play_again_pressed signal",
+      "Clicking Main Menu emits menu_pressed signal"
+    ],
+    "integration_checks": [
+      "GameManager.game_over signal connects to show_game_over()",
+      "play_again_pressed triggers scene reload or GameManager.restart()",
+      "menu_pressed triggers SceneManager.change_scene() to menu"
+    ]
+  },
+  "error_recovery": {
+    "Screen does not appear": "Verify show_game_over() is being called. Check that visible is set to true. Ensure CanvasLayer layer is above other UI layers.",
+    "Buttons do not respond to clicks": "Check process_mode is PROCESS_MODE_WHEN_PAUSED. If game pauses on game over, only WHEN_PAUSED or ALWAYS nodes process input.",
+    "Score shows 0": "Verify the score parameter is passed correctly to show_game_over(). Check that GameManager.score is accumulated before end_game() is called."
+  },
+  "adaptation_guide": [
+    "Add star rating: Show 1-3 stars based on score thresholds. Use TextureRect with star images or Label with unicode stars.",
+    "Add share button: Create a Button that copies score text to clipboard with DisplayServer.clipboard_set(). On web, use JavaScriptBridge to call navigator.share().",
+    "Add enter-animation: In show_game_over(), set Panel scale to 0 and tween to Vector2.ONE with TRANS_BACK ease for a bounce-in effect."
+  ]
+}

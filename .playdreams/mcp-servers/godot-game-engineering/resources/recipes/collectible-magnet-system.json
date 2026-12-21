@@ -1,0 +1,99 @@
+{
+  "id": "collectible-magnet-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/gameplay/pickable.gd",
+    "scene": "scenes/gameplay/pickable.tscn"
+  },
+  "scene_tree": {
+    "type": "Area2D",
+    "name": "Pickable",
+    "children": [
+      {
+        "type": "Sprite2D",
+        "name": "Sprite2D",
+        "properties": {
+          "texture": "placeholder"
+        }
+      },
+      {
+        "type": "CollisionShape2D",
+        "name": "CollisionShape2D",
+        "properties": {
+          "shape": "CircleShape2D (radius 8)"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/gameplay/pickable.gd\" id=\"1\"]\n\n[sub_resource type=\"CircleShape2D\" id=\"1\"]\nradius = 8.0\n\n[node name=\"Pickable\" type=\"Area2D\"]\ncollision_layer = 4\ncollision_mask = 0\nscript = ExtResource(\"1\")\n\n[node name=\"Sprite2D\" type=\"Sprite2D\" parent=\".\"]\n\n[node name=\"CollisionShape2D\" type=\"CollisionShape2D\" parent=\".\"]\nshape = SubResource(\"1\")",
+  "gdscript": "# pickable.gd - Collectible with push-away-then-attract magnet behavior\nclass_name Pickable\nextends Area2D\n\nsignal collected(pickable: Pickable)\n\n@export var push_away_duration: float = 0.15\n@export var push_away_distance: float = 8.0\n@export var fly_speed: float = 984.0\n@export var value: int = 1\n\nvar is_being_collected: bool = false\nvar _target: Node2D = null\nvar _tween: Tween = null\nvar _tween_finished: bool = false\n\n\nfunc _physics_process(delta: float) -> void:\n\tif is_being_collected and _tween_finished:\n\t\tvar direction := (_target.global_position - global_position).normalized()\n\t\tglobal_position += direction * fly_speed * delta\n\n\n## Called when entering the magnet zone. Starts push-then-attract.\nfunc pick_up(pickup_target: Node2D) -> void:\n\tif is_being_collected:\n\t\treturn\n\tis_being_collected = true\n\t_target = pickup_target\n\n\t# Phase 1: Push away briefly\n\tvar away_direction := (global_position - _target.global_position).normalized()\n\tvar away_position := global_position + away_direction * push_away_distance\n\n\tif _tween:\n\t\t_tween.kill()\n\t_tween = create_tween()\n\t_tween.tween_property(self, \"global_position\", away_position, push_away_duration) \\\n\t\t.set_trans(Tween.TRANS_CUBIC) \\\n\t\t.set_ease(Tween.EASE_OUT)\n\n\t# Phase 2: After push completes, enable fly-toward-target\n\tawait _tween.finished\n\t_tween_finished = true\n\n\n## Called when the pickable reaches the collector\nfunc get_collected() -> void:\n\tif _tween:\n\t\t_tween.kill()\n\tcollected.emit(self)\n\tqueue_free()\n\n\n# ============================================================\n# magnet_zone.gd - Area2D on the player that triggers pick_up\n# ============================================================\n# extends Area2D\n#\n# # This area has a larger collision shape than the collector\n# # to create a 'magnet radius' effect\n#\n# func _ready() -> void:\n#     area_entered.connect(_on_area_entered)\n#\n# func _on_area_entered(area: Area2D) -> void:\n#     if area is Pickable and not area.is_being_collected:\n#         area.pick_up(get_parent())  # Pass the player as target\n\n\n# ============================================================\n# collector_zone.gd - Smaller area that finalizes collection\n# ============================================================\n# extends Area2D\n#\n# func _ready() -> void:\n#     area_entered.connect(_on_area_entered)\n#\n# func _on_area_entered(area: Area2D) -> void:\n#     if area is Pickable and area.is_being_collected:\n#         area.get_collected()\n#         CurrencyManager.earn(area.value, \"pickup\")",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_1": "Player",
+      "layer_2": "Environment",
+      "layer_3": "Pickables"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "collected",
+      "from": "Pickable",
+      "to": "CurrencyManager / SFX",
+      "method_signature": "func _on_collected(pickable: Pickable) -> void"
+    },
+    {
+      "signal": "area_entered (MagnetZone)",
+      "from": "MagnetZone (Area2D on Player)",
+      "to": "Pickable.pick_up()",
+      "method_signature": "func _on_area_entered(area: Area2D) -> void"
+    },
+    {
+      "signal": "area_entered (CollectorZone)",
+      "from": "CollectorZone (Area2D on Player)",
+      "to": "Pickable.get_collected()",
+      "method_signature": "func _on_area_entered(area: Area2D) -> void"
+    }
+  ],
+  "depends_on": ["currency-system-signals"],
+  "required_assets": [],
+  "asset_fallback": "Use a colored circle (Sprite2D with a simple texture or draw_circle in _draw) as placeholder for the collectible. The magnet zone is an invisible Area2D with a larger CircleShape2D.",
+  "common_mistakes": [
+    "Pickable flies away from the player instead of toward because the direction vector is inverted - normalize (target - self) not (self - target) for the fly phase",
+    "Pickable gets stuck at the push-away position because _tween_finished is never set to true - ensure the await _tween.finished triggers correctly",
+    "Duplicate collection because both MagnetZone and CollectorZone trigger pick_up - guard with is_being_collected flag in pick_up()",
+    "Collision layers wrong: Pickable and MagnetZone must share a collision layer/mask pair. If Pickable is on layer 3, MagnetZone mask must include 3.",
+    "Pickable never collected because CollectorZone collision shape is too small - make CollectorZone radius approximately equal to the player sprite width"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player has two Area2D children: MagnetZone (large radius) and CollectorZone (small radius)",
+      "Pickable is on collision layer 3, MagnetZone and CollectorZone mask layer 3",
+      "Pickable has CollisionShape2D and Sprite2D"
+    ],
+    "behavior_checks": [
+      "When player is near a pickable, it briefly pushes away then flies toward the player",
+      "When the pickable reaches the player center, it is collected and freed",
+      "Currency increases by the pickable's value on collection",
+      "Pickable does not re-trigger collection after it starts flying"
+    ],
+    "integration_checks": [
+      "MagnetZone area_entered calls pickable.pick_up(player)",
+      "CollectorZone area_entered calls pickable.get_collected()",
+      "CurrencyManager.earn() is called with the pickable value on collection"
+    ]
+  },
+  "error_recovery": {
+    "Pickable does not fly to player": "Check that _tween_finished is set to true after the push-away tween. Verify _target is not null.",
+    "Pickable flies away forever": "The fly direction is (target - self). If it overshoots, the next frame recalculates direction, so it will circle back. CollectorZone should catch it when close enough.",
+    "Pickable collected but no currency": "Ensure get_collected() emits the collected signal or calls CurrencyManager.earn() directly. Check signal connections.",
+    "Performance issues with many pickables": "Consider object pooling. Instead of queue_free + instantiate, hide and reset pickables. See the object-pooling-pattern recipe."
+  },
+  "adaptation_guide": [
+    "Add magnet upgrade: Scale the MagnetZone collision shape radius based on an upgrade level. UpgradeManager.get_level('magnet') * 16 + base_radius.",
+    "Add spawn animation: When the pickable appears, tween its scale from Vector2.ZERO to Vector2.ONE with TRANS_ELASTIC over 0.3s for a pop effect.",
+    "Add different pickable types: Create a PickableType Resource with value, color, and rarity. The Pickable scene reads PickableType to set its visual and value."
+  ]
+}

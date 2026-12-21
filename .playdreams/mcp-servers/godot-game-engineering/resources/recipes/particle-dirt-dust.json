@@ -1,0 +1,85 @@
+{
+  "id": "particle-dirt-dust",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/dust_emitter.gd",
+    "scene": "scenes/effects/dust_cloud.tscn"
+  },
+  "scene_tree": {
+    "type": "CPUParticles2D",
+    "name": "DustCloud",
+    "properties": {
+      "emitting": false,
+      "amount": 20,
+      "lifetime": 1.5,
+      "one_shot": true,
+      "explosiveness": 0.5,
+      "randomness": 0.3,
+      "emission_shape": 1,
+      "emission_sphere_radius": 10.0,
+      "direction": {"x": 0, "y": -1},
+      "gravity": {"x": 0, "y": -20},
+      "initial_velocity_min": 20.0,
+      "initial_velocity_max": 50.0,
+      "scale_amount_min": 3.0,
+      "scale_amount_max": 6.0,
+      "scale_amount_curve": "grows from 0.3 to 1.0 at t=0.3 then shrinks to 0.5",
+      "color_ramp": "sandy brown(0.6,0.5,0.4,a=0.5) -> tan(0.7,0.6,0.5,a=0.3) -> light tan(0.8,0.7,0.6,a=0)"
+    },
+    "note": "emitting=false by default - call restart() to trigger. wood_debris uses color_initial_ramp NOT color_ramp - see gdscript for distinction."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# dust_emitter.gd\n# Covers: dust_cloud (landing), jump_dust (small puff), wood_debris (heavy chunks), ash_particles (light)\n# All use CPUParticles2D - fully web-safe.\n#\n# CRITICAL DISTINCTION: wood_debris uses color_initial_ramp, not color_ramp.\n#   color_ramp: gradient applied over the particle's lifetime (fade over time)\n#   color_initial_ramp: each particle picks a random color from this gradient at spawn (variety)\n# Both can be used together. wood_debris uses ONLY color_initial_ramp for varied wood tones.\n#\n# WEB FIX: CPUParticles2D works on web without modification.\n# If you switch to GPUParticles2D and particles are invisible on web:\n#   var mat = CanvasItemMaterial.new()\n#   mat.particles_animation = false\n#   particles.material = mat\n\nextends Node2D\n\n# ============================================================\n# Option A: Using the VFX manager singleton (recommended)\n# Requires: addons/vfx_library plugin installed as autoloads VFX + EnvVFX\n# ============================================================\nfunc spawn_via_manager_examples() -> void:\n\t# Landing dust puff at character feet\n\t# EnvVFX.create_dust_cloud(global_position, 1.0, get_parent())\n\t#   size param scales: amount, velocity, scale proportionally\n\t#\n\t# Jump dust burst (same API, smaller size)\n\t# VFX.spawn_jump_dust(global_position)  # auto-cleanup after 0.5s\n\t#\n\t# Wood debris explosion\n\t# EnvVFX.create_wood_debris(global_position, Vector2(1,0), get_parent())\n\t#   direction param sets debris scatter direction\n\tpass\n\n\n# ============================================================\n# Option B: Programmatic creation (no addon required)\n# ============================================================\n\nenum DustVariant { DUST_CLOUD, JUMP_DUST, WOOD_DEBRIS, ASH }\n\nfunc create_dust(variant: DustVariant, pos: Vector2, parent: Node = null) -> CPUParticles2D:\n\tvar p := CPUParticles2D.new()\n\tp.emitting = false  # all dust variants start inactive, call restart() to trigger\n\tp.one_shot = true\n\n\tmatch variant:\n\t\tDustVariant.DUST_CLOUD:\n\t\t\t# dust_cloud.tscn: landing impact dust puff, half-immediate burst\n\t\t\tp.amount = 20\n\t\t\tp.lifetime = 1.5\n\t\t\tp.explosiveness = 0.5  # half immediate, half staggered\n\t\t\tp.randomness = 0.3\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 10.0\n\t\t\tp.direction = Vector2(0, -1)\n\t\t\tp.gravity = Vector2(0, -20)  # dust rises then drifts\n\t\t\tp.initial_velocity_min = 20.0\n\t\t\tp.initial_velocity_max = 50.0\n\t\t\tp.scale_amount_min = 3.0\n\t\t\tp.scale_amount_max = 6.0\n\t\t\t# dust_cloud.tscn scale curve: quick expand then settle at half size\n\t\t\tvar sc := Curve.new()\n\t\t\tsc.add_point(Vector2(0.0, 0.3))\n\t\t\tsc.add_point(Vector2(0.3, 1.0))\n\t\t\tsc.add_point(Vector2(1.0, 0.5))\n\t\t\tp.scale_amount_curve = sc\n\t\t\t# dust_cloud.tscn gradient (sandy brown fading)\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(0.6, 0.5, 0.4, 0.5),\n\t\t\t\tColor(0.7, 0.6, 0.5, 0.3),\n\t\t\t\tColor(0.8, 0.7, 0.6, 0.0)\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\n\t\tDustVariant.JUMP_DUST:\n\t\t\t# jump_dust.tscn: instant burst on jump, very short duration\n\t\t\tp.amount = 10\n\t\t\tp.lifetime = 0.4\n\t\t\tp.explosiveness = 1.0  # all at once\n\t\t\tp.randomness = 0.4\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 12.0\n\t\t\tp.direction = Vector2(0, -1)\n\t\t\tp.spread = 60.0\n\t\t\tp.gravity = Vector2(0, 50)  # slight fall after burst\n\t\t\tp.initial_velocity_min = 30.0\n\t\t\tp.initial_velocity_max = 60.0\n\t\t\tp.scale_amount_min = 3.0\n\t\t\tp.scale_amount_max = 6.0\n\t\t\t# jump_dust.tscn gradient (sandy tan)\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(0.7, 0.6, 0.5, 0.7),\n\t\t\t\tColor(0.8, 0.7, 0.6, 0.5),\n\t\t\t\tColor(0.9, 0.8, 0.7, 0.0)\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\n\t\tDustVariant.WOOD_DEBRIS:\n\t\t\t# wood_debris.tscn: heavy spinning chunks exploding from destroyed crate/box\n\t\t\t#\n\t\t\t# IMPORTANT: Uses color_initial_ramp (NOT color_ramp)\n\t\t\t#   color_initial_ramp = each particle picks a random starting color from the gradient\n\t\t\t#   This gives varied wood tones (light tan to dark brown) across the debris\n\t\t\t#   color_ramp would fade all particles identically over time - not what we want here\n\t\t\tp.amount = 15\n\t\t\t# lifetime not set in TSCN, defaults to Godot's default of 1.0\n\t\t\t# Note: wood_debris.tscn does not set lifetime explicitly\n\t\t\tp.lifetime = 2.0  # extended for debris to arc and settle\n\t\t\tp.explosiveness = 1.0  # all at once\n\t\t\tp.randomness = 0.5\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 8.0\n\t\t\tp.direction = Vector2(0, -1)\n\t\t\tp.spread = 180.0  # full omnidirectional burst\n\t\t\tp.gravity = Vector2(0, 400)  # heavy chunks fall fast\n\t\t\tp.initial_velocity_min = 100.0\n\t\t\tp.initial_velocity_max = 200.0\n\t\t\tp.angular_velocity_min = -360.0\n\t\t\tp.angular_velocity_max = 360.0  # full tumbling rotation\n\t\t\tp.scale_amount_min = 2.0\n\t\t\tp.scale_amount_max = 4.0\n\t\t\tp.color = Color(0.8, 0.6, 0.4, 1.0)  # base wood color\n\t\t\t# color_initial_ramp: each particle spawns with a random color from this range\n\t\t\t# light tan -> darker brown = wood grain variety\n\t\t\tvar initial_grad := Gradient.new()\n\t\t\tinitial_grad.offsets = PackedFloat32Array([0.002, 1.0])\n\t\t\tinitial_grad.colors = PackedColorArray([\n\t\t\t\tColor(0.8, 0.6, 0.4, 1.0),   # light wood\n\t\t\t\tColor(0.486, 0.387, 0.288, 1.0)  # dark wood\n\t\t\t])\n\t\t\tp.color_initial_ramp = initial_grad\n\t\t\t# NOTE: No color_ramp set - debris chunks keep their spawn color\n\t\t\t# until they disappear (no lifetime fade in original)\n\n\t\tDustVariant.ASH:\n\t\t\t# ash_particles: lighter floating aftermath (see particle-smoke recipe for full ash)\n\t\t\t# This is the dust/debris context version - quick settle after explosion\n\t\t\tp.amount = 15\n\t\t\tp.lifetime = 2.0\n\t\t\tp.explosiveness = 0.3\n\t\t\tp.randomness = 0.5\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 5.0\n\t\t\tp.direction = Vector2(0, -1)\n\t\t\tp.spread = 45.0\n\t\t\tp.gravity = Vector2(0, -15)\n\t\t\tp.initial_velocity_min = 10.0\n\t\t\tp.initial_velocity_max = 25.0\n\t\t\tp.angular_velocity_min = -90.0\n\t\t\tp.angular_velocity_max = 90.0\n\t\t\tp.scale_amount_min = 1.5\n\t\t\tp.scale_amount_max = 3.5\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(0.4, 0.4, 0.4, 0.6),\n\t\t\t\tColor(0.5, 0.5, 0.5, 0.4),\n\t\t\t\tColor(0.6, 0.6, 0.6, 0.0)\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\n\t# Add to scene\n\tvar target_parent := parent if parent != null else get_parent()\n\ttarget_parent.add_child(p)\n\tp.global_position = pos\n\n\t# Auto-free after effect completes\n\tget_tree().create_timer(p.lifetime + 0.5).timeout.connect(p.queue_free)\n\n\t# Trigger the one-shot\n\tp.restart()\n\n\treturn p\n\n\n# ============================================================\n# Platform integration: spawn on jump/land signals\n# ============================================================\n# In your player script:\n#\n# func _on_jumped() -> void:\n# \tvar emitter := preload(\"res://scripts/effects/dust_emitter.gd\").new()\n# \tget_tree().root.add_child(emitter)  # add to root so it isn't destroyed with player\n# \temitter.create_dust(emitter.DustVariant.JUMP_DUST, global_position + Vector2(0, 8))\n#\n# func _on_landed() -> void:\n# \tvar emitter := preload(\"res://scripts/effects/dust_emitter.gd\").new()\n# \tget_tree().root.add_child(emitter)\n# \temitter.create_dust(emitter.DustVariant.DUST_CLOUD, global_position + Vector2(0, 8))\n#\n# func _on_crate_destroyed() -> void:\n# \tvar emitter := preload(\"res://scripts/effects/dust_emitter.gd\").new()\n# \tget_tree().root.add_child(emitter)\n# \temitter.create_dust(emitter.DustVariant.WOOD_DEBRIS, global_position)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "dirt_01.png through dirt_03.png from kenney_particle_pack (optional: for textured dirt particles)",
+    "kenney_particle_pack available at: https://kenney.nl/assets/particle-pack"
+  ],
+  "asset_fallback": "All dust variants work with texture=null. CPUParticles2D renders small squares by default. At scale_amount 3-6 with sandy/brown color gradients these squares read convincingly as dirt clumps. For wood_debris the color variety from color_initial_ramp creates natural wood grain variation without any texture.",
+  "common_mistakes": [
+    "wood_debris uses wrong color property: MUST use color_initial_ramp, not color_ramp. color_ramp would animate all debris from one color to another over time. color_initial_ramp gives each particle a different starting color picked randomly from the gradient range - this creates the varied wood tone look.",
+    "Dust does not appear on landing: emitting=false is the default. Must call restart() to trigger one_shot effects. Setting emitting=true alone is not sufficient for one_shot - use restart().",
+    "Dust cloud floats upward instead of puffing: gravity should be slightly negative y (-20) for a light hover, or set to 0 for neutral. Positive gravity (50+) creates falling particles for jump_dust but is wrong for landing dust.",
+    "Wood debris falls too slowly: gravity must be 400 for heavy chunks. Lower gravity makes debris float like feathers.",
+    "Jump dust fires too early or too late: Spawn the emitter at global_position + Vector2(0, 8) to offset to the character's feet, not the origin. The dust should spawn where feet contact the ground.",
+    "Dust effect replays unexpectedly: one_shot effects stop after one cycle. If dust appears to replay, check if restart() is being called in _process(). Only call restart() once per jump/land event."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CPUParticles2D has emitting=false and one_shot=true",
+      "For wood_debris: color_initial_ramp is set (not color_ramp)",
+      "scale_amount_curve is assigned for dust_cloud variant",
+      "restart() is called after adding to scene tree to trigger one-shot"
+    ],
+    "behavior_checks": [
+      "Dust puff appears immediately on landing impact, fades within 1.5s",
+      "Jump dust is a quick small burst (0.4s, 10 particles)",
+      "Wood debris tumbles with angular rotation and arcs with gravity",
+      "Each wood debris particle has a slightly different brown shade (color_initial_ramp)"
+    ],
+    "integration_checks": [
+      "Dust spawns at correct position (character feet, not center)",
+      "Multiple rapid landings each spawn separate dust effects",
+      "Dust effects auto-free after completion (no memory accumulation)",
+      "Wood debris effect works when spawned from any parent node"
+    ]
+  },
+  "error_recovery": {
+    "Dust not appearing despite restart() call": "Verify the CPUParticles2D node is added to the scene tree BEFORE calling restart(). If restart() is called before add_child(), the emission cycle starts before the node is active.",
+    "Wood debris all same color": "Verify color_initial_ramp is set, not color_ramp. In GDScript: p.color_initial_ramp = gradient. Not p.color_ramp. Also verify color_initial_ramp has at least 2 different color stops.",
+    "Dust appears at wrong z-depth": "Add z_index = 1 to render dust in front of the background tilemap but behind the player. For footstep dust that appears behind the player, use z_index = -1.",
+    "Effects accumulate without freeing": "The auto-free timer uses p.lifetime + 0.5. If particles are invisible but the node persists, check that queue_free is connected correctly. Use print(is_instance_valid(p)) to verify."
+  },
+  "adaptation_guide": [
+    "Landing dust (heavy impact): Use DUST_CLOUD params with amount=35, emission_sphere_radius=20, velocity_max=80. Scale by impact force for variable weight feel. Small jump = small dust, heavy stomp = large cloud.",
+    "Footstep dust (walk cycle): Use JUMP_DUST params but reduce amount to 5, lifetime to 0.2, explosiveness to 0.7. Spawn on every 4th walk animation frame at the foot bone position.",
+    "Explosion dirt (large impact): Use DUST_CLOUD params with amount=50, emission_sphere_radius=40, velocity_min=50, velocity_max=150, gravity=Vector2(0,-10). Add 180 degree spread. Layer with an explosion flash sprite.",
+    "Snow dust (landing in snow): Keep DUST_CLOUD structure but change color_ramp to white/near-white: Color(0.9,0.95,1,0.6) -> Color(1,1,1,0.3) -> Color(1,1,1,0). Reduce gravity to Vector2(0,-5) for lighter snow.",
+    "Ash aftermath (post-explosion): Use ASH variant or particle-smoke ASH variant. Add to the explosion point and leave as continuous emission for 3-5 seconds to show lingering aftermath, then stop emitting."
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "id": "currency-system-signals",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "economy",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoloads/currency_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# currency_manager.gd - Signal-driven currency system\n# Register as Autoload: CurrencyManager\nextends Node\n\nsignal currency_changed(new_amount: int)\nsignal currency_earned(amount: int, source: String)\nsignal currency_spent(amount: int, item_id: String)\nsignal insufficient_funds(required: int, current: int)\n\nconst SAVE_KEY: String = \"currency\"\n\nvar _amount: int = 0\n\n## Current currency amount (read-only externally, use earn/spend)\nvar amount: int:\n\tget: return _amount\n\n\nfunc _ready() -> void:\n\tload_currency()\n\n\n## Add currency from a gameplay source (collectible, reward, etc.)\nfunc earn(value: int, source: String = \"unknown\") -> void:\n\tif value <= 0:\n\t\treturn\n\t_amount += value\n\tcurrency_earned.emit(value, source)\n\tcurrency_changed.emit(_amount)\n\tsave_currency()\n\n\n## Try to spend currency. Returns true if successful.\nfunc spend(value: int, item_id: String = \"\") -> bool:\n\tif value <= 0:\n\t\treturn false\n\tif _amount < value:\n\t\tinsufficient_funds.emit(value, _amount)\n\t\treturn false\n\t_amount -= value\n\tcurrency_spent.emit(value, item_id)\n\tcurrency_changed.emit(_amount)\n\tsave_currency()\n\treturn true\n\n\n## Check if the player can afford a purchase\nfunc can_afford(value: int) -> bool:\n\treturn _amount >= value\n\n\n## Set currency directly (for debug or loading)\nfunc set_amount(value: int) -> void:\n\t_amount = maxi(0, value)\n\tcurrency_changed.emit(_amount)\n\tsave_currency()\n\n\n## Reset currency to zero\nfunc reset() -> void:\n\t_amount = 0\n\tcurrency_changed.emit(_amount)\n\tsave_currency()\n\n\n## Save to persistent storage\nfunc save_currency() -> void:\n\tvar cfg := ConfigFile.new()\n\tcfg.load(\"user://savegame.cfg\")\n\tcfg.set_value(\"economy\", SAVE_KEY, _amount)\n\tcfg.save(\"user://savegame.cfg\")\n\n\n## Load from persistent storage\nfunc load_currency() -> void:\n\tvar cfg := ConfigFile.new()\n\tvar err := cfg.load(\"user://savegame.cfg\")\n\tif err == OK:\n\t\t_amount = cfg.get_value(\"economy\", SAVE_KEY, 0)\n\n\n# ============================================================\n# currency_label.gd - UI that auto-updates from signals\n# ============================================================\n# extends Label\n#\n# func _ready() -> void:\n#     CurrencyManager.currency_changed.connect(_on_currency_changed)\n#     text = \"x \" + str(CurrencyManager.amount)\n#\n# func _on_currency_changed(new_amount: int) -> void:\n#     text = \"x \" + str(new_amount)\n\n\n# ============================================================\n# Usage in gameplay:\n# ============================================================\n# # When player collects a gem:\n# CurrencyManager.earn(10, \"gem_pickup\")\n#\n# # When player buys an item:\n# if CurrencyManager.spend(50, \"speed_upgrade\"):\n#     apply_upgrade()\n# else:\n#     show_insufficient_funds_feedback()",
+  "project_godot_config": {
+    "autoloads": {
+      "CurrencyManager": "res://scripts/autoloads/currency_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "currency_changed",
+      "from": "CurrencyManager",
+      "to": "UI Labels / HUD",
+      "method_signature": "func _on_currency_changed(new_amount: int) -> void"
+    },
+    {
+      "signal": "currency_earned",
+      "from": "CurrencyManager",
+      "to": "SFX / Particles",
+      "method_signature": "func _on_currency_earned(amount: int, source: String) -> void"
+    },
+    {
+      "signal": "currency_spent",
+      "from": "CurrencyManager",
+      "to": "Shop / Analytics",
+      "method_signature": "func _on_currency_spent(amount: int, item_id: String) -> void"
+    },
+    {
+      "signal": "insufficient_funds",
+      "from": "CurrencyManager",
+      "to": "UI Feedback",
+      "method_signature": "func _on_insufficient_funds(required: int, current: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Currency is a number tracked in code. UI labels connect to the currency_changed signal to update automatically.",
+  "common_mistakes": [
+    "Currency label does not update because it was not connected to the currency_changed signal - connect in _ready()",
+    "Currency goes negative because spend() was called without checking can_afford() first - spend() already checks, but calling code should handle the false return",
+    "Currency not persisting because save_currency() is not called after earn/spend - the provided implementation saves automatically",
+    "Multiple currency types conflicting because only one CurrencyManager exists - for multi-currency games, use a dictionary keyed by currency type",
+    "Race condition when multiple systems earn currency in the same frame - signals are synchronous in Godot, so this is safe"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "earn(10) increases amount by 10 and emits currency_earned and currency_changed",
+      "spend(5) decreases amount by 5 and returns true",
+      "spend(999) when amount is 10 returns false and emits insufficient_funds",
+      "Currency persists after restarting the game"
+    ],
+    "integration_checks": [
+      "CurrencyManager autoload is registered in project.godot",
+      "Gameplay collectibles call CurrencyManager.earn()",
+      "Shop system calls CurrencyManager.spend() and checks the return value",
+      "UI labels connect to currency_changed signal"
+    ]
+  },
+  "error_recovery": {
+    "Currency shows 0 after restart": "Check that load_currency() is called in _ready(). Verify the save file path and key match between save and load.",
+    "Currency goes negative": "This should not happen if using spend(). If set_amount() is called with negative values, the maxi(0, value) clamp prevents it.",
+    "UI does not update": "Verify the signal connection exists. Check that the Label node is not freed before the signal fires."
+  },
+  "adaptation_guide": [
+    "Add multiple currency types: Replace _amount with a Dictionary keyed by currency name. Modify earn/spend to accept a currency_type parameter. Emit signals with the type included.",
+    "Add earn multiplier: Add a var earn_multiplier: float = 1.0. In earn(), multiply the value by earn_multiplier before adding. Upgrades can modify the multiplier.",
+    "Add visual feedback: Connect currency_earned to spawn a floating '+10' label at the collection point. Connect insufficient_funds to flash the currency label red."
+  ]
+}

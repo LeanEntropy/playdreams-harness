@@ -1,0 +1,75 @@
+{
+  "archetypeId": "midcore-rpg",
+  "kbVersion": 1,
+  "channelLean": "iap",
+  "base": {
+    "currencies": [{ "id": "gold", "kind": "soft", "start": 1000, "role": "soft-primary" }],
+    "faucets": [
+      { "id": "quest-reward", "currency": "@soft", "amount": 80, "per": "level_complete", "role": "core-win" },
+      { "id": "idle-chest", "currency": "@soft", "amount": 100, "per": "session_start", "role": "session-grant" }
+    ],
+    "drains": [
+      { "id": "gate", "currency": "@soft", "amount": 800, "per": "tier_advance", "optional": false, "role": "progression-gate" }
+    ],
+    "progression": {
+      "unit": "chapter",
+      "tiers": [
+        { "upTo": 20, "winRate": { "value": 0.75, "source": "genre-guide", "note": "mid-core onboarding band" }, "minutesPerAttempt": { "value": 5, "source": "assumption" } },
+        { "upTo": 50, "winRate": { "value": 0.6, "source": "genre-guide" }, "minutesPerAttempt": { "value": 6, "source": "assumption" } },
+        { "upTo": 10000, "winRate": { "value": 0.5, "source": "genre-guide" }, "minutesPerAttempt": { "value": 7, "source": "assumption" } }
+      ]
+    },
+    "segments": [
+      {
+        "id": "f2p",
+        "share": { "value": 0.94, "source": "genre-guide", "note": "mid-core converts better than casual" },
+        "sessionsPerDay": { "value": 2, "source": "genre-guide" },
+        "minutesPerSession": { "value": 15, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "minnow",
+        "share": { "value": 0.04, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+        "minutesPerSession": { "value": 15, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "dolphin",
+        "share": { "value": 0.015, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+        "minutesPerSession": { "value": 20, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "whale",
+        "share": { "value": 0.005, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 4, "source": "genre-guide" },
+        "minutesPerSession": { "value": 25, "source": "genre-guide" },
+        "iap": null
+      }
+    ],
+    "monetization": {
+      "ads": {
+        "interstitialPerSession": 0.5,
+        "ecpmUsd": { "value": 12, "source": "genre-guide", "note": "mid-core: light interstitials" },
+        "rewardedEcpmUsd": { "value": 20, "source": "genre-guide" }
+      }
+    },
+    "churn": {
+      "baseline": {
+        "d1": { "value": 0.38, "source": "genre-guide" },
+        "d7": { "value": 0.22, "source": "genre-guide" },
+        "d30": { "value": 0.12, "source": "genre-guide" }
+      },
+      "grindWallMinutes": 450
+    },
+    "thresholds": { "starvedDays": 2, "inflationMultiple": 25 },
+    "horizonDays": 30
+  },
+  "roleDefaults": {
+    "hard-primary": { "id": "crystals", "kind": "hard", "start": 100 },
+    "energy": { "id": "stamina", "kind": "soft", "start": 60, "max": { "value": 60, "source": "assumption", "note": "Illustrative: mid-core stamina caps typically step up with rank; a flat 60 stands in for that cap-relief curve until per-tier cap schedules" } },
+    "material": { "id": "shards", "kind": "soft", "start": 0 }
+  }
+}

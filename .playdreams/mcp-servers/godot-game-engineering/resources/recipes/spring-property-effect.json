@@ -1,0 +1,52 @@
+{
+  "id": "spring-property-effect",
+  "source": "external_library",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-07-09",
+  "file_paths": {
+    "script": "scripts/effects/spring_property.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# spring_property.gd\n# Generic harmonic-oscillator spring — eases any Vector2 (or float) property toward\n# a target using configurable stiffness / damping / mass. Bouncy buttons, panels\n# springing into place, jelly squish-and-settle, hit punches. The high-value gap\n# the canned tween curves in juice-animation-catalog cannot fill.\n# Source: https://github.com/Kelpekk/Juicee (MIT) — ported from addons/juicee/effects/spring_effect.gd\n#\n# Semi-implicit Euler per frame:  F = -k*(x - goal) - c*v ;  a = F/m ;  v += a*dt ;  x += v*dt\n# Web-safe: pure code, no shaders, no particles.\n#\n# USAGE (host is any in-tree Node, used only to await frames):\n#   # Punch a button's scale so it overshoots then settles back to rest:\n#   SpringProperty.kick(self, %PlayButton, \"scale\", Vector2(0.4, 0.4))\n#   # Ease a panel toward a new resting position with springy overshoot:\n#   SpringProperty.spring_to(self, panel, \"position\", Vector2(0.0, 40.0))\n#   # Float property (rotation, a meter value, a mirrored shader uniform):\n#   SpringProperty.spring_to_float(self, sprite, \"rotation\", deg_to_rad(15.0))\n\nclass_name SpringProperty\nextends RefCounted\n\n# Eases a Vector2 'property' on 'target' toward 'goal' via spring physics.\n# 'initial_velocity' gives a starting kick (Vector2.ZERO = pure ease-in).\nstatic func spring_to(host: Node, target: Object, property: StringName, goal: Vector2,\n        initial_velocity: Vector2 = Vector2.ZERO, stiffness: float = 200.0,\n        damping: float = 10.0, mass: float = 1.0, max_duration: float = 2.0,\n        settle_threshold: float = 0.01) -> void:\n    if not is_instance_valid(host) or not host.is_inside_tree():\n        return\n    if not is_instance_valid(target):\n        return\n    var tree: SceneTree = host.get_tree()\n    if not tree:\n        return\n    var current: Vector2 = target.get(property)\n    var velocity: Vector2 = initial_velocity\n    var elapsed: float = 0.0\n    var dt: float = 1.0 / 60.0\n    while elapsed < max_duration and is_instance_valid(target):\n        var displacement: Vector2 = current - goal\n        var force: Vector2 = displacement * (-stiffness) + velocity * (-damping)\n        var acceleration: Vector2 = force / mass\n        velocity += acceleration * dt\n        current += velocity * dt\n        target.set(property, current)\n        if displacement.length() < settle_threshold and velocity.length() < settle_threshold:\n            break\n        await tree.process_frame\n        elapsed += dt\n    if is_instance_valid(target):\n        target.set(property, goal)\n\n# Kick 'property' away from its CURRENT (rest) value with an impulse, then let the\n# spring settle it back — the classic Juicee overshoot punch on hover / hit.\nstatic func kick(host: Node, target: Object, property: StringName, impulse: Vector2,\n        stiffness: float = 200.0, damping: float = 10.0, mass: float = 1.0) -> void:\n    if not is_instance_valid(target):\n        return\n    var rest: Vector2 = target.get(property)\n    await spring_to(host, target, property, rest, impulse, stiffness, damping, mass)\n\n# Float variant of spring_to (rotation, progress values, single shader params).\nstatic func spring_to_float(host: Node, target: Object, property: StringName, goal: float,\n        initial_velocity: float = 0.0, stiffness: float = 200.0,\n        damping: float = 10.0, mass: float = 1.0, max_duration: float = 2.0,\n        settle_threshold: float = 0.01) -> void:\n    if not is_instance_valid(host) or not host.is_inside_tree():\n        return\n    if not is_instance_valid(target):\n        return\n    var tree: SceneTree = host.get_tree()\n    if not tree:\n        return\n    var current: float = target.get(property)\n    var velocity: float = initial_velocity\n    var elapsed: float = 0.0\n    var dt: float = 1.0 / 60.0\n    while elapsed < max_duration and is_instance_valid(target):\n        var displacement: float = current - goal\n        var force: float = displacement * (-stiffness) + velocity * (-damping)\n        velocity += (force / mass) * dt\n        current += velocity * dt\n        target.set(property, current)\n        if absf(displacement) < settle_threshold and absf(velocity) < settle_threshold:\n            break\n        await tree.process_frame\n        elapsed += dt\n    if is_instance_valid(target):\n        target.set(property, goal)\n",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets. Pure GDScript spring integrator on any Vector2 or float property. Works on any node already in the scene tree. Web-safe with no modification.",
+  "common_mistakes": [
+    "host is not in the tree - spring_to/spring_to_float await host.get_tree().process_frame, so a freed or not-yet-added host returns immediately with no animation. Pass an in-tree Node as host.",
+    "Two springs run on the SAME property at once - both set() it every frame and fight. Only one spring per property; cancel or await the first before starting another.",
+    "Very high stiffness with low damping rings for the full max_duration. Critical damping is damping ~= 2*sqrt(stiffness*mass); raise damping to settle faster with fewer bounces.",
+    "mass near 0 makes acceleration explode (NaN/huge values). Keep mass >= 0.1. The fixed dt=1/60 integrator is stable for stiffness up to ~1000 at mass 1.",
+    "Springing a Control 'scale' without centering pivot_offset - the node grows from its top-left corner instead of its center. Set pivot_offset = size/2 first.",
+    "Expecting the residual overshoot to remain - spring_to snaps exactly to goal at the end to clear sub-threshold drift. Remove that final set() if you want the raw simulated value."
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "SpringProperty.kick(self, node, 'scale', Vector2(0.4, 0.4)) makes the node overshoot its scale then settle exactly back to the original scale.",
+      "spring_to eases the property to goal and stops (velocity ~0) within max_duration.",
+      "Higher damping visibly settles faster with fewer bounces; higher stiffness produces more oscillation.",
+      "spring_to_float animates a float property (e.g. rotation) with the same spring feel."
+    ],
+    "integration_checks": [
+      "Button hover/press calls kick on scale for a tactile bounce with no Tween resource.",
+      "A panel appearing calls spring_to on position for an overshoot slide-in.",
+      "Runs on the web (GL-Compatibility) unchanged - no shaders or GPU particles."
+    ]
+  },
+  "adaptation_guide": [
+    "Critical damping (no bounce, fast settle): set damping ~= 2*sqrt(stiffness*mass). For stiffness 200, mass 1 that is damping ~= 28. Lower damping = more bounce.",
+    "One-liner access: put this on an autoload named Spring and call Spring.kick(...) from anywhere (host = the autoload node), the same pattern the vfx-manager singleton uses.",
+    "Jelly squish on hit: kick scale with an asymmetric impulse like Vector2(0.5, -0.5) so one axis stretches while the other squashes.",
+    "Color spring: duplicate spring_to treating a Color's r,g,b,a as the vector components to spring a modulate toward a target tint.",
+    "Cross-reference: the jiggle-on-scale entry in juice-animation-catalog is a special case of this spring; use this recipe for the general Vector2/float case."
+  ],
+  "error_recovery": {
+    "No movement": "host is not in the tree (host.is_inside_tree() is false) or target/property is invalid. Pass an in-tree Node as host and a real Vector2 (or float) property name.",
+    "Property drifts and never settles": "settle_threshold too small or damping too low for the stiffness. Raise damping or settle_threshold; the max_duration guard will still stop it eventually.",
+    "Animation explodes / NaNs": "mass near 0, or stiffness far too high for the fixed dt. Keep mass >= 0.1 and stiffness <= ~1000 at the built-in dt=1/60."
+  }
+}

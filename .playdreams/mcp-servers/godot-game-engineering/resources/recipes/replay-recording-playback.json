@@ -1,0 +1,68 @@
+{
+  "id": "replay-recording-playback",
+  "source": "holoVersus",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_replay_recorder": "scripts/replay/replay_recorder.gd",
+    "script_replay_player": "scripts/replay/replay_player.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# replay_recorder.gd - Frame-perfect replay recording and playback\n# Records all player inputs per frame along with initial game state.\n# Replays are deterministic: given the same initial state and inputs,\n# the game produces the identical result.\n# Requires deterministic game logic (fixed-point math or consistent float behavior).\n\nclass_name ReplayRecorder\nextends RefCounted\n\nconst REPLAY_VERSION := 1\n\nvar _recording: bool = false\nvar _initial_state: Dictionary = {}\nvar _input_frames: Array[Dictionary] = []  ## [{frame, p1_input, p2_input}]\nvar _metadata: Dictionary = {}\n\n\n## Start recording a new replay.\nfunc start_recording(initial_state: Dictionary, metadata: Dictionary = {}) -> void:\n\t_initial_state = initial_state.duplicate(true)\n\t_input_frames.clear()\n\t_metadata = metadata\n\t_metadata[\"timestamp\"] = Time.get_unix_time_from_system()\n\t_recording = true\n\n\n## Record inputs for the current frame.\nfunc record_frame(frame: int, p1_input: int, p2_input: int) -> void:\n\tif not _recording:\n\t\treturn\n\t_input_frames.append({\"frame\": frame, \"p1\": p1_input, \"p2\": p2_input})\n\n\n## Stop recording and return the complete replay data.\nfunc stop_recording() -> Dictionary:\n\t_recording = false\n\treturn {\n\t\t\"version\": REPLAY_VERSION,\n\t\t\"metadata\": _metadata,\n\t\t\"initial_state\": _initial_state,\n\t\t\"input_frames\": _input_frames,\n\t\t\"total_frames\": _input_frames.size()\n\t}\n\n\n## Save replay to file.\nstatic func save_replay(replay: Dictionary, file_path: String) -> bool:\n\tvar file := FileAccess.open(file_path, FileAccess.WRITE)\n\tif not file:\n\t\treturn false\n\tfile.store_string(JSON.stringify(replay))\n\tfile.close()\n\treturn true\n\n\n## Load replay from file.\nstatic func load_replay(file_path: String) -> Dictionary:\n\tvar file := FileAccess.open(file_path, FileAccess.READ)\n\tif not file:\n\t\treturn {}\n\tvar text := file.get_as_text()\n\tfile.close()\n\tvar parsed: Variant = JSON.parse_string(text)\n\tif parsed is Dictionary:\n\t\treturn parsed\n\treturn {}\n\n\n# ============================================================\n# replay_player.gd - Replay playback controller\n# ============================================================\n# Feeds recorded inputs back into the game loop frame by frame.\n# Supports pause, speed control, and seeking.\n\n# class_name ReplayPlayer\n# extends RefCounted\n#\n# signal playback_finished\n# signal frame_advanced(frame: int)\n#\n# var _replay: Dictionary = {}\n# var _current_frame: int = 0\n# var _playing: bool = false\n# var _speed: float = 1.0  ## 0.25 = quarter speed, 2.0 = double speed\n# var _frame_accumulator: float = 0.0\n#\n#\n# func load(replay: Dictionary) -> void:\n# \t_replay = replay\n# \t_current_frame = 0\n# \t_playing = false\n#\n#\n# func get_initial_state() -> Dictionary:\n# \treturn _replay.get(\"initial_state\", {})\n#\n#\n# func start() -> void:\n# \t_playing = true\n# \t_current_frame = 0\n#\n#\n# func pause() -> void:\n# \t_playing = !_playing\n#\n#\n# func set_speed(speed: float) -> void:\n# \t_speed = clampf(speed, 0.1, 4.0)\n#\n#\n# ## Call this in _physics_process. Returns input data for the current frame.\n# func advance(delta: float) -> Dictionary:\n# \tif not _playing:\n# \t\treturn {\"paused\": true}\n#\n# \t_frame_accumulator += _speed\n# \tif _frame_accumulator < 1.0:\n# \t\treturn {\"skip\": true}\n# \t_frame_accumulator -= 1.0\n#\n# \tvar frames: Array = _replay.get(\"input_frames\", [])\n# \tif _current_frame >= frames.size():\n# \t\t_playing = false\n# \t\tplayback_finished.emit()\n# \t\treturn {\"finished\": true}\n#\n# \tvar frame_data: Dictionary = frames[_current_frame]\n# \t_current_frame += 1\n# \tframe_advanced.emit(_current_frame)\n#\n# \treturn {\n# \t\t\"p1_input\": frame_data.get(\"p1\", 0),\n# \t\t\"p2_input\": frame_data.get(\"p2\", 0),\n# \t\t\"frame\": frame_data.get(\"frame\", _current_frame)\n# \t}\n#\n#\n# func seek(frame: int) -> void:\n# \t_current_frame = clampi(frame, 0, _replay.get(\"total_frames\", 0) - 1)\n#\n#\n# func get_total_frames() -> int:\n# \treturn _replay.get(\"total_frames\", 0)\n#\n#\n# func get_progress() -> float:\n# \tvar total := get_total_frames()\n# \tif total == 0:\n# \t\treturn 0.0\n# \treturn float(_current_frame) / float(total)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "playback_finished",
+      "from": "ReplayPlayer",
+      "to": "Replay menu / Victory screen",
+      "method_signature": "func _on_playback_finished() -> void"
+    },
+    {
+      "signal": "frame_advanced",
+      "from": "ReplayPlayer",
+      "to": "Timeline slider UI",
+      "method_signature": "func _on_frame_advanced(frame: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Replays are pure data (JSON). The game renders the replay by feeding recorded inputs into the normal game loop.",
+  "common_mistakes": [
+    "Game logic is not deterministic - any randomness must use a seeded RNG saved in initial_state. Floating point inconsistencies across platforms also cause desyncs.",
+    "Initial state does not capture all relevant data - missing RNG seed, character positions, or config causes replay divergence",
+    "Replay files grow too large for long matches - compress the input data or use delta encoding (only store frames where input changed)",
+    "Seeking to a frame requires resimulating from the start - store periodic checkpoints (every 300 frames) to allow faster seeking",
+    "Speed control causes frame drops at high speeds - at 4x speed, simulate 4 frames per physics frame but only render the last one"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ReplayRecorder is created at battle start",
+      "record_frame is called every physics frame with both players' inputs"
+    ],
+    "behavior_checks": [
+      "stop_recording returns a complete replay dictionary",
+      "save_replay writes valid JSON to disk",
+      "load_replay restores the full replay dictionary",
+      "Playback produces the exact same match result as the original",
+      "Speed control works at 0.25x and 2x"
+    ],
+    "integration_checks": [
+      "Replay menu lists saved replay files with metadata (date, characters, winner)",
+      "Timeline slider allows scrubbing through the replay",
+      "Pause/resume works during playback",
+      "Replays from online matches are automatically saved"
+    ]
+  },
+  "error_recovery": {
+    "Replay diverges from original match": "The game is not fully deterministic. Check: RNG seed, floating point operations, frame-rate dependent logic, dictionary iteration order.",
+    "Replay file too large": "Use binary format instead of JSON. Store inputs as packed byte arrays. Use delta encoding to skip unchanged frames.",
+    "Seeking is slow": "Store state checkpoints every N frames in the replay. Seek loads the nearest checkpoint and resimulates from there."
+  },
+  "adaptation_guide": [
+    "Add replay sharing: Upload replay JSON to a server. Other players download and play back. Include game version in metadata for compatibility.",
+    "Add highlight detection: Scan input data for notable events (long combos, clutch reversals). Mark timestamps for an auto-generated highlight reel.",
+    "Add input display: Show a visual input overlay during playback (P1/P2 button presses). Useful for learning from high-level replays."
+  ]
+}

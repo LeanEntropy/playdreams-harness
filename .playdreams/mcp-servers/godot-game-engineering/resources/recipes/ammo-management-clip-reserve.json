@@ -1,0 +1,84 @@
+{
+  "id": "ammo-management-clip-reserve",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_firing": "scripts/weapons/firing_state.gd",
+    "script_reloading": "scripts/weapons/reloading_state.gd",
+    "script_weapon": "scripts/weapons/weapon.gd"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "Weapon",
+    "children": [
+      { "type": "Timer", "name": "ReloadTimer" },
+      { "type": "AudioStreamPlayer3D", "name": "ReloadSound" },
+      { "type": "AnimationPlayer", "name": "AnimationPlayer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# weapon.gd - Clip/reserve ammo system with firing cooldown and reload states\n# Manages a dual ammo pool: clip (active) and reserve (backup).\n# Firing consumes from the clip at a fire_rate-based cooldown.\n# Reloading transfers ammo from reserve to clip over a timed delay.\n\nclass_name Weapon\nextends Node3D\n\nsignal ammo_changed(clip_ammo: int, reserve_ammo: int)\nsignal started_reloading\nsignal finished_reloading\nsignal fired\nsignal clip_empty\n\nenum State { IDLE, FIRING, RELOADING }\n\n@export_group(\"Ammo\")\n@export var clip_size: int = 30\n@export var reserve_max: int = 120\n@export var start_full: bool = true\n\n@export_group(\"Firing\")\n@export var fire_rate: float = 10.0  ## Shots per second\n@export var auto_fire: bool = true  ## Hold to fire continuously\n\n@export_group(\"Reload\")\n@export var reload_time: float = 1.5  ## Seconds to reload\n@export var auto_reload: bool = true  ## Auto-reload when clip empties\n\n@onready var reload_timer: Timer = $ReloadTimer\n\nvar clip_ammo: int = 0\nvar reserve_ammo: int = 0\nvar current_state: State = State.IDLE\nvar _fire_cooldown: float = 0.0\nvar _fire_held: bool = false\n\n\nfunc _ready() -> void:\n\tif start_full:\n\t\tclip_ammo = clip_size\n\t\treserve_ammo = reserve_max\n\treload_timer.one_shot = true\n\treload_timer.timeout.connect(_on_reload_complete)\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\n\nfunc _process(delta: float) -> void:\n\tif current_state == State.FIRING:\n\t\t_fire_cooldown -= delta\n\t\tif _fire_cooldown <= 0.0:\n\t\t\tif auto_fire and _fire_held:\n\t\t\t\t_do_fire()\n\t\t\telse:\n\t\t\t\tcurrent_state = State.IDLE\n\n\n## Pull the trigger (call on input pressed)\nfunc trigger_pressed() -> void:\n\t_fire_held = true\n\tif current_state == State.IDLE:\n\t\t_do_fire()\n\n\n## Release the trigger (call on input released)\nfunc trigger_released() -> void:\n\t_fire_held = false\n\n\n## Start reloading. Returns false if already full or no reserve ammo.\nfunc reload() -> bool:\n\tif current_state == State.RELOADING:\n\t\treturn false\n\tif clip_ammo >= clip_size:\n\t\treturn false\n\tif reserve_ammo <= 0:\n\t\treturn false\n\n\tcurrent_state = State.RELOADING\n\treload_timer.start(reload_time)\n\tstarted_reloading.emit()\n\treturn true\n\n\n## Add ammo to reserve (from pickups, crates, etc.)\nfunc add_ammo(amount: int) -> void:\n\treserve_ammo = mini(reserve_ammo + amount, reserve_max)\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\n\n## Check if a reload is possible\nfunc can_reload() -> bool:\n\treturn clip_ammo < clip_size and reserve_ammo > 0 and current_state != State.RELOADING\n\n\nfunc _do_fire() -> void:\n\tif clip_ammo <= 0:\n\t\tclip_empty.emit()\n\t\tif auto_reload:\n\t\t\treload()\n\t\treturn\n\n\tclip_ammo -= 1\n\t_fire_cooldown = 1.0 / fire_rate\n\tcurrent_state = State.FIRING\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\tfired.emit()\n\n\nfunc _on_reload_complete() -> void:\n\t# Transfer ammo from reserve to clip\n\tvar amount_needed: int = clip_size - clip_ammo\n\tvar amount_to_load: int = mini(amount_needed, reserve_ammo)\n\tclip_ammo += amount_to_load\n\treserve_ammo -= amount_to_load\n\n\tcurrent_state = State.IDLE\n\tammo_changed.emit(clip_ammo, reserve_ammo)\n\tfinished_reloading.emit()\n\n\t# Resume firing if trigger is still held\n\tif auto_fire and _fire_held and clip_ammo > 0:\n\t\t_do_fire()\n\n\n# ============================================================\n# HUD integration:\n# ============================================================\n# weapon.ammo_changed.connect(func(clip, reserve):\n# \tclip_label.text = str(clip)\n# \treserve_label.text = str(reserve)\n# )\n#\n# weapon.started_reloading.connect(func():\n# \treload_bar.visible = true\n# )\n#\n# weapon.finished_reloading.connect(func():\n# \treload_bar.visible = false\n# )\n\n\n# ============================================================\n# Input integration:\n# ============================================================\n# func _unhandled_input(event: InputEvent) -> void:\n# \tif event.is_action_pressed(\"fire\"):\n# \t\tweapon.trigger_pressed()\n# \telif event.is_action_released(\"fire\"):\n# \t\tweapon.trigger_released()\n# \telif event.is_action_pressed(\"reload\"):\n# \t\tweapon.reload()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "ammo_changed",
+      "from": "Weapon",
+      "to": "HUD ammo display",
+      "method_signature": "func _on_ammo_changed(clip_ammo: int, reserve_ammo: int) -> void"
+    },
+    {
+      "signal": "started_reloading",
+      "from": "Weapon",
+      "to": "HUD / animation system",
+      "method_signature": "func _on_started_reloading() -> void"
+    },
+    {
+      "signal": "fired",
+      "from": "Weapon",
+      "to": "Raycast / projectile system",
+      "method_signature": "func _on_fired() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. The ammo system is purely data-driven. HUD display uses Label nodes. Reload progress can use a ProgressBar or TextureProgressBar.",
+  "common_mistakes": [
+    "Reload transfers more ammo than the reserve has because mini() is not used - always clamp: amount_to_load = mini(amount_needed, reserve_ammo)",
+    "Auto-fire continues during reload because the state check is missing - firing methods must check current_state != State.RELOADING before proceeding",
+    "Fire rate feels different at varying frame rates because cooldown uses fixed values - always subtract delta from _fire_cooldown in _process, not _physics_process",
+    "Clip shows negative ammo because fire is called multiple times in one frame - decrement clip_ammo only once per _do_fire call and check clip_ammo <= 0 before decrement",
+    "Reload is interrupted by firing because trigger_pressed does not check state - guard trigger_pressed with if current_state == State.IDLE"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Weapon node has a ReloadTimer child (one_shot = true)",
+      "ReloadTimer timeout is connected to _on_reload_complete",
+      "Export variables are configured (clip_size, reserve_max, fire_rate, reload_time)"
+    ],
+    "behavior_checks": [
+      "Each shot decrements clip_ammo by 1",
+      "Cannot fire when clip is empty",
+      "Reload transfers correct amount: min(clip_size - clip_ammo, reserve_ammo)",
+      "Cannot reload when clip is full or reserve is empty",
+      "Fire cooldown matches 1.0 / fire_rate seconds between shots"
+    ],
+    "integration_checks": [
+      "HUD updates on every ammo_changed signal",
+      "Reload animation plays for exactly reload_time seconds",
+      "Auto-reload triggers when clip empties mid-combat",
+      "Ammo pickups increase reserve without exceeding reserve_max"
+    ]
+  },
+  "error_recovery": {
+    "Ammo count desyncs between display and actual": "Always emit ammo_changed after any modification to clip_ammo or reserve_ammo. Never modify ammo without emitting the signal.",
+    "Reload completes instantly": "Check that reload_timer.start(reload_time) is called with the correct duration. Verify reload_time > 0. Print reload_timer.time_left to debug.",
+    "Auto-fire stops working after reload": "Ensure _on_reload_complete checks _fire_held and resumes firing if the trigger is still held."
+  },
+  "adaptation_guide": [
+    "Add partial reload: Instead of waiting for the full reload_time, allow canceling reload early. Track how many rounds have been loaded (one per reload_time/clip_size interval). Each round transfers 1 ammo from reserve to clip. Interrupt by firing.",
+    "Add magazine types: Create AmmoType resources (standard, armor-piercing, incendiary). Each type modifies damage, has its own reserve pool. Switch ammo type with a key press. Clip reloads with the selected type.",
+    "Add infinite reserve mode: Set reserve_max to -1 to indicate unlimited ammo. In _on_reload_complete, skip the reserve_ammo subtraction. Useful for arena shooters or turret weapons."
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://playdreams.dev/schemas/tool-compat.schema.json",
+  "title": "PlayDreams external tool compatibility policy",
+  "description": "Per-tool policy data (min, scoped knownBad, exact verified records, release age, pair rules, a note). The tool registry (code) owns ids, parsers, detection and update steps; unknown tool ids and fields are dropped by the client (tool-compat.mjs sanitizePolicy). The top-level models key holds external review model data (models.codex): per-role recommended targets (recommendedBy: the owner's provenance per role), the family rule (families: token -> tier, cost class, optional effort window and minCli; built-in sol/terra/astra are extended or tightened here; every Codex model is approved), an optional dated per-model price table (pricing), legacy per-model attestations and costCeiling (read only by older clients), minCli and evaluation records; unknown roles and fields are dropped by the client (lib/codex-models.mjs sanitizeModelsPolicy).",
+  "type": "object",
+  "required": ["serial", "tools"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "serial": { "type": "integer", "minimum": 0 },
+    "generatedAt": { "type": "string" },
+    "keyId": { "type": ["string", "null"] },
+    "defaults": {
+      "type": "object",
+      "properties": { "minReleaseAgeDays": { "type": "number", "minimum": 0 } },
+      "additionalProperties": false
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/tool" }
+    },
+    "models": {
+      "type": "object",
+      "properties": { "codex": { "$ref": "#/definitions/codexModels" } },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "modelId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+    "costClass": { "enum": ["low", "standard", "high"] },
+    "codexModels": {
+      "type": "object",
+      "properties": {
+        "recommended": {
+          "type": "object",
+          "propertyNames": { "enum": ["reviewer-strong", "reviewer-standard", "reviewer-frontier"] },
+          "additionalProperties": { "$ref": "#/definitions/modelId" }
+        },
+        "recommendedBy": {
+          "type": "object",
+          "propertyNames": { "enum": ["reviewer-strong", "reviewer-standard", "reviewer-frontier"] },
+          "additionalProperties": { "$ref": "#/definitions/provenance" }
+        },
+        "priorDefault": { "$ref": "#/definitions/modelId" },
+        "attestations": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/definitions/modelId" },
+          "additionalProperties": { "$ref": "#/definitions/attestation" }
+        },
+        "minCli": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/definitions/modelId" },
+          "additionalProperties": { "type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+" }
+        },
+        "families": {
+          "type": "object",
+          "description": "The family rule: family token (the last '-' segment of a model id) -> capability tier, cost class, optional reasoning-effort window and minimum codex version. Merged field by field over the built-in sol/terra/astra (lib/codex-families.mjs): maxEffort may only tighten, minEffort and minCli may only raise.",
+          "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,31}$" },
+          "additionalProperties": { "$ref": "#/definitions/family" }
+        },
+        "pricing": {
+          "type": "object",
+          "description": "Owner-maintained list prices, USD per 1M tokens, with the date checked and a source per row. A priced model's cost class comes from its output price; unpriced models use their family default.",
+          "required": ["asOf", "models"],
+          "properties": {
+            "asOf": { "type": "string" },
+            "models": {
+              "type": "object",
+              "propertyNames": { "$ref": "#/definitions/modelId" },
+              "additionalProperties": {
+                "type": "object",
+                "required": ["inputPerMTok", "outputPerMTok", "source"],
+                "properties": {
+                  "inputPerMTok": { "type": "number", "minimum": 0 },
+                  "outputPerMTok": { "type": "number", "minimum": 0 },
+                  "source": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "evaluations": { "type": "array", "items": { "$ref": "#/definitions/evaluation" } },
+        "costCeiling": { "$ref": "#/definitions/costClass" }
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["by", "reason", "at"],
+      "properties": {
+        "by": { "enum": ["owner"] },
+        "reason": { "type": "string" },
+        "at": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "attestation": {
+      "type": "object",
+      "required": ["tier", "costClass", "attestedBy", "at"],
+      "properties": {
+        "tier": { "enum": ["haiku", "sonnet", "opus", "fable"] },
+        "costClass": { "$ref": "#/definitions/costClass" },
+        "attestedBy": { "enum": ["owner"] },
+        "basis": { "type": "string" },
+        "reason": { "type": "string" },
+        "at": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "effort": {
+      "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"]
+    },
+    "family": {
+      "type": "object",
+      "required": ["tier"],
+      "properties": {
+        "tier": { "enum": ["haiku", "sonnet", "opus", "fable"] },
+        "costClass": { "$ref": "#/definitions/costClass" },
+        "minEffort": { "$ref": "#/definitions/effort" },
+        "maxEffort": { "$ref": "#/definitions/effort" },
+        "minCli": { "type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+" },
+        "by": { "enum": ["owner"] },
+        "reason": { "type": "string" },
+        "at": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "evaluation": {
+      "type": "object",
+      "required": ["model", "type", "checks", "at"],
+      "properties": {
+        "model": { "$ref": "#/definitions/modelId" },
+        "type": { "enum": ["smoke", "protocol"] },
+        "checks": { "type": "array", "items": { "type": "string" } },
+        "settings": { "type": "object" },
+        "effort": { "type": "string" },
+        "cliVersion": { "type": "string" },
+        "os": { "enum": ["linux", "windows", "macos"] },
+        "judgment": { "type": "string" },
+        "at": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "min": { "type": "string" },
+        "minReleaseAgeDays": { "type": "number", "minimum": 0 },
+        "verified": { "type": "array", "items": { "$ref": "#/definitions/verified" } },
+        "knownBad": { "type": "array", "items": { "$ref": "#/definitions/knownBad" } },
+        "pairs": { "type": "array", "items": { "$ref": "#/definitions/pair" } },
+        "note": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "verified": {
+      "type": "object",
+      "required": ["version", "os", "checks"],
+      "properties": {
+        "version": { "type": "string" },
+        "os": { "enum": ["linux", "windows", "macos"] },
+        "node": { "type": "string" },
+        "checks": { "type": "array", "items": { "type": "string" } },
+        "at": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "knownBad": {
+      "type": "object",
+      "required": ["range", "os", "capability", "reason"],
+      "properties": {
+        "range": { "type": "string" },
+        "os": { "enum": ["*", "linux", "windows", "macos"] },
+        "capability": { "type": "string" },
+        "reason": { "type": "string" },
+        "confirmedBy": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "pair": {
+      "type": "object",
+      "required": ["with", "rule"],
+      "properties": {
+        "with": { "type": "string" },
+        "rule": { "enum": ["same-major", "same-minor"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

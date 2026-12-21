@@ -1,0 +1,73 @@
+{
+  "id": "basic-hud",
+  "source": "common_pattern",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/hud.gd",
+    "scene": "scenes/ui/hud.tscn"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "HUD",
+    "children": [
+      {
+        "type": "MarginContainer",
+        "name": "TopBar",
+        "properties": {
+          "anchors_preset": "PRESET_TOP_WIDE"
+        },
+        "children": [
+          {
+            "type": "HBoxContainer",
+            "name": "HBox",
+            "children": [
+              { "type": "Label", "name": "ScoreLabel", "properties": { "text": "Score: 0" } },
+              { "type": "Control", "name": "Spacer", "properties": { "size_flags_horizontal": "SIZE_EXPAND_FILL" } },
+              { "type": "Label", "name": "LivesLabel", "properties": { "text": "Lives: 3" } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/hud.gd\" id=\"1\"]\n\n[node name=\"HUD\" type=\"CanvasLayer\"]\nscript = ExtResource(\"1\")\n\n[node name=\"TopBar\" type=\"MarginContainer\" parent=\".\"]\nanchors_preset = 10\nanchor_right = 1.0\noffset_bottom = 50.0\ntheme_override_constants/margin_left = 20\ntheme_override_constants/margin_top = 10\ntheme_override_constants/margin_right = 20\n\n[node name=\"HBox\" type=\"HBoxContainer\" parent=\"TopBar\"]\n\n[node name=\"ScoreLabel\" type=\"Label\" parent=\"TopBar/HBox\"]\ntext = \"Score: 0\"\n\n[node name=\"Spacer\" type=\"Control\" parent=\"TopBar/HBox\"]\nsize_flags_horizontal = 3\n\n[node name=\"LivesLabel\" type=\"Label\" parent=\"TopBar/HBox\"]\ntext = \"Lives: 3\"",
+  "gdscript": "extends CanvasLayer\n\n@onready var score_label: Label = $TopBar/HBox/ScoreLabel\n@onready var lives_label: Label = $TopBar/HBox/LivesLabel\n\n\nfunc _ready() -> void:\n\tupdate_score(0)\n\tupdate_lives(3)\n\n\nfunc update_score(score: int) -> void:\n\tscore_label.text = \"Score: %d\" % score\n\n\nfunc update_lives(lives: int) -> void:\n\tlives_label.text = \"Lives: %d\" % lives\n\n\nfunc show_message(text: String, duration: float = 2.0) -> void:\n\tvar msg := Label.new()\n\tmsg.text = text\n\tmsg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n\tmsg.add_theme_font_size_override(\"font_size\", 32)\n\tmsg.set_anchors_preset(Control.PRESET_CENTER)\n\tadd_child(msg)\n\tawait get_tree().create_timer(duration).timeout\n\tif is_instance_valid(msg):\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(msg, \"modulate:a\", 0.0, 0.3)\n\t\ttween.tween_callback(msg.queue_free)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Uses default Godot font. Customize with theme_override for font_size and font_color.",
+  "common_mistakes": [
+    "HUD labels not visible because CanvasLayer is behind 3D scene - CanvasLayer default layer is 1 which renders above 3D, but verify layer property if using multiple CanvasLayers",
+    "Score label flickers on rapid updates - batch updates per frame, do not call update_score from _physics_process (use signal-driven updates instead)",
+    "show_message label positioned wrong - must use set_anchors_preset(PRESET_CENTER) and add to CanvasLayer, not a container"
+  ],
+  "verification": {
+    "scene_checks": [
+      "HUD root is CanvasLayer",
+      "ScoreLabel and LivesLabel exist at expected paths under TopBar/HBox"
+    ],
+    "behavior_checks": [
+      "update_score(42) displays 'Score: 42'",
+      "update_lives(2) displays 'Lives: 2'",
+      "show_message('Level Up!') displays centered text that fades after duration"
+    ],
+    "integration_checks": [
+      "HUD is added as child of Main scene",
+      "GameManager signals connect to HUD update functions",
+      "HUD persists across game state changes (uses CanvasLayer, not scene nodes)"
+    ]
+  },
+  "error_recovery": {
+    "Labels show default text": "Ensure update_score() and update_lives() are called in _ready() or when game starts. Check @onready paths match scene tree.",
+    "HUD not visible": "Verify CanvasLayer layer is >= 1. Check that parent scene does not hide the HUD node.",
+    "Message overlaps HUD elements": "show_message() creates a new Label each call. Add z_index or use a dedicated centered container to avoid overlap."
+  },
+  "adaptation_guide": [
+    "Add timer display: Add a Label for time. Use _process(delta) to count down and update text. Format with '%02d:%02d' for MM:SS display.",
+    "Add health bar: Replace LivesLabel with a TextureProgressBar or ProgressBar. Set value from 0-100 based on health percentage.",
+    "Add animated score: Use a tween to scale the ScoreLabel up briefly on score change, then return to normal. Creates satisfying visual feedback."
+  ]
+}

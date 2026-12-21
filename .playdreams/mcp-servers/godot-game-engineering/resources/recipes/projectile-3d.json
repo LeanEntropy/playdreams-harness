@@ -1,0 +1,87 @@
+{
+  "id": "projectile-3d",
+  "source": "PlayDreams template: tanks-3d",
+  "confidence": "verified",
+  "system": "projectile",
+  "genre_id": "tank_combat_3d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "code/tank_projectile.gd",
+    "scene": "assets/tank_projectile.tscn",
+    "hit_effect_script": "code/projectile_hit_effect.gd",
+    "hit_effect_scene": "assets/projectile_hit_effect.tscn"
+  },
+  "scene_tree": {
+    "type": "RigidBody3D",
+    "name": "TankProjectile",
+    "properties": {
+      "gravity_scale": 0.0,
+      "contact_monitor": true,
+      "max_contacts_reported": 4
+    },
+    "children": [
+      {
+        "type": "MeshInstance3D",
+        "name": "MeshInstance3D",
+        "properties": {
+          "mesh": "SphereMesh(radius=0.15)"
+        }
+      },
+      {
+        "type": "CollisionShape3D",
+        "name": "CollisionShape3D",
+        "properties": {
+          "shape": "SphereShape3D(radius=0.15)"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://code/tank_projectile.gd\" id=\"1\"]\n\n[sub_resource type=\"SphereMesh\" id=\"SphereMesh_1\"]\nradius = 0.15\nheight = 0.3\n\n[sub_resource type=\"SphereShape3D\" id=\"SphereShape3D_1\"]\nradius = 0.15\n\n[sub_resource type=\"StandardMaterial3D\" id=\"Material_1\"]\nalbedo_color = Color(1.0, 0.42, 0.21, 1)\nemission_enabled = true\nemission = Color(1.0, 0.42, 0.21, 1)\n\n[node name=\"TankProjectile\" type=\"RigidBody3D\"]\ngravity_scale = 0.0\ncontact_monitor = true\nmax_contacts_reported = 4\nscript = ExtResource(\"1\")\n\n[node name=\"MeshInstance3D\" type=\"MeshInstance3D\" parent=\".\"]\nmesh = SubResource(\"SphereMesh_1\")\nsurface_material_override/0 = SubResource(\"Material_1\")\n\n[node name=\"CollisionShape3D\" type=\"CollisionShape3D\" parent=\".\"]\nshape = SubResource(\"SphereShape3D_1\")\n\n[connection signal=\"body_entered\" from=\".\" to=\".\" method=\"_on_body_entered\"]",
+  "gdscript": "extends RigidBody3D\nclass_name TankProjectile\n\nconst HitEffectScene = preload(\"res://assets/projectile_hit_effect.tscn\")\n\n@export var speed: float = 30.0\n@export var lifetime: float = 8.0\n@export var damage: int = 25\n\nvar direction: Vector3 = Vector3.FORWARD\n\n\nfunc _ready() -> void:\n\tgravity_scale = 0.0\n\tcontact_monitor = true\n\tmax_contacts_reported = 4\n\tlinear_velocity = direction * speed\n\tawait get_tree().create_timer(lifetime).timeout\n\tif is_instance_valid(self):\n\t\tqueue_free()\n\n\nfunc launch(launch_direction: Vector3, launch_speed: float = 30.0, launch_gravity_scale: float = 0.15) -> void:\n\tdirection = launch_direction.normalized()\n\tspeed = launch_speed\n\tlinear_velocity = direction * speed\n\tgravity_scale = launch_gravity_scale\n\tvar player = get_tree().get_first_node_in_group(\"player\")\n\tif player:\n\t\tadd_collision_exception_with(player)\n\n\nfunc _on_body_entered(body: Node) -> void:\n\tlinear_velocity = Vector3.ZERO\n\tangular_velocity = Vector3.ZERO\n\tfreeze = true\n\tvar hit_effect = HitEffectScene.instantiate()\n\tget_tree().root.add_child(hit_effect)\n\thit_effect.global_position = global_position\n\tif body.has_method(\"take_damage\"):\n\t\tbody.take_damage(damage)\n\tqueue_free()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "body_entered",
+      "from": "TankProjectile",
+      "to": "TankProjectile",
+      "method_signature": "func _on_body_entered(body: Node) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Use SphereMesh with emissive StandardMaterial3D for projectile. Hit effect uses CPUParticles3D with default settings - no external assets needed.",
+  "common_mistakes": [
+    "Projectile collides with the tank that fired it - must call add_collision_exception_with(player) in launch() before physics starts",
+    "Forgetting contact_monitor = true and max_contacts_reported > 0 - body_entered signal will never fire on RigidBody3D without these",
+    "Not checking is_instance_valid(self) after await timer - projectile may have been freed by collision before lifetime expires",
+    "Hit effect particles never clean up - hit effect must queue_free after lifetime + buffer (0.5s) to avoid particle leak"
+  ],
+  "verification": {
+    "scene_checks": [
+      "TankProjectile root is RigidBody3D with contact_monitor=true and max_contacts_reported >= 1",
+      "body_entered signal is connected to _on_body_entered",
+      "CollisionShape3D has a valid shape assigned"
+    ],
+    "behavior_checks": [
+      "launch() sets linear_velocity in the given direction at given speed",
+      "Projectile self-destructs after lifetime seconds via await timer",
+      "On body_entered, projectile freezes, spawns hit effect, calls take_damage if available, then frees"
+    ],
+    "integration_checks": [
+      "ShootingComponent instantiates projectile and calls launch()",
+      "Player is in 'player' group so collision exception works",
+      "Hit effect scene (CPUParticles3D) is preloaded and exists at expected path"
+    ]
+  },
+  "error_recovery": {
+    "Projectile passes through objects": "Ensure contact_monitor=true and max_contacts_reported >= 1. Check that target bodies have collision shapes on matching layers.",
+    "Projectile hits spawning tank": "Verify Player is in 'player' group. Check that launch() is called and add_collision_exception_with runs before first physics frame.",
+    "Hit effect does not appear": "Verify projectile_hit_effect.tscn exists at res://assets/. Check that the hit effect scene has CPUParticles3D as root with emitting = true in _ready().",
+    "Projectiles accumulate and cause lag": "Lifetime timer should free projectile. If body_entered fires, queue_free is called. Check that both paths lead to cleanup."
+  },
+  "adaptation_guide": [
+    "Add homing behavior: In _physics_process, lerp linear_velocity direction toward target position. Add a target: Node3D property set by the shooter.",
+    "Create different ammo types: Subclass TankProjectile, override damage/speed/gravity_scale. Add an explosion_radius for splash damage using Area3D overlap.",
+    "Add trail effect: Attach a GPUParticles3D or Line3D to the projectile. For trails, store previous positions and draw with ImmediateMesh."
+  ]
+}

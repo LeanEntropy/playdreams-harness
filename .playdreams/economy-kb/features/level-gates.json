@@ -1,0 +1,29 @@
+{
+  "featureId": "level-gates",
+  "title": "Soft-currency progression gates",
+  "aliases": ["gates", "zone-unlocks", "area-unlocks", "chapter-gates"],
+  "matchTerms": ["gate", "unlock", "zone unlock", "area unlock", "chapter cost", "progression gate"],
+  "intent": [
+    { "behaviour": "keep playing to bank enough currency for the next zone unlock", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" },
+    { "behaviour": "pay through the gate rather than stall at zero progress", "framing": "loss", "strength": "hard", "kpi": ["monetization"], "lever": "loss-aversion" }
+  ],
+  "adds": {
+    "drains": [
+      { "id": "gate", "currency": "@soft", "amount": { "$param": "amount" }, "per": "tier_advance", "optional": false, "role": "progression-gate" }
+    ],
+    "invariants": [
+      { "id": "gate-vs-win", "a": "drains.gate.amount", "b": "faucets.win-reward.amount", "ratio": 12, "tolerancePct": 25, "note": "gate ~= a dozen wins of banked currency — the save-up beat (learning 5: held ratios as checkable invariants)" }
+    ]
+  },
+  "params": {
+    "default": { "amount": 600 },
+    "byGenre": {
+      "casual/arcade": { "amount": 60 },
+      "mid-core": { "amount": 800 }
+    }
+  },
+  "ranges": {
+    "gateToWinRatio": { "low": 8, "high": 16, "source": "genre-guide", "note": "presets hold gate ~= 10-12 win rewards (casual 600/50, mid-core 800/80)" }
+  },
+  "provenance": { "source": "genre-guide", "note": "merges by role with an archetype's base progression-gate (keep-one, max) — composing it over casual-puzzle or midcore-rpg tunes rather than duplicates the gate" }
+}

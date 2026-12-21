@@ -1,0 +1,9 @@
+{
+  "_comment": "Per-machine config lives in .env (the single config file: GODOT_BIN, secrets, Jen settings, GITLEAKS_BIN). This file is ONLY for the optional GDScript LSP attach, which Claude Code reads directly (it cannot read .env). LSP is never a gate — delete this file entirely if you don't use it. GODOT_EDITOR_PATH's '4.x' below is whichever version this project targets (4.6+).",
+  "env": {
+    "GODOT_EDITOR_PATH": "C:\\path\\to\\Godot_v4.x-stable_win64.exe",
+    "GODOT_LSP_MODE": "attach",
+    "GODOT_LSP_HOST": "127.0.0.1",
+    "GODOT_LSP_PORT": "6005"
+  }
+}

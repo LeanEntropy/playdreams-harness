@@ -1,0 +1,91 @@
+{
+  "id": "flappy-bird-physics-component",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_gravity": "scripts/components/gravity_component.gd",
+    "script_jump": "scripts/components/flap_jump_component.gd",
+    "script_player": "scripts/player/player.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Player",
+    "children": [
+      { "type": "AnimatedSprite2D", "name": "BodySprite" },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D" },
+      { "type": "Node", "name": "BehaviorManager", "children": [
+        { "type": "Node", "name": "GravityComponent" },
+        { "type": "Node", "name": "FlapJumpComponent" }
+      ]},
+      { "type": "Area2D", "name": "HitDetector" },
+      { "type": "Area2D", "name": "PickupCollector" },
+      { "type": "Timer", "name": "InvulTimer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# gravity_component.gd - Reusable gravity behavior for CharacterBody2D\n# Applies downward force each physics frame with a configurable\n# max fall speed. Can be enabled/disabled for state control.\n\nclass_name GravityComponent\nextends Node\n\nsignal ground_reached\n\n@export var gravity_force: float = 980.0\n@export var max_fall_speed: float = 1000.0\n\nvar enabled: bool = true\nvar _character: CharacterBody2D\nvar _was_airborne: bool = false\n\n\nfunc _ready() -> void:\n\t_character = get_parent().get_parent() as CharacterBody2D\n\tassert(_character, \"GravityComponent must be grandchild of CharacterBody2D\")\n\n\nfunc _physics_process(delta: float) -> void:\n\tif not enabled or not _character:\n\t\treturn\n\n\tif _character.is_on_floor():\n\t\tif _was_airborne:\n\t\t\t_was_airborne = false\n\t\t\tground_reached.emit()\n\t\treturn\n\n\t_was_airborne = true\n\tvar vel := _character.velocity\n\tvel.y += gravity_force * delta\n\tvel.y = minf(vel.y, max_fall_speed)\n\t_character.velocity = vel\n\n\nfunc stop() -> void:\n\t_character.velocity.y = 0.0\n\tenabled = false\n\n\n# ============================================================\n# flap_jump_component.gd - Single-button flap mechanic\n# ============================================================\n# Sets an upward velocity impulse on each press.\n# No ground check needed - the player can always flap.\n# Includes coyote time and jump buffering for responsiveness.\n\n# class_name FlapJumpComponent\n# extends Node\n#\n# signal flapped\n#\n# @export var flap_force: float = 400.0\n# @export var coyote_time: float = 0.05\n# @export var buffer_time: float = 0.15\n#\n# var enabled: bool = true\n# var _character: CharacterBody2D\n# var _coyote_timer: float = 0.0\n# var _buffer_timer: float = 0.0\n# var _has_buffered_flap: bool = false\n#\n#\n# func _ready() -> void:\n# \t_character = get_parent().get_parent() as CharacterBody2D\n#\n#\n# func _physics_process(delta: float) -> void:\n# \tif not enabled:\n# \t\treturn\n#\n# \t# Coyote time: allow flap shortly after leaving a surface\n# \tif _character.is_on_floor():\n# \t\t_coyote_timer = 0.0\n# \telse:\n# \t\t_coyote_timer += delta\n#\n# \t# Process buffered flap\n# \tif _has_buffered_flap:\n# \t\t_buffer_timer -= delta\n# \t\tif _try_flap():\n# \t\t\t_has_buffered_flap = false\n# \t\telif _buffer_timer <= 0.0:\n# \t\t\t_has_buffered_flap = false\n#\n#\n# ## Call this from input handler\n# func on_flap_pressed() -> void:\n# \tif not enabled:\n# \t\treturn\n# \tif not _try_flap():\n# \t\t# Buffer the flap for later\n# \t\t_has_buffered_flap = true\n# \t\t_buffer_timer = buffer_time\n#\n#\n# func _try_flap() -> bool:\n# \t# In flappy-style games, flap always works (no ground requirement)\n# \t_character.velocity.y = -flap_force\n# \tflapped.emit()\n# \treturn true\n\n\n# ============================================================\n# player.gd - Flappy-style player controller\n# ============================================================\n# extends CharacterBody2D\n#\n# signal got_hit(area: Area2D)\n#\n# @onready var flap: FlapJumpComponent = $BehaviorManager/FlapJumpComponent\n# @onready var gravity: GravityComponent = $BehaviorManager/GravityComponent\n# @onready var sprite: AnimatedSprite2D = $BodySprite\n# @onready var anim: AnimationPlayer = $AnimationPlayer\n# @onready var invul_timer: Timer = $InvulTimer\n#\n# @export var move_speed: float = 224.0\n# @export var max_move_speed: float = 448.0\n# @export var speed_increase: float = 2.0\n#\n#\n# func _unhandled_input(event: InputEvent) -> void:\n# \tif event.is_action_pressed(\"flap\"):\n# \t\tflap.on_flap_pressed()\n# \t\tanim.play(\"flap\")\n#\n#\n# func start() -> void:\n# \tgravity.enabled = true\n# \tflap.enabled = true\n# \tflap.on_flap_pressed()\n# \tvelocity.x = move_speed\n#\n#\n# func stop() -> void:\n# \tgravity.stop()\n# \tflap.enabled = false\n# \tvelocity.x = 0.0\n#\n#\n# ## Called when passing an obstacle to gradually increase speed\n# func increase_speed() -> void:\n# \tmove_speed = minf(max_move_speed, move_speed + speed_increase)\n# \tvelocity.x = move_speed\n#\n#\n# func _on_hit_detector_area_entered(area: Area2D) -> void:\n# \tif not invul_timer.is_stopped():\n# \t\treturn  # Still invulnerable\n# \tif area.is_in_group(\"ceiling\"):\n# \t\tvelocity.y = flap.flap_force * 0.4  # Bounce down\n# \t\treturn\n# \tgot_hit.emit(area)\n# \tinvul_timer.start()\n# \tmodulate.a = 0.5\n#\n#\n# func _on_invul_timer_timeout() -> void:\n# \tmodulate.a = 1.0",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "flapped",
+      "from": "FlapJumpComponent",
+      "to": "AnimationPlayer / SFX",
+      "method_signature": "func _on_flapped() -> void"
+    },
+    {
+      "signal": "ground_reached",
+      "from": "GravityComponent",
+      "to": "Player state / SFX",
+      "method_signature": "func _on_ground_reached() -> void"
+    },
+    {
+      "signal": "got_hit",
+      "from": "Player",
+      "to": "GameManager / Lives system",
+      "method_signature": "func _on_player_hit(area: Area2D) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Use AnimatedSprite2D with a simple bird shape. Two animations: 'idle' (wings neutral) and 'flap' (wings down then up, 2-3 frames). A colored circle with triangles for wings works as placeholder.",
+  "common_mistakes": [
+    "Player falls through the floor because move_and_slide is not called - the CharacterBody2D must call move_and_slide() every _physics_process frame. The behavior components only modify velocity.",
+    "Gravity keeps applying when the player is on the floor causing jitter - check is_on_floor() before applying gravity. Return early if grounded.",
+    "Flap does not feel responsive because velocity.y is added to instead of set - use velocity.y = -flap_force (assignment, not +=) to give an instant impulse regardless of current fall speed",
+    "Player accelerates downward infinitely because max_fall_speed is not enforced - clamp vel.y to max_fall_speed after applying gravity each frame",
+    "Speed increase is not applied because velocity.x is only set in start() - after changing move_speed, also set velocity.x = move_speed to apply immediately"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player is a CharacterBody2D with GravityComponent and FlapJumpComponent as grandchildren",
+      "HitDetector Area2D has correct collision mask for obstacles and floor",
+      "CollisionShape2D is sized appropriately for the bird sprite"
+    ],
+    "behavior_checks": [
+      "Pressing flap/confirm applies an upward impulse",
+      "Gravity pulls the player down between flaps",
+      "Player moves horizontally at move_speed",
+      "Hitting an obstacle triggers got_hit and starts invulnerability",
+      "Speed increases when passing obstacles"
+    ],
+    "integration_checks": [
+      "GameManager calls player.start() to begin gameplay",
+      "GameManager calls player.stop() on game over",
+      "Obstacle dodge signal calls player.increase_speed()",
+      "Flap animation plays on each input press",
+      "Ceiling collision bounces the player down instead of killing"
+    ]
+  },
+  "error_recovery": {
+    "Player does not move at all": "Verify start() is called after the game begins. Check that gravity.enabled and flap.enabled are true. Print velocity each frame to debug.",
+    "Player falls too fast or too slow": "Adjust gravity_force (default 980 = 1g). For floatier gameplay, use 400-600. For snappier, use 1200-1500. Also adjust flap_force to compensate.",
+    "Flap input is ignored": "Check that _unhandled_input receives the action. Verify the input map has 'flap' or 'confirm' defined. Print event.is_action_pressed results."
+  },
+  "adaptation_guide": [
+    "Add variable flap height: Track how long the flap button is held. Apply a smaller gravity while held (up to a max duration). This gives the player more control over flap height, similar to Mario's variable jump.",
+    "Add rotation based on velocity: Tween the player's rotation based on velocity.y. Positive velocity (falling) rotates forward, negative (rising) rotates back. Clamp rotation to avoid full spins. This adds visual polish.",
+    "Add dash ability: On double-tap or separate input, temporarily boost move_speed by 2x for 0.3 seconds. Disable gravity during dash for a brief horizontal burst. Useful for dodging tight obstacle gaps."
+  ]
+}

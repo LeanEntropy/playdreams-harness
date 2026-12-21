@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 2,
+  "note": "FROZEN 2026-08-17 with the retraction field, which exists because switching the temporal rule on over 321 live records produced two populations the schema could not write down: claims the rule correctly REFUSES and must not be made to pass (M-405/M-406/M-411, each recording a filmed level as one layer deep off the start frame), and claims whose window cannot be cited because no span is registered for their clip (M-447/M-448/M-513/M-519). Retraction says the one thing true of both: THIS RECORD IS NOT EVIDENCE. Every `_defect` entry must be refused; every `_ok` entry must pass whole through measurementsVerdict.",
+  "measurements": [
+    {
+      "id": "M-980",
+      "_defect": "retraction is present but says nothing — no status, no reason, no date",
+      "what": "level-860 stack depth in layers",
+      "value": 1,
+      "unit": "layers",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "startAnchored": true,
+      "progressReadout": "Balls 31",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_03622.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "retraction": {},
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-981",
+      "_defect": "superseded by nothing — the question is withdrawn while reading as answered",
+      "what": "level-859 stack depth in layers",
+      "value": 1,
+      "unit": "layers",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "startAnchored": true,
+      "progressReadout": "Balls 27",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_00002.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "retraction": {
+        "status": "superseded",
+        "reason": "overtaken",
+        "date": "2026-08-17"
+      },
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-982",
+      "_defect": "superseded by an id that is not in this ledger — a correction pointing at nothing",
+      "what": "level-855 stack depth in layers",
+      "value": 1,
+      "unit": "layers",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "startAnchored": true,
+      "progressReadout": "Balls 22",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00890.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "retraction": {
+        "status": "superseded",
+        "by": "M-9999",
+        "reason": "overtaken by a later depth pass",
+        "date": "2026-08-17"
+      },
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-983",
+      "_defect": "supersedes itself — the cheapest way to look corrected without a correction existing",
+      "what": "level-857 stack depth in layers",
+      "value": 1,
+      "unit": "layers",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "startAnchored": true,
+      "progressReadout": "Balls 25",
+      "citation": {
+        "clip": "clip-07",
+        "frame": "clip-07__native29p8__f_00928.png",
+        "extraction": "clip-07@native/29.841fps/720x1558",
+        "fps": 29.841
+      },
+      "retraction": {
+        "status": "superseded",
+        "by": "M-983",
+        "reason": "overtaken",
+        "date": "2026-08-17"
+      },
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-984",
+      "_defect": "superseded BY a record that is itself retracted — a chain that retires the question with nothing left standing to argue with",
+      "what": "clip-06 tower depth in ranks",
+      "value": 1,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "remainderOnly": true,
+      "citation": {
+        "clip": "clip-06",
+        "frame": "clip-06__native30__f_00085.png",
+        "extraction": "clip-06@native/30.000fps/720x1558",
+        "fps": 30
+      },
+      "retraction": {
+        "status": "superseded",
+        "by": "M-985",
+        "reason": "overtaken by the rotation-silhouette pass",
+        "date": "2026-08-17"
+      },
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-985",
+      "_defect": "unbacked with no remedy — an honest gap names what would close it, and one that does not is an excuse. (Also the target of M-984's chain.)",
+      "what": "clip-06 tower depth ranks from the rotation silhouette",
+      "value": 4,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "bound": "lower",
+      "remainderOnly": true,
+      "citation": {
+        "clip": "clip-06",
+        "frame": "clip-06__native30__f_00046.png",
+        "extraction": "clip-06@native/30.000fps/720x1558",
+        "fps": 30
+      },
+      "retraction": {
+        "status": "unbacked",
+        "reason": "no span is registered for clip-06",
+        "date": "2026-08-17"
+      },
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-986",
+      "_defect": "retraction does not buy an exemption from anything else — this one is validly retracted and still has no evidenceImage and an unlabelled sourceRegion",
+      "what": "clip-06 endgame standing-area productivity",
+      "value": 6,
+      "unit": "percent",
+      "kind": "structure",
+      "temporalProperty": "termination",
+      "remainderOnly": true,
+      "citation": {
+        "clip": "clip-06",
+        "frame": "clip-06__native30__f_01700.png",
+        "extraction": "clip-06@native/30.000fps/720x1558",
+        "fps": 30
+      },
+      "sourceRegion": {
+        "x": 0,
+        "y": 150,
+        "w": 720,
+        "h": 760
+      },
+      "retraction": {
+        "status": "unbacked",
+        "reason": "no span is registered for clip-06, and no reveal channel describes how a level's END became observable",
+        "remedy": "register a clip-06 span covering f_00001..f_01740 and decide whether `termination` needs a closure basis that does not run through revealEvents",
+        "date": "2026-08-17"
+      },
+      "evidenceImage": null
+    },
+    {
+      "id": "M-990",
+      "_ok": "SUPERSEDED, properly: a start-anchored one-layer depth claim — the exact defect — withdrawn in favour of a live record. It must PASS as a record while making no claim, and it must not be edited into looking correct.",
+      "what": "level-860 stack depth in layers, resolved by watching the whole clear",
+      "value": 1,
+      "unit": "layers",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "startAnchored": true,
+      "progressReadout": "Balls 31 (start value, first gameplay frame)",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_03622.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "confidence": "high",
+      "retraction": {
+        "status": "superseded",
+        "by": "M-991",
+        "reason": "a DEPTH claim anchored to the level START, which is the inversion this rule names; its completeness evidence was a census of the method's own visible front face, which reads 100% whether the stack is one rank deep or six",
+        "date": "2026-08-17"
+      },
+      "notes": "of the 64 cells, every one whose front piece was removed with the surrounding wall intact reads clean sand. ALL 64 CELLS RESOLVED: 64 of 64 accounted for.",
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-991",
+      "_ok": "the live record that supersedes M-990 — an ordinary late-anchored enumeration, present so the supersession resolves to something that is actually standing",
+      "what": "level-860 depth ranks, re-derived from destruction reveals",
+      "value": 2,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "bound": "lower",
+      "remainderOnly": true,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_06200.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "enumeration": {
+        "spanRef": "level-860-clear",
+        "population": "the depth ranks standing behind the bottom crate course, at the frames where the course above them has been cleared away",
+        "frames": [
+          "clip-04__native59p8__f_05850.png",
+          "clip-04__native59p8__f_06200.png",
+          "clip-04__native59p8__f_06300.png"
+        ],
+        "revealEvents": [
+          {
+            "atFrame": "clip-04__native59p8__f_05850.png",
+            "exposed": "a rear rank of crates behind the bottom course across x=720-1020, showing only its top faces",
+            "channel": "destruction-reveal"
+          }
+        ],
+        "closure": {
+          "basis": "open",
+          "note": "a third rank is not refuted, only unobserved: the bottom course is never opened far enough. Footage played until the bottom course itself is destroyed, or any camera move, would settle it."
+        }
+      },
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-992",
+      "_ok": "UNBACKED, properly: the finding stands as an observation, the record does not stand as evidence, and the remedy names exactly what is missing",
+      "what": "clip-06 tower depth ranks from the rotation silhouette",
+      "value": 4,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "bound": "lower",
+      "remainderOnly": true,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-06",
+        "frame": "clip-06__native30__f_00046.png",
+        "extraction": "clip-06@native/30.000fps/720x1558",
+        "fps": 30
+      },
+      "retraction": {
+        "status": "unbacked",
+        "reason": "a late-anchored depth claim in clip-06, for which the span registry holds no window; a spanRef is the only legal citation for a window, and fabricating one was refused",
+        "remedy": "register a clip-06 span for the pristine rotation window f_00001..f_00161, then re-derive this enumeration against it with rotation-reveal events and drop startAnchored",
+        "date": "2026-08-17"
+      },
+      "evidenceImage": "e.png"
+    }
+  ]
+}

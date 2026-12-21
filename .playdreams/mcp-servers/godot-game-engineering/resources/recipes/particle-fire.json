@@ -1,0 +1,87 @@
+{
+  "id": "particle-fire",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/fire_emitter.gd",
+    "scene": "scenes/effects/torch_fire.tscn"
+  },
+  "scene_tree": {
+    "type": "CPUParticles2D",
+    "name": "TorchFire",
+    "properties": {
+      "amount": 50,
+      "texture": "res://addons/vfx_library/assets/effect/fire_particle.png",
+      "lifetime": 0.6,
+      "preprocess": 1.0,
+      "randomness": 0.3,
+      "emission_shape": 1,
+      "emission_sphere_radius": 8.0,
+      "direction": {"x": 0, "y": -1},
+      "spread": 20.0,
+      "gravity": {"x": 0, "y": -450},
+      "initial_velocity_min": 20.0,
+      "initial_velocity_max": 40.0,
+      "angular_velocity_min": -360.0,
+      "angular_velocity_max": 360.0,
+      "scale_amount_min": 0.5,
+      "scale_amount_curve": "0 at t=0, peaks to 1 very fast (t=0.11), fades to 0 at t=1 (teardrop flame shape)",
+      "color_ramp": "white(1,1,1,a=1) at 0.058 -> bright orange(0.87,0.74,0,a=1) at 0.11 -> red-orange(0.97,0.18,0,a=1) at 0.19 -> dark red(1,0.013,0,a=1) at 0.686 -> dark grey(0.32,0.24,0.24,a=1) at 0.936",
+      "material": "CanvasItemMaterial with blend_mode=ADD"
+    },
+    "note": "z_index=-1 recommended (renders behind objects). For candle variant reduce emission_sphere_radius to 3.0 and amount to 15. For fireball_trail attach to projectile node."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# fire_emitter.gd\n# Covers: torch_fire (continuous wall torch), candle_flame (small), fireball_trail (projectile)\n# All use CPUParticles2D with additive blend - fully web-safe.\n#\n# WEB FIX: CPUParticles2D with CanvasItemMaterial blend_mode=ADD works on web without fixes.\n# If you switch to GPUParticles2D and particles are invisible on web export, add:\n#   var mat = CanvasItemMaterial.new()\n#   mat.particles_animation = false\n#   particles.material = mat\n\nextends Node2D\n\n# ============================================================\n# Option A: Using the VFX manager singleton (recommended)\n# Requires: addons/vfx_library plugin installed as autoload EnvVFX\n# ============================================================\nfunc spawn_via_manager_examples() -> void:\n\t# Torch attached to a wall sconce node\n\t# var torch_node = EnvVFX.create_torch(wall_sconce, Vector2(0, -8))\n\t# torch_node.z_index = -1  # renders behind wall objects\n\t#\n\t# Candle on a table\n\t# var candle_node = EnvVFX.create_candle_flame(candle_sprite, Vector2(0, -4))\n\t#\n\t# Fireball trail attached to a moving projectile\n\t# var trail = EnvVFX.create_fireball_trail(fireball_node, Vector2(0, 0))\n\t# # Trail automatically follows projectile. To stop: trail.emitting = false\n\tpass\n\n\n# ============================================================\n# Option B: Programmatic creation (no addon required)\n# Exact parameters extracted from VFX library TSCN files.\n# ============================================================\n\nenum FireVariant { TORCH, CANDLE, FIREBALL_TRAIL }\n\nfunc create_fire(variant: FireVariant, pos: Vector2, parent: Node = null) -> CPUParticles2D:\n\tvar p := CPUParticles2D.new()\n\n\t# Additive blend material (required for bright glow effect)\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tp.material = mat\n\n\tmatch variant:\n\t\tFireVariant.TORCH:\n\t\t\t# torch_fire.tscn: realistic torch with fire_particle.png texture\n\t\t\t# Assign texture if available:\n\t\t\t# p.texture = load(\"res://addons/vfx_library/assets/effect/fire_particle.png\")\n\t\t\t# Or use kenney_particle_pack flame_01.png through flame_06.png\n\t\t\tp.amount = 50\n\t\t\tp.lifetime = 0.6\n\t\t\tp.preprocess = 1.0\n\t\t\tp.randomness = 0.3\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 8.0\n\t\t\tp.direction = Vector2(0, -1)\n\t\t\tp.spread = 20.0\n\t\t\tp.gravity = Vector2(0, -450)  # very strong upward = realistic flame flicker\n\t\t\tp.initial_velocity_min = 20.0\n\t\t\tp.initial_velocity_max = 40.0\n\t\t\tp.angular_velocity_min = -360.0\n\t\t\tp.angular_velocity_max = 360.0\n\t\t\tp.scale_amount_min = 0.5\n\t\t\t# scale_amount_max defaults to 1.0\n\t\t\t# Fast-rise teardrop curve: instant peak at t=0.11, then fades\n\t\t\tvar sc := Curve.new()\n\t\t\tsc.add_point(Vector2(0.0, 0.0))\n\t\t\tsc.add_point(Vector2(0.11, 1.0))\n\t\t\tsc.add_point(Vector2(1.0, 0.0))\n\t\t\tp.scale_amount_curve = sc\n\t\t\t# Fire color: white-hot core -> orange -> red-orange -> dark red -> ash grey\n\t\t\t# Exact gradient offsets from torch_fire.tscn:\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.set_color(0, Color(1.0, 1.0, 1.0, 1.0))\n\t\t\tgrad.offsets = PackedFloat32Array([0.058, 0.11, 0.192, 0.686, 0.936])\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(1.0, 1.0, 1.0, 1.0),       # white hot\n\t\t\t\tColor(0.870, 0.740, 0.0, 1.0),   # bright orange-yellow\n\t\t\t\tColor(0.971, 0.177, 0.0, 1.0),   # red-orange\n\t\t\t\tColor(1.0, 0.013, 0.0, 1.0),     # deep red\n\t\t\t\tColor(0.324, 0.241, 0.240, 1.0)  # dark grey ash\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\t\t\tp.z_index = -1  # renders behind wall objects\n\n\t\tFireVariant.CANDLE:\n\t\t\t# candle_flame.tscn: tiny single-point flame with tight column\n\t\t\tp.amount = 15\n\t\t\tp.lifetime = 0.8\n\t\t\tp.preprocess = 0.5\n\t\t\tp.randomness = 0.4\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 3.0  # very small: single candle flame\n\t\t\tp.direction = Vector2(0, -1)\n\t\t\tp.spread = 15.0  # very tight column\n\t\t\tp.gravity = Vector2(0, -200)  # strong upward\n\t\t\tp.initial_velocity_min = 10.0\n\t\t\tp.initial_velocity_max = 20.0\n\t\t\tp.scale_amount_min = 2.0\n\t\t\tp.scale_amount_max = 4.0\n\t\t\t# Candle scale: quick pop then fade (teardrop)\n\t\t\tvar sc := Curve.new()\n\t\t\tsc.add_point(Vector2(0.0, 0.0))\n\t\t\tsc.add_point(Vector2(0.2, 1.0))\n\t\t\tsc.add_point(Vector2(1.0, 0.0))\n\t\t\tp.scale_amount_curve = sc\n\t\t\t# candle_flame.tscn exact gradient:\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(1.0, 1.0, 0.9, 1.0),   # near-white warm\n\t\t\t\tColor(1.0, 0.8, 0.3, 1.0),   # bright yellow-orange\n\t\t\t\tColor(0.9, 0.4, 0.0, 1.0),   # deep orange\n\t\t\t\tColor(0.2, 0.2, 0.2, 0.0)    # dark grey transparent\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\n\t\tFireVariant.FIREBALL_TRAIL:\n\t\t\t# fireball_trail.tscn: attached to a moving projectile\n\t\t\t# Keep emitting=true while projectile lives, set emitting=false on impact\n\t\t\tp.amount = 20\n\t\t\tp.lifetime = 0.5  # short = tight trail behind projectile\n\t\t\tp.randomness = 0.3\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 8.0\n\t\t\tp.direction = Vector2(0, 0)\n\t\t\tp.spread = 30.0\n\t\t\tp.gravity = Vector2(0, -100)  # slight upward float (heat rising)\n\t\t\tp.initial_velocity_min = 20.0\n\t\t\tp.initial_velocity_max = 40.0\n\t\t\tp.scale_amount_min = 3.0\n\t\t\tp.scale_amount_max = 6.0\n\t\t\t# fireball_trail.tscn exact gradient:\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(1.0, 1.0, 0.8, 1.0),   # near-white hot\n\t\t\t\tColor(1.0, 0.7, 0.2, 1.0),   # bright orange\n\t\t\t\tColor(0.9, 0.3, 0.0, 0.8),   # dark orange\n\t\t\t\tColor(0.3, 0.1, 0.0, 0.0)    # transparent\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\n\t# Add to scene\n\tvar target_parent := parent if parent != null else get_parent()\n\ttarget_parent.add_child(p)\n\tp.global_position = pos\n\treturn p\n\n\n# ============================================================\n# Fireball projectile integration example\n# ============================================================\n# extends Area2D  # or CharacterBody2D\n# var _trail: CPUParticles2D\n#\n# func _ready() -> void:\n# \tvar emitter := preload(\"res://scripts/effects/fire_emitter.gd\").new()\n# \tadd_child(emitter)\n# \t_trail = emitter.create_fire(emitter.FireVariant.FIREBALL_TRAIL, Vector2.ZERO, self)\n#\n# func _on_body_entered(body) -> void:\n# \t_trail.emitting = false\n# \t# Spawn explosion effect here\n# \tget_tree().create_timer(_trail.lifetime).timeout.connect(_trail.queue_free)\n# \tqueue_free()",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "fire_particle.png from VFX library: res://addons/vfx_library/assets/effect/fire_particle.png (primary texture for torch_fire)",
+    "flame_01.png through flame_06.png from kenney_particle_pack as alternative textures",
+    "kenney_particle_pack available at: https://kenney.nl/assets/particle-pack"
+  ],
+  "asset_fallback": "All three fire variants work with texture=null (no texture assigned). Without a texture Godot renders each particle as a small square. With scale_amount_min=0.5 and the additive blend material these squares glow convincingly as fire. The fire_particle.png texture adds a soft circular glow shape that improves quality significantly but is not required.",
+  "common_mistakes": [
+    "Fire looks flat/grey with no glow: The CanvasItemMaterial with blend_mode=ADD is mandatory for the additive glow effect. Without it the fire renders as opaque squares over the background instead of adding brightness.",
+    "Torch flame does not flicker: gravity must be Vector2(0,-450) - the extremely strong upward gravity creates the flicker motion by varying particle paths. Lower gravity values produce smoke-like drift instead.",
+    "Fireball trail faces wrong direction: The trail emits in spread=30 degrees from the direction property. Set direction=Vector2(0,0) so spread is omnidirectional and trail appears in all directions behind the projectile regardless of heading.",
+    "Candle flame too large: emission_sphere_radius must be 3.0 (not the default 10). A large radius makes particles spawn far from the candle wick position.",
+    "Torch renders in front of player: Set z_index=-1 on the torch CPUParticles2D node. Fire from floor-mounted torches should render behind characters standing in front.",
+    "Fire particles persist after projectile death: When the projectile is freed, set emitting=false on the trail node first, then wait trail.lifetime seconds before freeing the trail node so existing particles can finish their lifecycle."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CPUParticles2D has CanvasItemMaterial with blend_mode=ADD assigned",
+      "fire_particle.png texture is assigned at the correct res:// path (or texture=null for fallback)",
+      "gravity y component is strongly negative (-450 for torch, -200 for candle)",
+      "scale_amount_curve is assigned (without it particles are uniform size, not teardrop shaped)"
+    ],
+    "behavior_checks": [
+      "Torch flame flickers with convincing upward motion",
+      "Candle flame is small and confined to a tight column",
+      "Fireball trail shrinks behind the projectile in a short streaking tail",
+      "All variants produce additive glow (background is brightened under particles)"
+    ],
+    "integration_checks": [
+      "Torch stays attached to parent node as parent moves",
+      "Fireball trail emitting=false stops new particles while existing particles fade out naturally",
+      "Multiple torches in a scene do not share material state (each gets its own CanvasItemMaterial instance)"
+    ]
+  },
+  "error_recovery": {
+    "No glow effect, fire looks solid": "Add a CanvasItemMaterial with blend_mode=CanvasItemMaterial.BLEND_MODE_ADD. This is required for the additive lighting look. Without it fire renders as opaque particles.",
+    "Particles invisible despite emitting=true": "Check that color_ramp first keyframe has alpha=1.0. If the first color has alpha=0 all particles spawn invisible. Also verify scale_amount_min > 0.",
+    "Trail particles linger after projectile freed": "The CPUParticles2D node must survive until existing particles complete their lifetime. Set emitting=false then use a timer: get_tree().create_timer(lifetime + 0.1).timeout.connect(queue_free) before freeing the projectile.",
+    "Campfire combination looks wrong": "For a campfire with fire + smoke, create two separate nodes: one TorchFire at y=0 and one CampfireSmoke (from particle-smoke recipe) at y=-10 above the fire. Offset the smoke emitter upward so smoke appears above flames."
+  },
+  "adaptation_guide": [
+    "Candle flame variant: Use TORCH parameters but reduce emission_sphere_radius to 3.0, amount to 15, and spread to 15.0. This produces a single tight candle flame suitable for candelabras.",
+    "Campfire with smoke: Create a TORCH emitter at y=0 for the flames. Create a CAMPFIRE smoke emitter (particle-smoke recipe) at y=-20 above it. Scale torch amount to 80 and emission_sphere_radius to 20 for a wider campfire.",
+    "Fireball projectile attachment: Add the FIREBALL_TRAIL as a child of the projectile Area2D. Since it is a child, it inherits the projectile's position automatically. Set direction=Vector2(0,0) so the trail omnidirects regardless of projectile rotation.",
+    "Colored fire (magic): Keep the gradient structure but replace colors. Blue magic fire: white -> cyan -> blue -> dark blue. Green poison fire: white -> lime -> dark green. Purple arcane fire: white -> violet -> dark purple -> black.",
+    "Large bonfire: Use TORCH params with amount=120, emission_sphere_radius=20, scale_amount_min=1.0 (no max set = defaults 1.0 for texture scaling). Add a campfire smoke emitter above it."
+  ]
+}

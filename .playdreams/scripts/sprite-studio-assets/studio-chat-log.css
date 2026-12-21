@@ -1,0 +1,88 @@
+/* Studio chat conversation (studio-chat-rows.js), in the Claude chat pattern at sidebar scale: the
+   artist's messages as soft right-aligned bubbles; the assistant's turn as unbubbled prose with a
+   small avatar + name, collapsible step lines and a thinking indicator; copy and time on hover;
+   approval cards in the stream. The frame, header, menu and composer are in studio-chat.css. */
+.sc-log{flex: 1;min-height: 0;overflow-y: auto;padding: 8px 16px 16px;display: flex;flex-direction: column;gap: 16px;outline: 0;}
+.sc-empty{margin: auto 8px;color: var(--dim);font-size: 13px;line-height: 1.5;text-align: center;}
+.sc-time{font-size: 11px;color: var(--dim);opacity: 0;transition: opacity 0.15s;}
+.sc-user:hover .sc-time,.sc-user:focus-within .sc-time,.sc-reply:hover .sc-time,.sc-reply:focus-within .sc-time{opacity: 1;}
+
+/* Artist message. */
+.sc-user{align-self: flex-end;display: flex;flex-direction: column;align-items: flex-end;gap: 3px;max-width: 85%;min-width: 0;}
+.sc-bubble{padding: 8px 13px;border-radius: 16px;background: var(--raise);line-height: 1.5;overflow-wrap: anywhere;min-width: 0;max-width: 100%;}
+.sc-foot{display: flex;flex-wrap: wrap;justify-content: flex-end;align-items: baseline;gap: 0 6px;font-size: 11.5px;color: var(--dim);text-align: right;}
+.sc-bad{color: var(--bad);}
+.sc-link{border: 0;padding: 0;background: none;color: var(--accent);font: inherit;text-decoration: underline;cursor: pointer;}
+
+/* Assistant turn. */
+.sc-turn{display: flex;flex-direction: column;gap: 6px;min-width: 0;}
+.sc-who{display: flex;align-items: center;gap: 7px;font-size: 12.5px;font-weight: 600;}
+.sc-avatar{width: 20px;height: 20px;flex: none;display: grid;place-items: center;border-radius: 50%;background: var(--accent);color: var(--on-accent);font-size: 11px;font-weight: 700;}
+.sc-steps{font-size: 12.5px;color: var(--dim);}
+.sc-steps[hidden]{display: none;}
+.sc-steps summary{cursor: pointer;list-style: none;width: fit-content;}
+.sc-steps summary::-webkit-details-marker{display: none;}
+.sc-steps summary::before{content: "\203a";display: inline-block;width: 12px;transition: transform 0.15s;}
+.sc-steps[open] summary::before{transform: rotate(90deg);}
+.sc-step-list{margin: 4px 0 0 5px;padding: 0 0 0 12px;border-left: 1px solid var(--line);list-style: none;display: grid;gap: 3px;}
+.sc-thinking{display: flex;align-items: center;gap: 8px;font-size: 13px;color: var(--dim);}
+.sc-thinking[hidden]{display: none;}
+.sc-spark{width: 10px;height: 10px;flex: none;border-radius: 50%;background: var(--accent);animation: sc-breathe 1.4s ease-in-out infinite;}
+@keyframes sc-breathe{50%{transform: scale(0.55);opacity: 0.45;}}
+.sc-turn-body{display: grid;gap: 10px;min-width: 0;}
+.sc-turn-body:empty{display: none;}
+.sc-reply{min-width: 0;}
+.sc-actions{display: flex;align-items: center;gap: 8px;min-height: 22px;}
+.sc-act{border: 0;padding: 2px 6px;border-radius: 6px;background: none;color: var(--dim);font: inherit;font-size: 11.5px;cursor: pointer;opacity: 0;transition: opacity 0.15s;}
+.sc-reply:hover .sc-act,.sc-reply:focus-within .sc-act{opacity: 1;}
+.sc-act:hover{background: var(--paper);color: var(--ink);}
+
+/* Prose: the reply's markdown. */
+.sc-prose{line-height: 1.6;overflow-wrap: anywhere;}
+.sc-prose p,.sc-prose ul,.sc-prose ol,.sc-bubble p,.sc-bubble ul,.sc-bubble ol{margin: 0 0 8px;}
+.sc-prose > :last-child,.sc-bubble > :last-child{margin-bottom: 0;}
+.sc-prose ul,.sc-prose ol,.sc-bubble ul,.sc-bubble ol{padding-left: 20px;}
+.sc-prose ul{list-style: disc;}
+.sc-prose ul ul{margin: 2px 0 0;list-style: circle;}
+.sc-prose li + li{margin-top: 2px;}
+.sc-prose a{color: var(--accent);}
+.sc-code{position: relative;margin: 0 0 8px;}
+.sc-code pre{margin: 0;overflow-x: auto;padding: 10px 12px;border: 1px solid var(--line);border-radius: 10px;background: var(--paper);font-size: 12.5px;line-height: 1.5;}
+.sc-code pre code{background: none;color: inherit;padding: 0;}
+.sc-copy{position: absolute;top: 6px;right: 6px;border: 1px solid var(--line);border-radius: 6px;padding: 2px 8px;background: var(--surface);color: var(--ink-2);font: inherit;font-size: 11px;cursor: pointer;}
+.sc-opts{display: flex;flex-wrap: wrap;gap: 6px;margin-top: 8px;}
+.sc-opt{border: 1px solid var(--line);border-radius: 999px;padding: 5px 12px;background: var(--paper);color: var(--ink);font: inherit;font-size: 13px;cursor: pointer;}
+.sc-opt:hover:not(:disabled){border-color: var(--accent);}
+.sc-opt.chosen{border-color: var(--accent);color: var(--accent);}
+
+/* Jump to latest. */
+.sc-jump{position: absolute;left: 50%;bottom: 96px;transform: translateX(-50%);z-index: 2;border: 1px solid var(--line);border-radius: 999px;padding: 5px 12px;background: var(--surface);color: var(--ink);font: inherit;font-size: 12px;box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.3);cursor: pointer;}
+.sc-jump[hidden]{display: none;}
+
+/* Approval cards (studio-approval.js) in the stream. */
+.sc-row-system{align-self: stretch;}
+.sc-approval{border: 1px solid var(--line);border-left: 3px solid var(--accent);border-radius: 10px;padding: 8px 10px;display: flex;flex-wrap: wrap;gap: 6px;align-items: center;font-size: 13px;}
+.sc-approval .btn{padding: 7px 14px;font-size: 12.5px;}
+.sc-approval-quote{flex-basis: 100%;font-weight: 600;}
+.sc-approval-auto,.sc-approval-done{opacity: 0.8;font-size: 12px;border-left-color: var(--line);}
+@media (prefers-reduced-motion: reduce){.sc-spark{animation: none;}
+  .sc-time,.sc-act,.sc-steps summary::before{transition: none;}}
+@media (hover: none){.sc-time,.sc-act{opacity: 1;}}
+
+/* Image threads ("Work on this", studio-thread.js): the thread pane replaces the main log while
+   open; result cards sit under a reply; a main-stream row of a thread carries its image tag. */
+.sc-in-thread .sc-body > .sc-log{display: none;}
+.sc-thread{flex: 1;min-height: 0;display: flex;flex-direction: column;}
+.sc-thread[hidden]{display: none;}
+.sc-thread-head{display: flex;align-items: baseline;gap: 10px;padding: 4px 16px;font-size: 12.5px;}
+.sc-thread-card{padding: 4px 16px;}
+.sc-thread-card .sc-card{max-width: 160px;}
+.sc-thread-note,.sc-thread-earlier{margin: 4px 16px;font-size: 12px;align-self: flex-start;}
+.sc-deco{display: flex;flex-direction: column;gap: 6px;margin-top: 6px;}
+.sc-thread-tag{font-size: 11.5px;align-self: flex-end;}
+.sc-cards{display: grid;grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));gap: 8px;}
+.sc-card{margin: 0;display: flex;flex-direction: column;gap: 4px;min-width: 0;}
+.sc-card-art{aspect-ratio: 1;display: grid;place-items: center;border-radius: 8px;overflow: hidden;border: 1px solid var(--border);}
+.sc-card-art img{max-width: 100%;max-height: 100%;object-fit: contain;}
+.sc-card-cap{font-size: 11px;color: var(--dim);overflow-wrap: anywhere;}
+.sc-work{font-size: 11.5px;padding: 2px 8px;}
