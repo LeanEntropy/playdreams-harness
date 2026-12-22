@@ -52,7 +52,7 @@ You need Claude Code, Node.js 18+ and Git, plus your engine
 **Connect to the PlayDreams service (recommended).** It gives the agents the game-design knowledge
 base, the CC0 asset library and the hosted templates, and makes the harness much better. No
 registration is needed to start: a temporary free key starts automatically. To keep it, sign in on
-the website (https://users.playdreams.dev/connect) with Google or GitHub:
+the website with Google or GitHub:
 
 ```bash
 node .playdreams/scripts/pd-key.mjs connect
@@ -63,7 +63,7 @@ The harness also works without the PlayDreams server: [Sign-in and keys](docs/si
 Every step and setting: [Setup](docs/setup.md). Telemetry is on by default; what is sent and how to
 turn it off: [`TELEMETRY.md`](TELEMETRY.md).
 
-To update version simply use the **/update-playdreams-harness** command in Claude.
+To update version simply use the `/update-playdreams-harness` command in Claude.
 
 ## Tools
 
