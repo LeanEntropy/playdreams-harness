@@ -66,6 +66,8 @@ const PROJECT = [
   "HARNESS_TELEMETRY",
   "PLAYDREAMS_SHARE_LESSONS",
   "PLAYDREAMS_REPORT_INSIGHTS",
+  // The id uploads name this project by instead of the random one (lib/telemetry-ids.mjs)
+  "PLAYDREAMS_PROJECT_ID",
   // How many captures a capture runner keeps (lib/screenshot-retention.mjs); 0 / off keeps all
   "PLAYDREAMS_SCREENSHOT_RETENTION",
   // Owner controls read from the project's own env files only (lib/owner-env.mjs, fix-budget.mjs)

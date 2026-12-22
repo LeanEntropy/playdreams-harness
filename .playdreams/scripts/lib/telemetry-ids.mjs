@@ -99,3 +99,34 @@ export function ensureProjectId(root = ".", { fsLike = nodeFs, uuid = randomUUID
   fsLike.writeFileSync(p, `${JSON.stringify({ projectId: id }, null, 2)}\n`);
   return id;
 }
+
+// PLAYDREAMS_PROJECT_ID (opt-in, the Keys page): the id uploads name this project by, in place of
+// the random UUID, e.g. the game's name. Trimmed, 1-64 of letters, digits, space and `._-`; unique
+// only within the uploader's PD account (the collector keys a project by account + id). It changes
+// the wire id only: row eventIds stay derived from the recorded UUID, so dedup never moves.
+export const PROJECT_ID_ENV = "PLAYDREAMS_PROJECT_ID";
+const NAMED_ID = /^[A-Za-z0-9 ._-]{1,64}$/;
+
+/** `{ projectId, named }` or, for an unusable value, `{ projectId: uuid, invalid: true }`. Pure. */
+export function wireProjectId(uuid, env = {}) {
+  const raw = env[PROJECT_ID_ENV];
+  const v = typeof raw === "string" ? raw.trim() : "";
+  if (!v) return { projectId: uuid, named: false };
+  return NAMED_ID.test(v) ? { projectId: v, named: true } : { projectId: uuid, invalid: true };
+}
+
+/** The id this sync uploads under: the override from the resolved env layers, else `uuid`. Never throws. */
+export async function uploadProjectId(root, uuid, warn = () => {}, env = { ...process.env }) {
+  try {
+    const { loadEnvInto } = await import("./env-layers.mjs");
+    loadEnvInto(root, env, { warn: () => {} });
+  } catch {
+    /* a broken env layer: the OS env alone decides */
+  }
+  const w = wireProjectId(uuid, env);
+  if (w.invalid)
+    warn(
+      `${PROJECT_ID_ENV} must be 1-64 letters, digits, spaces or . _ - ; using the random project id.`,
+    );
+  return w.projectId;
+}

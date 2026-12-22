@@ -121,7 +121,8 @@ test("the share switches' default follows HARNESS_TELEMETRY: off, with the reaso
     Object.fromEntries(
       describeEnv(root, { osEnv, pathCtx: PATH_CTX }).view.keys.map((k) => [k.key, k]),
     );
-  for (const key of ["PLAYDREAMS_SHARE_LESSONS", "PLAYDREAMS_REPORT_INSIGHTS"]) {
+  // insights only: the lessons switch is no row while lesson sharing is paused (test below)
+  for (const key of ["PLAYDREAMS_REPORT_INSIGHTS"]) {
     const row = by(off)[key];
     assert.equal(row.default, "off", key);
     assert.equal(row.defaultText, "off", key);
@@ -132,4 +133,13 @@ test("the share switches' default follows HARNESS_TELEMETRY: off, with the reaso
     assert.equal(on.default, "on", key);
     assert.equal(on.defaultNote, undefined, key);
   }
+});
+test("lesson sharing paused: the Keys view has no lessons row, even when the file sets it", () => {
+  const root = makeTempDir("env-view-paused-");
+  writeFileSync(join(root, ".env"), "PLAYDREAMS_SHARE_LESSONS=on\n");
+  const keys = describeEnv(root, { osEnv: {}, pathCtx: PATH_CTX }).view.keys.map((k) => k.key);
+  assert.ok(!keys.includes("PLAYDREAMS_SHARE_LESSONS"), "hidden");
+  assert.ok(keys.includes("PLAYDREAMS_REPORT_INSIGHTS"), "insights stays");
+  const env = envPresence(root, { osEnv: {}, pathCtx: PATH_CTX }).map((e) => e.key);
+  assert.ok(!env.includes("PLAYDREAMS_SHARE_LESSONS"), "studio_settings_get lists it nowhere");
 });

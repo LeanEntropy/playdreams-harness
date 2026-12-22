@@ -7,6 +7,7 @@ import { LAST_SYNC } from "./paths.mjs";
 import {
   DISCLOSURE_FILE,
   DISCLOSURE_LINES,
+  DISCLOSURE_LINES_WITH_LESSONS,
   disclosureOnce,
   disclosureShown,
   failureLine,
@@ -101,8 +102,8 @@ test("HARNESS_TELEMETRY=none with a share switch on still owes the notice", () =
   }
 });
 
-test("the disclosure names all three switches and recommends keeping lessons and insights on", () => {
-  const text = DISCLOSURE_LINES.join("\n");
+test("the re-enable notice names all three switches and recommends keeping lessons and insights on", () => {
+  const text = DISCLOSURE_LINES_WITH_LESSONS.join("\n");
   for (const k of ["HARNESS_TELEMETRY", "PLAYDREAMS_SHARE_LESSONS", "PLAYDREAMS_REPORT_INSIGHTS"])
     assert.ok(text.includes(k), k);
   assert.match(text, /independent/i);
@@ -135,4 +136,23 @@ test("disclosureShown accepts any of several roots (worktree + main checkout)", 
   recordDisclosure(b);
   assert.equal(disclosureShown(a, b), true);
   assert.equal(disclosureShown(a, null), false);
+});
+
+// Lesson sharing is paused: the notice and the banner name no lessons switch at all.
+test("lesson sharing paused: the disclosure and banner never mention lessons", () => {
+  const text = DISCLOSURE_LINES.join("\n");
+  assert.doesNotMatch(text, /LESSONS|lesson/i);
+  assert.match(text, /PLAYDREAMS_REPORT_INSIGHTS=off/);
+  assert.match(text, /two things/);
+  const root = makeTempDir("disclosure-paused-");
+  assert.equal(disclosureOnce(root, { env: {} }), text, "the owed notice is the two-switch text");
+  const lines = telemetryBannerLines(makeTempDir("tel-banner-paused-"), {
+    env: { PLAYDREAMS_SHARE_LESSONS: "typo-value" },
+  });
+  assert.deepEqual(lines, [], "no warning about a switch nobody is offered");
+  assert.match(
+    DISCLOSURE_LINES_WITH_LESSONS.join("\n"),
+    /PLAYDREAMS_SHARE_LESSONS=off/,
+    "kept for re-enable",
+  );
 });

@@ -200,7 +200,8 @@ export function renderRow(k, ctx, slot = "") {
     badges.push('<span class="st-badge st-badge-warn">ships in client JavaScript</span>');
   const alias = k.canonical && k.canonical !== k.key;
   if (alias) badges.push(`<span class="st-badge st-badge-warn" title="rename it to ${esc(k.canonical)}">deprecated name: rename it to ${esc(k.canonical)}</span>`);
-  const desc = k.description ? `<span class="kp-desc" title="${esc(k.description)}">${esc(k.description)}</span>` : "";
+  const hint = k.hint ? `<span class="kp-hint">${esc(k.hint)}</span>` : "";
+  const desc = (k.description ? `<span class="kp-desc" title="${esc(k.description)}">${esc(k.description)}</span>` : "") + hint;
   const notes = ctx.canEdit && !k.active && ctx.editing?.key !== k.key ? foundNote(ctx.candidates?.[k.key]) : "";
   const ed = ctx.editing;
   const dl = ctx.deleting;

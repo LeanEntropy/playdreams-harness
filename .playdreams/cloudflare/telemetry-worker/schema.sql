@@ -15,8 +15,9 @@ CREATE TABLE IF NOT EXISTS events (
   data    TEXT NOT NULL DEFAULT '{}',   -- JSON: the remaining kind-specific fields
   ingested TEXT NOT NULL DEFAULT (datetime('now')),
   event_id   TEXT,                      -- client-stamped row id (NULL from pre-0.6 clients)
-  project_id TEXT DEFAULT '',           -- random per-project UUID; `project` stays the label
-  n          INTEGER NOT NULL DEFAULT 1 -- identical events the client coalesced into this row (migration 013)
+  project_id TEXT DEFAULT '',           -- random per-project UUID; `project` is the label (the projectId itself for name-free clients)
+  n          INTEGER NOT NULL DEFAULT 1, -- identical events the client coalesced into this row (migration 013)
+  account_id TEXT DEFAULT ''            -- pd-auth userId of the uploading PD key, '' for none (migration 016)
 );
 -- Every index is a D1 row written per insert (src/write-cost.js), so events keeps only the dedup key;
 -- the owner reports scan (migration 013 dropped the other 9 indexes).
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS insights (
   ingested    TEXT NOT NULL DEFAULT (datetime('now')),
   event_id    TEXT,
   project_id  TEXT DEFAULT '',
-  attachment  TEXT DEFAULT ''           -- skill-nomination JSON, re-checked on ingest (migration 009)
+  attachment  TEXT DEFAULT '',          -- skill-nomination JSON, re-checked on ingest (migration 009)
+  account_id  TEXT DEFAULT ''
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_insights_event_id ON insights(event_id);
 CREATE INDEX IF NOT EXISTS idx_insights_cat ON insights(category);
@@ -71,22 +73,27 @@ CREATE TABLE IF NOT EXISTS aux (
   data     TEXT NOT NULL DEFAULT '{}',
   ingested TEXT NOT NULL DEFAULT (datetime('now')),
   event_id   TEXT,
-  project_id TEXT DEFAULT ''
+  project_id TEXT DEFAULT '',
+  account_id TEXT DEFAULT ''
 );
 -- The dedup key, and the re-send lookup of the /report repair view (src/repair.js AUX_VIEW; dropped
 -- by 013, restored by 015: without it that view rescans aux per legacy row).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_aux_event_id ON aux(event_id);
 CREATE INDEX IF NOT EXISTS idx_aux_resent    ON aux(project, source, ts)  WHERE event_id IS NOT NULL;
 
--- One row per project_id: readable label, latest version, and whether it reports. A project
+-- One row per project: readable label, latest version, and whether it reports. A project
 -- switched off (HARNESS_TELEMETRY=off) sends one "reporting off" ping, so it is listed, not lost.
+-- Keyed by (project_id, account_id) (migration 016): a user may name their project id, so a named id
+-- is unique only within its PD account; '' is the account of a legacy-key or user-less upload.
 CREATE TABLE IF NOT EXISTS project_status (
-  project_id TEXT NOT NULL PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  account_id TEXT NOT NULL DEFAULT '',
   project    TEXT NOT NULL DEFAULT '',
   version    TEXT NOT NULL DEFAULT '',
   reporting  TEXT NOT NULL DEFAULT 'on',
   last_seen  TEXT NOT NULL DEFAULT '',
-  off_since  TEXT DEFAULT NULL
+  off_since  TEXT DEFAULT NULL,
+  PRIMARY KEY (project_id, account_id)
 );
 
 -- Ingest auth is the user's PD key, verified by pd-auth over a Service Binding (src/sender.js),

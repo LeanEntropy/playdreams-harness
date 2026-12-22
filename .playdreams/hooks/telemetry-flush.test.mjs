@@ -68,12 +68,11 @@ test("all three switches off never spawns the sync, acknowledged or not", () => 
   assert.equal(calls.length, 0);
 });
 
-test("usage telemetry off (acknowledged) or none still spawns while lessons or insights are on", () => {
+test("usage telemetry off (acknowledged) or none still spawns while insights are on", () => {
   const acked = makeTempDir("flush-acked-share-");
   recordSync(acked, { ok: true, reporting: "off", reportingAckTs: "t" });
   for (const env of [
     { HARNESS_TELEMETRY: "none", PLAYDREAMS_REPORT_INSIGHTS: "on" },
-    { HARNESS_TELEMETRY: "off", PLAYDREAMS_SHARE_LESSONS: "on" },
     { HARNESS_TELEMETRY: "none", PLAYDREAMS_SHARE_LESSONS: "on", PLAYDREAMS_REPORT_INSIGHTS: "on" },
   ]) {
     const { calls, spawnFn } = recorder();
@@ -122,4 +121,13 @@ test("a throwing spawn never propagates — SessionStart must not be blocked", (
       throw new Error("spawn EPERM");
     }, {}),
   );
+});
+test("lesson sharing paused: a lessons switch alone never spawns the sync", () => {
+  const { calls, spawnFn } = recorder();
+  flushTelemetry(
+    spawnFn,
+    { HARNESS_TELEMETRY: "none", PLAYDREAMS_SHARE_LESSONS: "on" },
+    { root: makeTempDir("flush-paused-") },
+  );
+  assert.equal(calls.length, 0);
 });

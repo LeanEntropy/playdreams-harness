@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { LEGACY_SCHEMA, MIGRATION_013, makeDb, readSql, sqliteAvailable, PD_TEST_KEY, fakePdAuth, limiters } from "./worker-d1-shim.test-helper.mjs";
+import { LEGACY_SCHEMA, MIGRATION_013, MIGRATION_016, makeDb, readSql, sqliteAvailable, PD_TEST_KEY, fakePdAuth, limiters } from "./worker-d1-shim.test-helper.mjs";
 import { AUX_VIEW } from "./repair.js";
 import worker from "./worker.js";
 
@@ -74,7 +74,7 @@ test("a pre-fix RunComfy cost row is tagged modelMangled; a --resend copy supers
 });
 
 test("the repaired report runs on the migrated live shape (004 without 005, then 013)", { skip }, async () => {
-  const DB = makeDb(LEGACY_SCHEMA, readSql("migrations/004-event-identity.sql"), readSql(MIGRATION_013));
+  const DB = makeDb(LEGACY_SCHEMA, readSql("migrations/004-event-identity.sql"), readSql(MIGRATION_013), readSql(MIGRATION_016));
   const e = env(DB);
   await post(e, legacy);
   await post(e, legacy);

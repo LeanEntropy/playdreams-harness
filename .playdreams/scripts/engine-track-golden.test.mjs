@@ -177,6 +177,10 @@ const INTENDED = {
     "b6fd867e37812c0c3cb280ff2fbcaf5740525ce37452bf2814737eaa7658a487",
   ".claude/commands/playdreams-keys.md":
     "a0bec4b2f29da4e48170c977be080adc5e689071142874d5be34db57767a4b54",
+  // art-studio is new: /art-studio opens the studio and Jen's dedicated session, the listener only
+  // as the fallback when her open fails (2026-12-22)
+  ".claude/commands/art-studio.md":
+    "e914e628f5df14f0a58de6d2ff7ffca03c6f47043b6fab193fb5dbaaa137a4fa",
   // Signed updates explain source selection, tag fallback and user-only overrides; signing is off
   // until a key is pinned (signing dormant, 2026-12-17).
   ".claude/commands/update-playdreams-harness.md":

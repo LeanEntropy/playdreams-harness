@@ -31,6 +31,7 @@ export const SHOWN_VALUE_KEYS = Object.freeze([
   "HARNESS_TELEMETRY",
   "PLAYDREAMS_SHARE_LESSONS",
   "PLAYDREAMS_REPORT_INSIGHTS",
+  "PLAYDREAMS_PROJECT_ID",
   "PLAYDREAMS_SCREENSHOT_RETENTION",
   "PLAYDREAMS_FIX_BUDGET",
   "PLAYDREAMS_TEMPLATE_SCAN",
@@ -171,6 +172,12 @@ const FIXED = {
     "Absolute path of the studio-wide publisher file. Set it up in the Publisher tab.",
 };
 
+// A plain-words line the Keys page shows under a key's name, in full (the description is cut to
+// one line). Only the keys a person must decide on themselves get one.
+export const INSIGHTS_HINT =
+  "Reports harness bugs and technical problems automatically. Your game's files are never sent.";
+const HINTS = { PLAYDREAMS_REPORT_INSIGHTS: INSIGHTS_HINT };
+
 const ASSIGN = /^\s*#?\s*([A-Z_][A-Z0-9_]*)\s*=/;
 const RULE = /^#\s*(-{3}|#{3,})/;
 
@@ -245,5 +252,6 @@ export function entryOf(key, descriptions = new Map()) {
     keyUrl: secret ? keyLinkOf(key) : null,
     description:
       FIXED[key] ?? descriptions.get(key) ?? (cls === "unclassified" ? "Added by hand." : ""),
+    ...(HINTS[key] ? { hint: HINTS[key] } : {}),
   };
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Architecture</title>
-<meta name="description" content="How the PlayDreams harness splits work between Civi, Jen, Dani and fresh implementers, what needs your approval, and how the agents learn.">
+<meta name="description" content="How the PlayDreams harness splits work between Civi, Jen, Dani and fresh implementers, what needs your approval, and how memory works.">
 <style>
 :root{--bg:#fbfaf7;--fg:#22211f;--muted:#6b6862;--line:#e3e0d9;--card:#ffffff;--accent:#b4532a;--code:#f1eee8;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a18;--fg:#ebe8e2;--muted:#a19d95;--line:#35332f;--card:#232220;--accent:#e08a5f;--code:#2c2a27}}
@@ -33,8 +33,8 @@ nav a{white-space:nowrap}
 <main>
 <h1>Agent architecture</h1>
 <p class="sub">PlayDreams harness. Markdown version: <a href="agent-architecture.md">agent-architecture.md</a></p>
-<nav><a href="#who-is-in-the-room">Who is in the room</a><a href="#the-three-agents">The three agents</a><a href="#how-code-gets-built">How code gets built</a><a href="#bmad-gds-only-the-design-half">BMAD GDS: only the design half</a><a href="#lanes-and-gates">Lanes and gates</a><a href="#how-the-agents-learn">How the agents learn</a><a href="#release-approval">Release approval</a><a href="#subagent-cap">Subagent cap</a><a href="#measured-results">Measured results</a><a href="#takeaways">Takeaways</a></nav>
-<p>Three agents (Civi, Jen, Dani), one build path (<code>/write-plan</code>, then <code>/execute-plan</code>), and three gates that stop and ask you. Each agent owns its files, and each one learns between games. This page shows who does what, what needs your approval, and how the agents learn.</p>
+<nav><a href="#who-is-in-the-room">Who is in the room</a><a href="#the-three-agents">The three agents</a><a href="#how-code-gets-built">How code gets built</a><a href="#bmad-gds-only-the-design-half">BMAD GDS: only the design half</a><a href="#lanes-and-gates">Lanes and gates</a><a href="#memory">Memory</a><a href="#release-approval">Release approval</a><a href="#subagent-cap">Subagent cap</a><a href="#measured-results">Measured results</a><a href="#takeaways">Takeaways</a></nav>
+<p>Three agents (Civi, Jen, Dani), one build path (<code>/write-plan</code>, then <code>/execute-plan</code>), and three gates that stop and ask you. Each agent owns its files. This page shows who does what, what needs your approval, and how memory works.</p>
 <p>The split behind all of it: <strong>the LLM reads, judges and writes; the code measures, refuses and records.</strong> Ownership, gates and memory budgets are enforced by hooks and scripts, not by asking a model to remember.</p>
 <h2 id="who-is-in-the-room">Who is in the room</h2>
 <ul>
@@ -95,33 +95,22 @@ nav a{white-space:nowrap}
 <li><strong>Web track</strong> (Phaser 4 / three.js). Prototype-first, many prototypes per workspace, no ledger or gates.</li>
 </ul>
 <p>Every lane keeps the runtime gates (validate, smoke test). The game must always run.</p>
-<h2 id="how-the-agents-learn">How the agents learn</h2>
-<p>An agent that forgets everything between games makes the same mistake twice. So each agent keeps five layers of memory, and know-how can travel to the next game, but only through your hands (or the harness owner's).</p>
+<h2 id="memory">Memory</h2>
+<p>An agent that forgets everything mid-project repeats itself. So each agent keeps a log beside the files it owns, and the project keeps budgeted memory.</p>
 <p><strong>1. The agent's own log (per project).</strong> Each agent has a log beside the files it owns:</p>
 <div class="tbl"><table><thead><tr><th>Agent</th><th>Log</th></tr></thead><tbody>
-<tr><td>Civi</td><td><code>.playdreams/var/civi/design-log.md</code> (numbered decisions and approved lessons)</td></tr>
+<tr><td>Civi</td><td><code>.playdreams/var/civi/design-log.md</code> (numbered decisions)</td></tr>
 <tr><td>Jen</td><td><code>.playdreams/var/jen/art-log.md</code></td></tr>
 <tr><td>Dani</td><td><code>.playdreams/var/dani/growth-log.md</code> (also every UA kill / hold / scale decision)</td></tr>
 <tr><td>Architect / engineering</td><td><code>MEMORY.md</code>, section Project-Specific Gotchas</td></tr>
 </tbody></table></div>
 <p>Game decisions (a tuned value, a design ruling) stay here and never leave the project.</p>
-<p><strong>2. Lessons (automatic, no questions).</strong> When an agent learns something reusable, it ends its message with a typed line:</p>
-<pre><code>lesson: [pitfall universal ev=feature:f-12] Pool projectiles instead of instancing them each shot, because allocation spikes read as stutter.</code></pre>
-<ul>
-<li><strong>Four checks before writing one.</strong> Transfer (holds on another game), Mechanism (why, in one clause), Outcome (cite a feature, gate or verify record, or tag it <code>unproven</code>), New (not already known; otherwise write <code>used: &lt;id&gt;</code>).</li>
-<li><strong>Code does the rest.</strong> At the end of the turn a hook files the lesson under its owning agent (art to Jen, design to Civi, growth to Dani, code techniques to engineering) and applies it to that agent's local log. Nobody in the project is asked. <code>lesson-propose.mjs rollback &lt;id&gt;</code> withdraws one.</li>
-<li><strong>Automatic checks</strong> run before anything leaves: a privacy and leak scan (project name, feature ids, game file names, paths), claim shape, length and dedupe. A lesson that fails stays local, with the reason in <code>withheld.jsonl</code>.</li>
-<li><strong><code>/learn</code></strong> distils a whole session into <code>lesson:</code> lines when you want it.</li>
-</ul>
-<p><strong>3. The knowledge outbox and the shared KB.</strong> A lesson that passes the checks is queued in the knowledge outbox (<code>.playdreams/var/knowledge/outbox.jsonl</code>) and sent at the next telemetry sync. It reaches the <strong>shared field-knowledge base</strong> only after the harness owner approves it by hand. Approving it locally never does. Research works the same way: a research note stays in the project; its one optional <code>finding:</code> line, with its sources, can be sent for the owner to re-check.</p>
-<p><strong>4. Field knowledge (shipped with the harness).</strong> Owner-approved, project-free records live in <code>.playdreams/knowledge/&lt;agent&gt;/&lt;scope&gt;/...jsonl</code>, scoped universal, genre family or single genre. Each dispatch gets the records that match your game's genre, engine and stage. A file whose hash does not match <code>knowledge/index.json</code> is skipped, so an edited store can't inject anything.</p>
-<p><strong>5. Memory (per project, budgeted).</strong> The root <code>MEMORY.md</code> holds permanent game facts; <code>.playdreams/var/memory/</code> holds session notes and daily logs. Session start loads them, and a dispatched agent gets its log, pinned facts, your active owner rules and matching field knowledge in one <code>AGENT MEMORY</code> block. Every write is capped (6,000 characters per file) and never refuses; injection has its own cap.</p>
+<p><strong>2. Memory (per project, budgeted).</strong> The root <code>MEMORY.md</code> holds permanent game facts; <code>.playdreams/var/memory/</code> holds session notes and daily logs. Session start loads them, and a dispatched agent gets its log, pinned facts and your active owner rules in one <code>AGENT MEMORY</code> block. Every write is capped (6,000 characters per file) and never refuses; injection has its own cap.</p>
 <ul>
 <li><strong>Owner rules</strong> reach the right agent: <code>owner-rule.mjs add --role civi|jen|dani --rule "..."</code> records a standing rule that is replayed first in that agent's memory and never evicted.</li>
 <li><strong>Your Claude Code auto-memory</strong> (<code>~/.claude/...</code>) is never read by the harness and never reaches a dispatch.</li>
 </ul>
-<p><strong>Harness insights are a separate channel.</strong> A lesson makes an agent decide better. An insight says the harness itself should change (a script, a hook, a doc). The orchestrator logs insights to <code>.playdreams/var/tracking/harness-insights.jsonl</code>, project-free only.</p>
-<p>Details: <code>.playdreams/agent-extensions/_lessons.md</code>, <code>_memory-budget.md</code>, <code>_memory-continuity.md</code>, <code>_harness-insights.md</code>.</p>
+<p>Details: <code>.playdreams/agent-extensions/_memory-budget.md</code>, <code>_memory-continuity.md</code>.</p>
 <h2 id="release-approval">Release approval</h2>
 <p>A store upload needs you to type the approval phrase for that release in chat: <code>approve release</code> followed by the release id the harness shows you. One approval covers one upload; an agent cannot mint, forge or reuse it. Each upload writes an immutable release manifest to <code>.playdreams/var/release/</code>. CI runs automatically and needs no approval.</p>
 <h2 id="subagent-cap">Subagent cap</h2>
@@ -138,7 +127,7 @@ nav a{white-space:nowrap}
 <ul>
 <li>Three agents own the design, the art and the store. Code is built by fresh workers through one path.</li>
 <li>You approve gates A/B/C, reviews, spend and releases. Nothing else waits on you.</li>
-<li>Agents learn locally on their own. Nothing reaches the shared KB without the owner's approval.</li>
+<li>Each agent keeps a log beside the files it owns, and project memory is budgeted.</li>
 </ul>
 </main>
 </body>

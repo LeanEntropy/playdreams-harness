@@ -1,29 +1,29 @@
 # Market data: CivCharts and similar services
 
-**Dani and Civi can pull live store-chart data through one tool, `civcharts_get`, in the `playdreams` MCP server. It needs its own CivCharts key, not your PD key. Without it, nothing breaks: the call says it is unavailable and the agent falls back to the web.**
+**Dani and Civi can pull live store-chart data through one tool, `civcharts_get`, in the `playdreams` MCP server. It needs its own CivCharts key, not your PlayDreams key. Without it nothing breaks: the call says it is unavailable and the agent falls back to the web.**
 
-Other market-intelligence services, such as AppMagic or SteamDB, are not built in. You add them yourself. How is below.
+Other services (AppMagic, SteamDB and the like) are not built in; [connect one yourself](#connect-another-service).
 
 ## What CivCharts gives you
 
-CivCharts (civcharts.com) tracks the daily Google Play and App Store top charts. Through `civcharts_get`, an agent can read:
+CivCharts (civcharts.com) tracks the daily Google Play and App Store top charts. `civcharts_get` is read-only and covers:
 
-- **Games:** metadata for an Android package or an iOS id.
-- **Rank history:** how a game moved on a chart, per country, with a date range.
-- **Charts:** a store's top free or top grossing list, by country, category and date.
-- **Trends:** genre trends with breakouts and followers, and the games behind each.
-- **Publishers:** a publisher's games, and a watch list of publisher activity.
+- **Games:** metadata for an Android package or iOS id.
+- **Rank history:** a game's chart moves per country over a date range.
+- **Charts:** top free or top grossing, by country, category and date.
+- **Trends:** genre trends with breakouts and followers.
+- **Publishers:** a publisher's games and a watch list.
 - **Search:** find a game by name.
 
-The tool is read-only. Start with `endpoint: "status"` when unsure: it lists endpoints, your quota and the label definitions.
+When unsure, start with `endpoint: "status"`: it lists endpoints, your quota and label definitions.
 
 ## Setup
 
-1. Get a key from civcharts.com/developers (it looks like `cc_...`).
-2. Put it on the Keys page (`/playdreams-keys`, group **CivCharts**), or in your project `.env` as `CIVCHARTS_API_KEY=cc_...`, or in the publisher file named by `PUBLISHER_ENV_FILE`. The project `.env` wins.
+1. Get a key (`cc_...`) from civcharts.com/developers.
+2. Add it on the Keys page (`/playdreams-keys`, group **CivCharts**), or as `CIVCHARTS_API_KEY=cc_...` in the project `.env` or the publisher file. The project `.env` wins.
 3. Never put it in a public page, a shipped game, a URL or a commit.
 
-You can also run it yourself:
+From a terminal:
 
 ```
 node .playdreams/scripts/civcharts.mjs status
@@ -31,27 +31,26 @@ node .playdreams/scripts/civcharts.mjs search "match 3" --store ios
 node .playdreams/scripts/civcharts.mjs charts --store ios --country us --chart top_grossing
 ```
 
-**Limits.** Quota comes from the API (`status` shows it). A history range over 31 days costs 2 units, over 92 days 3. Answers are cached under `.playdreams/var/cache/civcharts/` until the next daily chart update (roughly 05:45 to 09:00 UTC). Use `--fresh` to skip the cache. If you see a rate-limit answer, calls fail fast during the cooldown. A rejected key is not retried until you change the env file or 24 hours pass.
-
-**Attribution.** Anything you publish that shows this data carries `Data: CivCharts (civcharts.com)`.
-
-**Licence.** CivCharts is a separate service with its own terms. Its data is not part of this repository or its open-source licence.
+- **Quota** comes from the API (`status` shows it). A history range over 31 days costs 2 units, over 92 days 3.
+- **Cache:** answers are kept under `.playdreams/var/cache/civcharts/` until the next daily chart update (roughly 05:45 to 09:00 UTC); `--fresh` skips it. After a rate-limit answer, calls fail fast during the cooldown. A rejected key is not retried until you change the env file or 24 hours pass.
+- **Attribution:** anything you publish with this data carries `Data: CivCharts (civcharts.com)`.
+- **Licence:** CivCharts has its own terms; its data is not part of this repository or its licence.
 
 ## How agents use it
 
-**Current numbers beat the knowledge base.** The market figures shipped with the harness are a dated baseline (May 2026). When a figure matters, Dani or Civi calls `civcharts_get` first. If it is unavailable or lacks the figure, they search the web. They cite what they fetched, with source and date, and when it disagrees with the baseline, the fetched figure wins. Growth models record each benchmark with its source and date, and mark it as an assumption, research or measured.
+The market figures shipped with the harness are a dated baseline (May 2026). When a figure matters, Dani or Civi calls `civcharts_get` first, then the web. They cite source and date, and a fetched figure beats the baseline. Growth models mark each benchmark as assumption, research or measured.
 
 ## Connect another service
 
-**Use an MCP server if the vendor offers one, or an API if it does not. Which vendors offer an MCP server was not checked (2026-12-08); check their docs first.**
+Use the vendor's MCP server if it has one, otherwise its API. Check the vendor's docs; which vendors offer MCP servers was not checked.
 
-### If the vendor has an MCP server
+### With an MCP server
 
-1. **Add it to `.playdreams/mcp-user.json`.** Never edit `.mcp.json`: the harness composes it, and your edit is lost. The file is `{ "mcpServers": { ... } }`. It is composed last, so a same-name entry wins, and `"name": null` removes a server.
-2. **Put the key in `.env` or the publisher file.** Never inline in the entry.
-3. **Restart Claude Code.** Any MCP change needs one. Check with `/mcp`.
+1. **Add it to `.playdreams/mcp-user.json`** (`{ "mcpServers": { ... } }`), never to `.mcp.json`, which the harness rebuilds. It is composed last, so a same-name entry wins; `"name": null` removes a server.
+2. **Put the key in `.env` or the publisher file,** never inline in the entry.
+3. **Restart Claude Code** and check with `/mcp`.
 
-Your `.env` is not visible to the MCP client. It expands `${VAR}` only from real OS environment variables. For a local (stdio) server, launch it through the harness shim, which reads `.env` and the publisher file and passes the variable in. `--map DEST=SRC` means: the server reads `DEST`, you set `SRC` in `.env`.
+The MCP client does not read `.env`: it expands `${VAR}` only from real OS environment variables. For a local (stdio) server, launch it through the harness shim, which reads `.env` and the publisher file. `--map DEST=SRC` means the server reads `DEST` and you set `SRC` in `.env`:
 
 ```json
 {
@@ -72,23 +71,17 @@ Your `.env` is not visible to the MCP client. It expands `${VAR}` only from real
 }
 ```
 
-Then `.env` holds `MARKET_DATA_KEY=...`. For a remote HTTP server whose header uses `${VAR}`, the variable has to be a real OS environment variable. A `.env` entry alone will not reach it.
+Then `.env` holds `MARKET_DATA_KEY=...`. A remote HTTP server whose header uses `${VAR}` needs a real OS environment variable.
 
-**Which agent can use it.** Dispatched Civi, Jen and Dani get a fixed tool list, and a server you add is not on it. To use your own server, adopt the persona in your main session (`/dani` or `/civi`), where all tools are available. Do not edit the generated agent files.
+**Which agent can use it:** dispatched Civi, Jen and Dani have a fixed tool list that does not include your server. Adopt the persona in your main session (`/dani`, `/civi`), where all tools are available. Do not edit the generated agent files.
 
-### If there is no MCP server
+### Without an MCP server
 
-- **Web fetch.** Dani and Civi can read a public page or a documented API with `WebFetch` and `WebSearch`. Good for one-off figures. They cite the URL and date.
-- **A small script.** Write a short Node script that calls the API and prints JSON, and run it with your key from `.env`:
+- **Web fetch:** Dani and Civi can read a public page or documented API with `WebFetch` and `WebSearch`, citing URL and date.
+- **A small script** that calls the API and prints JSON, run with your key from `.env`:
 
 ```
 node .playdreams/scripts/env-run.mjs --only MARKET_DATA_KEY -- node scripts/pull-market.mjs
 ```
 
-`env-run.mjs` runs any command with the harness's resolved config. `--only` passes just the keys you list. The agent runs the script and reads the output.
-
-## Takeaways
-
-- **CivCharts is optional.** Its own key, never the PD key.
-- **Fetch current figures** before trusting the knowledge base.
-- **Your servers go in `mcp-user.json`.** Keys go in `.env`, never inline.
+`env-run.mjs` runs a command with the harness's resolved config; `--only` passes just the keys you list.

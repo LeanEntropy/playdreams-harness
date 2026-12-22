@@ -17,7 +17,8 @@
     "save-context-with-prompt.md",
     "update-playdreams-harness.md",
     "eject-harness.md",
-    "playdreams-keys.md"
+    "playdreams-keys.md",
+    "art-studio.md"
   ],
   "skills": ["brainstorm", "web-smoke", "web-capture", "web-validate", "world-taste", "world-taste-threejs"],
   "agents": ["civi", "jen"],

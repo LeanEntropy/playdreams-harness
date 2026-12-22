@@ -45,9 +45,13 @@ a SKILL.md read by file (a GDS workflow), once per session and skill.
   precedence, `_env-config.md`). None affects another's stream, in either direction:
   `HARNESS_TELEMETRY` governs the usage streams (telemetry, costs, runs, decisions, replies,
   studio, capability reports, the status ping); `PLAYDREAMS_REPORT_INSIGHTS` the `insights`
-  stream (carries the project name); `PLAYDREAMS_SHARE_LESSONS` the `knowledge` stream (agent lessons
+  stream; `PLAYDREAMS_SHARE_LESSONS` the `knowledge` stream (agent lessons
   nominated for the shared knowledge base). A share switch `off` holds that stream's cursor: its
   rows stay local and ship once it is on again. The disclosure gate holds every stream.
+  **Lesson sharing is paused** (every distribution, until agent learning is redone): the
+  `knowledge` stream never uploads whatever `PLAYDREAMS_SHARE_LESSONS` says, and the switch
+  appears nowhere (Keys page, disclosure, banner, `.env` seeding). One switch re-enables it all:
+  `LESSONS_SHARING_ENABLED` in `lib/share-switches.mjs`.
   - `HARNESS_TELEMETRY=off` sends no usage rows and no status ping. MCP usage still logs locally
     and uploads if you turn telemetry back on. An insights/lessons upload while it is off carries
     `reporting: "off"`.
@@ -65,10 +69,13 @@ SessionStart flushes incrementally to the central collector, and the Stop dispat
 at most once per 30 min. One sync runs at a time (a lock file). Rows go up in **chunks of ≤2,000**;
 the cursor advances after each accepted chunk, so a failure resumes at the failed chunk.
 - **Identity:** every row carries an `eventId` (stamped at write; legacy rows get a deterministic
-  hash) and every batch a `projectId` (a UUID kept in `scope-state.json`) plus the readable folder
-  label. The collector ignores an `eventId` it already holds, so a re-send adds nothing.
+  hash) and every batch a `projectId` (a UUID kept in `scope-state.json`, or the user's
+  `PLAYDREAMS_PROJECT_ID`) and never the project's name, folder or remote: `payloadOf`
+  (`lib/telemetry-chunks.mjs`) drops `project`/`projectIdentity` from the meta and every row. The
+  collector stores pd-auth's account id beside it and keys a project by (account, projectId). It
+  ignores an `eventId` it already holds, so a re-send adds nothing.
 - **Worktrees report their project:** a sync run inside a linked git worktree sends the MAIN
-  checkout's project id and folder label, never the worktree's directory name. Resolved from the
+  checkout's project id, never the worktree's directory name. Resolved from the
   `.git` file and `commondir` on disk (`lib/worktree-main.mjs`, no git spawn); a pruned worktree
   falls back to the gitdir path's shape, and no `.git` at all means the folder name, as before.
 - **Outbound guard:** anonymization drops free-text and basenames paths per field; then the whole

@@ -81,7 +81,7 @@ test("an eligible run sends one request holding exactly one set revision, anonym
   assert.equal(r.sent, true, r.why);
   assert.equal(requests.length, 1);
   const body = requests[0];
-  assert.equal(body.project, "");
+  assert.equal("project" in body, false, "no project name, not even an empty one (payloadOf)");
   assert.equal(body.projectId, "");
   assert.equal(body.version, "1.200.0");
   assert.equal(body.sentAt, `${new Date(DUE).toISOString().slice(0, 10)}T00:00:00.000Z`);

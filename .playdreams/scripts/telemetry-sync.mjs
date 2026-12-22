@@ -21,7 +21,7 @@ import { anonymize } from "./lib/telemetry-anonymize.mjs";
 import { ingestCredential, isLegacyOff, noteLegacyOff } from "./lib/telemetry-auth.mjs";
 import { payloadOf, planChunks, uploadChunks } from "./lib/telemetry-chunks.mjs";
 import { readCursor, writeCursor } from "./lib/telemetry-cursor.mjs";
-import { ensureProjectId, readProjectId } from "./lib/telemetry-ids.mjs";
+import { ensureProjectId, readProjectId, uploadProjectId } from "./lib/telemetry-ids.mjs";
 import { ackKnowledge, recordWithheld } from "./lib/telemetry-knowledge.mjs";
 import { collectEntries, prepareStreams } from "./lib/telemetry-streams.mjs";
 import { noEgress } from "./lib/telemetry-switch.mjs";
@@ -57,9 +57,9 @@ export { INSIGHTS_MIN_BATCH } from "./lib/telemetry-streams.mjs";
 export { anonymize, collectEntries, payloadOf, readCursor, writeCursor };
 
 // Where a sync run from `cwd` reads: the streams at the cwd, the queue (and the project id) at the
-// main checkout. `project` is the label it reports: inside a linked worktree, the MAIN checkout's
-// folder name, never the worktree's generated directory name (lib/worktree-main.mjs). Read from the
-// `.git` entries on disk: no git spawn on this hook-driven path.
+// main checkout. `project` is the local label (inside a linked worktree, the MAIN checkout's folder
+// name — lib/worktree-main.mjs); it is never uploaded: payloadOf (lib/telemetry-chunks.mjs) sends
+// only the random projectId. Read from the `.git` entries on disk: no git spawn on this hook path.
 export function syncRoots(cwd = ".", { fsLike } = {}) {
   const main = mainCheckout(cwd, { fsLike });
   return {
@@ -167,7 +167,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     log("the scope ledger kept changing while assigning the project id — will retry next flush.");
     process.exit(0);
   }
-  const meta = { project, projectId, version: installedVersion(root), sentAt };
+  const wireId = await uploadProjectId(queueRoot, projectId, log);
+  const meta = { project, projectId: wireId, version: installedVersion(root), sentAt };
   const last = readLastSync(root);
   const { bearer } = ingestCredential(TELEMETRY_KEY, { root: queueRoot });
   // THE OUTBOUND GUARD: every POST goes through the whole-batch scrub (lib/outbound-scrub.mjs).

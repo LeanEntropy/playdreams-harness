@@ -33,7 +33,11 @@ test("every install names the two first steps: the Keys page and the Art Studio"
       t,
       /\d\. Add your keys[\s\S]*type: \/playdreams-keys[\s\S]*or edit \.env directly/,
     );
-    assert.match(t, /\d\. Open the Art Studio alongside your session[\s\S]*"run art studio"/);
+    assert.match(
+      t,
+      /\d\. Open the Art Studio alongside your session[\s\S]*type: \/art-studio, or tell Claude "start the art studio"/,
+    );
+    assert.match(t, /Jen's own session/);
   }
 });
 

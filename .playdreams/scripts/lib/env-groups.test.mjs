@@ -65,15 +65,17 @@ test("every row key is registered once; PUBLISHER_ENV_FILE is never a row", () =
   assert.equal(groupOf("PUBLISHER_ENV_FILE"), null, "never a row, never a Custom Parameter");
 });
 
-test("the three sharing switches sit together in the PlayDreams group, telemetry first", () => {
+test("the sharing switches sit together in the PlayDreams group, telemetry first", () => {
   const i = PAGE_KEYS.indexOf("HARNESS_TELEMETRY");
-  assert.deepEqual(PAGE_KEYS.slice(i, i + 3), [
-    "HARNESS_TELEMETRY",
-    "PLAYDREAMS_SHARE_LESSONS",
-    "PLAYDREAMS_REPORT_INSIGHTS",
-  ]);
-  for (const k of ["PLAYDREAMS_SHARE_LESSONS", "PLAYDREAMS_REPORT_INSIGHTS"])
-    assert.equal(groupOf(k), "playdreams", k);
+  assert.deepEqual(PAGE_KEYS.slice(i, i + 2), ["HARNESS_TELEMETRY", "PLAYDREAMS_REPORT_INSIGHTS"]);
+  assert.equal(groupOf("PLAYDREAMS_REPORT_INSIGHTS"), "playdreams");
+});
+
+test("lesson sharing is paused: no Keys row and no .env.example entry for its switch", () => {
+  assert.ok(!PAGE_KEYS.includes("PLAYDREAMS_SHARE_LESSONS"), "no Keys page row");
+  assert.notEqual(groupOf("PLAYDREAMS_SHARE_LESSONS"), "playdreams");
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  assert.doesNotMatch(example, /PLAYDREAMS_SHARE_LESSONS|Agent lessons/);
 });
 
 test("telemetry: only HARNESS_TELEMETRY is a row; the deprecated flags are not", () => {

@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
-  "templateVersion": "1.210.0",
+  "templateVersion": "1.211.0",
   "changelog": [
+    "## v1.211.0 (2026-12-22)\n### Features\n- feat(studio): /art-studio falls back to the background listener when Jen fails to open\n- feat(collector): name-free batches, PD account link, /report filters (migration 016)\n- feat(telemetry): uploads name a project only by its id, never its name or remote\n- feat(studio): /art-studio opens the Art Studio and Jen's dedicated session\n- feat(env): drop the paused agent-lessons switch from .env.example and the Keys page\n- feat(telemetry): pause lesson sharing everywhere; insights hint on the Keys page\n### Fixes\n- fix(telemetry): name the Keys page the current way in a comment\n- fix(install): next steps say \"start the art studio\", matching the docs",
     "## v1.210.0 (2026-12-22)\n### Features\n- feat(pd-key): website-only sign-in\n- feat(router): resolve model profiles and prices by family, not version\n### Fixes\n- fix: keep the new sign-in modules within the line cap; windowsHide in the guard test\n- fix(pd-key): name the users origin through PD_USERS_ORIGIN in the connect test\n- fix(pd-key): remove the retired sign-in modules on update\n- fix(pd-key): widen the website-only guard\n- fix(pd-key): update check reads GitHub credentials only for a private source\n- fix(pd-key): keep legacy .pending records; safe flags and browser open\n- fix(pd-auth): retire the gh-token, SSH and device-code sign-in routes\n- fix(router): rank full ids by family in floorCheck; make the concise gate warn-only",
     "## v1.209.1 (2026-12-21)\n### Fixes\n- fix(test): assemble secret-shaped fixtures at runtime; guard the public tree",
     "## v1.209.0 (2026-12-21)\n### Features\n- feat(public-export): the public distribution moves to LeanEntropy/playdreams-harness, a public repo\n- feat(telemetry): opted-out projects keep lessons and insights off by default\n- feat(public-export): the public README has its own source file; the dev README never ships\n- feat(telemetry): three independent sharing switches for usage, insights and lessons\n- feat(godot-mcp): find installed Godot builds and templates; no default version\n- feat(engine): no default engine version; derive from the installed engine or ask\n- feat(engine): detect the installed engine version (binary, editor, package); neutral no-version line\n- feat(engine): Godot 4.8 is tested (Character Studio proof, 10/10 on 4.8 stable)\n### Fixes\n- fix(release): doctrine telemetry line within budget; art install pins share-switches\n- fix(telemetry): align doctrine fixtures with the three switches\n- fix(engine): full-suite guards (ledger fill in its own module, windowsHide, policy tag)\n- fix(template-pack): the selected engine wins over the source's template.json (N3)\n- fix(godot-mcp): export templates match the executable's exact release (N2)\n- fix(install): a re-install filling the version also fills the resolved ledger (N1)\n- fix(engine): the gate stages config before the ledger; an editor must be a file (R4, R6)\n- fix(unity-skills): no pinned default editor version; derive it from the project or UNITY_EDITOR\n- fix(godot-mcp): log to stderr so the MCP stdio stream stays clean\n- fix(engine-maps): the Unity map carries no version; ui-resolve passes none\n- fix(engine): one version precedence from real install evidence; /select-engine asks for every engine",
@@ -85,6 +86,7 @@
       ".claude/commands/update-playdreams-harness.md",
       ".claude/commands/eject-harness.md",
       ".claude/commands/playdreams-keys.md",
+      ".claude/commands/art-studio.md",
       ".claude/commands/migrate-claude-md.md",
       ".claude/commands/read-video.md",
       ".playdreams/config.json",
@@ -1849,6 +1851,7 @@
       ".playdreams/scripts/lib/outbound-scrub.test.mjs",
       ".playdreams/scripts/lib/telemetry-ids.mjs",
       ".playdreams/scripts/lib/telemetry-ids.test.mjs",
+      ".playdreams/scripts/lib/telemetry-payload-name.test.mjs",
       ".playdreams/scripts/lib/telemetry-enums.mjs",
       ".playdreams/scripts/lib/pipeline-event.mjs",
       ".playdreams/scripts/lib/pipeline-event.test.mjs",
@@ -3483,6 +3486,7 @@
       ".playdreams/scripts/playdreams-mcp/pd-signin-recover.test.mjs",
       ".playdreams/scripts/playdreams-mcp/studio-keys-nokey.test.mjs",
       ".playdreams/scripts/playdreams-mcp/studio-keys-open.test.mjs",
+      ".playdreams/scripts/playdreams-mcp/art-studio-command.test.mjs",
       ".playdreams/scripts/playdreams-mcp/studio-page-key-nav.test.mjs",
       ".playdreams/scripts/playdreams-mcp/budget-history.test.mjs",
       ".playdreams/scripts/playdreams-mcp/budget-chat.test.mjs",

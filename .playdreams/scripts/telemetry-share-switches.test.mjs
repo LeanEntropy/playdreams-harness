@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { put, staged } from "./lib/agent-lesson.fixtures.test.mjs";
@@ -35,7 +35,13 @@ async function runSync(switches, { disclosed = true } = {}) {
   writeFileSync(preload, PRELOAD);
   const log = join(dir, "fetch.log");
   const env = { ...process.env, FETCH_LOG: log };
-  for (const k of ["CLAUDE_PROJECT_DIR", "NODE_TEST_CONTEXT", NO_EGRESS, ...SWITCHES])
+  for (const k of [
+    "CLAUDE_PROJECT_DIR",
+    "NODE_TEST_CONTEXT",
+    "PLAYDREAMS_PROJECT_ID",
+    NO_EGRESS,
+    ...SWITCHES,
+  ])
     delete env[k];
   Object.assign(env, switches);
   const r = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, SYNC], {
@@ -57,13 +63,13 @@ async function runSync(switches, { disclosed = true } = {}) {
 
 const out = (r) => `${r.stdout}\n${r.stderr}`;
 
-test("(d) unset switches: usage rows, insights and lessons all upload", async () => {
+test("(d) unset switches: usage rows and insights upload (lesson sharing is paused)", async () => {
   const r = await runSync({});
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.sent, ["insights", "knowledge", "telemetry"], out(r));
+  assert.deepEqual(r.sent, ["insights", "telemetry"], out(r));
 });
 
-test("(a) HARNESS_TELEMETRY=off or none still uploads insights and lessons, never usage rows", async () => {
+test("(a) HARNESS_TELEMETRY=off or none still uploads insights, never usage rows", async () => {
   for (const v of ["off", "none"]) {
     const r = await runSync({
       HARNESS_TELEMETRY: v,
@@ -71,13 +77,25 @@ test("(a) HARNESS_TELEMETRY=off or none still uploads insights and lessons, neve
       PLAYDREAMS_REPORT_INSIGHTS: "on",
     });
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(r.sent, ["insights", "knowledge"], `${v}: ${out(r)}`);
-    // insights keep the project's name, exactly as before; the status says usage is off
+    assert.deepEqual(r.sent, ["insights"], `${v}: ${out(r)}`);
+    // insights name the project by its random id only, never its name; the status says usage is off
     for (const b of r.bodies) {
-      assert.equal(b.project, basename(r.project), v);
+      assert.equal("project" in b, false, v);
+      assert.match(String(b.projectId), /^[0-9a-f-]{36}$/, v);
       assert.equal(b.reporting, "off", v);
     }
   }
+});
+
+test("PLAYDREAMS_PROJECT_ID names the uploads; an invalid value falls back to the random id", async () => {
+  const named = await runSync({ PLAYDREAMS_PROJECT_ID: " My Game " });
+  assert.equal(named.status, 0, named.stderr);
+  assert.ok(named.bodies.length, out(named));
+  for (const b of named.bodies) assert.equal(b.projectId, "My Game");
+  const bad = await runSync({ PLAYDREAMS_PROJECT_ID: "no/slashes" });
+  assert.ok(bad.bodies.length, out(bad));
+  for (const b of bad.bodies) assert.match(String(b.projectId), /^[0-9a-f-]{36}$/);
+  assert.match(out(bad), /PLAYDREAMS_PROJECT_ID must be/);
 });
 
 test("opted out: HARNESS_TELEMETRY=off with the share switches unset sends nothing at all", async () => {
@@ -92,7 +110,7 @@ test("opted out, then one stream explicitly on: only that stream sends", async (
   const r = await runSync({ HARNESS_TELEMETRY: "off", PLAYDREAMS_REPORT_INSIGHTS: "on" });
   assert.deepEqual(r.sent, ["insights"], out(r));
   const l = await runSync({ HARNESS_TELEMETRY: "none", PLAYDREAMS_SHARE_LESSONS: "on" });
-  assert.deepEqual(l.sent, ["knowledge"], out(l));
+  assert.deepEqual(l.reqs, [], `lesson sharing is paused: ${out(l)}`);
 });
 
 test("(b) PLAYDREAMS_SHARE_LESSONS=off withholds only the lessons", async () => {
@@ -102,7 +120,7 @@ test("(b) PLAYDREAMS_SHARE_LESSONS=off withholds only the lessons", async () => 
 
 test("(b) PLAYDREAMS_REPORT_INSIGHTS=off withholds only the insights", async () => {
   const r = await runSync({ PLAYDREAMS_REPORT_INSIGHTS: "off" });
-  assert.deepEqual(r.sent, ["knowledge", "telemetry"], out(r));
+  assert.deepEqual(r.sent, ["telemetry"], out(r));
 });
 
 test("(b) an unrecognised share value is off", async () => {
@@ -133,7 +151,6 @@ test("(e) nothing leaves before the one-time disclosure, whatever the switches",
   for (const sw of [
     {},
     { HARNESS_TELEMETRY: "off", PLAYDREAMS_SHARE_LESSONS: "on", PLAYDREAMS_REPORT_INSIGHTS: "on" },
-    { HARNESS_TELEMETRY: "none", PLAYDREAMS_SHARE_LESSONS: "on" },
     { PLAYDREAMS_SHARE_LESSONS: "off", PLAYDREAMS_REPORT_INSIGHTS: "off" },
   ]) {
     const r = await runSync(sw, { disclosed: false });
@@ -141,4 +158,15 @@ test("(e) nothing leaves before the one-time disclosure, whatever the switches",
     assert.deepEqual(r.reqs, [], JSON.stringify(sw));
     assert.match(r.stdout, /holding uploads/, JSON.stringify(sw));
   }
+});
+test("lesson sharing paused: lessons never upload, even switched on", async () => {
+  const r = await runSync({ PLAYDREAMS_SHARE_LESSONS: "on" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.sent, ["insights", "telemetry"], out(r));
+  const only = await runSync({
+    HARNESS_TELEMETRY: "none",
+    PLAYDREAMS_SHARE_LESSONS: "on",
+    PLAYDREAMS_REPORT_INSIGHTS: "off",
+  });
+  assert.deepEqual(only.reqs, [], out(only));
 });

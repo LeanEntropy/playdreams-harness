@@ -48,7 +48,7 @@ Add or update tests for what you change. Lint and format with Biome, not ESLint/
 | `.playdreams/engines/{godot,unity,web}/` | Per-engine module: standards, version pin, skills, MCP fragment |
 | `.playdreams/{ui-schemas,engine-maps}/` | Engine-agnostic UI: semantic specs → Godot / Unity / web emitters |
 | `.playdreams/economy-kb/`, `.playdreams/store-specs/` | Economy knowledge base; live Play/Apple listing specs |
-| `.playdreams/var/` | Runtime state: gate ledger, agent state, Companion site, telemetry |
+| `.playdreams/var/` | Runtime state: gate ledger, agent state, Companion site |
 | `_bmad/` | Vendored BMAD GDS workflows — read-only, never edit. Only the design half is wired in; the production workflows (stories, sprint, dev-story, code-review) are retired |
 | `docs/` | Harness docs ([`docs/README.md`](docs/README.md)); in a game project, also the game's own design docs, authored at runtime |
 

@@ -129,7 +129,7 @@ export function nextStepLines({
     "   Run: claude",
   ]);
   // The two first steps, worded as in README, start-making-games, art-studio and sign-in-and-keys.
-  // Every engine track and the art profile ship /playdreams-keys and the studio tools.
+  // Every engine track and the art profile ship /playdreams-keys, /art-studio and the studio tools.
   steps.push(
     [
       "Add your keys",
@@ -138,8 +138,9 @@ export function nextStepLines({
     ],
     [
       "Open the Art Studio alongside your session",
-      '   Tell Claude: "run art studio"',
-      "   It opens in your browser and runs in parallel with Claude Code, chat docked on the right.",
+      '   In Claude Code, type: /art-studio, or tell Claude "start the art studio"',
+      "   It opens in your browser beside Claude Code, chat docked on the right; /art-studio also",
+      "   starts Jen's own session in a new terminal window, so Jen answers that chat.",
       ...(profile === "art"
         ? [
             "   For live updates in the studio, start with: node .playdreams/scripts/studio-launch.mjs",

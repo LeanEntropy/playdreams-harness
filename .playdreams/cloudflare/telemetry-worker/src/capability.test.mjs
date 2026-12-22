@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { LEGACY_SCHEMA, MIGRATION_009, MIGRATION_013, makeDb, readSql, sqliteAvailable, PD_TEST_KEY, fakePdAuth, limiters } from "./worker-d1-shim.test-helper.mjs";
+import { LEGACY_SCHEMA, MIGRATION_009, MIGRATION_013, MIGRATION_016, makeDb, readSql, sqliteAvailable, PD_TEST_KEY, fakePdAuth, limiters } from "./worker-d1-shim.test-helper.mjs";
 import { CAPABILITY_LIMIT_PER_MIN, CAPABILITY_MAX_ROWS, CAPABILITY_MAX_WIRE } from "./capability.js";
 import worker from "./worker.js";
 import { capabilityCostOf } from "./write-cost.js";
@@ -88,7 +88,7 @@ test("/report lists capability rows with project '' in insightRows and the tally
 });
 
 test("before migration 010 the report still works and only the capability request fails", { skip }, async () => {
-  const DB = makeDb(LEGACY_SCHEMA, readSql("migrations/004-event-identity.sql"), readSql(MIGRATION_009), readSql(MIGRATION_013));
+  const DB = makeDb(LEGACY_SCHEMA, readSql("migrations/004-event-identity.sql"), readSql(MIGRATION_009), readSql(MIGRATION_013), readSql(MIGRATION_016));
   const e = env(DB);
   assert.equal((await post(e, identified([gotcha(1)]))).ok, true);
   assert.ok((await report(e)).insightRows.length >= 1);

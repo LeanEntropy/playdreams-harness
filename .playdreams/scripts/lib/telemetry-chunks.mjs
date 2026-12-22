@@ -20,12 +20,26 @@ export const KNOWLEDGE_CAPS = { rows: 50, bytes: 64 * 1024 };
 // Streams whose payload array is sent only when it holds rows (an older collector ignores it).
 const OPTIONAL = new Set(["knowledge"]);
 
+// THE decision point for what names a project on the wire: only `projectId`, the random UUID
+// (lib/telemetry-ids.mjs). The project's name and its name-, remote- or folder-derived identity
+// (`project`, `projectIdentity`) stay in the local files and are dropped here, from the meta and
+// from every row. Stripped AFTER the rows' ids were stamped, so a legacy eventId never changes.
+// Knowledge rows are typed records sent byte-identical (lib/telemetry-knowledge.mjs): untouched.
+const unnamed = (o) => {
+  if (!o || typeof o !== "object" || Array.isArray(o)) return o;
+  const { project: _p, projectIdentity: _i, ...rest } = o;
+  return rest;
+};
+
 // The wire shape: the meta fields plus one array per stream.
 export function payloadOf(meta, entries) {
-  const payload = { ...meta };
+  const payload = unnamed({ ...meta });
   for (const s of CURSOR_KEYS) if (!PAYLOAD_KEY[s] && !OPTIONAL.has(s)) payload[s] = [];
   for (const e of entries) if (OPTIONAL.has(e.stream)) payload[e.stream] ??= [];
-  for (const e of entries) payload[PAYLOAD_KEY[e.stream] ?? e.stream].push(e.rec);
+  for (const e of entries)
+    payload[PAYLOAD_KEY[e.stream] ?? e.stream].push(
+      e.stream === "knowledge" ? e.rec : unnamed(e.rec),
+    );
   return payload;
 }
 

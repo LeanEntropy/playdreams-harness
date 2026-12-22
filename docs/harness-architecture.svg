@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1490" width="1200" height="1490" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">PlayDreams harness architecture</title>
-<desc id="d">Three ways to start, the lanes, the orchestrator, the production pipeline with gates A, B and C, the three agents and how they learn, the BMAD GDS design half, the composed MCP layer with the unified playdreams server, the three engine setups, and the hosted services.</desc>
+<desc id="d">Three ways to start, the lanes, the orchestrator, the production pipeline with gates A, B and C, the three agents, the BMAD GDS design half, the composed MCP layer with the unified playdreams server, the three engine setups, and the hosted services.</desc>
 <style>
   .bg{fill:#fbfaf7}.panel{fill:#ffffff;stroke:#dcd8cf}.box{fill:#f4f1ea;stroke:#cfc9bd}
   .civi{fill:#e6f0fa;stroke:#7aa6d6}.jen{fill:#fbe9ef;stroke:#d88aa6}.dani{fill:#eaf6ea;stroke:#80bf86}
@@ -20,7 +20,7 @@
   }
 </style>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-<rect class="bg" width="1200" height="1600"/>
+<rect class="bg" width="1200" height="1490"/>
 
 <text x="40" y="44" class="t" style="font-size:24px">PlayDreams harness architecture</text>
 <text x="40" y="68" class="s">A gated multi-agent workflow on Claude Code. Godot 4.6+ (version from your binary), Unity 6+, or the web engine (Phaser 4 / three.js). Targets: web, Android, iOS, any subset.</text>
@@ -76,7 +76,7 @@
 
 <!-- AGENTS -->
 <text x="40" y="624" class="h">AGENTS  ·  adopt (/civi /jen /dani) for light work, or dispatch for heavy work  ·  one writer per file</text>
-<rect class="panel" x="40" y="632" width="1120" height="250" rx="10"/>
+<rect class="panel" x="40" y="632" width="1120" height="140" rx="10"/>
 <rect class="civi" x="56" y="646" width="262" height="112" rx="8"/>
 <text x="70" y="668" class="t">Civi · game designer</text><text x="70" y="688" class="s">GDD, features, contracts, levels/</text><text x="70" y="705" class="s">pillars, economy model, balancing</text><text x="70" y="722" class="s">owns Gate B</text><text x="70" y="744" class="code">var/civi/design-log.md</text>
 <rect class="jen" x="330" y="646" width="262" height="112" rx="8"/>
@@ -86,14 +86,7 @@
 <rect class="box" x="878" y="646" width="266" height="112" rx="8"/>
 <text x="892" y="668" class="t">Not agents</text><text x="892" y="688" class="s">implementers: fresh dispatch + brief</text><text x="892" y="705" class="s">reviewers: fresh, only on your yes,</text><text x="892" y="722" class="s">never weaker than the author</text><text x="892" y="744" class="s">Tim: GDS architect persona</text>
 
-<text x="56" y="786" class="t" font-size="13">How they learn</text>
-<rect class="box" x="56" y="796" width="196" height="72" rx="7"/><text x="68" y="816" class="s">agent ends a message with</text><text x="68" y="834" class="code">lesson: [kind scope ev=…]</text><text x="68" y="852" class="m">or /learn for a session</text>
-<rect class="box" x="272" y="796" width="196" height="72" rx="7"/><text x="284" y="816" class="s">hook applies it to the</text><text x="284" y="834" class="s">owner's local log</text><text x="284" y="852" class="m">nobody asked · rollback</text>
-<rect class="box" x="488" y="796" width="196" height="72" rx="7"/><text x="500" y="816" class="s">leak + privacy checks</text><text x="500" y="834" class="s">→ knowledge outbox</text><text x="500" y="852" class="m">fails stay local (withheld)</text>
-<rect class="gate" x="704" y="796" width="196" height="72" rx="7"/><text x="716" y="816" class="s">harness owner approves</text><text x="716" y="834" class="s">by hand → shared KB</text><text x="716" y="852" class="m">the only human gate</text>
-<rect class="box" x="920" y="796" width="224" height="72" rx="7"/><text x="932" y="816" class="s">field knowledge ships back</text><text x="932" y="834" class="s">+ MEMORY.md, owner rules</text><text x="932" y="852" class="m">→ AGENT MEMORY in each dispatch</text>
-<g class="ln" marker-end="url(#a)"><path d="M252 832h18"/><path d="M468 832h18"/><path d="M684 832h18"/><path d="M900 832h18"/></g>
-
+<g transform="translate(0,-110)">
 <!-- BMAD -->
 <text x="40" y="910" class="h">BMAD GDS (vendored, modified, under _bmad/)  ·  only the design half is wired in</text>
 <rect class="panel" x="40" y="918" width="1120" height="78" rx="10"/>
@@ -160,4 +153,5 @@
 <rect class="box" x="692" y="1530" width="452" height="44" rx="8"/>
 <text x="706" y="1550" class="s">Hooks, not prompts: ownership, gates, template scan,</text>
 <text x="706" y="1566" class="s">reviewer floor, turn-end verify, projection drift</text>
+</g>
 </svg>

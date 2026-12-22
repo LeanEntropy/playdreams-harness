@@ -161,6 +161,23 @@ Remote `--file` hangs in D1's import API here; use `--command`.
 Rollback: `wrangler rollback --config .playdreams/cloudflare/telemetry-worker/wrangler.toml` restores the previous Worker, which runs fine on the migrated
 schema. The migration itself is additive; nothing needs undoing.
 
+## Name-free clients and the account link: migration 016
+
+Current clients send no project name: only `projectId` (a random UUID, or the user's own
+`PLAYDREAMS_PROJECT_ID`). A batch without `project` is labelled by its `projectId`, so every
+per-project slice keys on it; older clients that still send a name keep it as the label. Migration 016
+adds `account_id` (pd-auth's verify `userId` for the uploading PD key, `''` for legacy-key or
+user-less uploads; never the key or a hash of it) to `events`, `insights`, `aux`, and rebuilds
+`project_status` keyed by `(project_id, account_id)`. `GET /report` takes `?projectId=` and
+`?account=` (exact match; combine with `from`/`to`) and returns `projectAccounts` (events per project
+and account); raw rows carry `project_id` and `account_id`.
+
+**Migrate first, then deploy** (the new Worker writes `account_id`). Back up, check it has not run
+(`SELECT count(*) n FROM pragma_table_info('events') WHERE name='account_id'` = 0), then pass the
+statements of `migrations/016-account-id.sql` (comments removed) as one `--command`, then deploy.
+Existing rows read `account_id = ''`; the first upload from a PD account claims its project's
+account-less status row. Nothing else needs backfilling.
+
 ## Release version (`LATEST_VERSION`)
 
 `/report` flags projects at least 10 minor releases behind the current release, or of unknown

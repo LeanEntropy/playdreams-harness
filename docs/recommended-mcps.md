@@ -1,90 +1,48 @@
 # Recommended add-ons: MCP servers and services
 
-**A fresh install launches three MCP servers or fewer: `playdreams`, `context7` and, on Godot, the GoPeak editor bridge (Unity adds its own editor bridge). Everything on this page is optional. Add what you will actually use: each server costs startup time, a trust prompt and, if it cannot connect, a "failed to connect" line in every session.**
+A fresh install starts at most three MCP servers: `playdreams`, `context7` and, on Godot, the GoPeak editor bridge. Unity adds its own editor bridge. Everything on this page is optional. Each extra server costs startup time and a trust prompt, and if it cannot connect, you get a "failed to connect" line in every session. Add only what you will use.
 
-The rule for all of them is the same:
+## How to add a server
 
-1. **The server goes in `.playdreams/mcp-user.json`.** Never edit `.mcp.json`: the harness composes it from its own files plus yours, and rewrites it on every update. `mcp-user.json` is `{ "mcpServers": { ... } }`, composed last, so a same-name entry wins and `"name": null` removes a server.
-2. **The key goes in `.env`** (or the publisher file named by `PUBLISHER_ENV_FILE`). Never inline in the entry.
-3. **Recompose and restart.** Run `node .playdreams/scripts/mcp-build.mjs`, then restart Claude Code. Check with `/mcp`.
+1. **Put the server in `.playdreams/mcp-user.json`** (`{ "mcpServers": { ... } }`). Never edit `.mcp.json`: the harness composes it and rewrites it on every update. Your file is composed last, so a same-name entry wins, and `"name": null` removes a server.
+2. **Put its key in `.env`** (or the publisher file), never inline in the entry.
+3. **Recompose and restart:** run `node .playdreams/scripts/mcp-build.mjs`, restart Claude Code, then check with `/mcp`.
 
-## Two things to know first
+Three things to know:
 
-**Your `.env` is invisible to the MCP client.** Claude Code expands `${VAR}` in a server entry only from real OS environment variables. For a local (stdio) server, launch it through the harness shim, which reads `.env` and the publisher file and passes the key in. `--map DEST=SRC` means the server reads `DEST` and you set `SRC`:
+- **Claude Code does not read `.env` for MCP entries.** It expands `${VAR}` only from OS environment variables. For a local (stdio) server, launch it through the harness shim, which reads `.env` and passes the server only the keys you map (`--map DEST=SRC`: the server reads `DEST`, you set `SRC`):
+  ```json
+  "args": [".playdreams/scripts/mcp-env-launch.mjs", "--map", "VENDOR_KEY=MY_VENDOR_KEY", "--", "uvx", "some-server"]
+  ```
+- **Gate a server on its key:** with `"requiresEnv": ["MY_VENDOR_KEY"]` in the entry, `mcp-build.mjs` leaves the server out until the key has a value.
+- **Dispatched agents do not see your servers.** A dispatched Civi, Jen or Dani gets a fixed tool list. Use your server from the main session, or adopt the persona there (`/civi`, `/jen`, `/dani`).
 
-```json
-"args": [".playdreams/scripts/mcp-env-launch.mjs", "--map", "VENDOR_KEY=MY_VENDOR_KEY", "--", "uvx", "some-server"]
-```
+## Built in, off until you turn it on
 
-The shim gives the server only the keys you map. Every other secret is scrubbed from its environment.
-
-**Gate a server on its key.** Add `"requiresEnv": ["MY_VENDOR_KEY"]` to an entry and `mcp-build.mjs` leaves it out until that key has a value. No key, no launch, no failed connection. That is how the harness's own Figma bridge works.
-
-**Dispatched agents do not see your servers.** A dispatched Civi, Jen or Dani gets a fixed tool list, and a server you add is not on it. Use your server from the main session, or adopt the persona there (`/civi`, `/jen`, `/dani`), where every tool is available. Do not edit the generated agent files.
-
-## Already built in, off until you turn it on
-
-### Figma bridge (Framelink)
-
-- **What it adds:** reads Figma frames, pushes UI specs and pulls your edits back. Works when Jen is dispatched.
-- **Who uses it:** Jen (read and write), Civi (read only, to line a feature spec up with the screens).
-- **Setup:** it ships in the harness's own MCP list, gated on `FIGMA_PAT` (a Figma personal access token).
-  1. Put `FIGMA_PAT=...` in `.env`.
-  2. Run `node .playdreams/scripts/mcp-build.mjs`. It now composes `framelink-figma`.
-  3. Run `node .playdreams/scripts/tool-currency.mjs install` once. It fetches `figma-developer-mcp` (about 66 MB) only when `.mcp.json` launches it.
-  4. Restart Claude Code.
-
-The full round trip, and the paid seat it needs: [Figma round trip](figma-round-trip.md).
-
-### Figma official plugin
-
-- **What it adds:** Figma's own MCP server: rich create, edit and generate in a file.
-- **Who uses it:** Jen, in the main session only (`/jen`). It signs in interactively, so a dispatched Jen cannot use it.
-- **Setup:** Godot and Unity projects enable it in `.claude/settings.json` already. Sign in once: `/mcp`, pick the Figma server, Authenticate. If you do not use Figma at all, set `"enabledPlugins": { "figma@claude-plugins-official": false }` in `.claude/settings.local.json` (it overrides the project file and survives updates): the plugin loads its skills into every session.
-
-### CivCharts (market data)
-
-- **What it adds:** live Google Play and App Store charts, rank history, genre trends, through `civcharts_get` in the `playdreams` server.
-- **Who uses it:** Dani and Civi.
-- **Setup:** put `CIVCHARTS_API_KEY=cc_...` in `.env`. Nothing else: the tool is already there and says "unavailable" without a key. Details: [Market data](market-data.md).
-
-### Codex (cross-provider review)
-
-- **What it adds:** a second opinion from another model provider on a plan or a diff. Not an MCP server: a CLI the harness drives through `codex-review.mjs`.
-- **Who uses it:** the orchestrator, and only after you say yes to a review.
-- **Setup:** install the Codex CLI and sign in (`codex login`). Then `node .playdreams/scripts/codex-review.mjs models show` lists the model per role; you pick with `models accept`. On Windows a run needs `--allow-bypass`, because Codex has no confirmed sandbox there.
-
-### Slack build delivery
-
-- **What it adds:** posts a build (`.apk`, `.ipa`, a zip) to a Slack channel, so a tester installs it from the Slack app. A browser download of a big APK on Android often never finishes; Slack's does. Not an MCP server: `slack-deliver.mjs`.
-- **Who uses it:** you or the orchestrator, after a build.
-- **Setup:** create a Slack app with the `files:write` and `chat:write` bot scopes, invite it to the channel, then set `SLACK_BOT_TOKEN=xoxb-...` and `SLACK_DELIVERY_CHANNEL=C...` in `.env`. Step by step: `.playdreams/agent-extensions/_slack-delivery.md`.
-
-### Blender (headless)
-
-- **What it adds:** directional sprite sheets from a 3D model and audited low-poly props, through the `blender-assets` skill. Not an MCP server: the skill runs Blender headless.
-- **Who uses it:** Jen.
-- **Setup:** install Blender 4.2 LTS or newer. The skill finds it on `PATH` and in the default install folders; set `BLENDER_BIN` in `.env` if it does not.
+| Add-on | What it adds | Who uses it | Turn it on |
+|---|---|---|---|
+| **Figma bridge** (Framelink) | Reads Figma frames, pushes UI and pulls edits back; works for a dispatched Jen | Jen; Civi reads | `FIGMA_PAT=...` in `.env`, then `mcp-build.mjs`, `tool-currency.mjs install` once, restart. Details: [Figma round trip](figma-round-trip.md) |
+| **Figma official plugin** | Figma's own MCP: create, edit and generate in a file | Jen, main session only (interactive sign-in) | Enabled for Godot and Unity projects. Sign in once via `/mcp`. Not using Figma? Set `"enabledPlugins": { "figma@claude-plugins-official": false }` in `.claude/settings.local.json` |
+| **CivCharts** | Live Google Play and App Store charts, rank history, genre trends (`civcharts_get`) | Dani, Civi | `CIVCHARTS_API_KEY=cc_...` in `.env`. Details: [Market data](market-data.md) |
+| **Codex** | A second-opinion review from another model provider (a CLI, not an MCP) | The orchestrator, only after you approve a review | Install the Codex CLI and `codex login`. `node .playdreams/scripts/codex-review.mjs models show` lists the model per role. On Windows a run needs `--allow-bypass` |
+| **Slack build delivery** | Posts a build (`.apk`, `.ipa`, zip) to a channel so testers install it from Slack (`slack-deliver.mjs`) | You or the orchestrator | A Slack app with `files:write` and `chat:write`, invited to the channel; `SLACK_BOT_TOKEN` and `SLACK_DELIVERY_CHANNEL` in `.env`. Steps: `.playdreams/agent-extensions/_slack-delivery.md` |
+| **Blender (headless)** | Directional sprite sheets from 3D models and audited low-poly props (`blender-assets` skill) | Jen | Install Blender 4.2 LTS or newer; set `BLENDER_BIN` if it is not found |
 
 ## Worth adding yourself
 
 ### Blender MCP (live Blender)
 
-- **What it adds:** drives a running Blender from the chat: build and edit a scene, then export. Useful for hand-led modelling, where the headless skill is batch work.
-- **Who uses it:** you, or Jen adopted in the main session.
-- **Setup:** the community `blender-mcp` project (github.com/ahujasid/blender-mcp, now published as `mcp-for-blender`). Needs Python 3.10+, `uv` and Blender 3.0+. Install the Blender add-on with `uvx mcp-for-blender install-addon` and enable it in Blender's preferences, then add:
+Drives a running Blender from the chat, which suits hand-led modelling. The community `blender-mcp` project (github.com/ahujasid/blender-mcp) needs Python 3.10+, `uv` and Blender 3.0+. Install the add-on with `uvx mcp-for-blender install-addon` and enable it in Blender, then add:
 
 ```json
 { "mcpServers": { "blender": { "type": "stdio", "command": "uvx", "args": ["blender-mcp"] } } }
 ```
 
-Set `DISABLE_TELEMETRY=true` in your OS environment if you do not want its usage telemetry.
+The project collects its own usage telemetry. To opt out, set `DISABLE_TELEMETRY=true` in your OS environment.
 
 ### Steam store data
 
-- **What it adds:** Steam store details, reviews, prices, sales, player counts, tags. Good for a PC competitor scan.
-- **Who uses it:** Dani and Civi, in the main session.
-- **Setup:** `steam-mcp` (community, MIT, github.com/Sarg338/steam-mcp, Python 3.10+). Store tools need no key; a free Steam Web API key unlocks the account tools.
+`steam-mcp` (community, MIT, github.com/Sarg338/steam-mcp, Python 3.10+) returns store details, reviews, prices, player counts and tags, which helps with a PC competitor scan. The store tools need no key. A free Steam Web API key unlocks the account tools.
 
 ```json
 {
@@ -98,32 +56,22 @@ Set `DISABLE_TELEMETRY=true` in your OS environment if you do not want its usage
 }
 ```
 
-**SteamDB** has no public API and no MCP server I could find, and it does not want to be scraped. For its charts, read the page with `WebFetch` and cite it.
+SteamDB has no public API or MCP server. Read its pages with `WebFetch` and cite them.
 
-### AppMagic and other app-intelligence services
+### App-intelligence services (AppMagic and others)
 
-- **What it adds:** downloads and revenue estimates for mobile and PC titles.
-- **Who uses it:** Dani and Civi.
-- **Setup:** I found no MCP server for AppMagic (checked December 2026), and no self-serve API: ask AppMagic about API access on your plan. With a token, wrap the API in a short script and run it with your key from `.env`:
+These give download and revenue estimates. As of December 2026 AppMagic has no MCP server and no self-serve API, so ask them about API access. With a token, wrap the API in a short script and run it with your key:
 
 ```
 node .playdreams/scripts/env-run.mjs --only APPMAGIC_TOKEN -- node scripts/pull-appmagic.mjs
 ```
 
-Other vendors publish API docs (AppTweak, 42matters, among others), and the same script pattern works. If a vendor ships an MCP server later, add it to `mcp-user.json` as above. More on this: [Market data](market-data.md).
+The same pattern works for other vendors (AppTweak, 42matters). See [Market data](market-data.md).
 
 ### Slack MCP (read and post)
 
-- **What it adds:** search channels, read threads, post messages from the chat. Different from build delivery above.
-- **Who uses it:** you, in the main session.
-- **Setup:** Slack's official plugin: `/plugin install slack@claude-plugins-official`, then `/mcp` to sign in. Your workspace admin must approve the integration.
+Searches channels, reads threads and posts from the chat in the main session. Install it with `/plugin install slack@claude-plugins-official`, then sign in with `/mcp`. Your workspace admin must approve the integration.
 
 ## Not yet
 
-- **Unity's standalone CLI** is beta. The harness drives Unity through the Unity MCP bridge and `unity-mcp-cli` ([Engine setup](engine-setup.md)), and that stays the supported path for now.
-
-## Takeaways
-
-- **Fewer servers, faster sessions.** Add one when you will use it this week.
-- **`mcp-user.json` for servers, `.env` for keys,** `requiresEnv` to keep a keyless server quiet.
-- **Main session for your own servers.** Dispatched agents keep their fixed tool list.
+- **Unity's standalone CLI** is in beta. The supported path is still the Unity MCP bridge with `unity-mcp-cli` ([Engine setup](engine-setup.md)).

@@ -9,6 +9,10 @@
 // "key:" + key hash when verify names no user (an older pd-auth's scope-forbidden), or of the client IP for
 // legacy traffic — never the login, the key, or the raw address. It keys the per-sender limits, the daily
 // budget and the blocklist; it is not stored on telemetry rows.
+// `account` is what IS stored on rows (migration 016, src/ingest.js account_id): pd-auth's stable userId
+// from its verify answer (pd-auth src/verify.mjs `base.userId`; a trial's is `t` + its install hash),
+// so the owner can see issues per user. '' when verify names no user and for legacy traffic: never the
+// key, never a key hash.
 //
 // A trial key pd-auth answers `trial-ended` for is a 403 pd-key-refused (the user must sign in);
 // `trial-daily-limit` is a 429 pd-key-limited carrying pd-auth's retryAfterSec (resets 00:00 UTC).
@@ -75,7 +79,7 @@ async function verify(env, keyHash, now) {
 const no = (status, error, extra = {}) => ({ ok: false, status, body: { error, ...extra } });
 
 /**
- * {ok:true, sender, legacy} or {ok:false, status, body}. `ip` is CF-Connecting-IP. `admit()` is the
+ * {ok:true, sender, legacy, account} or {ok:false, status, body}. `ip` is CF-Connecting-IP. `admit()` is the
  * per-IP admission limit: it runs after the free local checks and BEFORE the legacy acceptance or
  * the remote pd-auth call, so refused and failed credentials count against it too.
  */
@@ -86,7 +90,7 @@ export async function authenticate(req, env, ip, now = Date.now(), admit = async
   if (env.INGEST_KEY && token === env.INGEST_KEY) {
     if (!legacyOn(env)) return no(410, "legacy-ingest-off");
     if (!(await admit())) return no(429, "rate-limited");
-    return { ok: true, legacy: true, sender: await senderIdOf(env.SENDER_SALT, `ip:${ip}`) };
+    return { ok: true, legacy: true, account: "", sender: await senderIdOf(env.SENDER_SALT, `ip:${ip}`) };
   }
   if (!KEY_RE.test(token)) return no(401, "unauthorized");
   if (!env.PD_AUTH) return no(503, "auth-unavailable");
@@ -103,8 +107,10 @@ export async function authenticate(req, env, ip, now = Date.now(), admit = async
   // One sender per USER when pd-auth names one (a user may hold a CLI key plus account-page keys:
   // they share one budget and one block); per key only when it does not (scope-forbidden today).
   if (r?.ok === true || lenient) {
-    const who = typeof r.userId === "string" && r.userId ? `user:${r.userId}` : `key:${keyHash}`;
-    return { ok: true, legacy: false, sender: await senderIdOf(env.SENDER_SALT, who) };
+    const named = typeof r.userId === "string" && r.userId;
+    const who = named ? `user:${r.userId}` : `key:${keyHash}`;
+    const account = named ? r.userId.slice(0, 64) : "";
+    return { ok: true, legacy: false, account, sender: await senderIdOf(env.SENDER_SALT, who) };
   }
   if (UNAUTH.has(r?.reason)) return no(401, "pd-key-refused", { reason: r.reason });
   if (FORBIDDEN.has(r?.reason) || r?.reason === "scope-forbidden") return no(403, "pd-key-refused", { reason: r.reason });

@@ -24,6 +24,8 @@ export const readSql = (rel) => readFileSync(join(WORKER_DIR, rel), "utf8");
 export const MIGRATION_009 = "migrations/009-insight-attachment.sql";
 // events.n (coalesced count) + the index drops: every Worker that ingests or reports needs it.
 export const MIGRATION_013 = "migrations/013-lean-indexes.sql";
+// events/insights/aux/project_status.account_id (the PD account link): every Worker that ingests needs it.
+export const MIGRATION_016 = "migrations/016-account-id.sql";
 export const LEGACY_SCHEMA = `
 CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, version TEXT DEFAULT '', ts TEXT NOT NULL, kind TEXT NOT NULL, engine TEXT DEFAULT '', genre TEXT DEFAULT '', lane TEXT DEFAULT '', stage TEXT DEFAULT '', data TEXT NOT NULL DEFAULT '{}', ingested TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE insights (id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, version TEXT DEFAULT '', ts TEXT NOT NULL, category TEXT NOT NULL, observation TEXT NOT NULL, suggestion TEXT DEFAULT '', severity TEXT DEFAULT 'info', fingerprint TEXT DEFAULT '', ingested TEXT NOT NULL DEFAULT (datetime('now')));

@@ -25,6 +25,8 @@ shows whether Jen is listening.
   one is live, or a launcher session (live push, its own window) owns the chat: spawn nothing.
 - `node .playdreams/scripts/studio.mjs open` opens the studio with no session, for browsing. Chat
   messages wait until a session starts.
+- `/art-studio` opens the studio and starts Jen's own session in a new terminal window (typing it
+  is the yes: no question). A dedicated Jen owns the chat; only if she fails to open does it spawn the background listener.
 - `/playdreams-keys` opens the Keys page: your image-generation keys (AI models), tool paths
   (Detect finds Blender and ffmpeg) and the PlayDreams key (paste one, or sign in with Google or
   GitHub; the trial banner is there). Secrets show only their last 4 characters. Keys are managed by

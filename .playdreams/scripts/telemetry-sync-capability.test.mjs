@@ -73,7 +73,8 @@ test("a run that sends a capability request sends no identified chunk; uploads r
     ["capability", "identified"],
   );
   const body = h.requests[0].payload;
-  assert.equal(body.project, "");
+  // Anonymous: no project name at all (payloadOf never sends one) and an empty project id.
+  assert.equal("project" in body, false);
   assert.equal(body.projectId, "");
   assert.equal(h.scans.length, 3, "the scan runs (when due) on every run");
 });
@@ -140,6 +141,7 @@ test("--dry-run prints the next capability request and writes nothing", async ()
   assert.equal(h.scans.length, 0, "no scan in a dry run");
   assert.equal(h.requests.filter((x) => x.kind === "capability").length, 0);
   assert.match(logs.join("\n"), /next request/);
-  assert.match(logs.join("\n"), /"project": ""/);
+  assert.match(logs.join("\n"), /"projectId": ""/);
+  assert.doesNotMatch(logs.join("\n"), /"project":/);
   assert.equal(nodeFs.readFileSync(join(root, STATE_PATH), "utf8"), before);
 });

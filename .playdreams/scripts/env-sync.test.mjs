@@ -350,3 +350,19 @@ test("reconcileEnv skips PUBLISHER-class keys when the project declares a publis
   assert.deepEqual(run("PUBLISHER_ENV_FILE=/srv/s/.env.publisher\n"), ["GODOT_BIN"]);
   assert.deepEqual(run("X=1\n"), ["GODOT_BIN", "OPENAI_API_KEY"]);
 });
+test("lesson sharing paused: the lessons switch is never seeded into .env nor reported missing", () => {
+  const files = () => ({
+    "proj/.env.example":
+      "# Lessons.\n# PLAYDREAMS_SHARE_LESSONS=on\n# Insights.\n# PLAYDREAMS_REPORT_INSIGHTS=on\n",
+    "proj/.env": "A=1\n",
+    "proj/.playdreams/harness-version.json": JSON.stringify({ envKeysSeen: ["A"] }),
+  });
+  const fs = mockFs(files());
+  assert.deepEqual(reconcileEnv({ root: "proj", fsLike: fs }).appended, [
+    "PLAYDREAMS_REPORT_INSIGHTS",
+  ]);
+  assert.doesNotMatch(fs._f["proj/.env"], /PLAYDREAMS_SHARE_LESSONS/);
+  assert.deepEqual(checkEnv({ root: "proj", fsLike: mockFs(files()), osEnv: {} }).newKeys, [
+    "PLAYDREAMS_REPORT_INSIGHTS",
+  ]);
+});

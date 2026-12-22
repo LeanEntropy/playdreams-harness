@@ -11,6 +11,7 @@ import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { envBannerLines, pdKeyStatus, publisherStatus, runExplain } from "./lib/env-explain.mjs";
 import { classOf } from "./lib/env-keys.mjs";
+import { HIDDEN_SHARE_KEYS } from "./lib/share-switches.mjs";
 import { pdGdkState } from "./migrations/pd-gdk.mjs";
 import { report, unverifiable, verdict } from "./verdict.mjs";
 
@@ -117,6 +118,11 @@ function readSeen(fsLike, p) {
   return Array.isArray(v) ? v : null;
 }
 
+// The template's keys on offer: a paused switch (lib/share-switches.mjs HIDDEN_SHARE_KEYS, the
+// lessons switch while lesson sharing is off) is never seeded nor reported missing.
+const offeredKeys = (text) =>
+  parseTemplateKeys(text).filter((e) => !HIDDEN_SHARE_KEYS.includes(e.key));
+
 // Reconcile .env against .env.example under `root`. Appends keys new-vs-seen-and-missing to the END
 // of .env (unless dryRun) and returns { appended:[names], seen:[names], priorSeen }. Does NOT write
 // harness-version.json — the caller owns that file and persists `seen` (update-harness folds it into
@@ -132,7 +138,7 @@ export function reconcileEnv({
 } = {}) {
   const J = (rel) => nodePath.join(root, rel);
   const templateText = readText(fsLike, J(TEMPLATE));
-  const templateKeys = templateText ? parseTemplateKeys(templateText) : [];
+  const templateKeys = templateText ? offeredKeys(templateText) : [];
   const templateNames = templateKeys.map((e) => e.key);
   const priorSeen = readSeen(fsLike, J(VERSION_FILE));
   const envText = readText(fsLike, J(ENV));
@@ -186,7 +192,7 @@ export function checkEnv({ root, fsLike = nodeFs, osEnv = process.env, keyFile }
       publisher: publisherStatus(root),
       ...pd,
     };
-  const templateKeys = parseTemplateKeys(templateText);
+  const templateKeys = offeredKeys(templateText);
   const fresh = computeNewKeys({
     templateKeys,
     declaredKeys: parseDeclaredKeys(envText),

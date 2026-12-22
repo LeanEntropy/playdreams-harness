@@ -1,100 +1,68 @@
 # Updating and removing the harness
 
-**`/update-playdreams-harness` updates the harness and keeps your edits. `/eject-harness` removes the harness after verifying a backup of your project data. Both preview first.**
+`/update-playdreams-harness` updates the harness and keeps your edits. `/eject-harness` removes the harness after it verifies a backup of your project data. Both show a preview first.
 
 ## Update
 
-Run it inside your game project:
+Run this in your game project:
 
 ```
 /update-playdreams-harness
 ```
 
-It runs two commands for you:
+It runs two steps for you:
 
-1. `node .playdreams/scripts/update-harness.mjs --dry-run` shows what would change and writes nothing.
-2. `node .playdreams/scripts/update-harness.mjs --resolve` updates, then merges what it can.
+1. `node .playdreams/scripts/update-harness.mjs --dry-run` previews the changes and writes nothing.
+2. `node .playdreams/scripts/update-harness.mjs --resolve` updates, then merges what it can. `--resolve` already includes the update, so do not run a plain update before it.
 
-Do not run a plain update and then `--resolve`. `--resolve` already updates, so you would update twice.
+**Before you start:** commit or stash your work and back up ignored files. The update expects a clean git tree; `--force` bypasses that check. If another update holds the lock, wait for it to finish. Locks expire after 30 minutes.
 
-### Signed updates
-
-**Choosing the source.** The updater prints the source and how it chose it. An explicit `--source=<path-or-url>` takes precedence over the last recorded source in `.playdreams/harness-version.json`. The fallback is the repository stamped in `.playdreams/update-source.json` at install. A stale recorded clone can fall back to that repository with a warning. Private repositories require GitHub read access.
-
-A local clone supplies its current files. For an HTTPS repository on github.com, the updater selects the newest stable `vX.Y.Z` tag by version number. If there are no release tags, it announces a fallback to `main`. If the commit already matches the installed record, it prints `Already up to date` and stops before verification. `--force` skips this shortcut.
-
-**Signing is off until the publisher pins a key.** While the `keys` list in `.playdreams/update-keys.json` is empty, updates come from the official repository (or the source you choose) without a signature check, and the updater says so in one line. Before running fetched code, preview, apply and engine changes still reject downgrades (a normal update never installs an older release), check SHA-256 hashes when the source carries `.playdreams/release-manifest.json`, and run the installer from a private copy of the checked files.
-
-**Once a key is pinned**, which arrives with an ordinary update from the official repository, every later update also checks the signature on `.playdreams/release-manifest.json` against those keys, and the signed distribution must match the installed stamp. If a check fails, follow the reported next step.
-
-**User-only override.** Only use `--allow-unsigned` if you have independently checked the source and trust it to run arbitrary code. Run the command yourself in a terminal or with the `!` prefix. This skips the signature and distribution checks for one run. With a manifest, file hashes must still match. Without one, the updater warns that file integrity is unchecked. If your installed version is unreadable, it warns that rollback protection is unavailable.
-
-**Downgrading (owner only).** To move a project back to an older harness release, for example after an incident, check out that release in a local clone and run, yourself in a terminal or with the `!` prefix:
-
-```
-node .playdreams/scripts/update-harness.mjs --source <path to the older checkout> --allow-unsigned
-```
-
-The updater compares the release version (from the manifest, or `templateVersion` without one) with the installed version and prints `[update] WARNING: downgrading from <installed> to <older> (--allow-unsigned)` before it installs. Only this override goes backwards: an update without `--allow-unsigned` refuses any older release with `ROLLBACK`. A hook blocks the agent from passing `--allow-unsigned`, so a downgrade stays your decision.
-
-The override run leaves your publisher keys, distribution stamp and default source in place. The next update checks the release again. Only an update without the override can record a new default source.
-
-### Before applying an update
-
-**Start with a clean Git working tree.** The update can proceed with unrelated untracked files or changes to harness runtime state. Commit or stash your work and back up ignored files first. You can use `--force` to bypass the clean-tree check.
-
-If another update holds the lock, wait for it to finish. Locks older than 30 minutes expire automatically. If you have confirmed that no update is running, you can delete the lock file named in the message and retry.
+**After it finishes: restart Claude Code.** Until you do, the session runs the old hooks against the new files. If the update says a sign-in migration is pending, follow [Sign-in and keys](sign-in-and-keys.md). If your project predates v1.98.0, also run `/migrate-claude-md`.
 
 ### What it keeps and what it changes
 
-- **Framework files are refreshed.** Scripts, hooks, skills, personas, engine files.
-- **Files you customized are kept in place.** The new version is written beside yours as `<file>.harness-new` (a sidecar).
-- **Files it cannot prove are stock are kept too.** Same sidecar.
-- **Stale unedited copies are refreshed on their own.**
-- **Files from dropped families are removed.**
-- **`CLAUDE.md`, `AGENTS.md`, `.mcp.json` and `.playdreams/config.json` are yours.** Seeded once, never refreshed, never sidecar'd.
-- **Hook wiring in `.claude/settings.json` is merged, not offered.** It adds missing harness hook entries, updates changed ones and removes ones that no longer ship. It never touches your `env`, `permissions`, `model`, `statusLine` or your own hooks. A file it cannot round-trip (comments, trailing commas) is never written. You get a list of entries to add by hand.
-- **Persona edits belong in `.playdreams/var/<agent>/persona.md`.** Updates never overwrite that overlay.
+- **Framework files are refreshed:** scripts, hooks, skills, personas, engine files. Unedited stale copies are refreshed, and files from dropped families are removed.
+- **Files you customized stay in place.** The new version is written beside yours as `<file>.harness-new` (a sidecar). The same goes for any file the updater cannot prove is stock.
+- **`CLAUDE.md`, `AGENTS.md`, `.mcp.json` and `.playdreams/config.json` are yours.** They are created once and never refreshed.
+- **Hook wiring in `.claude/settings.json` is merged.** Harness hook entries are added, updated or removed. Your `env`, `permissions`, `model`, `statusLine` and your own hooks are never touched. A file the updater cannot round-trip (comments, trailing commas) is left alone, and you get a list of entries to add by hand.
+- **Persona edits go in `.playdreams/var/<agent>/persona.md`.** Updates never overwrite them.
 
 ### Sidecars
 
-`--resolve` does a 3-way merge for each sidecar: your version, the version you started from, and the new one. It lands only exact verdicts:
+`--resolve` does a 3-way merge for each sidecar (yours, the version you started from, the new one) and applies only certain results:
 
-- Nothing changed on your side: the new file is adopted.
-- Nothing changed upstream: yours stays.
-- A clean merge: merged.
-- Conflicting hunks, or no base to compare against: **left for you.** It never guesses.
+- You changed nothing: the new file is adopted.
+- Upstream changed nothing: yours stays.
+- The merge is clean: the merged file is written.
+- Conflicts, or no base to compare against: the sidecar is **left for you**.
 
-Two files are never auto-resolved: `.playdreams/scripts/model-router.mjs` (it sets model routing and the reviewer floor) and `.mcp.json` (use `node .playdreams/scripts/mcp-resolve.mjs`). Put servers of your own in `.playdreams/mcp-user.json`, not in the harness-owned MCP files.
+`.playdreams/scripts/model-router.mjs` and `.mcp.json` are never auto-resolved (for `.mcp.json`, use `node .playdreams/scripts/mcp-resolve.mjs`). Put your own MCP servers in `.playdreams/mcp-user.json` instead.
 
-The summary names every file it resolved and every file it left. Only the left ones need you. Merge by hand, then delete the sidecar. The next resolve records it.
-
-To look at the plan again without updating: `node .playdreams/scripts/resolve-sidecars.mjs`. It writes nothing. `--apply-safe` lands the exact verdicts.
+For a sidecar left for you, merge by hand and delete the sidecar. To see the plan again without updating, run `node .playdreams/scripts/resolve-sidecars.mjs` (it writes nothing; `--apply-safe` applies the certain results).
 
 ### Flags
 
 | Flag | What it does |
 |---|---|
-| `--dry-run` | Preview. Writes nothing. |
-| `--resolve` | Update, then resolve sidecars. |
-| `--adopt <path>` | Take the new version of one file (repeatable). Add `--dry-run` to preview without replacing the file, removing its sidecar or changing its merge base. |
-| `--adopt-formatting-only` | Adopt every sidecar whose only difference is whitespace. Also accepts `--dry-run`. Neither adoption mode runs an update. |
-| `--force` | Update on a dirty tree, or when already on this commit. |
-| `--source=<path-or-url>` | Update from a local clone or an HTTPS repo on github.com. |
-| `--allow-unsigned` | Skip publisher authentication for this run only. |
-| `--adopt-all` | **Last resort.** Overwrites ALL your customizations. Prefer `--resolve`. |
+| `--dry-run` | Preview only. Writes nothing |
+| `--resolve` | Update, then resolve sidecars |
+| `--adopt <path>` | Take the new version of one file (repeatable; add `--dry-run` to preview) |
+| `--adopt-formatting-only` | Adopt every sidecar that differs only in whitespace |
+| `--force` | Update on a dirty tree, or when you are already on this commit |
+| `--source=<path-or-url>` | Update from a local clone or an HTTPS GitHub repo |
+| `--allow-unsigned` | Skip publisher authentication for this run (see below) |
+| `--adopt-all` | **Last resort:** overwrites all your customizations. Prefer `--resolve` |
 
-### After the update
+### Where updates come from
 
-**Restart Claude Code.** This is not optional. Until you do, the session runs the old hooks against the new files, and the end-of-turn check reports that as a fault.
+- **Source:** `--source` if you pass it, otherwise the last recorded source, otherwise the repository stamped at install. From a GitHub HTTPS repo the updater takes the newest stable `vX.Y.Z` tag, or `main` if there are no tags. If you already have that version, it prints `Already up to date` and stops.
+- **Integrity:** an update never installs an older release. When the source has `.playdreams/release-manifest.json`, the updater checks every file's SHA-256 hash. Signature checks start once the publisher pins a key, which arrives with an ordinary update. Until then the updater says signing is off.
+- **`--allow-unsigned` (you only):** use it only for a source you have checked and trust to run code, and run it yourself (in a terminal or with the `!` prefix). A hook stops agents from passing it. It skips the signature checks for one run. File hashes are still checked when a manifest exists.
+- **Downgrade (you only):** check out the older release in a local clone, then run `node .playdreams/scripts/update-harness.mjs --source <older checkout> --allow-unsigned`. It warns before it installs. Without the flag, an older release is refused with `ROLLBACK`.
 
-If the update ran the sign-in migration and says it is pending, run the key setup it points to. See `docs/sign-in-and-keys.md`. A failure there never fails the update.
+### Undoing an update
 
-If your project came from a harness older than v1.98.0 (Godot or Unity), also run `/migrate-claude-md`. Your `CLAUDE.md` is never refreshed, so an old one silently misses later changes.
-
-**Undoing an update.** The updater recommends `git checkout -- .` only in a Git working tree that started clean, when you ran without `--force` and Git already tracked every affected file. Use it from the project root before staging, committing or making other edits. It discards all unstaged changes to tracked files under that directory.
-
-Otherwise, review the diff and restore individual files as needed. Git cannot recover overwritten uncommitted edits or ignored and untracked files, including local harness state. Use your backup for those files. Review any new files separately.
+The updater suggests `git checkout -- .` only when the tree started clean, you did not use `--force`, and git tracked every affected file. Run it from the project root before you make other edits. Otherwise, review the diff and restore files one by one. Git cannot restore ignored or untracked files, so use your backup for those.
 
 ## Remove
 
@@ -102,26 +70,12 @@ Otherwise, review the diff and restore individual files as needed. Git cannot re
 /eject-harness
 ```
 
-1. **Review the preview.** `node .playdreams/scripts/eject.mjs` shows the backup destination, lists files likely to be yours and counts the other files it will back up. It also lists what will be deleted. It writes no backup yet.
-2. **Stop active writers and commit or stash changes.** A dirty tree or a failed Git check stops removal. For a project outside Git, you can choose `--no-git-check`. The backup still runs.
-3. **Confirm removal.** `node .playdreams/scripts/eject.mjs --apply` copies the ledger, models, art registry, custom skills and other files it cannot identify as stock. It verifies each copy by SHA-256 and writes `backup-manifest.json` with paths, hashes and byte sizes before deleting anything.
+1. **Preview:** `node .playdreams/scripts/eject.mjs` shows the backup location, the files that look like yours, and what will be deleted. It writes nothing yet.
+2. **Clean up:** stop anything that is writing to the project, then commit or stash. A dirty tree stops removal. For a project outside git, pass `--no-git-check`.
+3. **Apply:** `node .playdreams/scripts/eject.mjs --apply` copies the ledger, models, art registry, custom skills and every file it cannot identify as stock. It verifies each copy by SHA-256 and writes `backup-manifest.json` before it deletes anything.
 
-The default backup goes next to your project in `<project>.playdreams-eject-<UTC timestamp>/`. The timestamp is set when you apply. If your project sits inside a larger Git repository, use `--backup <dir>` for both preview and apply. Choose a new or empty directory outside the project and **outside every Git worktree**. This check also applies with `--no-git-check`.
+The backup goes next to the project, in `<project>.playdreams-eject-<UTC timestamp>/`. If the project sits inside a larger git repository, pass `--backup <dir>` to both the preview and the apply. The directory must be new or empty, and outside every git worktree. **Keep the backup private:** it may contain keys. If removal stops partway, keep the first verified backup, fix the cause, and preview again with a fresh backup directory.
 
-**Git cannot recover ignored files.** Keep the backup private because it may contain keys. If Windows reports a permissions warning, check who can access the directory. To recover a file, copy it from the same relative path in the backup.
+**Removed:** `_bmad/`, `.claude/`, `.mcp.json`, `.playdreams/`, the harness rules in `.gitignore`, and `CLAUDE.md`, `AGENTS.md`, `.env.example` and `.env.publisher.example` when they are unedited stock.
 
-If copying or verification fails, your project files stay in place. If removal stops partway through, **keep the first verified backup**. It contains files that may already be gone. Check the reported paths and the Git diff, fix the cause and preview again. If the earlier deletions are the only pending changes, you can use `--no-git-check` for the retry. Choose a fresh backup directory for the remaining files.
-
-Eject removes `_bmad/`, `.claude/`, `.mcp.json` and finally `.playdreams/`. It removes harness rules from `.gitignore` and keeps your rules alongside ignores for engine caches, build artifacts, Unity MCP tokens, env files and signing credentials. Eject removes `CLAUDE.md`, `AGENTS.md`, `.env.example` and `.env.publisher.example` only when it recognizes them as stock.
-
-Your game source, scenes and assets, `docs/`, `MEMORY.md`, `README.md`, `.env` and `.git` stay in place.
-
-**A seed file you edited is kept** and listed, so you can delete it by hand. Same for one the harness cannot recognise as stock.
-
-Review the diff and commit. The game folder is self-contained, so it compiles and runs without the harness.
-
-## Takeaways
-
-- **Update keeps your edits.** Changed files get a `.harness-new` sidecar, never an overwrite.
-- **Restart Claude Code after every update.**
-- **Eject keeps the game.** Review the preview and keep the verified backup.
+**Kept:** your game source, scenes and assets, `docs/`, `MEMORY.md`, `README.md`, `.env`, `.git`, your own `.gitignore` rules, and any seed file you edited (eject lists it so you can delete it yourself). The game folder is self-contained, so it compiles and runs without the harness. Review the diff and commit.

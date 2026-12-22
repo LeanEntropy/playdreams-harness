@@ -3,7 +3,7 @@
 // Never throws — a banner line must not block a session. Also the one-time disclosure (below).
 import nodeFs from "node:fs";
 import nodePath from "node:path";
-import { anyUpload, shareSwitchLines } from "./lib/share-switches.mjs";
+import { anyUpload, LESSONS_SHARING_ENABLED, shareSwitchLines } from "./lib/share-switches.mjs";
 import { deprecatedSwitchLine, TELEMETRY_SWITCH } from "./lib/telemetry-switch.mjs";
 import { LAST_SYNC, readJsonSafe, STATE_DIR } from "./paths.mjs";
 import { loadFlags } from "./telemetry.mjs";
@@ -53,18 +53,41 @@ export const DISCLOSURE_FILE = `${STATE_DIR}/telemetry-disclosure.json`;
 // rev 2: three independent switches. Lessons and insights no longer follow HARNESS_TELEMETRY, so a
 // project that switched telemetry off is told again before they upload.
 export const DISCLOSURE_REV = 2; // bump when what is collected changes materially: shows again
-export const OFF_LINE =
+// The off line and notice with the lessons switch: shown again when lesson sharing is re-enabled
+// (lib/share-switches.mjs LESSONS_SHARING_ENABLED). While it is paused the notice names two
+// switches and no lessons.
+export const OFF_LINE_WITH_LESSONS =
   "HARNESS_TELEMETRY=off sends no usage rows (MCP usage still logs locally); HARNESS_TELEMETRY=none also stops local telemetry logging. PLAYDREAMS_REPORT_INSIGHTS=off and PLAYDREAMS_SHARE_LESSONS=off stop those uploads; both keep logging locally. If you already set HARNESS_TELEMETRY to off or none, insights and lessons stay off too unless you set their switch to on. Set any of them in this project's .env, in Art Studio > Keys, or as an OS environment variable for every project.";
+const OFF_LINE_NO_LESSONS =
+  "HARNESS_TELEMETRY=off sends no usage rows (MCP usage still logs locally); HARNESS_TELEMETRY=none also stops local telemetry logging. PLAYDREAMS_REPORT_INSIGHTS=off stops the insight uploads; they keep logging locally. If you already set HARNESS_TELEMETRY to off or none, insights stay off too unless you set their switch to on. Set either in this project's .env, in Art Studio > Keys, or as an OS environment variable for every project.";
+export const OFF_LINE = LESSONS_SHARING_ENABLED ? OFF_LINE_WITH_LESSONS : OFF_LINE_NO_LESSONS;
 
-export const DISCLOSURE_LINES = Object.freeze([
-  "[PlayDreams] This project shares three things, each ON by default, each with its own independent switch: a value you set for one never changes the other two.",
-  "  Usage telemetry (HARNESS_TELEMETRY): harness usage events (which skills, scripts, gates and MCP tools ran, pass/fail, timings), image-generation cost rows, the project folder name, a random project id, engine/genre/stage and the harness version. It helps the maintainer see which parts of the harness work for real game projects.",
-  "  Harness insights (PLAYDREAMS_REPORT_INSIGHTS): short notes the agents write when the harness fails. They carry the project's name or its git remote address. Recommended: on. Insights get harness bugs fixed.",
-  "  Agent lessons (PLAYDREAMS_SHARE_LESSONS): uploads agent lessons nominated for the shared knowledge base, without the project's name (a hashed project token instead). Recommended: on.",
+const USAGE_LINE =
+  "  Usage telemetry (HARNESS_TELEMETRY): harness usage events (which skills, scripts, gates and MCP tools ran, pass/fail, timings), image-generation cost rows, the project folder name, a random project id, engine/genre/stage and the harness version. It helps the maintainer see which parts of the harness work for real game projects.";
+const INSIGHTS_LINE =
+  "  Harness insights (PLAYDREAMS_REPORT_INSIGHTS): short notes the agents write when the harness fails. They carry the project's name or its git remote address. Recommended: on. Insights get harness bugs fixed.";
+const TAIL = [
   "  Scrubbed first: file paths are cut to file names, free-text notes are dropped, e-mails, your git user name and secret-like strings are replaced. Your game's source files, assets and design documents are never uploaded.",
   "  Where: the PlayDreams collector (playdreams-telemetry.civentropy.workers.dev), readable only by the maintainer. Full field list: TELEMETRY.md in the harness repo.",
-  `  ${OFF_LINE}`,
+];
+export const DISCLOSURE_LINES_WITH_LESSONS = Object.freeze([
+  "[PlayDreams] This project shares three things, each ON by default, each with its own independent switch: a value you set for one never changes the other two.",
+  USAGE_LINE,
+  INSIGHTS_LINE,
+  "  Agent lessons (PLAYDREAMS_SHARE_LESSONS): uploads agent lessons nominated for the shared knowledge base, without the project's name (a hashed project token instead). Recommended: on.",
+  ...TAIL,
+  `  ${OFF_LINE_WITH_LESSONS}`,
 ]);
+const DISCLOSURE_LINES_NO_LESSONS = Object.freeze([
+  "[PlayDreams] This project shares two things, each ON by default, each with its own independent switch: a value you set for one never changes the other.",
+  USAGE_LINE,
+  INSIGHTS_LINE,
+  ...TAIL,
+  `  ${OFF_LINE_NO_LESSONS}`,
+]);
+export const DISCLOSURE_LINES = LESSONS_SHARING_ENABLED
+  ? DISCLOSURE_LINES_WITH_LESSONS
+  : DISCLOSURE_LINES_NO_LESSONS;
 
 /** True once the disclosure (current revision) was shown in any of `roots`. */
 export function disclosureShown(...roots) {

@@ -13,7 +13,14 @@
 // log keeps writing and the rows ship when it is switched on again. An unrecognised non-blank value
 // acts like off, exactly as HARNESS_TELEMETRY does. Resolved through the ordinary env resolver (the
 // caller passes the resolved env): per project in .env, or machine-wide as an OS variable. Pure.
+//
+// LESSON SHARING IS PAUSED (owner decision, every distribution): agent learning comes back once it
+// is done right. While LESSONS_SHARING_ENABLED is false, lessons never upload whatever
+// PLAYDREAMS_SHARE_LESSONS says, and the switch is offered nowhere (Keys page, disclosure, banner,
+// env-sync seeding: HIDDEN_SHARE_KEYS). Flip this ONE constant to re-enable all of it.
 import { telemetrySwitch } from "./telemetry-switch.mjs";
+
+export const LESSONS_SHARING_ENABLED = false;
 
 export const LESSONS_SWITCH = "PLAYDREAMS_SHARE_LESSONS";
 export const INSIGHTS_SWITCH = "PLAYDREAMS_REPORT_INSIGHTS";
@@ -55,9 +62,16 @@ export function shareSwitch(env = {}, key) {
   return OFF.test(value) ? { on: false } : { on: false, unknown: true };
 }
 
-/** `{ lessons, insights, lessons|insights Unknown?/Inherited? }` from an already-resolved env. */
-export function shareFlags(env = {}) {
-  const l = shareSwitch(env, LESSONS_SWITCH);
+/** The share switches no settings surface (Keys page, env-sync seeding) may list. */
+export const HIDDEN_SHARE_KEYS = Object.freeze(LESSONS_SHARING_ENABLED ? [] : [LESSONS_SWITCH]);
+
+/**
+ * `{ lessons, insights, lessons|insights Unknown?/Inherited? }` from an already-resolved env.
+ * `lessonsEnabled` false (the default while sharing is paused): lessons are off and their switch
+ * is not read, so it draws no warning either.
+ */
+export function shareFlags(env = {}, { lessonsEnabled = LESSONS_SHARING_ENABLED } = {}) {
+  const l = lessonsEnabled ? shareSwitch(env, LESSONS_SWITCH) : { on: false };
   const i = shareSwitch(env, INSIGHTS_SWITCH);
   return {
     lessons: l.on,
@@ -79,13 +93,14 @@ export function shareRowDefault(key, env = {}) {
 /**
  * The upload streams a loadFlags() result allows, as a Set. Usage streams need HARNESS_TELEMETRY
  * on (not off, not none); `insights` and `knowledge` follow only their own switch. A flags object
- * without the share fields (an older caller) reads them as their default, on.
+ * without the share fields (an older caller) reads them as their default: insights on, lessons
+ * LESSONS_SHARING_ENABLED.
  */
 export function allowedStreams(flags = {}) {
   const out = new Set();
   if (flags.on === true && !flags.none) for (const s of USAGE_STREAMS) out.add(s);
   if (flags.insights !== false) out.add("insights");
-  if (flags.lessons !== false) out.add("knowledge");
+  if (flags.lessons ?? LESSONS_SHARING_ENABLED) out.add("knowledge");
   return out;
 }
 
@@ -96,8 +111,8 @@ export const anyUpload = (flags) => allowedStreams(flags).size > 0;
  * From the raw OS env only (the flush hooks' cheap pre-check, before the sync resolves the full
  * config): whether a lessons or insights upload may be wanted.
  */
-export function shareMayUpload(env = process.env) {
-  const f = shareFlags(env);
+export function shareMayUpload(env = process.env, opts = {}) {
+  const f = shareFlags(env, opts);
   return f.lessons || f.insights;
 }
 

@@ -10,7 +10,7 @@ import { disabledKey } from "../lib/env-file-edit.mjs";
 import { compareKeys, GROUP_IDS, groupLabel, PAGE_KEYS, placeOf } from "../lib/env-groups.mjs";
 import { canonicalName } from "../lib/env-keys.mjs";
 import { EnvConfigError, parseEnvText, resolveEnv } from "../lib/env-layers.mjs";
-import { shareRowDefault } from "../lib/share-switches.mjs";
+import { HIDDEN_SHARE_KEYS, shareRowDefault } from "../lib/share-switches.mjs";
 import { HARNESS_ROOT } from "../paths.mjs";
 import { requiredEnvKeys } from "./env-mcp-gated.mjs";
 
@@ -120,6 +120,8 @@ export function describeEnv(home, { osEnv = process.env, fs = nodeFs, pathCtx } 
   const names = new Set(PAGE_KEYS);
   for (const id of FILE_IDS)
     for (const k of [...Object.keys(vars[id]), ...Object.keys(off[id])]) names.add(k);
+  // Lesson sharing is paused (lib/share-switches.mjs): its switch is no row, set or not.
+  for (const k of HIDDEN_SHARE_KEYS) names.delete(k);
   const descriptions = loadDescriptions([home, HARNESS_ROOT], fs);
   const keys = [...names].sort(compareKeys).map((key) => {
     const e = entryOf(key, descriptions);

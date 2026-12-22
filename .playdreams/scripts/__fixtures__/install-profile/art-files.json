@@ -1,5 +1,6 @@
 [
   ".claude/agents/jen.md",
+  ".claude/commands/art-studio.md",
   ".claude/commands/jen.md",
   ".claude/commands/playdreams-keys.md",
   ".claude/commands/update-playdreams-harness.md",

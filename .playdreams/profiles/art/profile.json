@@ -59,7 +59,8 @@
     ".claude/settings.json",
     ".claude/commands/jen.md",
     ".claude/commands/update-playdreams-harness.md",
-    ".claude/commands/playdreams-keys.md"
+    ".claude/commands/playdreams-keys.md",
+    ".claude/commands/art-studio.md"
   ],
   "textEntries": [
     ".playdreams/profiles/art/",

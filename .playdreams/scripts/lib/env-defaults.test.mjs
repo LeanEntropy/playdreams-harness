@@ -37,15 +37,20 @@ test("HARNESS_TELEMETRY defaults to on (the switch's own resolver)", () => {
   assert.equal(defaultOf("HARNESS_TELEMETRY"), "on");
 });
 
-test("the lessons and insights switches default to on (their own resolver), shown as switches", () => {
-  assert.deepEqual(shareFlags({}), { lessons: true, insights: true });
-  for (const key of [LESSONS_SWITCH, INSIGHTS_SWITCH]) {
-    assert.equal(defaultOf(key), "on", key);
-    assert.equal(kindOf(key), "bool", key);
-    assert.equal(formatDefault(key, kindOf(key), defaultOf(key)), "on", key);
-    assert.ok(PAGE_KEYS.includes(key), `${key} is a Keys page row`);
-    assert.equal(entryOf(key).showValue, true, `${key} value is shown (a switch, not a secret)`);
-  }
+test("the insights switch defaults to on (its own resolver), shown as a switch", () => {
+  // lessons in the re-enabled mode: sharing is paused (LESSONS_SHARING_ENABLED), its default is on
+  assert.deepEqual(shareFlags({}, { lessonsEnabled: true }), { lessons: true, insights: true });
+  const key = INSIGHTS_SWITCH;
+  assert.equal(defaultOf(key), "on", key);
+  assert.equal(kindOf(key), "bool", key);
+  assert.equal(formatDefault(key, kindOf(key), defaultOf(key)), "on", key);
+  assert.ok(PAGE_KEYS.includes(key), `${key} is a Keys page row`);
+  assert.equal(entryOf(key).showValue, true, `${key} value is shown (a switch, not a secret)`);
+});
+
+test("lesson sharing paused: its switch has no Keys row and no listed default", () => {
+  assert.ok(!PAGE_KEYS.includes(LESSONS_SWITCH));
+  assert.equal(defaultOf(LESSONS_SWITCH), null);
 });
 
 test("PLAYDREAMS_SCREENSHOT_RETENTION defaults to the retention resolver's own default", () => {

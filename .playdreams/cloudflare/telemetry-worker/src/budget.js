@@ -105,9 +105,10 @@ export const chargeCapability = (env, n, now = Date.now()) =>
 // The in-batch mint reservation (src/ingest.js): reserves one of the sender's DAILY_MINTS for today
 // only while no project_status row exists for the id; changes() is 1 exactly when it reserved.
 export const MINT_RESERVE = `INSERT INTO ingest_daily (day, bucket, rows, requests)
-  SELECT ?1, ?2, 1, 1 WHERE NOT EXISTS (SELECT 1 FROM project_status WHERE project_id = ?3)
+  SELECT ?1, ?2, 1, 1 WHERE NOT EXISTS (SELECT 1 FROM project_status WHERE project_id = ?3 AND (?5 = '' OR account_id IN (?5, '')))
   ON CONFLICT (day, bucket) DO UPDATE SET rows = rows + 1, requests = requests + 1 WHERE rows + 1 <= ?4`;
-export const mintArgs = (env, sender, projectId, now = Date.now()) => [dayOf(now), `mint:${sender}`, projectId, capOf(env, "DAILY_MINTS")];
+// ?5 = the sender's account (migration 016): a row of its own, or the account-less row it will claim.
+export const mintArgs = (env, sender, projectId, now = Date.now(), account = "") => [dayOf(now), `mint:${sender}`, projectId, capOf(env, "DAILY_MINTS"), account];
 
 /** True when the sender is blocklisted; null on a D1 error (the caller refuses: fail closed). */
 export async function isBlocked(db, sender) {

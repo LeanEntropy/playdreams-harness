@@ -16,6 +16,7 @@ import { ingest, json } from "./ingest.js";
 import { rateAllowed } from "./ingest-limit.js";
 import { listKnowledge } from "./knowledge.js";
 import { report, wantsProcessed } from "./report.js";
+import { filtersOf } from "./range.js";
 import { authenticate } from "./sender.js";
 import { rangeOf, usage as fleetUsage } from "./usage.js";
 import { writeCostOf } from "./write-cost.js";
@@ -98,7 +99,10 @@ export default {
         if (!okAgainst(req, env.REPORT_KEY)) return json({ error: "unauthorized" }, 401);
         const range = rangeOf(url);
         if (range.error) return json({ error: range.error }, 400);
-        return await report(env, wantsProcessed(url), range);
+        // ?projectId= / ?account= narrow every events/aux/insights slice (src/range.js filtersOf).
+        const filters = filtersOf(url);
+        if (filters.error) return json({ error: filters.error }, 400);
+        return await report(env, wantsProcessed(url), { ...range, ...filters });
       }
       if (req.method === "GET" && url.pathname === "/knowledge") {
         if (!okAgainst(req, env.REPORT_KEY)) return json({ error: "unauthorized" }, 401);

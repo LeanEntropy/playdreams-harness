@@ -16,64 +16,48 @@ Developed by Ohad Barzilay (Civax).
 
 ## What it is
 
-PlayDreams is a game-development harness for **Claude Code**. It gives small teams and solo creators
-a set of tools, agents and workflows for building games meant for the market.
+PlayDreams is a layer underneath your regular work with Claude Code, and it needs no special
+learning. You keep working the way you do; its agents pick up the tasks that belong to them
+automatically: **Civi** the game design, **Jen** the art, **Dani** growth and the stores. Starting
+the Art Studio is one line: type **`/art-studio`** (it also opens Jen's own session), or tell Claude
+**"start the art studio"**.
 
-**It is not a one-shot game generator.** Looking for one? Try
-[MakeItAGame](https://github.com/LeanEntropy/make-it-a-game), a single brief you give your coding
-agent. PlayDreams is meant for people working on real games over many
-iterations. It speeds up game design, art direction and art production, and game balancing. It
-handles most of the technical work of making builds for the app stores and publishing them, creates
-the marketing assets, and tracks your KPIs at a basic level. You stay in charge of the game; the
-harness takes on the heavy lifting around it. How it fits together:
-[How it works](docs/how-it-works.md).
+It is built for real games developed over many iterations, not for one-shot generation (looking for
+that? Try [MakeItAGame](https://github.com/LeanEntropy/make-it-a-game)). It speeds up game design,
+art direction and production, and balancing; handles most of the technical work of store builds and
+publishing; makes the marketing assets; and tracks basic KPIs. You stay in charge of the game. How it
+fits together: [How it works](docs/how-it-works.md).
 
-Open source under the [Apache License 2.0](#license). The hosted PlayDreams services are not part of
-it: [what the licence covers](#what-the-licence-covers). Releases and release notes:
+Open source under the [Apache License 2.0](#license); the hosted PlayDreams services are not part of
+it ([what the licence covers](#what-the-licence-covers)). Releases:
 [GitHub Releases](https://github.com/LeanEntropy/playdreams-harness/releases).
 
 ## Quick start
 
-You need Claude Code, Node.js 18+ and Git, plus the engine you build with
+You need Claude Code, Node.js 18+ and Git, plus your engine
 ([Prerequisites](docs/setup.md#0-prerequisites)).
-
-**Connect to the free PlayDreams service: it is recommended.** It gives the agents the game-design
-knowledge base, the CC0 asset library and the hosted templates, and the harness does noticeably
-better work with it. A free key starts by itself (a 7-day trial); sign in with Google or GitHub on
-the website to keep it. Sign-in happens only on the website: nothing from your machine's GitHub or
-SSH login is read or sent.
-
-No registration is needed to start. If you choose not to connect, the core harness still works
-locally, without the PlayDreams server: the agents, every gate, all engines, validation, the Art
-Studio (with your own image keys) and the bundled template catalog. If you prefer not to connect,
-see [Sign-in and keys](docs/sign-in-and-keys.md#if-you-prefer-not-to-connect).
 
 1. **Clone the harness into a new folder.** That folder becomes your game project:
    ```bash
    git clone https://github.com/LeanEntropy/playdreams-harness.git my-game
    cd my-game
    ```
-   To add the harness to a game you already have instead:
-   `node <harness>/.playdreams/scripts/install-into.mjs <your-game-folder> --engine godot|unity|web`.
-2. **Get your free key (you can do it later).** The harness comes with a temporary 7-day key
-   (1,500 calls, 300 a day), so you can start right away. Before it runs out, register your own
-   personal key. It is still free; sign in with Google or GitHub:
-   ```bash
-   node .playdreams/scripts/pd-key.mjs connect
-   ```
-   It opens the website, where you choose Google or GitHub; nothing from your machine's GitHub or
-   SSH login is read or sent. The key is stored per user, so every project on the machine reuses it. Prefer a screen? Type `/playdreams-keys` in
-   Claude Code: it opens Art Studio on the **Keys** page.
-3. **Start Claude Code and begin:** `claude`, then `/new-game`.
+   Adding it to a game you already have: [Setup](docs/setup.md#2-existing-game-godot-or-unity).
+2. **Start Claude Code and begin:** `claude`, then `/new-game`.
 
-Every step, existing games, updating, `.env` keys and the first-10-minutes checks:
-[Setup](docs/setup.md). Telemetry is on by default and can be turned off with `HARNESS_TELEMETRY=none`
-([`TELEMETRY.md`](TELEMETRY.md)).
+**Connect to the PlayDreams service (recommended).** It gives the agents the game-design knowledge
+base, the CC0 asset library and the hosted templates, and makes the harness much better. No
+registration is needed to start: a temporary free key starts automatically. To keep it, sign in on
+the website (https://users.playdreams.dev/connect) with Google or GitHub:
 
-**Harness insights.** When the harness itself falls short, such as a bug, a missing tool or a
-technical gap, the agent files an insight: a short description of the issue and a suggested fix,
-sent with your project id so it can be fixed. Insights never contain code. Paths, emails and secrets
-are scrubbed. They have their own switch, separate from usage telemetry; we recommend keeping it on. More: [TELEMETRY.md](TELEMETRY.md).
+```bash
+node .playdreams/scripts/pd-key.mjs connect
+```
+
+The harness also works without the PlayDreams server: [Sign-in and keys](docs/sign-in-and-keys.md).
+
+Every step and setting: [Setup](docs/setup.md). Telemetry is on by default; what is sent and how to
+turn it off: [`TELEMETRY.md`](TELEMETRY.md).
 
 ## Updating
 
@@ -94,16 +78,15 @@ To update version simply use the **/update-playdreams-harness** command in Claud
 </tr>
 </table>
 
-A local web page that runs beside your Claude Code session and holds **all of the project's art**:
-2D images, sprites and their animations, 3D models and characters, each with where it came from,
-the prompt, the model and the cost. From the same page you manage:
+A local web page beside your Claude Code session that holds **all of the project's art**: images,
+sprites and animations, 3D models and characters, each with its source, prompt, model and cost. It
+also holds:
 
-- **Your keys:** every harness API key (the project's `.env`) on one Keys page (`/playdreams-keys`).
-- **Your GenAI budget:** monthly, daily and per-model spend limits. Every paid job is priced first,
-  and agents can never approve their own spend.
-- **Chat with Jen, the art director.** The chat is docked on the right, and Jen can operate the whole
-  studio from it: find, generate, compare, cut out, animate, export, delete. Every button has a
-  matching tool, so anything you can click, she can do.
+- **Your keys:** every API key on one Keys page (`/playdreams-keys`).
+- **Your GenAI budget:** monthly, daily and per-model limits. Every paid job is priced first, and
+  agents never approve their own spend.
+- **Chat with Jen.** Docked on the right. Anything you can click, she can do: find, generate,
+  compare, cut out, animate, export, delete.
 
 Guide: [`docs/art-studio.md`](docs/art-studio.md).
 
@@ -117,34 +100,35 @@ Guide: [`docs/art-studio.md`](docs/art-studio.md).
 - **Store publishing** to Google Play and the App Store.
 - **Proof the game runs.** Compile checks, boot smoke tests and screenshots Jen judges.
 
-Everything the harness can do: [`docs/tools-and-abilities.md`](docs/tools-and-abilities.md).
-The full inventory: [`docs/whats-included.md`](docs/whats-included.md).
+Everything the harness can do: [`docs/tools-and-abilities.md`](docs/tools-and-abilities.md). The
+full inventory: [`docs/whats-included.md`](docs/whats-included.md).
 
 ## The three agents
 
-Each is **dual-use**: adopt it in-session for conversation and light work, or dispatch it as an
-isolated subagent for a heavy deliverable. One agent writes each artifact.
+They take their tasks automatically. To talk to one directly, type its command. Each artifact has
+one owner.
 
-| Agent | Adopt | Owns |
+| Agent | Talk to it | Owns |
 |---|---|---|
 | **Civi**, game designer | `/civi` | The GDD, features, game pillars, the economy model |
 | **Jen**, art director | `/jen` | Art direction, UI, theme, generated art, the VFX plan |
 | **Dani**, growth lead | `/dani` | Store listing and images, the growth model |
 
-Implementation and review run as fresh isolated dispatches, not as agents. Detail:
+Code is built and reviewed by fresh subagents, not by these three. Detail:
 [Agent architecture](docs/agent-architecture.md) ([HTML](docs/agent-architecture.html)); the whole
 system on one page: [`docs/harness-architecture.svg`](docs/harness-architecture.svg).
 
 ## Engines and lanes
 
-- **Godot** 4.6+, **Unity** 6+, **Web** (Phaser 4 2D, three.js 3D). Picked per project
-  with `/select-engine`. Ships to web and/or Android/iOS, declared per project.
+- **Godot 4.6+** (newer versions accepted, labelled untested until verified), **Unity 6+**,
+  **Web** (Phaser 4 for 2D, three.js for 3D). Picked per project with `/select-engine`. Ships to
+  web, Android and iOS, any subset you declare.
 - **Production lane** (default): the full pipeline with Gates A/B/C, which stop and ask you.
-  **Prototype lane**: a short brief, greybox art, no gates; `/promote` flips it to production.
+  **Prototype lane**: a short brief, greybox art, no gates; `/promote` moves it to production.
 - Three ways in: `/new-game`, `/install-to-existing-game <path>` or `/start-from-reference`.
 
-Engines, gates, feature contracts and the art-only install: [How it works](docs/how-it-works.md).
-Engine install: [Engine setup](docs/engine-setup.md).
+Engines, gates and feature contracts: [How it works](docs/how-it-works.md). Engine install:
+[Engine setup](docs/engine-setup.md).
 
 ## Games made with PlayDreams
 
@@ -162,18 +146,18 @@ and manages their updates. Give them a try:
 ## Documentation
 
 - [Start making games](docs/start-making-games.md): what to expect, step by step.
-- [Setup](docs/setup.md): prerequisites, existing games, updating, keys, MCP, first checks.
+- [Setup](docs/setup.md): prerequisites, existing games, keys, MCP, first checks.
 - [How it works](docs/how-it-works.md): lanes, gates, contracts, engines.
 - [What is included](docs/whats-included.md) and [What the harness can do](docs/tools-and-abilities.md).
 - [Troubleshooting](docs/troubleshooting.md) and the [Glossary](docs/glossary.md).
-- [Getting started (long form)](GETTING-STARTED.md) and the [docs index](docs/README.md).
+- [Getting started](GETTING-STARTED.md): configuration, the workflow and art production on one page.
+- [All docs](docs/README.md).
 
 ## Contributing
 
-Pull requests are welcome. Sign off every commit (DCO), run the tests, and see
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for the flow and the repository layout. Report security issues
-privately: [`SECURITY.md`](SECURITY.md). Community standards:
-[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+Pull requests are welcome: sign off every commit (DCO) and run the tests
+([`CONTRIBUTING.md`](CONTRIBUTING.md)). Report security issues privately:
+[`SECURITY.md`](SECURITY.md). Community standards: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
 ## License
 

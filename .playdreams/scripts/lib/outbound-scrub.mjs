@@ -18,7 +18,8 @@ export const DETECTORS = ["path", "email", "user", "urlCredential", "urlToken", 
 // projectToken: the knowledge rows' one-way sha256 token (a typed record must pass byte-identical).
 const EXEMPT_KEY =
   /^(eventId|projectId|projectToken|fingerprint|ts|sentAt|version|reporting)$|(^|_)(id|hash|sha\d*|digest|checksum)$|(Id|Hash)$/i;
-// Top-level meta kept readable on purpose (owner decision 4: the project label beside its id).
+// Top-level meta exempt by key. payloadOf no longer sends a project name (only projectId); an
+// older caller that still passes one keeps the old behaviour.
 const EXEMPT_META = new Set(["project"]);
 // A provider model id (`blackforestlabs/flux-3/image-edit`, `gpt-image-2`) is the dimension cost
 // reports group by, so a `model` value of exactly that shape passes verbatim: 1-4 segments of

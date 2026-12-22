@@ -6,7 +6,6 @@
 
 export const KEY_DEFAULTS = Object.freeze({
   HARNESS_TELEMETRY: Object.freeze({ value: "on", from: "lib/telemetry-switch.mjs" }),
-  PLAYDREAMS_SHARE_LESSONS: Object.freeze({ value: "on", from: "lib/share-switches.mjs" }),
   PLAYDREAMS_REPORT_INSIGHTS: Object.freeze({ value: "on", from: "lib/share-switches.mjs" }),
   PLAYDREAMS_SCREENSHOT_RETENTION: Object.freeze({
     value: "200",

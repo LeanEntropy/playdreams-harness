@@ -5,6 +5,31 @@ first. The raw per-commit record is [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## v1.211.0 — 2026-12-22
+
+**Open the Art Studio with Jen in one step: `/art-studio`.** Uploads no longer carry your project's
+name, and the docs are shorter and clearer.
+
+### Added
+- **`/art-studio`.** Opens the Art Studio in your browser and starts Jen's own session in a new
+  terminal window, with no extra question. If Jen is already running, it doesn't open a second one;
+  if her session can't start, a background Jen still answers the studio chat. You can also just tell
+  Claude "start the art studio".
+- **Name your project in reports (optional).** Set `PLAYDREAMS_PROJECT_ID` on the Keys page (for
+  example to your game's name) and reports from this project carry it. Unset, a random id is used.
+
+### Changed
+- **Reports name a project only by its id.** Usage telemetry and insights no longer send the
+  project's name, folder name or git remote address; each upload carries the project id. When you
+  are signed in, the service links reports to your PlayDreams account.
+- **Agent lesson sharing is paused.** No lessons are uploaded, and its switch is gone from the Keys
+  page and `.env.example`. It will return once it is ready.
+- **The insights switch explains itself.** The Keys page now says it reports harness bugs and
+  technical problems automatically, and that your game's files are never sent.
+- **Shorter, clearer docs.** Every user guide was tightened (about a third shorter) and made
+  consistent. The README now opens with what PlayDreams is: a layer under your normal Claude Code
+  work, with nothing new to learn.
+
 ## v1.210.0 — 2026-12-22
 
 Sign-in to PlayDreams now happens only on the website, with Google or GitHub: the harness never reads

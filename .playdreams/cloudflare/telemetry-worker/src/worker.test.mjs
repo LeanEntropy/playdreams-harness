@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { LEGACY_SCHEMA, MIGRATION_009, MIGRATION_013, makeDb, readSql, sqliteAvailable, PD_TEST_KEY, fakePdAuth, limiters, fakeLimiter, LIMITS } from "./worker-d1-shim.test-helper.mjs";
+import { LEGACY_SCHEMA, MIGRATION_009, MIGRATION_013, MIGRATION_016, makeDb, readSql, sqliteAvailable, PD_TEST_KEY, fakePdAuth, limiters, fakeLimiter, LIMITS } from "./worker-d1-shim.test-helper.mjs";
 import { CAPABILITY_LIMIT_PER_MIN } from "./capability.js";
 import { ADMISSION_LIMIT_PER_MIN, INGEST_LIMIT_PER_MIN, LEGACY_LIMIT_PER_MIN, hashIp, rateAllowed } from "./ingest-limit.js";
 import worker, { RAW_ROWS_CAP, RETENTION_CRON } from "./worker.js";
@@ -55,7 +55,7 @@ test("identical rows from two projects both land; a re-send adds 0", { skip }, a
 });
 
 test("migrations 004 + 009 + 013 apply to the live shape and a v1.114-shaped payload (no ids) is still accepted", { skip }, async () => {
-  const DB = makeDb(LEGACY_SCHEMA, readSql("migrations/004-event-identity.sql"), readSql(MIGRATION_009), readSql(MIGRATION_013));
+  const DB = makeDb(LEGACY_SCHEMA, readSql("migrations/004-event-identity.sql"), readSql(MIGRATION_009), readSql(MIGRATION_013), readSql(MIGRATION_016));
   const e = env(DB);
   const old = { project: "roguelike-game", version: "1.114.3", telemetry: [{ ts: "t", kind: "mcp", ctx: {}, server: "s" }, { ts: "t", kind: "mcp", ctx: {}, server: "s" }], insights: [{ ts: "t", category: "gotcha", observation: "o", fingerprint: "f" }], costs: [{ ts: "c", provider: "x" }] };
   const res = await post(e, old);

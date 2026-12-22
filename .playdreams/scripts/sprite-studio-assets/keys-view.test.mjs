@@ -381,35 +381,22 @@ test("the Keys modules never log or report row content to studio_state", () => {
   }
 });
 
-test("the lessons and insights switches are rows beside telemetry, default on, recommending on", async () => {
+test("the insights switch is a row beside telemetry, default on, recommending on", async () => {
   const { entryOf, loadDescriptions } = await import("../lib/env-catalogue.mjs");
   const repo = fileURLToPath(new URL("../../../", import.meta.url));
   const descriptions = loadDescriptions([repo]);
-  const keys = ["HARNESS_TELEMETRY", "PLAYDREAMS_SHARE_LESSONS", "PLAYDREAMS_REPORT_INSIGHTS"];
+  const keys = ["HARNESS_TELEMETRY", "PLAYDREAMS_REPORT_INSIGHTS"];
   const share = {
     ...view,
     keys: keys.map((k) => row(k, { ...entryOf(k, descriptions), group: "playdreams", sub: "" })),
   };
   const html = renderKeysPage(share, { canEdit: true, open });
   const at = keys.map((k) => html.indexOf(`data-env-key="${k}"`));
-  assert.ok(
-    at.every((i, n) => i > 0 && (n === 0 || i > at[n - 1])),
-    "telemetry, lessons, insights",
-  );
-  for (const k of keys.slice(1)) {
-    const r = rowOf(html, k);
-    assert.match(
-      r,
-      /<span class="kp-default"[^>]*>on <span class="kp-default-tag">default<\/span>/,
-      k,
-    );
-    assert.match(r, /Recommended: on/, k);
-  }
-  assert.match(
-    rowOf(html, "PLAYDREAMS_SHARE_LESSONS"),
-    /uploads agent lessons nominated for the shared knowledge base/,
-  );
-  assert.match(rowOf(html, "PLAYDREAMS_REPORT_INSIGHTS"), /get harness bugs fixed/);
+  assert.ok(at[0] > 0 && at[1] > at[0], "telemetry, then insights");
+  const r = rowOf(html, "PLAYDREAMS_REPORT_INSIGHTS");
+  assert.match(r, /<span class="kp-default"[^>]*>on <span class="kp-default-tag">default<\/span>/);
+  assert.match(r, /Recommended: on/);
+  assert.match(r, /get harness bugs fixed/);
   assert.doesNotMatch(
     rowOf(html, "HARNESS_TELEMETRY"),
     /Recommended/,
@@ -421,7 +408,7 @@ test("an inherited default shows its short reason beside it", () => {
   const share = {
     ...view,
     keys: [
-      row("PLAYDREAMS_SHARE_LESSONS", {
+      row("PLAYDREAMS_REPORT_INSIGHTS", {
         group: "playdreams",
         sub: "",
         kind: "bool",
@@ -432,7 +419,26 @@ test("an inherited default shows its short reason beside it", () => {
     ],
   };
   const html = renderKeysPage(share, { canEdit: true, open });
-  const r = rowOf(html, "PLAYDREAMS_SHARE_LESSONS");
+  const r = rowOf(html, "PLAYDREAMS_REPORT_INSIGHTS");
   assert.match(r, /off <span class="kp-default-tag">default<\/span>/);
   assert.match(r, /<span class="kp-default-note">because HARNESS_TELEMETRY is off<\/span>/);
+});
+
+test("the insights switch carries a one-line hint under its name, wrapped, never truncated", async () => {
+  const { entryOf, INSIGHTS_HINT } = await import("../lib/env-catalogue.mjs");
+  assert.equal(
+    INSIGHTS_HINT,
+    "Reports harness bugs and technical problems automatically. Your game's files are never sent.",
+  );
+  const e = entryOf("PLAYDREAMS_REPORT_INSIGHTS");
+  assert.equal(e.hint, INSIGHTS_HINT);
+  assert.equal(entryOf("HARNESS_TELEMETRY").hint, undefined, "only keys with a hint carry one");
+  const share = { ...view, keys: [row(e.key, { ...e, group: "playdreams", sub: "" })] };
+  const r = rowOf(renderKeysPage(share, { canEdit: true, open }), e.key);
+  assert.match(
+    r,
+    /<span class="kp-hint">Reports harness bugs and technical problems automatically\./,
+  );
+  const css = readFileSync(new URL("./sprite-studio-settings.css", import.meta.url), "utf8");
+  assert.match(css, /\.kp-hint\{[^}]*white-space:normal/);
 });

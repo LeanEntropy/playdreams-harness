@@ -6,7 +6,7 @@ import { CAPABILITY, capabilityReportCount, capabilityReportRows } from "./capab
 import { json } from "./ingest.js";
 import { knowledgePending } from "./knowledge.js";
 import { projectSlices } from "./projects.js";
-import { inRange, rangeCond, rangedRepaired } from "./range.js";
+import { hasFilter, inRange, rangeCond, rangedRepaired } from "./range.js";
 import { COUNTS_SQL, MANGLED_COL, MANGLED_COND, repaired } from "./repair.js";
 import { isFixtureProject, runSlices } from "./runs.js";
 import { currentRelease, outdatedProjects, projectVersions } from "./versions.js";
@@ -30,12 +30,15 @@ export const RAW_ROWS_CAP = 50000;
 // One full report on a healthy store reads a few times its row count; far above that is a regression.
 export const REPORT_ROWS_READ_WARN = 2_000_000;
 
-const RAW_EVENTS_SQL = `SELECT project, version, ts, kind, engine, genre, lane, stage, n, json_extract(data,'$.server') server, json_extract(data,'$.tool') tool, json_extract(data,'$.class') class, json_extract(data,'$.ok') ok, json_extract(data,'$.match') AS "match", json_extract(data,'$.query') query, json_extract(data,'$.resultCount') resultCount, json_extract(data,'$.hit') hit, json_extract(data,'$.matched') matched, json_extract(data,'$.action') action, json_extract(data,'$.gate') gate, json_extract(data,'$.agent') agent, json_extract(data,'$.reasonCode') reasonCode FROM events ORDER BY ts DESC LIMIT ${RAW_ROWS_CAP + 1}`;
-const RAW_AUX_SQL = `SELECT project, source, ts, engine, genre, json_extract(data,'$.provider') provider, json_extract(data,'$.model') model, json_extract(data,'$.outcome') outcome, json_extract(data,'$.n') n, json_extract(data,'$.failReason') failReason, json_extract(data,'$.stage') stage, json_extract(data,'$.scope') scope, json_extract(data,'$.verdict') verdict, ${MANGLED_COL} modelMangled FROM aux ORDER BY ts DESC LIMIT ${RAW_ROWS_CAP + 1}`;
+const RAW_EVENTS_SQL = `SELECT project, project_id, account_id, version, ts, kind, engine, genre, lane, stage, n, json_extract(data,'$.server') server, json_extract(data,'$.tool') tool, json_extract(data,'$.class') class, json_extract(data,'$.ok') ok, json_extract(data,'$.match') AS "match", json_extract(data,'$.query') query, json_extract(data,'$.resultCount') resultCount, json_extract(data,'$.hit') hit, json_extract(data,'$.matched') matched, json_extract(data,'$.action') action, json_extract(data,'$.gate') gate, json_extract(data,'$.agent') agent, json_extract(data,'$.reasonCode') reasonCode FROM events ORDER BY ts DESC LIMIT ${RAW_ROWS_CAP + 1}`;
+const RAW_AUX_SQL = `SELECT project, project_id, account_id, source, ts, engine, genre, json_extract(data,'$.provider') provider, json_extract(data,'$.model') model, json_extract(data,'$.outcome') outcome, json_extract(data,'$.n') n, json_extract(data,'$.failReason') failReason, json_extract(data,'$.stage') stage, json_extract(data,'$.scope') scope, json_extract(data,'$.verdict') verdict, ${MANGLED_COL} modelMangled FROM aux ORDER BY ts DESC LIMIT ${RAW_ROWS_CAP + 1}`;
 
 // `range` ({ from, to }, inclusive UTC days; src/range.js) scopes every events/aux/insights slice and
 // is echoed back, so a client can tell a ranged payload from an older Worker's all-time one. Store
 // state (project_status, versions behind, repair accounting, knowledge backlog) stays all-time.
+// The owner filters in effect, echoed only when set (an unfiltered payload keeps its old shape).
+const filterEcho = (range) => Object.fromEntries(["projectId", "account"].filter((k) => range[k]).map((k) => [k, range[k]]));
+
 export async function report(env, includeProcessed = false, range = {}) {
   // Every events/aux read goes through the repaired views (src/repair.js, plan 1.7); qRaw does not.
   let rowsRead = 0;
@@ -63,7 +66,7 @@ export async function report(env, includeProcessed = false, range = {}) {
     q("SELECT CASE WHEN COALESCE(json_extract(data,'$.verdict'),'')!='' THEN 'used-option' ELSE 'comment-only' END channel, count(*) n FROM aux WHERE source='reply' GROUP BY channel"),
     q(`SELECT category, count(*) n FROM insights${unarchived} GROUP BY category ORDER BY n DESC`),
     // raw insight rows (the harvest channel): most-recent first, capped, with origin project and version.
-    q(`SELECT project, version, ts, category, observation, suggestion, severity, fingerprint FROM insights${unarchived} ORDER BY ts DESC LIMIT ${INSIGHT_ROWS_CAP}`),
+    q(`SELECT project, project_id, account_id, version, ts, category, observation, suggestion, severity, fingerprint FROM insights${unarchived} ORDER BY ts DESC LIMIT ${INSIGHT_ROWS_CAP}`),
     // ── dashboard slices: adoption per day, per-project activity, per version ──
     q("SELECT date(ts) day, sum(n) n FROM events GROUP BY day ORDER BY day"),
     q("SELECT project, sum(n) n, count(DISTINCT date(ts)) active_days, max(ts) last_seen FROM events GROUP BY project ORDER BY n DESC"),
@@ -78,7 +81,7 @@ export async function report(env, includeProcessed = false, range = {}) {
     // memory-replay slice: blocks that dropped a live record (the Tier-2 retrieval go/no-go).
     q("SELECT COALESCE(sum(n),0) n, COALESCE(sum(CASE WHEN json_extract(data,'$.dropped')>0 THEN n ELSE 0 END),0) droppedN, COALESCE(sum(CASE WHEN json_extract(data,'$.truncated') IN (1,'true') THEN n ELSE 0 END),0) truncatedN FROM events WHERE kind='memory-replay'"),
     // per-project reporting status (migration 004): switched-off projects are LISTED, not lost.
-    q(`SELECT project_id, project, version, reporting, last_seen, off_since FROM project_status ORDER BY reporting DESC, last_seen DESC`),
+    q(`SELECT project_id, account_id, project, version, reporting, last_seen, off_since FROM project_status ORDER BY reporting DESC, last_seen DESC`),
     // each project's version on its NEWEST event — covers pre-0.6 installs never in project_status.
     qAll("SELECT project, version, max(ts) last_seen FROM events GROUP BY project"),
     // repair accounting (plan 1.7): stored vs counted rows, and cost rows with a mangled model id
@@ -103,13 +106,14 @@ export async function report(env, includeProcessed = false, range = {}) {
   const latestVersion = currentRelease(env, [...projects, ...legacyVersions].map((p) => p.version));
   const outdated = outdatedProjects(projectVersions(projects, legacyVersions), latestVersion);
   const pending = await knowledgePending(env);
-  // Capability rows (src/capability.js) join the insight views with project '' and no row id.
-  const capRows = (await capabilityReportRows(env, includeProcessed, INSIGHT_ROWS_CAP)).filter((c) => inRange(c.ts, range));
+  // Capability rows (src/capability.js) join the insight views with project '' and no row id; they
+  // name no project or account, so a ?projectId= / ?account= filter leaves them out.
+  const capRows = hasFilter(range) ? [] : (await capabilityReportRows(env, includeProcessed, INSIGHT_ROWS_CAP)).filter((c) => inRange(c.ts, range));
   const capCount = !capRows.length ? 0 : inR ? capRows.length : await capabilityReportCount(env, includeProcessed);
   const allRows = capRows.length ? [...insightRows, ...capRows].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, INSIGHT_ROWS_CAP) : insightRows;
   const tally = capRows.length ? [...insights.filter((x) => x.category !== CAPABILITY), { category: CAPABILITY, n: capCount }].sort((a, b) => b.n - a.n) : insights;
   const base = { ...(pending === null ? {} : { knowledgePending: pending }), byKind, mcp, art, agents, usage, companion, insights: tally, insightRows: allRows, insightRowsCap: INSIGHT_ROWS_CAP, includeProcessed, byDay, byProject, byVersion, hookgate, gaps };
-  const rest = { replay, projects, reportingOff, fixtureProjects, latestVersion, outdated, repair, ...slices, ...perProject, range: { from: range.from ?? "", to: range.to ?? "" } };
+  const rest = { replay, projects, reportingOff, fixtureProjects, latestVersion, outdated, repair, ...slices, ...perProject, range: { from: range.from ?? "", to: range.to ?? "", ...filterEcho(range) } };
   // D1 always reports rows_read; a store without meta (the test shim) logs nothing.
   if (rowsRead > 0) (rowsRead > REPORT_ROWS_READ_WARN ? console.warn : console.log)(JSON.stringify({ report: "d1-rows-read", rowsRead }));
   // Newest-first from SQL; the consumer re-sorts ascending. rawCapped = older rows were cut.
