@@ -63,10 +63,7 @@ The harness also works without the PlayDreams server: [Sign-in and keys](docs/si
 Every step and setting: [Setup](docs/setup.md). Telemetry is on by default; what is sent and how to
 turn it off: [`TELEMETRY.md`](TELEMETRY.md).
 
-## Updating
-
 To update version simply use the **/update-playdreams-harness** command in Claude.
-
 
 ## Tools
 
