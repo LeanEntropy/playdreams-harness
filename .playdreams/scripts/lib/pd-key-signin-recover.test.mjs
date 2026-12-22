@@ -1,19 +1,15 @@
-// Silent sign-in key safety: gh needs explicit consent; gh and SSH save their candidate key BEFORE
-// the request, keep it across an unsettled answer, and a later step settles it with a pinned whoami.
-// The gh and SSH methods and the pd-auth transport are injected fakes; no network, gh or SSH key.
+// Key safety for a silent sign-in candidate an older client left (its retired gh / SSH sign-in saved
+// the key BEFORE the request): it is kept across an unsettled answer and a later step settles it with
+// a pinned whoami before any new sign-in. The pd-auth transport is an injected fake; no network.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { generatePdKey, keyHash, pendingPath, readKeyFile, writeKeyFile } from "./pd-key-file.mjs";
-import { ghMethod } from "./pd-key-gh.mjs";
+import { candidatePath } from "./pd-key-candidates.mjs";
+import { generatePdKey, pendingPath, readKeyFile, writeKeyFile } from "./pd-key-file.mjs";
 import { readSilent, signInStep } from "./pd-key-signin.mjs";
 import { PD_AUTH_ORIGIN, PD_USERS_ORIGIN } from "./pd-origins.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
-
-// Secret-shaped fixtures are assembled at runtime so the source never holds a full token match
-// (GitHub push protection blocks the public export on one). The runtime value is unchanged.
-const fake = (...parts) => parts.join("");
 
 const fresh = () => join(makeTempDir("pdkey-recover-"), "auth", "pd-key.json");
 const ID = "0123456789abcdef0123456789abcdef";
@@ -41,71 +37,43 @@ function fakeAuth(who = []) {
   fn.calls = calls;
   return fn;
 }
-const method = (answer) => {
-  const fn = async (o) => {
-    fn.calls.push(o);
-    return typeof answer === "function" ? answer(o) : answer;
+// A candidate record as an older client's silent sign-in saved it, `ageMs` old.
+function leftover(f, { ageMs = 1000, file = {} } = {}) {
+  writeKeyFile(f, { install_id: ID, ...file });
+  const newKey = generatePdKey();
+  const created_at = new Date(Date.now() - ageMs).toISOString();
+  const rec = {
+    flow: "silent",
+    method: "ssh",
+    new_key: newKey,
+    created_at,
+    install_id: ID,
+    gen: 0,
   };
-  fn.calls = [];
-  return fn;
-};
-const SKIP = { ok: false, reason: "x-unavailable", note: "[pd-key] note: skipped" };
-const LOST = { ok: false, reason: "unreachable", terminal: true, indeterminate: true };
+  writeKeyFile(candidatePath(f, newKey), rec);
+  return newKey;
+}
 const base = (keyFile, extra = {}) => ({
   keyFile,
   env: {},
   noBrowser: true,
-  detect: async () => ({ login: "ada" }),
   fetchFn: fakeAuth(),
   ...extra,
 });
 
-test("gh runs only with explicit consent; without it SSH and the browser go on", async () => {
+test("an unsettled left-over key is kept; a transient whoami keeps it; a 200 installs it", async () => {
   const f = fresh();
-  const gh = method(SKIP);
-  const ssh = method(SKIP);
-  const r = await signInStep(base(f, { gh, ssh }));
-  assert.equal(gh.calls.length, 0, "no consent: gh never runs");
-  assert.equal(ssh.calls.length, 1);
-  assert.equal(r.reason, "pending");
-  await signInStep(base(fresh(), { gh, ssh, consentGh: "yes" }));
-  assert.equal(gh.calls.length, 0, "only the boolean true is consent");
-  await signInStep(base(fresh(), { gh, ssh, consentGh: true }));
-  assert.equal(gh.calls.length, 1);
-});
-
-test("the candidate is on disk before gh or SSH sends its hash; a settled refusal drops it", async () => {
-  const f = fresh();
-  const seen = [];
-  const spy = (answer) => async (o) => {
-    seen.push(readSilent(f)?.new_key === o.newKey);
-    return answer;
-  };
-  const r = await signInStep(base(f, { consentGh: true, gh: spy(SKIP), ssh: spy(SKIP) }));
-  assert.deepEqual(seen, [true, true], "saved before each dispatch");
-  assert.equal(r.reason, "pending", "settled refusals fall through to the browser");
-  assert.equal(readSilent(f), null);
-});
-
-test("an unsettled SSH answer keeps the key; a transient whoami keeps it; a 200 installs it", async () => {
-  const f = fresh();
-  writeKeyFile(f, { key: generatePdKey(), kind: "trial", install_id: ID });
-  const ssh = method(LOST);
-  const r = await signInStep(base(f, { ssh }));
-  assert.deepEqual([r.ok, r.reason], [false, "unreachable"]);
-  const cand = readSilent(f)?.new_key;
-  assert.equal(cand, ssh.calls[0].newKey, "the candidate survives the lost answer");
-
+  const cand = leftover(f, { file: { key: generatePdKey(), kind: "trial" } });
   const flaky = fakeAuth([{ status: 0 }, { status: 503 }]);
-  for (let i = 0; i < 2; i++) {
-    const t = await signInStep(base(f, { ssh, fetchFn: flaky, restart: true }));
+  for (let n = 0; n < 2; n++) {
+    const t = await signInStep(base(f, { fetchFn: flaky, restart: true }));
     assert.deepEqual([t.ok, t.reason], [false, "unreachable"]);
     assert.equal(readSilent(f)?.new_key, cand, "a transient whoami never deletes it");
   }
-  assert.equal(ssh.calls.length, 1, "no second issuance while unsettled");
+  assert.ok(!flaky.calls.some((c) => c.path === "/v1/connect/start"), "no new sign-in meanwhile");
 
   const ok = fakeAuth([{ status: 200, body: { key_id: "k7", login: "ada", provider: "github" } }]);
-  const w = await signInStep(base(f, { ssh, fetchFn: ok }));
+  const w = await signInStep(base(f, { fetchFn: ok }));
   assert.deepEqual([w.ok, w.method, w.key_id], [true, "ssh", "k7"]);
   assert.equal(readKeyFile(f).key, cand);
   assert.equal(readKeyFile(f).kind, "device");
@@ -119,17 +87,16 @@ test("an unsettled SSH answer keeps the key; a transient whoami keeps it; a 200 
 
 test("recovery before a delayed commit: unknown keeps the key and blocks a new one; 200 installs", async () => {
   const f = fresh();
-  await signInStep(base(f, { ssh: method(LOST) }));
-  const cand = readSilent(f).new_key;
-  const ssh = method(SKIP);
+  const cand = leftover(f);
   const unknown = { status: 401, body: { error: "unauthorized", reason: "unknown" } };
-  const early = await signInStep(base(f, { ssh, fetchFn: fakeAuth([unknown]), restart: true }));
+  const t = fakeAuth([unknown]);
+  const early = await signInStep(base(f, { fetchFn: t, restart: true }));
   assert.deepEqual([early.ok, early.reason, early.recovering], [false, "unsettled", true]);
   assert.equal(readSilent(f)?.new_key, cand, "pd-auth may still be committing it: kept");
-  assert.equal(ssh.calls.length, 0, "no new candidate while the old one is unsettled");
+  assert.ok(!t.calls.some((c) => c.path === "/v1/connect/start"), "no new sign-in while unsettled");
   // The original request commits later: the next step finds the key valid and installs it.
   const ok = fakeAuth([{ status: 200, body: { key_id: "k9", login: "ada", provider: "github" } }]);
-  const w = await signInStep(base(f, { ssh, fetchFn: ok }));
+  const w = await signInStep(base(f, { fetchFn: ok }));
   assert.deepEqual([w.ok, w.method, w.key_id], [true, "ssh", "k9"]);
   assert.equal(readKeyFile(f).key, cand);
   assert.equal(readSilent(f), null);
@@ -137,14 +104,13 @@ test("recovery before a delayed commit: unknown keeps the key and blocks a new o
 
 test("recovery after a temporary suspension: suspended keeps the key; it installs once lifted", async () => {
   const f = fresh();
-  await signInStep(base(f, { ssh: method(LOST) }));
-  const cand = readSilent(f).new_key;
+  const cand = leftover(f);
   const sus = { status: 401, body: { error: "unauthorized", reason: "suspended" } };
-  const r = await signInStep(base(f, { ssh: method(SKIP), fetchFn: fakeAuth([sus]) }));
+  const r = await signInStep(base(f, { fetchFn: fakeAuth([sus]) }));
   assert.deepEqual([r.ok, r.reason], [false, "suspended"]);
   assert.equal(readSilent(f)?.new_key, cand, "a suspended account's key is kept");
   const ok = fakeAuth([{ status: 200, body: { key_id: "k3", login: "ada" } }]);
-  const w = await signInStep(base(f, { ssh: method(SKIP), fetchFn: ok }));
+  const w = await signInStep(base(f, { fetchFn: ok }));
   assert.deepEqual([w.ok, readKeyFile(f).key], [true, cand]);
 });
 
@@ -164,42 +130,6 @@ test("judge: a candidate drops only when retired; unknown past the TTL asks for 
   for (const w of [{ status: 0 }, no("unknown")])
     assert.equal(judge(c, w, newer, t0 + 2), "keep", "a newer local key never drops it");
   assert.equal(judge(c, { status: 0 }, { key: c.new_key }, t0 + 2), "drop", "installed already");
-});
-
-test("ghMethod: a 5xx or a lost-then-refused answer is indeterminate; a lost-then-200 is ok", async () => {
-  const token = fake("gho_", "abcdefghijklmnopqrstuvwxyz0123");
-  const run = (_cmd, args) => (args[1] === "token" ? { status: 0, stdout: token } : { status: 0 });
-  const seq = (answers) => async () => {
-    const a = answers.shift();
-    if (a === "lost") throw new TypeError("fetch failed");
-    return new Response(JSON.stringify(a.body ?? {}), { status: a.status });
-  };
-  const newKey = generatePdKey();
-  const five = await ghMethod({ run, newKey, fetchFn: seq([{ status: 503 }]), env: {} });
-  assert.deepEqual([five.ok, five.indeterminate], [false, true]);
-  const lostRefused = await ghMethod({
-    run,
-    newKey,
-    fetchFn: seq(["lost", { status: 409, body: { error: "busy" } }]),
-    env: {},
-  });
-  assert.equal(lostRefused.indeterminate, true);
-  const sent = [];
-  const okFetch = async (_url, init) => {
-    sent.push(JSON.parse(init.body).new_key_hash);
-    if (sent.length === 1) throw new TypeError("fetch failed");
-    return new Response(JSON.stringify({ key_id: "k1", login: "ada" }), { status: 200 });
-  };
-  const ok = await ghMethod({ run, newKey, fetchFn: okFetch, env: {} });
-  assert.deepEqual([ok.ok, ok.key], [true, newKey], "the caller's candidate is the key");
-  assert.deepEqual(sent, [keyHash(newKey), keyHash(newKey)]);
-  const refused = await ghMethod({
-    run,
-    newKey,
-    fetchFn: seq([{ status: 401, body: { error: "gh-token-invalid" } }]),
-    env: {},
-  });
-  assert.equal(refused.indeterminate, undefined, "a settled refusal is not indeterminate");
 });
 
 test("connect: after expiry an inconclusive whoami keeps the pending key; unknown + cancelled drops it", async () => {

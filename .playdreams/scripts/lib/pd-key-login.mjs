@@ -1,25 +1,16 @@
-// PD key sign-in and key management — all the logic behind pd-key.mjs. Sign-in tries the SSH
-// signature first and falls through to device approval with a note saying why; a refusal that names
-// the person (not-allowlisted, identity-mismatch, revoked, suspended) stops instead. `ensure` keeps
-// the user key file current without a question: a PD key from any source is checked with whoami and
-// copied to the user file; an old (non-pdk_) token is never a key and never copied. Every function
-// returns a Result (`notes` for stderr, `lines` for stdout); no Result ever carries the key itself.
+// PD key management behind pd-key.mjs: key storage, ensure, status, rotate, logout. Sign-in itself is
+// website-only (lib/pd-key-signin.mjs → lib/pd-key-connect.mjs). `ensure` keeps the user key file
+// current without a question: a PD key from any source is checked with whoami and copied to the user
+// file; an old (non-pdk_) token is never a key and never copied; no key → "missing" with the connect
+// fix line (it never starts a sign-in). Every function returns a Result (`notes` for stderr, `lines`
+// for stdout); no Result ever carries the key itself.
 import nodeFs, { rmSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { authRequest, authUrl } from "./pd-auth-client.mjs";
 import { markSignedOut } from "./pd-key-candidates.mjs";
-import { devicePoll, deviceStart } from "./pd-key-device.mjs";
-import {
-  readKeyFile,
-  rememberIdentity,
-  tightenKeyFile,
-  withKeyFileLock,
-  writeKeyFile,
-} from "./pd-key-file.mjs";
+import { readKeyFile, tightenKeyFile, withKeyFileLock, writeKeyFile } from "./pd-key-file.mjs";
 import { fixLine } from "./pd-key-reasons.mjs";
 import { resolvePdKey } from "./pd-key-resolve.mjs";
-import { sshMethod } from "./pd-key-ssh.mjs";
 
 /**
  * The reconnect line names the servers in <root>/.mcp.json whose entry references
@@ -38,13 +29,10 @@ export function reconnectLine(root = process.cwd(), { fsLike = nodeFs } = {}) {
   const what = names.length ? names.join(", ") : "the PlayDreams servers";
   return `Reconnect MCP servers: /mcp → reconnect ${what} (or restart Claude Code).`;
 }
-export const APPROVE_LINE = "Approve this code only if your own agent just showed it to you:";
 
-// Reasons whose fix line is another reason's (pd-key-reasons.mjs holds pd-auth's set only).
-const FIX_ALIAS = { "needs-identity": "missing-github", expired: "device-code-expired" };
 const result = (ok, reason, extra = {}) => ({ ok, reason, notes: [], lines: [], ...extra });
 function failure(reason, extra = {}) {
-  const fix = fixLine(FIX_ALIAS[reason] ?? reason, { login: extra.login });
+  const fix = fixLine(reason, { login: extra.login });
   return result(false, reason, { ...extra, fix });
 }
 
@@ -122,82 +110,6 @@ export function saveKey(keyFile, k, env, run) {
   return { hadKey };
 }
 
-async function signedIn(keyFile, ok, method, { root, env, run, notes = [] }) {
-  const save = () => saveKey(keyFile, { ...ok, method }, env, run);
-  const { hadKey } = await withKeyFileLock(keyFile, save);
-  const lines = await afterKey({ root, env, keyFile, hadKey });
-  return result(true, "ok", { login: ok.login, key_id: ok.key_id, method, notes, lines });
-}
-
-export async function loginStart({
-  root,
-  login,
-  invite,
-  env = process.env,
-  fetchFn = fetch,
-  run,
-  keyFile,
-  home = homedir(),
-} = {}) {
-  if (!login) return failure("missing-github");
-  await withKeyFileLock(keyFile, () => rememberIdentity(keyFile, login, { run }));
-  const notes = [];
-  const ssh = await sshMethod({ login, invite, env, fetchFn, run, home });
-  if (ssh.ok) return signedIn(keyFile, ssh, "ssh", { root, env, run });
-  if (ssh.terminal) return failure(ssh.reason, { login });
-  if (ssh.note) notes.push(ssh.note);
-  const d = await deviceStart({ login, invite, env, fetchFn, keyFile, run });
-  if (d.reason === "pending")
-    return result(false, "pending", { login, url: d.url, code: d.code, notes });
-  return failure(d.reason, { login, notes });
-}
-
-export async function loginWait({
-  root,
-  env = process.env,
-  fetchFn = fetch,
-  keyFile,
-  budgetMs = 100000,
-  sleep,
-  run,
-} = {}) {
-  const r = await devicePoll({ env, fetchFn, keyFile, budgetMs, sleep });
-  if (r.ok) return signedIn(keyFile, r, "device", { root, env, run });
-  if (r.reason === "pending")
-    return result(false, "pending", { login: r.login, url: r.url, code: r.code });
-  return failure(r.reason, { login: r.login });
-}
-
-// The browser is opened only for an https URL with no shell-meaningful characters.
-const SAFE_URL = /^https:\/\/[A-Za-z0-9._~:/?#[\]@!$'()*+,;=%-]+$/;
-export async function loginInteractive({
-  root,
-  login,
-  invite,
-  env = process.env,
-  fetchFn = fetch,
-  run,
-  keyFile,
-  openBrowser = () => {},
-  onPending = () => {},
-  budgetMs,
-  sleep,
-  home,
-} = {}) {
-  const s = await loginStart({ root, login, invite, env, fetchFn, run, keyFile, home });
-  if (s.reason !== "pending") return s;
-  onPending(s);
-  if (SAFE_URL.test(String(s.url))) {
-    try {
-      openBrowser(s.url);
-    } catch {
-      /* the printed URL is enough */
-    }
-  }
-  const w = await loginWait({ root, env, fetchFn, keyFile, budgetMs, sleep, run });
-  return { ...w, notes: [...s.notes, ...w.notes] };
-}
-
 async function whoami(key, { env, fetchFn }) {
   const r = await authRequest("/v1/whoami", { key, env, fetchFn });
   if (r.status === 200) return { ok: true, body: r.body };
@@ -205,21 +117,12 @@ async function whoami(key, { env, fetchFn }) {
   return { ok: false, reason: r.body.reason ?? r.body.error ?? "unknown" };
 }
 
-export async function ensure({
-  root,
-  login,
-  invite,
-  env = process.env,
-  fetchFn = fetch,
-  run,
-  keyFile,
-  home,
-} = {}) {
+export async function ensure({ root, env = process.env, fetchFn = fetch, run, keyFile } = {}) {
   const found = resolvePdKey({ root, osEnv: env, keyFile });
   const remembered = readKeyFile(keyFile)?.identity?.login;
   if (found.key) {
     const w = await whoami(found.key, { env, fetchFn });
-    if (!w.ok) return failure(w.reason, { login: login ?? remembered, source: found.source });
+    if (!w.ok) return failure(w.reason, { login: remembered, source: found.source });
     const k = { key: found.key, key_id: w.body.key_id, login: w.body.login };
     await withKeyFileLock(keyFile, () => {
       if (found.source !== "user-file" && readKeyFile(keyFile)?.key !== found.key)
@@ -237,10 +140,7 @@ export async function ensure({
       notes,
     });
   }
-  const who = login ?? remembered;
-  if (!who) return failure("needs-identity");
-  const r = await loginStart({ root, login: who, invite, env, fetchFn, run, keyFile, home });
-  return r.ok ? { ...r, source: "user-file" } : r;
+  return failure("missing", { login: remembered });
 }
 
 export async function status({ root, env = process.env, fetchFn = fetch, keyFile, run } = {}) {

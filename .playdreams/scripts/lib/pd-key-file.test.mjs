@@ -9,7 +9,6 @@ import {
   keyFilePath,
   pendingPath,
   readKeyFile,
-  rememberIdentity,
   restrictFileAcl,
   tightenKeyFile,
   writeKeyFile,
@@ -102,19 +101,6 @@ test("an unparsable key file reads as null", () => {
   writeFileSync(p, "[1]");
   assert.equal(readKeyFile(p), null);
   assert.equal(readKeyFile(dirname(p)), null); // a directory is not a key file
-});
-
-test("rememberIdentity keeps an existing key", () => {
-  const p = fresh();
-  writeKeyFile(p, { key: KEY, key_id: "0a1b2c3d", identity: { login: "old" } });
-  rememberIdentity(p, "alice");
-  const r = readKeyFile(p);
-  assert.equal(r.key, KEY);
-  assert.equal(r.key_id, "0a1b2c3d");
-  assert.equal(r.identity.login, "alice");
-  const q = fresh();
-  rememberIdentity(q, "bob");
-  assert.deepEqual(readKeyFile(q), { identity: { login: "bob" } });
 });
 
 test("aclWarning names a non-user principal on Windows", () => {

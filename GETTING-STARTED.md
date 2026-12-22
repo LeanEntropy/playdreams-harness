@@ -31,6 +31,17 @@ Recent user-facing changes: see the repository's release notes.
 
 ## 2. Quick start
 
+**Connect to the free PlayDreams service: it is recommended.** It gives the agents the game-design
+knowledge base, the CC0 asset library and the hosted templates, and the harness does noticeably
+better work with it. A free key starts by itself (a 7-day trial); sign in with Google or GitHub on
+the website to keep it. Sign-in happens only on the website: nothing from your machine's GitHub or
+SSH login is read or sent.
+
+No registration is needed to start. If you choose not to connect, the core harness still works
+locally, without the PlayDreams server: the agents, every gate, all engines, validation, the Art
+Studio (with your own image keys) and the bundled template catalog. If you prefer not to connect,
+see [Sign-in and keys](docs/sign-in-and-keys.md#if-you-prefer-not-to-connect).
+
 Each step says what it is, why, and whether you must do it.
 
 1. **Get the harness (required).** Clone it into a new folder; that folder is your game project. A
@@ -46,8 +57,8 @@ Each step says what it is, why, and whether you must do it.
    ```bash
    node .playdreams/scripts/pd-key.mjs connect
    ```
-   It tries your GitHub CLI login and SSH key quietly, then opens the browser (or say "sign me in",
-   or use the Keys page in Art Studio). The installer asks nothing and signs nothing in: it prints
+   It opens the website, where you choose Google or GitHub (or say "sign me in", or use the Keys
+   page in Art Studio). Nothing from your machine's GitHub or SSH login is read or sent. The installer asks nothing and signs nothing in: it prints
    the trial line. `--no-trial` (old name `--no-sign-in`) turns the trial off (for CI).
 3. **Settings (optional).** One settings file holds the engine path, secrets and art settings:
    ```bash
@@ -325,7 +336,7 @@ isolated dispatches (`/write-plan` → `/execute-plan`); architecture is the `gd
 
 | Server | Mode | Purpose |
 |---|---|---|
-| `playdreams` | **local** (one zero-dependency node server) | Tools `mcp__playdreams__<group>_<tool>`: `godot_*` *(Godot only, offline)* blueprints, recipes, GDScript validation, build-error diagnosis, project index; `gdk_*` game-design knowledge, `assets_*` CC0 Assets Library (71,500+ assets), `templates_*` code-template catalog — these three are hosted, forwarded with an offline cache and your PlayDreams key; plus `studio_*` / `art_*` / `chat_*` (Art Studio). |
+| `playdreams` | **local** (one zero-dependency node server) | Tools `mcp__playdreams__<group>_<tool>`: `godot_*` *(Godot only, runs locally)* blueprints, recipes, GDScript validation, build-error diagnosis, project index; `gdk_*` game-design knowledge, `assets_*` CC0 Assets Library (71,500+ assets), `templates_*` code-template catalog — these three are hosted, forwarded with a local cache and your PlayDreams key; plus `studio_*` / `art_*` / `chat_*` (Art Studio). |
 | `context7` | cloud | Current Godot / Phaser / library docs. |
 | `framelink-figma` | cloud, only when `FIGMA_PAT` is set | Read Figma designs. |
 | `gopeak` | optional *(Godot only)* | Live editor bridge. Never a gate; reads `GODOT_BIN` from `.env`. |

@@ -213,14 +213,29 @@ test("REVIEW #9 (reviewer's scenario): an author-marked review below the floor i
   assert.equal(r.block, true);
   assert.match(r.reason, /reviewer floor/);
   assert.equal(routingDecide(weak).block, true, "model-routing-gate uses the same predicate");
-  const fullId = task("FEATURE: F1\nAUTHORED-BY: opus", { model: "claude-opus-5-5" });
+  // An UNKNOWN-family string still proves nothing (a known family ranks as its tier: see below).
+  const unknown = task("FEATURE: F1\nAUTHORED-BY: opus", { model: "gpt-6.3-astra" });
   assert.match(
-    decide(fullId, { root }).reason,
+    decide(unknown, { root }).reason,
     /not a router tier/,
-    "a model string proves nothing",
+    "an unknown id proves nothing",
   );
   const ok = task("FEATURE: F1\nAUTHORED-BY: opus", { model: "opus" });
   assert.equal(decide(ok, { root }).block, false);
+});
+
+test("a feature review naming a full id of a known family ranks as that family (supersedes tier-names-only)", () => {
+  const root = project();
+  const r = (model, author = "opus") =>
+    decide(task(`FEATURE: F1\nAUTHORED-BY: ${author}`, { model }), { root });
+  for (const model of ["claude-opus-5-5", "claude-opus-5-6", "claude-opus-6-0", "claude-fable-5-2"])
+    assert.equal(r(model).block, false, `${model} clears an opus author`);
+  assert.equal(r("claude-sonnet-5-6", "sonnet").block, false, "sonnet reviews sonnet");
+  for (const model of ["claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"]) {
+    const d = r(model);
+    assert.equal(d.block, true, `${model} is below an opus author`);
+    assert.match(d.reason, /reviewer floor/, model);
+  }
 });
 
 test("UNCONFIRMED NOTE: a review that RESUMES an existing agent (possibly the implementer) is DENIED", () => {

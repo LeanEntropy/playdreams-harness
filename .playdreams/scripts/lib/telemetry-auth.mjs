@@ -35,7 +35,7 @@ export function noteLegacyOff(root, last, log) {
   if (last?.legacyOffTs) return false;
   recordSync(root, { legacyOffTs: new Date().toISOString() });
   log(
-    "the collector no longer accepts uploads without a PD key; telemetry stays on this machine. Sign in (pd-key.mjs login) to resume uploads.",
+    "the collector no longer accepts uploads without a PD key; telemetry stays on this machine. Sign in (pd-key.mjs connect) to resume uploads.",
   );
   return true;
 }

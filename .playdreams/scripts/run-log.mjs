@@ -37,6 +37,7 @@ const OPTIONAL_FIELDS = [
   "inputTokens",
   "outputTokens",
   "estimatedCostUsd",
+  "costUnpriced", // true when the model has no price (run-cost.mjs): unpriced, not a free $0
   "verificationArtifacts",
   "reworkCount",
   "blocked",

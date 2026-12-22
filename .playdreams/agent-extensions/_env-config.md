@@ -158,8 +158,8 @@ not re-parse `%*` may see leftover `^` characters in its arguments.
   - **Set up by hand:** if you know your key, paste `PLAYDREAMS_MCP_TOKEN=pdk_...` into the project's
     `.env` — that is enough, and `pd-key.mjs ensure` saves it for your other projects. Otherwise sign
     in free with Google or GitHub: `node .playdreams/scripts/pd-key.mjs connect`, then
-    `node .playdreams/scripts/pd-key.mjs status` (should say `ok`). `connect` tries your `gh` login,
-    then your SSH key, then the browser. With no key at all, the first PlayDreams service call makes
+    `node .playdreams/scripts/pd-key.mjs status` (should say `ok`). `connect` opens the PlayDreams
+    website (Google or GitHub); nothing from your GitHub CLI or SSH login is read. With no key at all, the first PlayDreams service call makes
     a free 7-day trial key. Then reconnect the MCP
     servers (`/mcp`, or restart Claude Code). A second machine runs the same commands and gets the
     same key.

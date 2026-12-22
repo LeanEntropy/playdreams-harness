@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 import {
   CONCISE_DIRECTIVE,
   CONCISE_MARKER,
+  FAMILY_PROFILES,
+  familyOf,
   MODEL_PROFILES,
   profileFor,
 } from "./lib/model-profiles.mjs";
@@ -150,10 +152,12 @@ export function modelFor(taskType, opts = {}) {
 }
 
 // --- Per-model profiles (data in lib/model-profiles.mjs; re-exported so callers keep one import) ---
-export { CONCISE_DIRECTIVE, CONCISE_MARKER, MODEL_PROFILES, profileFor };
+export { CONCISE_DIRECTIVE, CONCISE_MARKER, familyOf, MODEL_PROFILES, profileFor };
 
-// The CURRENT model behind a tier alias (what `model: "opus"` runs). Tier resolution never reads it.
-export const TIER_MODELS = Object.freeze({ opus: "opus-5.5" });
+// The PROFILE behind a tier alias (what `model: "opus"` is prompted as). Version-free: it is the
+// family's default profile (lib/model-profiles.mjs FAMILY_PROFILES), whatever version the alias runs
+// today, so a new release needs no edit here. Tier resolution never reads it.
+export const TIER_MODELS = Object.freeze({ opus: FAMILY_PROFILES.opus });
 
 export function currentModelFor(tier) {
   return typeof tier === "string" && Object.hasOwn(TIER_MODELS, tier) ? TIER_MODELS[tier] : null;
@@ -172,9 +176,9 @@ export function directive(model) {
 // The model a sonnet/haiku/fable tier alias runs, for PROMPT data only (hooks/model-directive.mjs).
 // Separate from TIER_MODELS on purpose: that map binds opus alone and drives the concise gate.
 export const PROMPT_MODELS = Object.freeze({
-  sonnet: "sonnet-5.5",
-  haiku: "haiku-5.5",
-  fable: "fable-5.2",
+  sonnet: FAMILY_PROFILES.sonnet,
+  haiku: FAMILY_PROFILES.haiku,
+  fable: FAMILY_PROFILES.fable,
 });
 
 // The directive for a tier alias (via PROMPT_MODELS) or a concrete model id; null for anything else,

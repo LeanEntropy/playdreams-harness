@@ -1,29 +1,32 @@
-// PreToolUse(Task) core: an opus-tier dispatch must carry the router's concise directive.
+// PreToolUse(Task) core: an opus-family dispatch should carry the router's concise directive. ADVISORY.
 //
 // The tier "opus" runs a model whose profile (model-router.mjs MODEL_PROFILES) owns a concise
 // response-structure directive. Asking the orchestrator to remember to paste it is prose; this is the
 // code (Non-negotiable #8). The harness's PreToolUse contract is allow/deny only, and rewriting the
-// Task input is not an option (the dispatcher ignores `updatedInput`), so the enforcement is DENY and
-// NAME THE COMMAND: the reason carries the exact `model-router.mjs concise <model>` call to paste.
+// Task input is not an option (the dispatcher ignores `updatedInput`), so the gate WARNS and NAMES THE
+// COMMAND: the note carries the exact `model-router.mjs concise <model>` call to paste.
+//
+// WARN-ONLY (owner decision 2026-12-22). This is a style rule, and the harness never limits the user:
+// a missing directive is an ADVISORY on the dispatcher's non-blocking channel, for every opus-family
+// model (the opus tier, the 5.5 ids, 5.6, any future version). This gate never denies.
 //
 // WHICH DISPATCHES. `tool_input.model` is resolved through the router's TIER_MODELS map (a tier
 // alias -> the concrete model it currently runs), or read as a concrete model id; if that model has
-// a profile with a directive, the dispatch is gated. sonnet/haiku/fable have no bound profile, so
-// they are never gated. An id the router does not know (`inherit`, an external reviewer) passes.
+// a profile with a directive, the dispatch is checked. Profiles resolve by FAMILY
+// (lib/model-profiles.mjs), so any opus version is checked the same way. sonnet/haiku/fable profiles own
+// no concise directive, so they are never checked here. An id the router does not know (`inherit`, an external reviewer) passes.
 //
 // OMITTED MODEL. The subagent inherits the PARENT's model, and a Task payload does not say what that
-// is — undecidable, so never a deny (a false block on a sonnet-parent session is worse than a miss).
-// But not silent either: a missing directive there is UNVERIFIABLE and warns through the
-// dispatcher's advisory channel, naming the same fix. The directive present -> silent.
+// is — undecidable, so its note says UNVERIFIABLE rather than ADVISORY; same fix, same channel.
+// The directive present -> silent.
 //
 // THE MARKER. The directive's FIRST LINE (CONCISE_MARKER), as a whole line of the PROMPT, outside
 // any ``` / ~~~ fence — the same deliberate-token discipline as model-routing-gate's AUTHORED-BY.
 // Quoted mid-sentence, backticked, or fenced, it counts for nothing, so a dispatch ABOUT this gate
 // cannot satisfy it by accident; the pasted CLI output always satisfies it.
 //
-// NO MASKING. The dispatcher is first-block-wins. This gate denies only an opus-bound model, and
-// opus is the top rank, so the reviewer floor can never deny the same payload: the deny sets are
-// disjoint and gate order cannot hide one denial behind the other (tested).
+// NO MASKING. The dispatcher is first-block-wins; this gate never denies, so it can never hide the
+// reviewer floor's verdict on the same payload (tested).
 //
 // Pure: no filesystem. Namespace import + feature detection, as in model-routing-gate.mjs: a
 // project's older router copy lacking these exports disables the gate instead of crashing the
@@ -64,9 +67,11 @@ function fix(model) {
 }
 
 export function reason(model, tier) {
+  const runs = tier === model ? "" : `, prompted as ${model},`;
   return [
-    `BLOCKED (concise-directive): this dispatch names model "${tier}", which runs ${model}, but its prompt lacks the router's concise directive.`,
+    `ADVISORY (concise-directive): this dispatch names model "${tier}"${runs} but its prompt lacks the router's concise directive.`,
     ...fix(model),
+    "  Proceeding: the concise directive is advice, never a reason a dispatch cannot happen.",
   ].join("\n");
 }
 
@@ -74,15 +79,16 @@ export function inheritNote(model) {
   return [
     `UNVERIFIABLE (concise-directive): no model: given, so the subagent inherits the parent model (currently ${model} for the opus tier) and the prompt lacks its concise directive.`,
     ...fix(model),
-    "  Proceeding: an omitted model is not blocked. Pass model: explicitly to have the rule enforced.",
+    "  Proceeding: an omitted model is not blocked.",
   ].join("\n");
 }
 
 /**
  * The rule as a VERDICT (verdict.mjs), so its states stay distinct:
  *   pass          the dispatch's model has a directive and the prompt carries its marker
- *   fail          a NAMED model has a directive and the prompt lacks it           -> deny
- *   unverifiable  model omitted (inherits the parent) and the prompt lacks it     -> warn
+ *   unverifiable  the prompt lacks the directive: a NAMED model (ADVISORY note) or an omitted
+ *                 one (UNVERIFIABLE note, the inherited model is undecidable)     -> warn
+ *   (never fail: this gate is warn-only)
  *   absent        no subject: not a Task, no router API, or a model with no directive
  */
 export function conciseVerdict(payload, api = routerApi()) {
@@ -97,15 +103,13 @@ export function conciseVerdict(payload, api = routerApi()) {
   const unit = "opus-bound dispatch(es) checked for the concise directive";
   if (hasDirective(typeof ti.prompt === "string" ? ti.prompt : "", directive.split("\n")[0]))
     return verdict({ status: "pass", checked: 1, of: 1, unit });
-  if (!named) return unverifiable(inheritNote(model), { of: 1, unit });
-  return verdict({ status: "fail", checked: 1, of: 1, unit, reason: reason(model, named) });
+  return unverifiable(named ? reason(model, named) : inheritNote(model), { of: 1, unit });
 }
 
 // `api` is injectable so the stale-router degradation is testable; production uses the default.
 export function decide(payload, api = routerApi()) {
   try {
     const v = conciseVerdict(payload, api);
-    if (v.status === "fail") return { block: true, reason: v.reason, verdict: v };
     if (v.status === "unverifiable")
       return { block: false, warn: true, reason: v.reason, verdict: v };
     return { block: false, verdict: v };

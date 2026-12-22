@@ -62,7 +62,7 @@ function trialBlock(v, s) {
   const b = trialBanner(v.trial, s.now);
   const pct = Math.round(b.share * 100);
   const bar = b.level === "ended" ? "" : `<div class="st-trial-bar" role="progressbar" aria-label="trial left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>`;
-  return `<div class="st-trial st-trial-${b.level}" role="status"><p class="st-trial-text">${esc(b.text)}</p>${bar}<div class="st-actions">${btn("st-pd-start", "Keep my access: sign in with Google or GitHub (about 10 seconds)", true)}</div>${msg("Your work and settings stay as they are.")}${msg(v.consent, "st-consent")}</div><p class="st-msg st-why-h">Why sign in</p><ul class="st-why">${WHY.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  return `<div class="st-trial st-trial-${b.level}" role="status"><p class="st-trial-text">${esc(b.text)}</p>${bar}<div class="st-actions">${btn("st-pd-start", "Keep my access: sign in with Google or GitHub (about 10 seconds)", true)}</div>${msg("Your work and settings stay as they are.")}</div><p class="st-msg st-why-h">Why sign in</p><ul class="st-why">${WHY.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
 }
 
 function connectedBlock(v, s) {
@@ -98,7 +98,7 @@ export function renderPdSignin(s, canEdit) {
   else if (v.state === "connected") body = connectedBlock(v, s);
   else if (v.state === "trial") body = trialBlock(v, s);
   else
-    body = `<div class="st-actions">${btn("st-pd-start", "Sign in to PlayDreams", true)}<button class="btn" type="button" data-local="keys-edit" data-keys-edit="1" data-key="PLAYDREAMS_MCP_TOKEN" data-file="project">Use a key I already have</button><span class="st-msg">Free with Google or GitHub</span></div>${msg(v.consent, "st-consent")}`;
+    body = `<div class="st-actions">${btn("st-pd-start", "Sign in to PlayDreams", true)}<button class="btn" type="button" data-local="keys-edit" data-keys-edit="1" data-key="PLAYDREAMS_MCP_TOKEN" data-file="project">Use a key I already have</button><span class="st-msg">Free with Google or GitHub</span></div>`;
   const env = v.source && v.source !== "user-file" && v.state !== "pending"
     ? msg(`Active from ${SOURCE[v.source] ?? v.source}; it overrides the key file, so signing in or out changes only the key file.`, "st-env-note")
     : "";
@@ -106,11 +106,6 @@ export function renderPdSignin(s, canEdit) {
   const busy = s.busy ? ' aria-busy="true"' : "";
   return `<div class="st-pd"${busy}>${env}${body}${out}</div>`;
 }
-
-/** True when the rendered view shows the gh disclosure under its start button (signed out, trial). */
-export const consentShown = (v) =>
-  typeof v?.consent === "string" &&
-  !["loading", "pending", "recovering", "connected"].includes(v?.state);
 
 /** A start / switch / poll answer → what the screen does next. */
 export function afterStep(r, { kind = "start", tab = false } = {}) {
@@ -146,7 +141,7 @@ export function mountPdSignin(host, call, canEdit, { win = globalThis.window } =
   const probe = async (keep = {}) => {
     try {
       const view = await send("probe");
-      s = { view, silent: view.silent ?? null, ...keep };
+      s = { view, ...keep };
     } catch (e) {
       return fail(e);
     }
@@ -171,13 +166,12 @@ export function mountPdSignin(host, call, canEdit, { win = globalThis.window } =
   }
   const begin = async (kind) => {
     clearTimeout(timer);
-    // No silent method (or a switch, which never uses one): open the tab inside the click.
-    const tab = kind === "switch" || !s.silent ? win?.open?.("about:blank", "_blank") : null;
+    // Sign-in is website-only: open the tab inside the click (a popup blocker allows only that).
+    const tab = win?.open?.("about:blank", "_blank") ?? null;
     s = { ...s, kind, busy: true, text: "", confirmOut: false };
     show();
     try {
-      // gh only when the disclosure was on screen under this very button.
-      const r = await send(kind, kind === "start" && consentShown(s.view) ? { consentGh: true } : {});
+      const r = await send(kind);
       const url = safeUrl(r.url);
       if (tab && r.state === "pending" && url) {
         tab.opener = null;
@@ -193,7 +187,7 @@ export function mountPdSignin(host, call, canEdit, { win = globalThis.window } =
     try {
       const r = await send("signout");
       const text = r.shared ? "Removed this machine's copy. Other machines that use the key keep working." : "Signed out of this device.";
-      s = { view: r, silent: s.silent, text: [text, ...(r.notes ?? [])].join(" ") };
+      s = { view: r, text: [text, ...(r.notes ?? [])].join(" ") };
     } catch (e) {
       return fail(e);
     }

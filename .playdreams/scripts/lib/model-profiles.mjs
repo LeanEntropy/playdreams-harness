@@ -9,7 +9,7 @@
 // the Task 8 model-prompting research report ("Recommended profile data").
 // The concise directive is CODE a dispatch injects, not prose to remember (Non-negotiable #8): field
 // use still shows the Opus-5 over-writing tendency in 5.5. Its FIRST LINE is a machine marker —
-// hooks/concise-directive-gate.mjs denies an opus-bound Task whose prompt lacks it as a whole line.
+// hooks/concise-directive-gate.mjs warns (never denies) on an opus-family Task whose prompt lacks it.
 // ASCII only, so a Windows console paste cannot mangle it.
 export const CONCISE_MARKER = "RESPONSE STRUCTURE: bottom line first.";
 export const CONCISE_DIRECTIVE = [
@@ -105,8 +105,47 @@ export const MODEL_PROFILES = Object.freeze({
   }),
 });
 
+// FAMILY, NOT VERSION. PlayDreams needs to know a model's family (opus / sonnet / haiku / fable), not
+// its version: any id of a known family resolves to that family's DEFAULT profile below, so a new
+// release (Opus 5.6, a future 6.x) works with no harness update. The defaults keep the 5.5-era profile
+// content, so behaviour for 5.5 is unchanged. Profile data is ADVISORY (prompting); it never selects
+// the model a tier runs and never changes tier resolution.
+export const FAMILY_PROFILES = Object.freeze({
+  opus: "opus-5.5",
+  sonnet: "sonnet-5.5",
+  haiku: "haiku-5.5",
+  fable: "fable-5.2",
+});
+
+// OPTIONAL per-version override: "<family>-<major>.<minor>" -> a MODEL_PROFILES key of the SAME family.
+// Data only, for when a benchmark later justifies version-specific guidance. None yet. An override
+// changes the profile a version gets, nothing else.
+export const VERSION_OVERRIDES = Object.freeze({});
+
+// <provider prefix.>(claude-)?<family>-<major>[.-<minor>]<suffix>. The minor is 1-2 digits so a date
+// suffix (-20261201) is never read as a version. Suffixes: -date, [1m], Bedrock -v1:0, Vertex @date.
+// The family must start the id or follow "claude-" / a provider "x." prefix: "myopus-5-6" is no opus.
+// Legacy family-last ids (claude-3-5-sonnet-...) are deliberately not parsed: no current model uses it.
+const FAMILY_ID_RE =
+  /^(?:[a-z0-9]+\.)*(?:claude-)?(opus|sonnet|haiku|fable)-(\d+)(?:[.-](\d{1,2}))?(?=$|[-@:[])/;
+
+// -> { family, major, minor } for a concrete id of a known family, else null. Never throws.
+export function parseModelId(model) {
+  if (typeof model !== "string") return null;
+  const m = FAMILY_ID_RE.exec(model.trim().toLowerCase());
+  if (!m) return null;
+  return { family: m[1], major: Number(m[2]), minor: m[3] === undefined ? 0 : Number(m[3]) };
+}
+
+// The family of a concrete model id, or null (a bare tier, an unknown family, junk). Never throws.
+export function familyOf(model) {
+  return parseModelId(model)?.family ?? null;
+}
+
 // Model-id aliases -> profile key. A bare tier ("opus") is NOT here: tier -> model is TIER_MODELS,
 // kept separate so tier resolution never blurs into profile data.
+// FROZEN HISTORY: the exact ids the harness knew before family resolution. A new version needs no
+// entry: it resolves through VERSION_OVERRIDES / FAMILY_PROFILES.
 const PROFILE_ALIASES = Object.freeze({
   "opus-5.5": "opus-5.5",
   "opus-5-5": "opus-5.5",
@@ -122,9 +161,26 @@ const PROFILE_ALIASES = Object.freeze({
   "claude-haiku-5-5": "haiku-5.5",
 });
 
-// The profile for a concrete model, or null (the common case). A non-string throws, as in rankOf.
-export function profileFor(model) {
+// -> { key, profile, via: "alias" | "override" | "family" } or null. A non-string throws, as in rankOf.
+export function profileMatch(model) {
   if (typeof model !== "string") throw new TypeError(`model must be a string, got ${typeof model}`);
-  const key = Object.hasOwn(PROFILE_ALIASES, model) ? PROFILE_ALIASES[model] : null;
-  return key ? MODEL_PROFILES[key] : null;
+  if (Object.hasOwn(PROFILE_ALIASES, model)) {
+    const key = PROFILE_ALIASES[model];
+    return { key, profile: MODEL_PROFILES[key], via: "alias" };
+  }
+  const id = parseModelId(model);
+  if (!id) return null;
+  const ver = `${id.family}-${id.major}.${id.minor}`;
+  if (Object.hasOwn(VERSION_OVERRIDES, ver)) {
+    const key = VERSION_OVERRIDES[ver];
+    if (Object.hasOwn(MODEL_PROFILES, key) && MODEL_PROFILES[key].tier === id.family)
+      return { key, profile: MODEL_PROFILES[key], via: "override" };
+  }
+  const key = FAMILY_PROFILES[id.family];
+  return { key, profile: MODEL_PROFILES[key], via: "family" };
+}
+
+// The profile for a concrete model, or null (a bare tier, an unknown family). Non-string throws.
+export function profileFor(model) {
+  return profileMatch(model)?.profile ?? null;
 }

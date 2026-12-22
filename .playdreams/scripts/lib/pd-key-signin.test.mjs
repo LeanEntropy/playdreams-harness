@@ -1,5 +1,5 @@
-// signInStep's method order (gh → SSH → browser; switch skips both) and signOut. The gh and SSH
-// methods and the pd-auth transport are injected fakes; no network, no gh, no SSH key.
+// signInStep (website-only: the connect page; switch asks for the account picker) and signOut. The
+// pd-auth transport is an injected fake; no network, no gh, no SSH key.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -34,105 +34,47 @@ function fakeAuth() {
   fn.calls = calls;
   return fn;
 }
-const method = (answer) => {
-  const fn = async (o) => {
-    fn.calls.push(o);
-    return typeof answer === "function" ? answer(o) : answer;
-  };
-  fn.calls = [];
-  return fn;
-};
-const SKIP = { ok: false, reason: "x-unavailable", note: "[pd-key] note: skipped" };
 const base = (keyFile, extra = {}) => ({
   keyFile,
   env: {},
   noBrowser: true,
-  consentGh: true,
-  detect: async () => ({ login: "ada" }),
   fetchFn: fakeAuth(),
   ...extra,
 });
 
-test("gh first: a gh sign-in saves a device key and never reaches SSH or the browser", async () => {
+test("sign-in is website-only: it goes straight to the connect page, sending only a key hash", async () => {
   const f = fresh();
   const trial = generatePdKey();
   writeKeyFile(f, { key: trial, kind: "trial", install_id: ID });
-  const key = generatePdKey();
-  const gh = method({
-    ok: true,
-    key,
-    key_id: "k1",
-    account: "ada",
-    provider: "github",
-    login: "ada",
-  });
-  const ssh = method(SKIP);
-  const o = base(f, { gh, ssh });
+  // Hooks an older caller might still pass for the retired methods are never called.
+  const never = () => assert.fail("a retired sign-in hook ran");
+  const o = base(f, { consentGh: true, gh: never, ssh: never, detect: never, login: "ada" });
   const r = await signInStep(o);
+  assert.deepEqual([r.reason, r.code, r.mode], ["pending", "BCDF-GHJK", "approve"]);
+  assert.deepEqual(r.notes, []);
   assert.deepEqual(
-    [r.ok, r.method, r.account, r.provider, r.kind],
-    [true, "gh", "ada", "github", "device"],
+    o.fetchFn.calls.map((c) => c.path),
+    ["/v1/connect/start"],
   );
-  assert.equal(ssh.calls.length, 0);
-  assert.equal(o.fetchFn.calls.length, 0);
-  assert.deepEqual([gh.calls[0].trialKey, gh.calls[0].install_id], [trial, ID]);
-  const file = readKeyFile(f);
-  assert.deepEqual([file.key, file.kind, file.install_id], [key, "device", ID]);
-  assert.equal(JSON.stringify(r).includes("pdk_"), false);
+  const body = JSON.stringify(o.fetchFn.calls[0].body);
+  assert.ok(!body.includes("pdk_"), "the new key itself never leaves");
+  assert.ok(readConnect(f));
+  assert.equal(readKeyFile(f).key, trial, "the trial key keeps working until the claim");
 });
 
-test("then SSH, with a new key and the detected login; then the browser, with the notes", async () => {
+test("switch asks for the provider's account picker; the current key keeps working", async () => {
   const f = fresh();
-  const ssh = method((o) => ({
-    ok: true,
-    key: o.newKey,
-    key_id: "k2",
-    login: o.login,
-    kind: "device",
-    provider: "github",
-  }));
-  const r = await signInStep(base(f, { gh: method(SKIP), ssh }));
-  assert.deepEqual([r.ok, r.method, r.login], [true, "ssh", "ada"]);
-  assert.equal(readKeyFile(f).key, ssh.calls[0].newKey);
-
-  const g = fresh();
-  const o = base(g, { gh: method(SKIP), ssh: method(SKIP) });
-  const p = await signInStep(o);
-  assert.deepEqual([p.reason, p.code, p.mode], ["pending", "BCDF-GHJK", "approve"]);
-  assert.equal(p.notes.length, 2, "why each silent method was skipped");
-  assert.ok(readConnect(g));
-});
-
-test("no GitHub login found: SSH is skipped, never asked for", async () => {
-  const f = fresh();
-  const ssh = method(SKIP);
-  const r = await signInStep(base(f, { gh: method(SKIP), ssh, detect: async () => null }));
-  assert.equal(r.reason, "pending");
-  assert.equal(ssh.calls.length, 0);
-});
-
-test("a refusal that names the person stops; switch skips gh and SSH and asks for the picker", async () => {
-  const f = fresh();
-  const stop = await signInStep(
-    base(f, { gh: method({ ok: false, reason: "suspended", terminal: true }) }),
-  );
-  assert.deepEqual([stop.ok, stop.reason], [false, "suspended"]);
-
   const old = generatePdKey();
   writeKeyFile(f, { key: old, kind: "device", install_id: ID });
-  const gh = method(SKIP);
-  const ssh = method(SKIP);
-  const o = base(f, { gh, ssh, switchAccount: true });
-  const r = await signInStep(o);
+  const r = await signInStep(base(f, { switchAccount: true }));
   assert.equal(r.reason, "pending");
-  assert.deepEqual([gh.calls.length, ssh.calls.length], [0, 0]);
   assert.match(r.url, /&switch=1$/, "the provider's account picker is asked for");
   assert.equal(readKeyFile(f).key, old, "the current key keeps working meanwhile");
 });
 
 test("a later step polls the grant in progress; restart starts over", async () => {
   const f = fresh();
-  const o = base(f, { gh: method(SKIP), ssh: method(SKIP) });
+  const o = base(f);
   await signInStep(o);
   const first = readConnect(f).new_key;
   const again = await signInStep({ ...o, pollMs: 1, sleep: async () => {} });

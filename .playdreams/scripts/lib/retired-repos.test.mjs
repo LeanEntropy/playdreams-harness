@@ -80,12 +80,19 @@ test("update check: no token goes to the retired URL; a retired stamp checks the
   await refresh(root, { ...deps, source: { kind: "git", value: OLD } });
   assert.equal(seen[0].auth, null, "token withheld from the retired URL");
   mkdirSync(join(root, PD), { recursive: true });
-  writeFileSync(join(root, PD, "update-source.json"), JSON.stringify({ repo: OLD }));
   writeFileSync(join(root, PD, "harness-version.json"), JSON.stringify({ source: OLD }));
-  await refresh(root, deps);
   const def = DEFAULT_HARNESS_REPO.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "");
+  // An unmarked stamp never resolves GitHub credentials (only `"private": true` does, fe1940ce).
+  writeFileSync(join(root, PD, "update-source.json"), JSON.stringify({ repo: OLD }));
+  await refresh(root, deps);
   assert.ok(seen[1].url.includes(`/repos/${def}/contents`), seen[1].url);
-  assert.equal(seen[1].auth, "Bearer t");
+  assert.equal(seen[1].auth, null, "unmarked stamp: no token");
+  // Even a stamp marked private names the RETIRED repo, not the default it falls back to, so the
+  // default gets no token either: credentials go only to the exact repo the stamp marks private.
+  writeFileSync(join(root, PD, "update-source.json"), JSON.stringify({ repo: OLD, private: true }));
+  await refresh(root, deps);
+  assert.ok(seen[2].url.includes(`/repos/${def}/contents`), seen[2].url);
+  assert.equal(seen[2].auth, null, "private stamp of a retired repo: still no token for the default");
 });
 
 test("update check: a public install with the org-URL stamp checks it WITH the token", async () => {

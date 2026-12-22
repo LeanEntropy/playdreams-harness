@@ -26,7 +26,7 @@ import { isEntrypoint } from "../scripts/entrypoint.mjs";
 import { endFields } from "../scripts/lib/attempts.mjs";
 import { pinsOf } from "../scripts/lib/feature-contract-core.mjs";
 import { roleRevOf } from "../scripts/lib/row-stamp.mjs";
-import { estimateCostUsd } from "../scripts/run-cost.mjs";
+import { estimateCost } from "../scripts/run-cost.mjs";
 import { isDispatchTool, readStdinJson } from "./hook-io.mjs";
 
 export function entryFromHookInput(hook, { recordedPins = [] } = {}) {
@@ -40,10 +40,9 @@ export function entryFromHookInput(hook, { recordedPins = [] } = {}) {
   const agentId = agentIdOf(hook.tool_response);
   const model = t.model ?? "inherit";
   const end = endFields(hook);
-  const cost =
-    end.inputTokens || end.outputTokens
-      ? { estimatedCostUsd: estimateCostUsd({ model, ...end }) }
-      : {};
+  // An unpriced model (inherit, an unknown id) is flagged, never recorded as a free $0 estimate.
+  const est = end.inputTokens || end.outputTokens ? estimateCost({ model, ...end }) : null;
+  const cost = !est ? {} : est.priced ? { estimatedCostUsd: est.usd } : { costUnpriced: true };
   return {
     role: `dispatch:${t.subagent_type ?? "unknown"}`,
     model,

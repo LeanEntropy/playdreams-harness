@@ -63,6 +63,7 @@ import {
   isTier,
   routerApi,
 } from "../scripts/lib/dispatch-class.mjs";
+import * as profiles from "../scripts/lib/model-profiles.mjs";
 import { absent, unverifiable, verdict } from "../scripts/verdict.mjs";
 import { isDispatchTool } from "./hook-io.mjs";
 
@@ -79,21 +80,34 @@ export function isReviewShaped(toolInput) {
   return dispatchClass(toolInput) === "review" || isReviewDispatch(toolInput);
 }
 
+// The router tier a reviewer model ranks as: a tier alias as-is, or the FAMILY of a full id of a known
+// family (claude-opus-5-6 -> opus, via lib/model-profiles.mjs). Null for anything else (an unknown
+// family, inherit, junk) — those still cannot be floor-checked.
+function reviewerTier(model, api) {
+  if (isTier(model, api)) return model;
+  const family = typeof profiles.familyOf === "function" ? profiles.familyOf(model) : null;
+  return family && isTier(family, api) ? family : null;
+}
+
 /**
  * The floor itself, for a caller that ADMITS a review (feature-dispatch-gate): -> { ok, reason }.
- * Not a tier, no router API, or a tier below the author: not ok — a model string alone proves nothing.
+ * A full id of a KNOWN family ranks as that family (owner decision 2026-12-22, superseding the
+ * tier-names-only rule of 95e2987f): it passes when the family meets the floor and is denied when the
+ * family is below the author. An unknown-family string, no router API, or a tier below the author:
+ * not ok — a model string the router cannot place proves nothing.
  */
 export function floorCheck(model, authoredBy, api = routerApi()) {
   if (!api) return { ok: false, reason: "the installed router exposes no floor API" };
   if (!isTier(authoredBy, api))
     return { ok: false, reason: `AUTHORED-BY: ${authoredBy} is not a router tier` };
   const correct = api.modelFor("review", { authoredBy });
-  if (!isTier(model, api))
+  const tier = reviewerTier(model, api);
+  if (!tier)
     return {
       ok: false,
       reason: `model "${model ?? ""}" is not a router tier, so the floor cannot be checked — pass model: "${correct}"`,
     };
-  if (api.rankOf(model) >= api.rankOf(authoredBy)) return { ok: true, reason: null };
+  if (api.rankOf(tier) >= api.rankOf(authoredBy)) return { ok: true, reason: null };
   return { ok: false, reason: reason({ authoredBy, model, correct }) };
 }
 

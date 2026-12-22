@@ -87,7 +87,6 @@ test("the manifest ships the pd-key libs and the C4 hosted files", () => {
     "lib/pd-key-trial.mjs",
     "lib/pd-key-connect.mjs",
     "lib/pd-key-loopback.mjs",
-    "lib/pd-key-gh.mjs",
     "lib/pd-key-signin.mjs",
     "playdreams-mcp/hosted-access.mjs",
     "playdreams-mcp/hosted-defs.mjs",

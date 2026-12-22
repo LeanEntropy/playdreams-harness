@@ -194,9 +194,7 @@ const INTERNAL_ENV = {
   PLAYDREAMS_TEST_CHILD: "test seam",
   PLAYDREAMS_TMP_DIR: "test seam",
   PLAYDREAMS_TXN_CRASH_AT: "test seam",
-  PLAYDREAMS_PD_KEY_FAKE_SSH: "test seam",
   PLAYDREAMS_LEAKAGE_CANARY_CONFIG: "test seam",
-  PLAYDREAMS_SIGNIN_GH: "test seam",
   PD_STUDIO_PLUGINS:
     "maintainer switch: local opt-in for dev-only studio plugins (dev overlay only)",
   PD_MCP_PROBE: "child-process marker",
@@ -210,7 +208,6 @@ const INTERNAL_ENV = {
     "deprecated alias of PLAYDREAMS_SCREENSHOT_RETENTION (lib/screenshot-retention.mjs), not documented",
   GPU_LOCK: "machine-wide GPU lock path override (realgpu-perf, postcards), not a key",
   PLAYDREAMS_AUTH_URL: "maintainer override of the hosted sign-in service",
-  PLAYDREAMS_GITHUB_URL: "maintainer override of the hosted sign-in service",
   PLAYDREAMS_TRIAL: "maintainer trial-banner override",
   PLAYDREAMS_REFERENCE_ACCESS: "reference-lane session switch",
   PLAYDREAMS_REFERENCE_ROOTS: "reference-lane session switch",

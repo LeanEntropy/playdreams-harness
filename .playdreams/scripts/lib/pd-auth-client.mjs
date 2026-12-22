@@ -11,8 +11,6 @@ import { PD_AUTH_ORIGIN, PD_USERS_ORIGIN, pdOriginOf } from "./pd-origins.mjs";
 
 export const PD_AUTH_URL = PD_AUTH_ORIGIN;
 export const authUrl = (env = process.env) => env.PLAYDREAMS_AUTH_URL || PD_AUTH_URL;
-export const GITHUB_URL = "https://github.com";
-export const githubUrl = (env = process.env) => env.PLAYDREAMS_GITHUB_URL || GITHUB_URL;
 
 const UNREACHABLE = () => ({ status: 0, body: { error: "unreachable" } });
 const REFUSED = () => ({ status: 0, body: { error: "origin-refused" } });
@@ -99,26 +97,4 @@ export async function cancelIssuance(newKeyHash, installId, { env = process.env,
   if (r.body.outcome === "cancelled") return { outcome: "cancelled" };
   if (r.body.outcome !== "issued") return null;
   return { outcome: "issued", key_id: typeof r.body.key_id === "string" ? r.body.key_id : null };
-}
-
-// GitHub's public key list for a login: string[] (empty when none), null when the account is
-// unknown, or undefined when GitHub could not be read. Plain text, no token, no JSON.
-export async function githubKeys(
-  login,
-  { env = process.env, fetchFn = fetch, timeoutMs = 10000 } = {},
-) {
-  try {
-    const res = await fetchFn(`${trimSlash(githubUrl(env))}/${encodeURIComponent(login)}.keys`, {
-      headers: { "user-agent": "pd-key" },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (res.status === 404) return null;
-    if (!res.ok) return undefined;
-    return (await res.text())
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-  } catch {
-    return undefined;
-  }
 }

@@ -145,14 +145,6 @@ export function writeKeyFile(
   }
 }
 
-export function rememberIdentity(path, login, { run } = {}) {
-  const cur = readKeyFile(path) ?? {};
-  const prev = cur.identity && typeof cur.identity === "object" ? cur.identity : {};
-  // Another login's method/github_id would describe someone else: keep them only for the same login.
-  const identity = prev.login === login ? { ...prev, login } : { login };
-  writeKeyFile(path, { ...cur, identity }, { run });
-}
-
 export const pendingPath = (keyFile) => `${keyFile}.pending`;
 /** The key file's sign-out generation (signout_gen; 0 when absent). Every sign-out raises it. */
 export const signoutGen = (f) =>

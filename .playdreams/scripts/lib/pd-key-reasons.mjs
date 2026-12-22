@@ -5,11 +5,6 @@
 
 export const REASONS = Object.freeze([
   "not-allowlisted",
-  "missing-github",
-  "no-ssh-key-on-github",
-  "ssh-sign-failed",
-  "identity-mismatch",
-  "device-code-expired",
   "rotated",
   "revoked",
   "suspended",
@@ -20,9 +15,6 @@ export const REASONS = Object.freeze([
   "scope-forbidden",
   "quota-exhausted",
   "quota-unavailable",
-  "device-flow-unavailable",
-  "verifier-mismatch",
-  "access-denied",
   "trial-ended",
   "trial-daily-limit",
 ]);
@@ -31,19 +23,12 @@ const ACCESS_REMOVED = "Access removed. Ask the owner (pd-admin users list)";
 
 export const FIX_LINES = Object.freeze({
   "not-allowlisted":
-    "Sign-up is paused right now (abuse protection). Retry later, or use an invite: pd-key.mjs login --github <login> --invite <code>",
-  "missing-github": "Add --github <your-github-username>",
-  "no-ssh-key-on-github":
-    "No SSH key is published on your GitHub account. Add one at github.com/settings/keys, or use browser approval",
-  "ssh-sign-failed":
-    "Could not sign with your SSH key (passphrase without ssh-agent?). Run ssh-add, or use browser approval",
-  "identity-mismatch": "The proof was for <x>, not <y>. Re-run: pd-key.mjs login --github <x>",
-  "device-code-expired": "Code expired. Re-run: pd-key.mjs login --github <user> --start",
-  rotated: "Your key was rotated. Re-run: pd-key.mjs login --github <user>",
+    "Sign-up is paused right now (abuse protection). Retry later: pd-key.mjs connect",
+  rotated: "Your key was rotated. Sign in again: pd-key.mjs connect",
   revoked: ACCESS_REMOVED,
   suspended: ACCESS_REMOVED,
   unknown:
-    "pd-auth does not know this key. Remove it from .env, or re-run: pd-key.mjs login --github <user>",
+    "pd-auth does not know this key. Remove it from .env, or sign in again: pd-key.mjs connect",
   "untrusted-folder": "Accept the folder trust prompt in Claude Code, then reconnect MCP servers",
   unreachable: "pd-auth unreachable. Retry later; check pd-admin health (owner)",
   missing: "No PD key. Sign in free with Google or GitHub: pd-key.mjs connect (or the Keys page)",
@@ -51,11 +36,6 @@ export const FIX_LINES = Object.freeze({
   "quota-exhausted":
     "Daily quota reached (resets 00:00 UTC). Ask the owner: pd-admin users limit <login> <n>",
   "quota-unavailable": "pd-auth accounting is unavailable. Retry in a minute",
-  "device-flow-unavailable":
-    "Browser approval is not enabled yet. Add an SSH key at github.com/settings/keys and re-run",
-  "verifier-mismatch":
-    "This approval belongs to another session. Re-run: pd-key.mjs login --github <user> --start",
-  "access-denied": "The browser approval was declined. Re-run: pd-key.mjs login --github <user>",
   "trial-ended":
     "Your PlayDreams trial has ended. Sign in free with Google or GitHub: pd-key.mjs connect",
   "trial-daily-limit":
@@ -107,9 +87,7 @@ export function fixLine(reason, vars = {}) {
   const line = Object.hasOwn(FIX_LINES, reason) ? FIX_LINES[reason] : FIX_LINES.unknown;
   const login = vars.login || "<your-github-username>";
   // Function replacers: a value is inserted literally (a `$&` in a login is never a pattern).
-  let out = line.replaceAll("<login>", () => login).replaceAll("<user>", () => login);
-  if (vars.proven) out = out.replaceAll("<x>", () => vars.proven);
-  if (vars.typed) out = out.replaceAll("<y>", () => vars.typed);
+  let out = line.replaceAll("<login>", () => login);
   if (vars.service) out = out.replaceAll("<service>", () => vars.service);
   return out;
 }

@@ -66,6 +66,18 @@ test("makeEntry carries optional telemetry fields and stays backward-compatible"
   );
   assert.equal("featureId" in bare, false);
   assert.equal("inputTokens" in bare, false);
+  assert.equal("costUnpriced" in bare, false);
+  const unpriced = makeEntry(
+    {
+      role: "r",
+      model: "inherit",
+      taskType: "dispatch",
+      outcome: "unverified",
+      costUnpriced: true,
+    },
+    () => "T",
+  );
+  assert.equal(unpriced.costUnpriced, true, "an unpriced dispatch keeps its flag on disk");
 });
 
 test("makeEntry rejects unknown outcome, naming the flag and the legal set", () => {

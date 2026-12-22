@@ -16,7 +16,7 @@ import {
 } from "./pd-key-candidates.mjs";
 import { connectPoll, connectStart, readConnect } from "./pd-key-connect.mjs";
 import { generatePdKey, keyHash, pendingPath, readKeyFile, writeKeyFile } from "./pd-key-file.mjs";
-import { logout, saveKey } from "./pd-key-login.mjs";
+import { logout } from "./pd-key-login.mjs";
 import { recoverStep, signInStep, signOut } from "./pd-key-signin.mjs";
 import { PD_USERS_ORIGIN } from "./pd-origins.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
@@ -47,6 +47,7 @@ function fakeAuth(routes = {}) {
     return new Response(JSON.stringify(a[1]), { status: a[0] });
   };
   fn.of = (p) => calls.filter((c) => c.path === p);
+  fn.paths = () => calls.map((c) => c.path);
   return fn;
 }
 // A left-over silent candidate, `ageMs` old, saved before the key file's current generation `gen`.
@@ -119,34 +120,6 @@ test("issued, but a sign-out came since: never installed, revoked with revoke-se
   );
 });
 
-test("a late silent completion after a sign-out is discarded and revoked; a duplicate is idempotent", async () => {
-  const f = fresh();
-  writeKeyFile(f, { install_id: ID }, { run });
-  const fetchFn = fakeAuth();
-  const ssh = async (o) => {
-    await signOut({ keyFile: f, env: {}, fetchFn, run }); // another process signs out meanwhile
-    return { ok: true, key: o.newKey, key_id: "k1", login: "ada" };
-  };
-  const o = { keyFile: f, env: {}, fetchFn, run, login: "ada", noBrowser: true };
-  const r = await signInStep({ ...o, ssh });
-  assert.deepEqual([r.ok, r.reason], [false, "cancelled"]);
-  assert.equal(readKeyFile(f).key, undefined, "never reinstalled after the sign-out");
-  const revoked = fetchFn.of("/v1/devices/revoke-self").map((c) => c.auth);
-  assert.equal(revoked.length, 2, "revoked by the sign-out and again by the discarded completion");
-
-  const g = fresh();
-  writeKeyFile(g, { install_id: ID }, { run });
-  const t = fakeAuth();
-  const dup = async (o2) => {
-    saveKey(g, { key: o2.newKey, key_id: "k1", kind: "device", method: "ssh" }, {}, run);
-    return { ok: true, key: o2.newKey, key_id: "k1", login: "ada" };
-  };
-  const w = await signInStep({ ...o, keyFile: g, fetchFn: t, ssh: dup });
-  assert.deepEqual([w.ok, w.method], [true, "ssh"]);
-  assert.equal(readSilent(g), null);
-  assert.equal(t.of("/v1/devices/revoke-self").length, 0, "an installed key is never revoked");
-});
-
 test("a recovery whoami in flight while signing out installs nothing and revokes the key", async () => {
   const f = fresh();
   const cand = leftover(f, { ageMs: 1000 });
@@ -166,9 +139,8 @@ test("a recovery whoami in flight while signing out installs nothing and revokes
   );
 });
 
-const sshOk = async (o) => ({ ok: true, key: o.newKey, key_id: "k2", login: "ada" });
-const signIn = (f, fetchFn) =>
-  signInStep({ keyFile: f, env: {}, fetchFn, run, login: "ada", noBrowser: true, ssh: sshOk });
+// A new (website) sign-in: it starts a connect grant and answers pending.
+const signIn = (f, fetchFn) => signInStep({ keyFile: f, env: {}, fetchFn, run, noBrowser: true });
 const NO_REVOKE = [401, { reason: "unknown" }];
 
 test("a candidate whose cancel keeps failing (404): sign-out tombstones it; a new sign-in works", async () => {
@@ -183,7 +155,7 @@ test("a candidate whose cancel keeps failing (404): sign-out tombstones it; a ne
   await signOut({ keyFile: f, env: {}, fetchFn: t, run });
   assert.equal(readKeyFile(candidatePath(f, old)).signed_out, true, "kept as a tombstone");
   const r = await signIn(f, t);
-  assert.deepEqual([r.ok, r.method], [true, "ssh"]);
+  assert.equal(r.reason, "pending", "a new sign-in starts");
   const installed = readKeyFile(f).key;
   assert.notEqual(installed, old);
   assert.ok(existsSync(candidatePath(f, old)), "kept for a later cancel");
@@ -223,7 +195,7 @@ test("a candidate stuck past the bound stops blocking; the next sign-in supersed
   const old = leftover(g, { ageMs: UNKNOWN_TTL_MS + STUCK_MS + 60000 });
   assert.equal(await step(g, t), null, "past the bound it no longer blocks");
   assert.ok(existsSync(candidatePath(g, old)), "but it is kept");
-  assert.equal((await signIn(g, t)).ok, true);
+  assert.equal((await signIn(g, t)).reason, "pending");
   const installed = readKeyFile(g).key;
   assert.equal(readKeyFile(candidatePath(g, old)).superseded, true);
   // whoami now confirms the old key: superseded, so revoked rather than installed over the new one.
@@ -296,4 +268,74 @@ test("a used loopback proof keeps the persisted deadline on every later poll cal
   assert.ok(claims.length >= 2);
   assert.ok(slept[0] > 20000, "it waited for the persisted deadline first");
   assert.equal(claims[1].body.proof, "P".repeat(43), "the proof is kept for retries");
+});
+
+// Round 2's legacy record sits at `<keyFile>.pending`, the slot connectStart reserves (sol S3).
+function legacyAtPending(f, extra = {}) {
+  writeKeyFile(f, { install_id: ID }, { run });
+  const k = generatePdKey();
+  const created_at = new Date(Date.now() - (UNKNOWN_TTL_MS + STUCK_MS + 60000)).toISOString();
+  const rec = { flow: "silent", method: "gh", new_key: k, created_at, install_id: ID, gen: 0 };
+  writeKeyFile(pendingPath(f), { ...rec, ...extra }, { run });
+  return k;
+}
+
+test("a stuck legacy candidate at .pending moves to its own path before connect reserves the slot", async () => {
+  const f = fresh();
+  const old = legacyAtPending(f);
+  const t = fakeAuth({ "/v1/whoami": UNKNOWN, "/v1/issuance/cancel": [404, {}] });
+  assert.equal((await signIn(f, t)).reason, "pending");
+  assert.equal(readConnect(f)?.flow, "connect", "connect holds .pending now");
+  const moved = readKeyFile(candidatePath(f, old));
+  assert.equal(moved?.new_key, old, "the old record and its key survive");
+  assert.equal(moved.superseded, true, "superseded: revoke or cancel only");
+  assert.ok(Date.parse(moved.created_at) < Date.now() - UNKNOWN_TTL_MS, "its age is kept");
+  // whoami now confirms the old key: it is revoked, never installed over the connect key.
+  const late = fakeAuth({ "/v1/whoami": WHO });
+  await step(f, late);
+  assert.notEqual(readKeyFile(f).key, old);
+  assert.deepEqual(
+    late.of("/v1/devices/revoke-self").map((c) => c.auth),
+    [`Bearer ${old}`],
+  );
+  assert.equal(existsSync(candidatePath(f, old)), false, "settled, then dropped");
+});
+
+test("a signed-out legacy tombstone at .pending survives a new connect and is still settled", async () => {
+  const f = fresh();
+  const old = legacyAtPending(f, { signed_out: true });
+  const keep = fakeAuth({ "/v1/devices/revoke-self": [500, {}], "/v1/issuance/cancel": [503, {}] });
+  assert.equal((await signIn(f, keep)).reason, "pending");
+  const moved = readKeyFile(candidatePath(f, old));
+  assert.deepEqual([moved?.new_key, moved?.signed_out], [old, true]);
+  assert.equal(readConnect(f)?.flow, "connect");
+  assert.equal(installGuard(f, old), null, "a tombstone never installs");
+  const ok = fakeAuth();
+  await step(f, ok);
+  assert.deepEqual(ok.of("/v1/devices/revoke-self").map((c) => c.auth)[0], `Bearer ${old}`);
+  assert.equal(existsSync(candidatePath(f, old)), false);
+});
+
+test("a retired device-code record at .pending is dropped; it never reaches pd-auth", async () => {
+  const f = fresh();
+  writeKeyFile(f, { install_id: ID }, { run });
+  const dev = {
+    login_id: "a".repeat(32),
+    verifier: "V".repeat(43),
+    login: "ada",
+    expires_at: new Date(Date.now() + 600000).toISOString(),
+    interval: 5,
+    url: "https://github.com/login/device",
+    code: "ABCD-EFGH",
+  };
+  writeKeyFile(pendingPath(f), dev, { run });
+  const t = fakeAuth();
+  assert.equal(await step(f, t), null, "nothing to recover");
+  assert.equal(readKeyFile(pendingPath(f)), null, "the dead record is gone");
+  writeKeyFile(pendingPath(f), dev, { run });
+  assert.equal((await signIn(f, t)).reason, "pending");
+  assert.equal(readConnect(f)?.flow, "connect");
+  assert.equal(t.of("/v1/connect/start").length, 1);
+  const retired = t.paths().filter((p) => p.startsWith("/v1/login"));
+  assert.deepEqual(retired, [], "no retired endpoint was called");
 });

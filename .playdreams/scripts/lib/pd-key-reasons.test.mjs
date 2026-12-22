@@ -53,7 +53,7 @@ test("every reason has exactly one fix line", () => {
 test("the design's fix lines are verbatim", () => {
   assert.equal(
     FIX_LINES["not-allowlisted"],
-    "Sign-up is paused right now (abuse protection). Retry later, or use an invite: pd-key.mjs login --github <login> --invite <code>",
+    "Sign-up is paused right now (abuse protection). Retry later: pd-key.mjs connect",
   );
   assert.equal(
     FIX_LINES.unreachable,
@@ -63,16 +63,14 @@ test("the design's fix lines are verbatim", () => {
   assert.equal(FIX_LINES.suspended, FIX_LINES.revoked);
 });
 
+test("no fix line points at a retired sign-in method", () => {
+  for (const [reason, line] of Object.entries(FIX_LINES))
+    assert.doesNotMatch(line, /login --github|--invite|SSH|ssh-|device code|\bgh\b/, reason);
+  assert.equal(fixLine("rotated"), "Your key was rotated. Sign in again: pd-key.mjs connect");
+});
+
 test("fixLine fills the placeholders", () => {
-  assert.equal(
-    fixLine("identity-mismatch", { proven: "a", typed: "b" }),
-    "The proof was for a, not b. Re-run: pd-key.mjs login --github a",
-  );
-  assert.ok(fixLine("rotated", {}).includes("<your-github-username>"));
-  assert.equal(
-    fixLine("rotated", { login: "me" }),
-    "Your key was rotated. Re-run: pd-key.mjs login --github me",
-  );
+  assert.ok(fixLine("scope-forbidden", {}).includes("<your-github-username>"));
   assert.equal(
     fixLine("scope-forbidden", { login: "me", service: "templates" }),
     "Ask the owner to grant templates: pd-admin users scopes me <scopes>",

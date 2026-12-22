@@ -44,10 +44,11 @@ test("reviewer floor: an Agent review dispatch naming a weaker model is DENIED, 
   assert.equal(floor(as("Agent", { ...input, model: "opus" })).block, false);
 });
 
-test("concise directive: an opus Agent dispatch without the directive is denied, like Task", () => {
+test("concise directive: an opus Agent dispatch without the directive warns (never denies), like Task", () => {
   const input = { model: "opus", description: "Implement deals", prompt: "Implement it." };
   const agent = concise(as("Agent", input));
-  assert.equal(agent.block, true);
+  assert.equal(agent.block, false);
+  assert.equal(agent.warn, true);
   assert.deepEqual(strip(agent), strip(concise(as("Task", input))));
 });
 

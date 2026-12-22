@@ -64,7 +64,7 @@ test("the snippet's command list matches pd-key --help", () => {
   assert.equal(r.status, 0, r.stderr);
   const help = r.stdout.split(/\r?\n/).filter(Boolean);
   const listed = section(read(SNIPPET), "## Commands").filter((l) => l.startsWith("  pd-key.mjs"));
-  assert.ok(help.includes("  pd-key.mjs detect-login"));
+  assert.ok(!help.some((l) => /login|--github|--allow-gh/.test(l)), "no retired sign-in method");
   assert.deepEqual(listed, help);
 });
 

@@ -261,8 +261,10 @@ test("refresh: success writes latest + checkedAt and keeps the announced session
     assert.deepEqual(c.announced, ["s1"]);
   }));
 
-test("refresh: follows the stamped repo; a public stamp sends no token, the legacy default does", async () => {
-  const run = (stamp) =>
+// GitHub credentials (env token or the git credential helper) are read ONLY for a source the stamp
+// marks `"private": true` (sol S5). A public, unmarked or unstamped source never reads them.
+test("refresh: credentials only for a stamp marked private; any other source reads none", async () => {
+  const run = (stamp, source) =>
     withRootAsync(async (root) => {
       if (stamp) {
         mkdirSync(join(root, ".playdreams"), { recursive: true });
@@ -273,15 +275,39 @@ test("refresh: follows the stamped repo; a public stamp sends no token, the lega
         seen.push({ url, auth: headers.Authorization ?? null });
         return { ok: true, text: async () => JSON.stringify({ templateVersion: "1.200.0" }) };
       };
-      await refresh(root, { now: NOW, fetchFn, env: { GH_TOKEN: "t" }, gitRunner: () => "" });
-      return seen[0];
+      let helper = 0;
+      const gitRunner = () => {
+        helper++;
+        return "password=h\n";
+      };
+      let envReads = 0;
+      const env = new Proxy(
+        { GH_TOKEN: "t" },
+        {
+          get(o, k) {
+            if (k === "GH_TOKEN" || k === "GITHUB_TOKEN") envReads++;
+            return o[k];
+          },
+        },
+      );
+      await refresh(root, { now: NOW, fetchFn, env, gitRunner, ...(source ? { source } : {}) });
+      return { ...seen[0], credentialReads: helper + envReads };
     });
   const pub = await run({ repo: "https://github.com/o/pub.git", private: false });
   assert.match(pub.url, /repos\/o\/pub\/contents/);
-  assert.equal(pub.auth, null);
+  assert.deepEqual([pub.auth, pub.credentialReads], [null, 0], "public: no credentials read");
+  const unmarked = await run({ repo: "https://github.com/o/pub.git" });
+  assert.deepEqual([unmarked.auth, unmarked.credentialReads], [null, 0], "unmarked: none");
   const legacy = await run(null);
   assert.ok(legacy.url.includes(GH_API), legacy.url);
-  assert.equal(legacy.auth, "Bearer t");
+  assert.deepEqual([legacy.auth, legacy.credentialReads], [null, 0], "no stamp: none");
+  const given = await run(null, GH);
+  assert.deepEqual([given.auth, given.credentialReads], [null, 0], "an unmarked source: none");
+  const priv = await run({ repo: "https://github.com/o/priv.git", private: true });
+  assert.match(priv.url, /repos\/o\/priv\/contents/);
+  assert.equal(priv.auth, "Bearer t", "an explicitly private stamp authenticates");
+  const marked = await run(null, { ...GH, private: true });
+  assert.equal(marked.auth, "Bearer t");
 });
 
 test("refresh: caches the release list (dates + security marks) beside latest", async () =>

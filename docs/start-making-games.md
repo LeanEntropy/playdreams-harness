@@ -26,7 +26,7 @@ Skip it. The first PlayDreams service call starts a free 7-day trial (1,500 call
 node .playdreams/scripts/pd-key.mjs connect
 ```
 
-It tries your GitHub CLI login and your SSH key quietly, then opens the browser. Or say "sign me in" to an agent, or use the Keys page in Art Studio. Details: `docs/sign-in-and-keys.md`. Every install step, setting and check: [Setup](setup.md).
+It opens the website, where you choose Google or GitHub; nothing from your machine's GitHub or SSH login is read or sent. Or say "sign me in" to an agent, or use the Keys page in Art Studio. Details: `docs/sign-in-and-keys.md`. Every install step, setting and check: [Setup](setup.md).
 
 ## 3. Start Claude Code and pick a way in
 

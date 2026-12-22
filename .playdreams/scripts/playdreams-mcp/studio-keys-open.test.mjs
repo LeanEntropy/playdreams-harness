@@ -255,20 +255,19 @@ test("trial banner: neutral, amber at 2 days or 20%, red in the last 24 hours or
 });
 
 test("Keys screen states: signed out, trial banner, connected, key from the env file", () => {
+  // An older server's consent field is never rendered: sign-in is website-only.
   const consent = "Sign in with your GitHub CLI login: sends your GitHub CLI token to the host";
   const out = renderPdSignin({ view: { state: "signed-out", silent: "gh", consent } }, true);
   assert.match(out, /Sign in to PlayDreams/);
   assert.match(out, /Free with Google or GitHub/);
-  assert.match(out, /GitHub CLI token to the host/, "the gh consent line under the button");
+  assert.ok(!out.includes("GitHub CLI token"), "no gh consent line");
   assert.ok(!out.includes("username"), "the username box is gone");
-  const noGh = renderPdSignin({ view: { state: "signed-out", silent: null } }, true);
-  assert.ok(!noGh.includes("GitHub CLI token"));
   const view = { state: "trial", trial: trial(5, 1140), consent: "gh line" };
   const t = renderPdSignin({ view, now: NOW }, true);
   assert.match(t, /st-trial-neutral/);
   assert.match(t, /Keep my access: sign in with Google or GitHub \(about 10 seconds\)/);
   assert.match(t, /Your work and settings stay as they are\./);
-  assert.match(t, /gh line/);
+  assert.ok(!t.includes("gh line"));
   assert.match(t, /aria-valuenow="76"/, "the bar shows the share of calls left");
   for (const w of ["No time limit", "A higher daily quota", "all your machines", "one place"])
     assert.match(t, new RegExp(w));

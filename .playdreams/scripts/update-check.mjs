@@ -12,9 +12,11 @@
 // "Latest" is what /update-playdreams-harness would install: `templateVersion` in main's
 // .playdreams/template-manifest.json of the source update-harness.mjs resolves (its resolveSource —
 // the recorded source, else the repo stamped in .playdreams/update-source.json, else the dev repo).
-// The dev repo is org-private, so its request is authenticated with GITHUB_TOKEN / GH_TOKEN, else the
-// token the user's own git credential helper already holds for github.com (the same access the
-// updater's `git fetch` uses; never prompts). A public stamp (private: false) sends no token.
+// GitHub credentials are read ONLY for a source the stamp explicitly marks `"private": true` (the
+// org-private dev repo): GITHUB_TOKEN / GH_TOKEN, else the token the user's own git credential helper
+// already holds for github.com (the same access the updater's `git fetch` uses; never prompts). A
+// public, unmarked or unstamped source never reads either: the request goes anonymous. The token
+// goes only to api.github.com; this job talks to GitHub alone, never to PlayDreams.
 // No token, offline, rate-limited, timed out, malformed: nothing is written and nothing printed.
 //
 // Once per session: only a `startup` SessionStart announces, and each announced session_id is
@@ -26,14 +28,18 @@ import { isEntrypoint } from "./entrypoint.mjs";
 import { execFileSync } from "./lib/env-child.mjs";
 import { launchScheduler } from "./lib/refresh-launch.mjs";
 import { parseReleases } from "./lib/release-notes.mjs";
-import { isRetiredRepo } from "./lib/retired-repos.mjs";
+import { fetchManifestText } from "./lib/update-manifest-fetch.mjs";
 import { HARNESS_VERSION_FILE, STATE_DIR } from "./paths.mjs";
+
+export {
+  FETCH_TIMEOUT_MS,
+  fetchManifestText,
+  githubRepo,
+} from "./lib/update-manifest-fetch.mjs";
 
 export const UPDATE_CHECK_CACHE = `${STATE_DIR}/update-check.json`;
 export const TTL_MS = 12 * 60 * 60 * 1000;
 export const RETRY_MS = 60 * 60 * 1000; // after a failed refresh, wait this long before another
-export const FETCH_TIMEOUT_MS = 1500;
-const MANIFEST = ".playdreams/template-manifest.json";
 const MAX_ANNOUNCED = 20;
 
 /** "1.2.3" / "v1.2.3" -> [1,2,3]; a pre-release, a partial or anything else -> null. */
@@ -134,12 +140,6 @@ export function updateBanner(
   }
 }
 
-/** {owner, repo} for a github.com https/ssh URL; null for any other host. */
-export function githubRepo(url) {
-  const m = /github\.com[/:]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(String(url ?? ""));
-  return m ? { owner: m[1], repo: m[2] } : null;
-}
-
 const realGit = (args, input) =>
   execFileSync("git", args, {
     input,
@@ -187,42 +187,13 @@ export async function fetchLatestVersion(opts = {}) {
   return text == null ? null : versionFromManifestText(text);
 }
 
-/** The raw template-manifest text at `source`, or null on ANY failure. */
-export async function fetchManifestText({
-  source,
-  fetchFn = globalThis.fetch,
-  token = null,
-  timeoutMs = FETCH_TIMEOUT_MS,
-} = {}) {
+/** True only when .playdreams/update-source.json names `repo` and says `"private": true`. */
+export function explicitlyPrivate(root, repo) {
   try {
-    if (source?.kind === "local")
-      return nodeFs.readFileSync(nodePath.join(source.value, MANIFEST), "utf8");
-    const gh = githubRepo(source?.value);
-    if (!gh || typeof fetchFn !== "function") return null;
-    const url = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${MANIFEST}?ref=main`;
-    const headers = {
-      Accept: "application/vnd.github.raw+json",
-      "User-Agent": "playdreams-harness-update-check",
-    };
-    if (token && !isRetiredRepo(source.value, source)) headers.Authorization = `Bearer ${token}`;
-    const ctrl = new AbortController();
-    let timer;
-    const timeout = new Promise((resolve) => {
-      timer = setTimeout(() => {
-        ctrl.abort();
-        resolve(null);
-      }, timeoutMs);
-    });
-    const work = (async () => {
-      const res = await fetchFn(url, { headers, signal: ctrl.signal });
-      if (!res?.ok) return null;
-      return String(await res.text());
-    })().catch(() => null);
-    const v = await Promise.race([work, timeout]);
-    clearTimeout(timer);
-    return v;
+    const raw = readJson(nodePath.join(root, ".playdreams/update-source.json"));
+    return raw?.private === true && raw.repo === repo;
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -240,8 +211,14 @@ async function updaterSource(root) {
     // readUpdateSource is newer than some installed updaters: absent → the legacy default repo.
     const stamp = typeof readUpdateSource === "function" ? readUpdateSource(root) : null;
     const src = resolveSource({ distribution: stamp?.distribution }, recorded, stamp?.repo);
-    if (!stamp || src.value !== stamp.repo) return src; // own repo: distribution + no-auth flag
-    return { ...src, distribution: stamp.distribution, public: !stamp.private };
+    if (!stamp || src.value !== stamp.repo) return { ...src, private: false };
+    // Only the stamped repo can be private, and only when the file itself says `"private": true`
+    // (readUpdateSource reads an unmarked or missing stamp as private, for the updater's sake).
+    return {
+      ...src,
+      distribution: stamp.distribution,
+      private: explicitlyPrivate(root, src.value),
+    };
   } catch {
     return null;
   }
@@ -255,7 +232,8 @@ export async function refresh(
   try {
     const src = source ?? (await updaterSource(root));
     if (!src) return null;
-    const token = src.kind === "local" || src.public ? null : resolveToken({ env, gitRunner });
+    const priv = src.kind !== "local" && src.private === true;
+    const token = priv ? resolveToken({ env, gitRunner }) : null;
     const text = await fetchManifestText({ source: src, fetchFn, token });
     const latest = text == null ? null : versionFromManifestText(text);
     if (!latest) return null;

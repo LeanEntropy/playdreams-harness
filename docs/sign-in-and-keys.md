@@ -1,6 +1,10 @@
 # Sign-in and keys
 
-**You do not have to sign in to start. The first PlayDreams service call makes a free 7-day trial (1,500 calls, 300 a day) with no steps. Sign in free with Google or GitHub to keep going.** One PlayDreams key (`PLAYDREAMS_MCP_TOKEN=pdk_...`) opens every hosted PlayDreams service, and every project on the machine reuses it.
+**Connect to the free PlayDreams service: it is recommended.** It gives the agents the game-design knowledge base, the CC0 asset library and the hosted templates, and the harness does noticeably better work with it. A free key starts by itself (a 7-day trial: 1,500 calls, 300 a day, no steps); sign in with Google or GitHub on the website to keep it. Sign-in happens only on the website: nothing from your machine's GitHub or SSH login is read or sent.
+
+No registration is needed to start. If you choose not to connect, the core harness still works locally, without the PlayDreams server: the agents, every gate, all engines, validation, the Art Studio (with your own image keys) and the bundled template catalog. See [If you prefer not to connect](#if-you-prefer-not-to-connect).
+
+One PlayDreams key (`PLAYDREAMS_MCP_TOKEN=pdk_...`) opens every hosted PlayDreams service, and every project on the machine reuses it.
 
 The hosted services and the content they serve are not part of the open-source licence; using them is governed by the PlayDreams [terms of service](https://users.playdreams.dev/terms) and [privacy policy](https://users.playdreams.dev/privacy). See [what the licence covers](../README.md#what-the-licence-covers).
 
@@ -78,7 +82,7 @@ All three come through the `playdreams` MCP server. A web project gets game-desi
 - **What it is:** 7 days or 1,500 calls, whichever ends first, and at most 300 calls a day (resets 00:00 UTC). It covers the same services as a signed-in key.
 - **What it sends:** a random install id and the hash of the key. No name, no email, no personal data.
 - **When it ends:** the service answers `trial-ended` (or `trial-daily-limit` for the day) and the fix line says to sign in. Nothing is lost: your projects, keys and settings stay.
-- **Opt out:** `install-into.mjs --no-trial` (the old `--no-sign-in` still works) records that this machine should never make a trial. Services then stay off until you sign in.
+- **Opt out:** `PLAYDREAMS_TRIAL=off` in `.env`, or `install-into.mjs --no-trial` (the old `--no-sign-in` still works), which records that this machine should never make a trial. Services then stay off until you sign in. Neither removes a key you already have: an existing trial or signed-in key keeps working until you run `pd-key.mjs logout`.
 
 ## Sign in
 
@@ -88,19 +92,15 @@ Say "sign me in" to an agent, open the Keys page in Art Studio (`/playdreams-key
 node .playdreams/scripts/pd-key.mjs connect
 ```
 
-It tries the quiet ways first and asks nothing it can find out itself:
+Open the website and choose **Google** or **GitHub**. `connect` opens `https://users.playdreams.dev/connect` for you. Nothing from your machine's GitHub or SSH login is read or sent.
 
-1. **Your GitHub CLI login (`gh`).** If `gh` is logged in, it asks once for your consent, sends the `gh` token one time to `https://users.playdreams.dev` to confirm who you are, and does not store it. Skip it with `PLAYDREAMS_SIGNIN_GH=off`.
-2. **Your SSH key.** If the key is published on your GitHub account, unencrypted or loaded in `ssh-agent`, and `github.com` is in `known_hosts`, it signs a challenge. No click.
-3. **The browser.** It opens `https://users.playdreams.dev/connect`. Choose **Google** or **GitHub**.
-   - **Same machine:** the page returns to a small listener that only this process runs (127.0.0.1). That is the proof, so there is no Approve click.
-   - **Another device, SSH session, or no display:** the page shows a code. Compare it with the one in your terminal, then click **Approve**. **Approve only a code your own agent just showed you.** On the return page, "Finish with the code instead" switches a loopback sign-in to this route.
+- **Same machine:** the page returns to a small listener that only this process runs (127.0.0.1). That is the proof, so there is no Approve click.
+- **Another device, SSH session, or no display:** the page shows a code. Compare it with the one in your terminal, then click **Approve**. **Approve only a code your own agent just showed you.** On the return page, "Finish with the code instead" switches a loopback sign-in to this route.
 
 Options:
 
 - `--no-browser` prints the link and uses the code-compare Approve screen.
 - `--switch` signs in as a different account (see below).
-- `--github-device` is the GitHub device-code fallback (`--github <user>` names the account).
 - `connect --wait` finishes a sign-in already in progress. Agents use it after relaying the link.
 
 Check it any time:
@@ -109,7 +109,7 @@ Check it any time:
 node .playdreams/scripts/pd-key.mjs status
 ```
 
-`ok` means you are set. `ensure` re-checks the key and saves it for your other projects. The older `login --github <user>` still works.
+`ok` means you are set. `ensure` re-checks the key and saves it for your other projects. The older sign-in methods (`login --github`, `--github-device`, the GitHub CLI token and the SSH key) are gone: they print one line pointing at `connect`.
 
 ## Accounts and devices
 
@@ -123,7 +123,7 @@ node .playdreams/scripts/pd-key.mjs status
 
 The sign-in sits in the `PLAYDREAMS_MCP_TOKEN` row of the PlayDreams group, beside that key's own file chips.
 
-- **Signed out:** Sign in to PlayDreams. It runs the same method order and shows the link or code there. If the browser tab is blocked, use the "Open sign-in page" link.
+- **Signed out:** Sign in to PlayDreams. It opens the same website and shows the link or code there. If the browser tab is blocked, use the "Open sign-in page" link.
 - **Trial:** a banner shows days or calls left, whichever is closer to ending, turning amber, then red, then "ended".
 - **Signed in:** Switch account, Sign out of this device, Manage devices.
 - **A key from `.env`:** shown as such; sign-in and sign-out then change only the key file. To use a key you already have, press "Use a key I already have": it opens the row's `.env` editor. After any save or delete on the row the sign-in status refreshes.
@@ -143,10 +143,15 @@ You can paste `PLAYDREAMS_MCP_TOKEN=pdk_...` into `.env` yourself. **Never commi
 
 **Where a PD key may go.** Only to PlayDreams addresses (`https://users.playdreams.dev` and the hosted services), with redirects refused. A custom upstream in `hosted-upstreams.json` never gets your PD key: it uses its own credential from `auth.env`, for example `"auth": {"env": "MY_UPSTREAM_TOKEN"}`.
 
-## Rotate and revoke
+## Replace and revoke a key
 
-- **Rotate:** `pd-key.mjs rotate`. The old key stops at once. Do this if a key leaks.
-- **Revoke a device:** on the account page. That device signs in again.
+Website sign-in gives each device its own key. Do this if a key leaks, or to start fresh:
+
+- **Replace this device's key:** `pd-key.mjs logout` (revokes it with PlayDreams and removes the local file), then `pd-key.mjs connect`. The new key is a different one; the old one stops at once.
+- **Revoke any device:** **Manage devices** on the account page (`https://users.playdreams.dev/account`). That device stops at once and signs in again with `connect` when you want it back.
+- **Change account:** `connect --switch` installs a key for the other account, then revokes the old device key.
+- **A key you copied into a `.env` elsewhere** is its own key: revoke it on the account page.
+- **`pd-key.mjs rotate` is for a legacy shared key only** (one key for all your machines, from the retired `pd-key.mjs login`). It replaces that key on this machine and the old one stops everywhere; on each other machine, sign in again with `connect`. A device key cannot be rotated (the service answers `account-key`): use logout and connect instead.
 
 ## Quotas
 
@@ -154,7 +159,7 @@ A trial gets 300 calls a day. A signed-in key gets a daily quota shared across t
 
 ## If it fails
 
-Every failure prints `[pd-key] <reason>` and one `Fix:` line. The common ones are in `docs/troubleshooting.md` (trial ended, daily limit, `gh` token refused, popup blocked, "Finish with the code instead", `known_hosts`).
+Every failure prints `[pd-key] <reason>` and one `Fix:` line. The common ones are in `docs/troubleshooting.md` (trial ended, daily limit, popup blocked, "Finish with the code instead").
 
 ## Telemetry
 
@@ -169,9 +174,25 @@ PLAYDREAMS_SHARE_LESSONS=off     # no agent lessons uploaded; they stay on the m
 
 The first PlayDreams service call also contacts pd-auth with a random install id to register the trial key. That is not telemetry and none of these switches changes it; `--no-trial` does. The full field list, destination and retention are in `TELEMETRY.md`.
 
+## If you prefer not to connect
+
+The harness works without the PlayDreams server; you only give up the hosted extras. To keep it from contacting the PlayDreams server for a trial or for sharing, set these in `.env` (or in Art Studio > Keys):
+
+```
+PLAYDREAMS_TRIAL=off             # no trial key is made (same as install-into.mjs --no-trial)
+HARNESS_TELEMETRY=off            # no usage rows sent
+PLAYDREAMS_REPORT_INSIGHTS=off   # no harness insights sent (recommended: on)
+PLAYDREAMS_SHARE_LESSONS=off     # no agent lessons uploaded (recommended: on)
+```
+
+Each is its own choice. They control the trial and what is shared; they do not remove a key you already have (`pd-key.mjs logout` does).
+
+**The update check is a separate job and talks only to GitHub.** About every 12 hours a background job asks GitHub (`api.github.com`) whether a newer harness is out, for the `[update]` line. It never contacts PlayDreams, and it sends a GitHub credential only when your update source is explicitly marked private (`"private": true` in `.playdreams/update-source.json`); otherwise the request carries none. The four switches above do not affect it. To turn it off, set `"updateCheck": { "enabled": false }` in `.playdreams/config.json`. The tool-version check (npm, OpenUPM and GitHub release pages) is a separate job too: `"toolCurrency": { "enabled": false }` turns it off.
+
 ## Takeaways
 
-- **It works with no steps.** A free trial starts on the first call.
+- **Connecting is recommended.** The free PlayDreams service makes the agents noticeably better; a free trial starts on the first hosted call.
+- **No registration needed to start.** If you choose not to connect, the core harness still works locally.
 - **Sign in free with Google or GitHub to keep it.** `pd-key.mjs connect`, or "sign me in".
 - **One key per device.** Revoke any of them on the account page. Never commit one.
 - **Every other key goes on the Keys page.** Code manages it; the AI only opens the page.

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
   decide,
   declaredAuthorTier,
+  floorCheck,
   floorVerdict,
   isReviewDispatch,
 } from "./model-routing-gate.mjs";
@@ -345,4 +346,32 @@ test("floorVerdict distinguishes all four states, and only one of them is a pass
   ];
   for (const [payload, want] of states)
     assert.equal(floorVerdict(payload).status, want, JSON.stringify(payload));
+});
+
+test("a new-version full id behaves exactly like its 5.5 counterpart (fails open, never a new block)", () => {
+  for (const [neu, old] of [
+    ["claude-sonnet-5-6", "claude-sonnet-5-5"],
+    ["claude-opus-5-6", "claude-opus-5-5"],
+    ["claude-opus-6-0", "claude-opus-5-5"],
+  ]) {
+    const p = (model) => task({ model, description: "review", prompt: reviewPrompt("opus") });
+    assert.deepEqual(decide(p(neu)).block, decide(p(old)).block, neu);
+    assert.equal(decide(p(neu)).block, false, neu);
+  }
+});
+
+test("floorCheck: a full id of a known family ranks as its family; unknown families are still not tiers", () => {
+  assert.deepEqual(floorCheck("claude-opus-5-6", "opus"), { ok: true, reason: null });
+  assert.deepEqual(floorCheck("claude-opus-5-5", "fable"), { ok: true, reason: null }, "peers");
+  assert.deepEqual(floorCheck("us.anthropic.claude-sonnet-5-6-v1:0", "sonnet"), {
+    ok: true,
+    reason: null,
+  });
+  const below = floorCheck("claude-sonnet-5-6", "opus");
+  assert.equal(below.ok, false);
+  assert.match(below.reason, /reviewer floor[\s\S]*claude-sonnet-5-6/);
+  assert.match(below.reason, /Correct tier: opus/);
+  for (const model of ["gpt-6.3-astra", "claude-mythos-5-2", "inherit", ""])
+    assert.match(floorCheck(model, "opus").reason, /not a router tier/, model);
+  assert.equal(floorCheck("opus", "opus").ok, true, "tier aliases unchanged");
 });

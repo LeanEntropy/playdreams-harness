@@ -125,6 +125,10 @@ These do not carry usage data and are not controlled by any of the switches abov
 
 - The PlayDreams hosted services (game-design knowledge, CC0 Assets Library, template catalog), see the
   README. The first call to one of them contacts pd-auth with a random install id to register your
-  free trial key (no personal data). `--no-trial` turns it off.
+  free trial key (no personal data). `PLAYDREAMS_TRIAL=off` (or `install-into.mjs --no-trial`) turns
+  that off; it does not remove a key you already have.
 - A signed tool-compatibility policy fetched from the same collector (`GET /compat`).
-- Update checks against GitHub Releases.
+- The harness update check: about every 12 hours it asks GitHub (`api.github.com`) for the latest
+  harness version. It talks only to GitHub, never to PlayDreams, and sends a GitHub credential only
+  when `.playdreams/update-source.json` marks the source `"private": true`. Turn it off with
+  `"updateCheck": { "enabled": false }` in `.playdreams/config.json`.

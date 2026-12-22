@@ -5,6 +5,37 @@ first. The raw per-commit record is [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## v1.210.0 — 2026-12-22
+
+Sign-in to PlayDreams now happens only on the website, with Google or GitHub: the harness never reads
+or sends your GitHub CLI token or SSH login. Newer Claude models (Opus 5.6, Sonnet 5.6 and later) work
+with no harness update.
+
+### Breaking
+- **Website-only sign-in.** `pd-key.mjs login`, `connect --github-device` and `detect-login` are
+  retired: they print the website command and exit. Run `node .playdreams/scripts/pd-key.mjs connect`
+  and choose Google or GitHub on the page. Keys you already have keep working.
+
+### Changed
+- **Nothing from your machine's GitHub or SSH login is read or sent for sign-in.** The GitHub CLI
+  token, SSH and device-code methods are removed, and updating removes their files. A built-in check
+  keeps them from coming back.
+- **The update check reads GitHub credentials only for a source marked private.** Public installs
+  check for updates anonymously.
+- **Models by family, not version.** Any Opus, Sonnet, Haiku or Fable version gets its family's
+  settings and price, so new model releases need no harness update. Prices were refreshed to current
+  rates; a model with no known price is shown as unpriced rather than free.
+- **Reviews can name a full model id.** A review dispatch naming e.g. `claude-opus-5-6` counts as
+  Opus for the reviewer floor.
+- **The writing-style check only warns.** A missing concise directive no longer stops a dispatch.
+- **Docs:** no registration is needed to start, and the core harness works without the PlayDreams
+  server. Connecting is recommended: the free service gives the agents the game-design knowledge
+  base, the CC0 asset library and the hosted templates. A short section explains how not to connect.
+
+### Fixed
+- `connect --switch` opens the browser again.
+- A new sign-in no longer overwrites a key an older version left half-finished.
+
 ## v1.209.1 — 2026-12-21
 
 A maintenance release: nothing changes in how you use the harness.

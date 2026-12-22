@@ -37,6 +37,17 @@ it: [what the licence covers](#what-the-licence-covers). Releases and release no
 You need Claude Code, Node.js 18+ and Git, plus the engine you build with
 ([Prerequisites](docs/setup.md#0-prerequisites)).
 
+**Connect to the free PlayDreams service: it is recommended.** It gives the agents the game-design
+knowledge base, the CC0 asset library and the hosted templates, and the harness does noticeably
+better work with it. A free key starts by itself (a 7-day trial); sign in with Google or GitHub on
+the website to keep it. Sign-in happens only on the website: nothing from your machine's GitHub or
+SSH login is read or sent.
+
+No registration is needed to start. If you choose not to connect, the core harness still works
+locally, without the PlayDreams server: the agents, every gate, all engines, validation, the Art
+Studio (with your own image keys) and the bundled template catalog. If you prefer not to connect,
+see [Sign-in and keys](docs/sign-in-and-keys.md#if-you-prefer-not-to-connect).
+
 1. **Clone the harness into a new folder.** That folder becomes your game project:
    ```bash
    git clone https://github.com/LeanEntropy/playdreams-harness.git my-game
@@ -50,8 +61,8 @@ You need Claude Code, Node.js 18+ and Git, plus the engine you build with
    ```bash
    node .playdreams/scripts/pd-key.mjs connect
    ```
-   It tries your GitHub CLI login and SSH key quietly, then the browser. The key is stored per
-   user, so every project on the machine reuses it. Prefer a screen? Type `/playdreams-keys` in
+   It opens the website, where you choose Google or GitHub; nothing from your machine's GitHub or
+   SSH login is read or sent. The key is stored per user, so every project on the machine reuses it. Prefer a screen? Type `/playdreams-keys` in
    Claude Code: it opens Art Studio on the **Keys** page.
 3. **Start Claude Code and begin:** `claude`, then `/new-game`.
 

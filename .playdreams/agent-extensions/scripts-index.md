@@ -655,7 +655,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `owner-rule.mjs` | OWNER RULE -> THE OWNING AGENT. A rule or correction the owner gave in Civi's, Jen's or Dani's domain is useless in orchestrator memory: the persona never sees it at dispatch (a D… | `--role` `--rule` `--source` `--root` `--reason` |
 | `ownership.mjs` | Deterministic Stage-4 file-ownership classifier. | — |
 | `pattern-check.mjs` | pattern-check — the decidable half of "copy the pattern, not the pixels". | `--vocabulary` `--root` `--json` |
-| `pd-key.mjs` | pd-key — sign in to PlayDreams and manage your PD key (the one PLAYDREAMS_MCP_TOKEN for every hosted service). Argv parsing, output and exit codes only; the logic is lib/pd-key-lo… | `--help` |
+| `pd-key.mjs` | pd-key — sign in to PlayDreams and manage your PD key (the one PLAYDREAMS_MCP_TOKEN for every hosted service). Argv parsing, output and exit codes only; the logic is lib/pd-key-lo… | `--help` `--github` `--allow-gh` |
 | `perf-verdict.mjs` | Perf-budget verdict (B2): compares a perf report (written by the runtime gates — web-smoke's FPS sample today; the Godot GUT probe per _gut-testing.md) | — |
 | `playable-worktree.mjs` | playable-worktree — THE DIRECTOR ALWAYS HAS A RUNNING VERSION. | `--root` `--json` `--path` `--at` `--to` `--force` |
 | `playdreams-mcp/server.mjs` | Unified local `playdreams` MCP server: stdio front + config-driven tool registry. | — |

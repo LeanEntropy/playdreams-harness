@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import * as profiles from "./lib/model-profiles.mjs";
 import {
   CONCISE_DIRECTIVE,
   CONCISE_MARKER,
@@ -532,4 +533,92 @@ test("CLI: `directive <model>` prints the directive verbatim; an unknown model f
   assert.equal(bad.status, 1);
   assert.equal(bad.stdout, "");
   assert.equal(runCli("directive").status, 1);
+});
+
+// --- Family-keyed profiles (version-free) ------------------------------------------------------
+// PlayDreams needs a model's FAMILY, not its version: any id of a known family resolves to that
+// family's default profile, so a new release (5.6, 6.0, ...) works with no harness update.
+
+const NEW_VERSIONS = {
+  opus: ["claude-opus-5-6", "opus-5.6", "opus-5-6", "claude-opus-6-0", "claude-opus-6"],
+  sonnet: ["claude-sonnet-5-6", "sonnet-5.6", "claude-sonnet-6-0"],
+  haiku: ["claude-haiku-5-6", "haiku-6.0"],
+  fable: ["claude-fable-5-3", "fable-6.0"],
+};
+
+test("family: any version of a known family resolves to that family's default (5.5-era) profile", () => {
+  for (const [family, ids] of Object.entries(NEW_VERSIONS)) {
+    const want = MODEL_PROFILES[profiles.FAMILY_PROFILES[family]];
+    assert.ok(want, `${family} has a family default`);
+    assert.equal(want.tier, family);
+    for (const id of ids) {
+      assert.equal(profileFor(id), want, id);
+      assert.equal(profiles.familyOf(id), family, id);
+      assert.equal(directive(id), want.directive, id);
+    }
+  }
+  // 5.5 behaviour is unchanged: the exact ids still resolve to the same frozen objects.
+  assert.equal(profileFor("claude-opus-5-6"), profileFor("claude-opus-5-5"));
+  assert.equal(profileFor("claude-sonnet-5-6"), profileFor("claude-sonnet-5-5"));
+  assert.equal(conciseDirective("claude-opus-5-6"), CONCISE_DIRECTIVE);
+  assert.equal(conciseDirective("claude-sonnet-5-6"), null, "sonnet owns no concise directive");
+  assert.equal(promptDirectiveFor("claude-sonnet-5-6"), promptDirectiveFor("claude-sonnet-5-5"));
+});
+
+test("family: provider spellings parse (date suffix, [1m], Bedrock/Vertex forms, case, padding)", () => {
+  for (const id of [
+    "claude-opus-5-6-20261201",
+    "claude-opus-5-6[1m]",
+    "us.anthropic.claude-opus-5-6-v1:0",
+    "anthropic.claude-opus-5-6",
+    "claude-opus-5-6@20261201",
+    "Claude-Opus-5-6",
+    " claude-opus-5-6 ",
+  ])
+    assert.equal(profiles.familyOf(id), "opus", id);
+  assert.deepEqual(profiles.parseModelId("claude-opus-5-6-20261201"), {
+    family: "opus",
+    major: 5,
+    minor: 6,
+  });
+  assert.deepEqual(profiles.parseModelId("claude-opus-6"), { family: "opus", major: 6, minor: 0 });
+});
+
+test("family: unknown families, bare tiers and junk stay profile-less (never blocked, never guessed)", () => {
+  for (const id of [
+    "opus", // a bare tier is TIER_MODELS' business, not a concrete model
+    "claude-opus", // no version
+    "gpt-6.3-astra",
+    "claude-mythos-5-2",
+    "claude-instant-1",
+    "inherit",
+    "opusx-5-6",
+    "myopus-5-6",
+    "",
+    ...PROTO_KEYS,
+  ]) {
+    assert.equal(profileFor(id), null, id);
+    assert.equal(profiles.familyOf(id), null, id);
+  }
+  assert.throws(() => profileFor(42), /must be a string/);
+});
+
+test("family: VERSION_OVERRIDES is frozen data, every entry names a real profile of its own family", () => {
+  assert.ok(Object.isFrozen(profiles.VERSION_OVERRIDES));
+  assert.ok(Object.isFrozen(profiles.FAMILY_PROFILES));
+  for (const [ver, key] of Object.entries(profiles.VERSION_OVERRIDES)) {
+    assert.ok(MODEL_PROFILES[key], `${ver} -> ${key} exists`);
+    assert.equal(MODEL_PROFILES[key].tier, ver.split("-")[0], ver);
+  }
+  // The tier maps name the family defaults, so they stay the 5.5-era ids.
+  assert.equal(TIER_MODELS.opus, profiles.FAMILY_PROFILES.opus);
+  for (const [tier, id] of Object.entries(PROMPT_MODELS))
+    assert.equal(id, profiles.FAMILY_PROFILES[tier], tier);
+});
+
+test("CLI: profile/concise/directive accept a new version of a known family", () => {
+  const c = runCli("concise", "claude-opus-5-6");
+  assert.equal(c.status, 0, c.stderr);
+  assert.equal(c.stdout, CONCISE_DIRECTIVE);
+  assert.equal(runCli("directive", "claude-sonnet-5-6").stdout, SONNET_SNIPPET);
 });

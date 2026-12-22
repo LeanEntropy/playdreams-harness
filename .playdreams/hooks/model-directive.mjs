@@ -8,7 +8,7 @@
 //
 // WHO GETS WHAT. `tool_input.model` resolves through the router's promptDirectiveFor (a tier alias via
 // PROMPT_MODELS, or a concrete model id). Nothing is added for:
-//   - an opus-tier model: concise-directive-gate.mjs owns opus (deny + paste), unchanged;
+//   - an opus-tier model: concise-directive-gate.mjs owns opus (advisory + paste), unchanged;
 //   - an omitted model (the inherited parent model is undecidable) or one with no profile;
 //   - a whole `BRIEF: none` line (the per-dispatch opt-out, shared with the implementer brief);
 //   - sonnet/haiku with a whole `ROLE: impl` line: the implementer brief already scopes that work,

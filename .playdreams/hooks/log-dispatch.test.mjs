@@ -190,3 +190,29 @@ test("a Skill row carries the calling agent's role revision", () => {
   });
   assert.match(r.roleRev, /^[0-9a-f]{12}$/);
 });
+
+test("an unpriced model (inherit, unknown) records costUnpriced, not a free $0 estimate", () => {
+  const e = entryFromHookInput({
+    tool_name: "Task",
+    tool_use_id: "toolu_u",
+    tool_input: { description: "impl", subagent_type: "general-purpose" },
+    tool_response: {
+      content: [{ type: "text", text: DONE }],
+      usage: { input_tokens: 10, output_tokens: 10 },
+    },
+  });
+  assert.equal(e.model, "inherit");
+  assert.equal(e.costUnpriced, true);
+  assert.equal("estimatedCostUsd" in e, false);
+  const priced = entryFromHookInput({
+    tool_name: "Task",
+    tool_use_id: "toolu_p",
+    tool_input: { description: "impl", subagent_type: "general-purpose", model: "claude-opus-5-6" },
+    tool_response: {
+      content: [{ type: "text", text: DONE }],
+      usage: { input_tokens: 10, output_tokens: 10 },
+    },
+  });
+  assert.ok(priced.estimatedCostUsd > 0);
+  assert.equal("costUnpriced" in priced, false);
+});

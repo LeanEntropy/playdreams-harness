@@ -41,7 +41,6 @@ body.sprite-studio input.kp-mask{-webkit-text-security:disc}
    turns amber, then red, only near the end of the trial. */
 body.sprite-studio .st-pd[aria-busy="true"] .btn{pointer-events:none;opacity:.6}
 body.sprite-studio .st-pd-who{font-size:14.5px;margin:0 0 4px}
-body.sprite-studio .st-consent{font-size:12.5px;color:var(--dim)}
 body.sprite-studio .st-env-note{border-left:3px solid var(--accent);padding:2px 0 2px 10px}
 body.sprite-studio .st-trial{border:1px solid var(--line);border-left:3px solid var(--border-2);border-radius:10px;background:var(--paper);padding:12px 14px}
 body.sprite-studio .st-trial-text{margin:0 0 8px;font-size:14.5px;color:var(--ink)}

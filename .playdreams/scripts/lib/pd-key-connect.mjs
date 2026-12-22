@@ -10,25 +10,24 @@
 // a poll is bound to its own grant (device code + key) and applies an answer only while that grant
 // still owns the record and the key file's signout_gen is unchanged (else the poll ends "cancelled").
 // A proof's first claim goes at once and is recorded (proof_sent): later polls keep the deadline.
-import { rmSync } from "node:fs";
 import { authRequest, revokeSelf } from "./pd-auth-client.mjs";
-import { RETIRED, settleByCancel } from "./pd-key-candidates.mjs";
+import { migrateLegacyPending, RETIRED, settleByCancel } from "./pd-key-candidates.mjs";
+import { dropConnect, owned, readConnect, writeConnect } from "./pd-key-connect-record.mjs";
 import {
   ensureInstallId,
   generatePdKey,
   isPdKey,
   keyHash,
   keyIdOf,
-  pendingPath,
   readKeyFile,
   signoutGen,
   withKeyFileLock,
-  writeKeyFile,
 } from "./pd-key-file.mjs";
 import { deviceLabel, pickMode, safeLabel } from "./pd-key-label.mjs";
 import { afterKey, saveKey } from "./pd-key-login.mjs";
-import { closeListener, heldListener, openListener } from "./pd-key-loopback.mjs";
+import { heldListener, openListener } from "./pd-key-loopback.mjs";
 
+export { dropConnect, readConnect } from "./pd-key-connect-record.mjs";
 export { deviceLabel, pickMode, safeLabel } from "./pd-key-label.mjs";
 
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,26 +37,6 @@ const fail = (reason, extra = {}) => ({ ok: false, reason, notes: [], lines: [],
 const seconds = (v, dflt) => (Number.isFinite(v) && v > 0 ? v : dflt);
 const iso = (ms) => new Date(ms).toISOString();
 const expired = (p) => Date.parse(p.expires_at) <= Date.now();
-
-/** The connect sign-in in progress (pending file with a new device key), or null. */
-export function readConnect(keyFile) {
-  const p = readKeyFile(pendingPath(keyFile));
-  return p?.flow === "connect" && isPdKey(p.new_key) ? p : null;
-}
-const writeConnect = (keyFile, p, run) => writeKeyFile(pendingPath(keyFile), p, { run });
-/** The record while it is still this grant's (same key, and same device code once it has one). */
-const owned = (keyFile, own) => {
-  const c = readConnect(keyFile);
-  if (!c || c.new_key !== own.new_key) return null;
-  return own.device_code && c.device_code !== own.device_code ? null : c;
-};
-/** Drops the connect record (only `newKey`'s, when given). Sync: call it under the lock. */
-export function dropConnect(keyFile, newKey) {
-  const cur = readConnect(keyFile);
-  if (newKey && cur?.new_key !== newKey) return;
-  closeListener(keyFile);
-  if (cur) rmSync(pendingPath(keyFile), { force: true });
-}
 
 const pendingOf = (p) =>
   fail("pending", { url: p.url, code: p.user_code, mode: p.mode, expires_at: p.expires_at });
@@ -88,6 +67,8 @@ export async function connectStart(o = {}) {
   const sw = o.switchAccount === true;
   const grant = {};
   let p = await withKeyFileLock(keyFile, () => {
+    // An older client's record at .pending moves to its own path first: never overwritten.
+    migrateLegacyPending(keyFile, run);
     dropConnect(keyFile);
     const install_id = ensureInstallId(keyFile, { run });
     const rec = {

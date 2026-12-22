@@ -1,23 +1,18 @@
 // The Keys page: sign in to PlayDreams (sign-in plan §13). One route, one action per request:
 //   POST /api/settings/pd-signin  (page key)  { action: "probe" | "start" | "poll" | "switch" | "signout" }
-//   -> { ok: true, state, account?, provider?, kind?, key_id?, login?, url?, code?, mode?, silent?,
-//        consent?, source?, trial?, usage?, reason?, fix?, lines?, notes?, shared?, revoked? }
+//   -> { ok: true, state, account?, provider?, kind?, key_id?, login?, url?, code?, mode?,
+//        source?, trial?, usage?, reason?, fix?, lines?, notes?, shared?, revoked? }
 // state: "signed-out" | "pending" | "recovering" | "connected" | "trial" | "error". "recovering": an
 // earlier sign-in's key is not settled yet (a lost answer, an expired grant); probe and poll run the
 // whoami recovery, and start / switch run it before replacing anything. `source` other than "user-file"
 // means the key comes from the OS env, .env or the publisher file and outranks the key file.
 // probe also resumes a grant in progress (pending file + loopback listener survive a restart).
-// The method order lives in lib/pd-key-signin.mjs alone; this route only calls it. Owner-only like
-// the Keys routes: loopback, the link token AND the page key; never an MCP tool. The key never
-// crosses this route: every answer is rebuilt from a fixed field list, never passed through.
-// gh consent: probe always returns the gh disclosure (`consent`) while gh is not switched off, and
-// the page shows it under the button; `start` tries gh only with `consentGh: true` in its body.
+// Sign-in is website-only (lib/pd-key-signin.mjs); this route only calls it. Owner-only like the
+// Keys routes: loopback, the link token AND the page key; never an MCP tool. The key never crosses
+// this route: every answer is rebuilt from a fixed field list, never passed through.
 import { authRequest } from "../lib/pd-auth-client.mjs";
 import { readConnect } from "../lib/pd-key-connect.mjs";
-import { probeSilent } from "../lib/pd-key-detect.mjs";
-import { readPending } from "../lib/pd-key-device.mjs";
 import { keyFilePath } from "../lib/pd-key-file.mjs";
-import { GH_CONSENT, ghDisabled } from "../lib/pd-key-gh.mjs";
 import { resolvePdKey } from "../lib/pd-key-resolve.mjs";
 import { needsRecovery, recoverStep, signInStep, signOut } from "../lib/pd-key-signin.mjs";
 import { PD_USERS_ORIGIN } from "../lib/pd-origins.mjs";
@@ -41,8 +36,6 @@ export function pickAnswer(r = {}) {
   const out = { state: typeof r.state === "string" ? r.state : "error" };
   for (const k of STR) if (typeof r[k] === "string") out[k] = r[k];
   if (typeof r.fix === "string") out.fix = r.fix;
-  if (r.silent === "gh" || r.silent === "ssh" || r.silent === null) out.silent = r.silent;
-  if (typeof r.consent === "string") out.consent = r.consent;
   if (typeof r.source === "string") out.source = r.source;
   for (const k of ["lines", "notes"]) if (strs(r[k])?.length) out[k] = strs(r[k]);
   for (const k of ["shared", "revoked"]) if (typeof r[k] === "boolean") out[k] = r[k];
@@ -73,7 +66,7 @@ const stepState = (r) => ({
 
 /**
  * createPdSigninRoutes({ ctx, home, env, osEnv, keyFile, fetchFn, run, remote, deps }) →
- * { handle(req, res) }. deps (tests): { step, recover, signOut, probe, resolve }.
+ * { handle(req, res) }. deps (tests): { step, recover, signOut, resolve }.
  */
 export function createPdSigninRoutes(o) {
   const { ctx, home, env = process.env, osEnv = env, fetchFn, run, remote } = o;
@@ -82,7 +75,6 @@ export function createPdSigninRoutes(o) {
   const step = d.step ?? signInStep;
   const recover = d.recover ?? recoverStep;
   const out = d.signOut ?? signOut;
-  const probe = d.probe ?? probeSilent;
   const resolve = d.resolve ?? resolvePdKey;
   const addr = remote ?? ((req) => req.socket?.remoteAddress);
   const net = fetchFn ? { fetchFn } : {};
@@ -110,27 +102,22 @@ export function createPdSigninRoutes(o) {
     return { ...who, state: "connected", usage, shared: b.kind === "cli" };
   }
 
-  async function act(action, consentGh) {
+  async function act(action) {
     if (action === "probe") {
-      const silent = await Promise.resolve(probe({ env, ...(run ? { run } : {}) })).catch(
-        () => null,
-      );
-      // The disclosure whenever start can try gh, not only when this probe saw it logged in.
-      const extra = { silent: silent ?? null, ...(ghDisabled(env) ? {} : { consent: GH_CONSENT }) };
       if (needsRecovery(keyFile)) {
         const r = await recover({ ...base });
-        if (r?.ok) return { ...(await whoami()), ...extra, lines: r.lines, notes: r.notes };
-        if (r) return { ...(await whoami()), ...extra, ...stepState(r), state: "recovering" };
+        if (r?.ok) return { ...(await whoami()), lines: r.lines, notes: r.notes };
+        if (r) return { ...(await whoami()), ...stepState(r), state: "recovering" };
       }
       const p = readConnect(keyFile);
       const now = await whoami();
       if (p?.device_code && Date.parse(p.expires_at) > Date.now()) {
         const pending = { url: p.url, code: p.user_code, mode: p.mode };
-        return { ...now, ...extra, ...pending, state: "pending" };
+        return { ...now, ...pending, state: "pending" };
       }
-      return { ...now, ...extra };
+      return now;
     }
-    if (action === "start") return stepState(await step({ ...base, restart: true, consentGh }));
+    if (action === "start") return stepState(await step({ ...base, restart: true }));
     if (action === "switch") {
       return stepState(await step({ ...base, restart: true, switchAccount: true }));
     }
@@ -140,7 +127,6 @@ export function createPdSigninRoutes(o) {
       if (live?.device_code && Date.parse(live.expires_at) > Date.now()) {
         return stepState(await step({ ...base }));
       }
-      if (readPending(keyFile)) return stepState(await step({ ...base }));
       if (!needsRecovery(keyFile)) return { state: "error", reason: "missing" };
       const r = await recover({ ...base });
       return r ? stepState(r) : { state: "error", reason: "expired" };
@@ -185,7 +171,7 @@ export function createPdSigninRoutes(o) {
       }
       busy = true;
       try {
-        sendJson(res, 200, { ok: true, ...pickAnswer(await act(b.action, b.consentGh === true)) });
+        sendJson(res, 200, { ok: true, ...pickAnswer(await act(b.action)) });
       } catch {
         sendJson(res, 500, { ok: false, code: "ERROR", error: "sign-in failed" });
       } finally {

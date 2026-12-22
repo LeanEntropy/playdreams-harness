@@ -1,7 +1,8 @@
-// Silent sign-in candidates (gh, SSH): one record per attempt, `<keyFile>.silent-<hash16>` (owner-only,
-// via writeKeyFile; the name keeps the pd-key.json prefix the secret-read guard keys on), keyed by
-// the candidate key's hash and written BEFORE its request. An attempt claims a record only while no
-// other candidate is unsettled, and settles only its own record; both under the key-file lock.
+// Silent sign-in candidates left by an older client (its retired gh / SSH sign-in; this one never
+// makes them: sign-in is website-only): one record per attempt, `<keyFile>.silent-<hash16>`
+// (owner-only, via writeKeyFile; the name keeps the pd-key.json prefix the secret-read guard keys on),
+// keyed by the candidate key's hash. They are still settled here, so a key pd-auth issued is never lost
+// or left live, and the connect flow reuses settleByCancel.
 // A later step settles a left-over candidate with a pinned whoami (judge): 200 installs it; a
 // retired key (rotated, revoked) drops it; an "unknown" answer older than UNKNOWN_TTL_MS asks pd-auth
 // for the terminal outcome (POST /v1/issuance/cancel, settleByCancel): "cancelled" drops it for good,
@@ -12,8 +13,10 @@
 // same (installGuard). A tombstone (a record from before a sign-out, marked signed_out by logout or
 // with an older gen, or one superseded by a newer sign-in) never installs and never blocks: it is
 // settled by revoke or cancel only, and kept for a later try while neither answers. A candidate
-// kept for STUCK_MS past the 15-minute mark stops blocking; the next claim supersedes it.
-// Round 2's single pending record (pd-key.json.pending, flow "silent") is read and settled the same way.
+// kept for STUCK_MS past the 15-minute mark stops blocking; the next sign-in supersedes it.
+// Round 2's single pending record (pd-key.json.pending, flow "silent") is moved to its per-key path
+// under the lock (migrateLegacyPending) before any connect reserves .pending, then settled the same
+// way; a retired device-code record there is dropped.
 import { readdirSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { authRequest, cancelIssuance, revokeSelf } from "./pd-auth-client.mjs";
@@ -86,6 +89,37 @@ export const readSilent = (keyFile) => listCandidates(keyFile).at(-1) ?? null;
 /** Stuck: kept STUCK_MS past the 15-minute mark (cancel never answered); it no longer blocks. */
 export const isStuck = (c, now = Date.now()) => now - c.created > UNKNOWN_TTL_MS + STUCK_MS;
 
+// A retired GitHub device-code record (the old `login --github-device`): a verifier, no key. Its
+// poll route is retired, so it can never yield a key.
+const isDeviceCode = (p) =>
+  p && p.flow === undefined && typeof p.login_id === "string" && typeof p.verifier === "string";
+
+/**
+ * Under the lock (sync): clears `<keyFile>.pending` of an older client's records BEFORE the connect
+ * flow reserves that slot. A silent record moves to its per-key candidate path with its age kept
+ * (created_at, else the file's mtime) and its tombstone marks merged, so neither the record nor its
+ * key is ever overwritten; a retired device-code record is dropped. → "moved" | "dropped" | null.
+ */
+export function migrateLegacyPending(keyFile, run) {
+  const path = pendingPath(keyFile);
+  const p = readKeyFile(path);
+  if (isDeviceCode(p)) {
+    rmSync(path, { force: true });
+    return "dropped";
+  }
+  if (!valid(p)) return null;
+  const dest = candidatePath(keyFile, p.new_key);
+  const there = readKeyFile(dest);
+  const created_at = p.created_at ?? new Date(mtime(path) || Date.now()).toISOString();
+  const rec = { ...p, created_at };
+  if (there?.new_key === p.new_key) {
+    for (const k of ["signed_out", "superseded"]) if (there[k] === true) rec[k] = true;
+  }
+  writeKeyFile(dest, rec, run ? { run } : {});
+  rmSync(path, { force: true });
+  return "moved";
+}
+
 // Rewrites a record with `extra` merged in (sync, under the lock): it becomes a tombstone.
 function mark(path, extra, run) {
   const rec = readKeyFile(path);
@@ -93,19 +127,14 @@ function mark(path, extra, run) {
 }
 
 /**
- * Saves this attempt's candidate unless another one blocks; a stuck one is superseded (a tombstone:
- * revoke or cancel only, never installed over the new key). → true when saved.
+ * Before a new sign-in starts: every live candidate left (only stuck ones get this far: a blocking
+ * one stops the step first) is superseded, a tombstone (revoke or cancel only, never installed over
+ * the new key).
  */
-export const claimCandidate = (keyFile, method, newKey, run) =>
+export const supersedeCandidates = (keyFile, run) =>
   withKeyFileLock(keyFile, () => {
-    const all = listCandidates(keyFile);
-    if (all.some((c) => !c.tomb && !isStuck(c))) return false;
-    for (const c of all) if (!c.tomb) mark(c.path, { superseded: true }, run);
-    const f = readKeyFile(keyFile) ?? {};
-    const rec = { flow: "silent", method, new_key: newKey, created_at: new Date().toISOString() };
-    Object.assign(rec, { install_id: f.install_id, gen: signoutGen(f) });
-    writeKeyFile(candidatePath(keyFile, newKey), rec, { run });
-    return true;
+    migrateLegacyPending(keyFile, run);
+    for (const c of listCandidates(keyFile)) if (!c.tomb) mark(c.path, { superseded: true }, run);
   });
 
 /**
@@ -125,6 +154,7 @@ export function installGuard(keyFile, newKey, recPath = candidatePath(keyFile, n
  * later step can still revoke or cancel its key; a connect or device grant (.pending) goes.
  */
 export function markSignedOut(keyFile, run) {
+  migrateLegacyPending(keyFile, run);
   for (const c of listCandidates(keyFile)) mark(c.path, { signed_out: true }, run);
   if (!valid(readKeyFile(pendingPath(keyFile)))) rmSync(pendingPath(keyFile), { force: true });
 }
@@ -201,6 +231,7 @@ const reasonOf = (w) =>
  * reason, recovering: true, notes }) while a blocking candidate is kept, or null (none blocks).
  */
 export async function recoverCandidates(keyFile, { env, net = {}, install, now = Date.now }) {
+  await withKeyFileLock(keyFile, () => migrateLegacyPending(keyFile));
   await settleTombstones(keyFile, { env, ...net });
   let kept = null;
   for (const c of listCandidates(keyFile).reverse()) {

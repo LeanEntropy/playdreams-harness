@@ -2,6 +2,17 @@
 
 Install, first run, existing games, updating, settings and keys. The shortest path is in the root [`README.md`](../README.md#quick-start); this page has every step.
 
+**Connect to the free PlayDreams service: it is recommended.** It gives the agents the game-design
+knowledge base, the CC0 asset library and the hosted templates, and the harness does noticeably
+better work with it. A free key starts by itself (a 7-day trial); sign in with Google or GitHub on
+the website to keep it. Sign-in happens only on the website: nothing from your machine's GitHub or
+SSH login is read or sent.
+
+No registration is needed to start. If you choose not to connect, the core harness still works
+locally, without the PlayDreams server: the agents, every gate, all engines, validation, the Art
+Studio (with your own image keys) and the bundled template catalog. If you prefer not to connect,
+see [Sign-in and keys](sign-in-and-keys.md#if-you-prefer-not-to-connect).
+
 ## 0. Prerequisites
 
 | Need | For | Required |
@@ -34,7 +45,7 @@ Install, first run, existing games, updating, settings and keys. The shortest pa
    ```bash
    node .playdreams/scripts/pd-key.mjs connect
    ```
-   It tries your GitHub CLI login and SSH key quietly, then the browser.
+   It opens the website, where you choose Google or GitHub.
 3. **Settings (optional).** Copy the settings file, then fill in only what you use (engine path,
    image-generation keys). See [Settings and keys](#settings-and-keys).
    ```bash
@@ -156,7 +167,7 @@ Full list and comments: `.env.example`. Layers: `.playdreams/agent-extensions/_e
 **3. The `playdreams` MCP server.** One local, zero-dependency server that gives Claude: `godot_*`
 (engineering recipes, validation), `gdk_*` (game-design knowledge), `assets_*` (CC0 Assets Library),
 `templates_*`, `studio_*` / `art_*` / `chat_*` (Art Studio and chat with Jen) and `pd_guide {task}`.
-Tools are named `mcp__playdreams__<group>_<tool>`. The hosted groups are forwarded with an offline
+Tools are named `mcp__playdreams__<group>_<tool>`. The hosted groups are forwarded with a local
 cache and need the key. Every fresh install (a clone, `/new-game`, `install-into.mjs`,
 `/install-to-existing-game`) starts on it: the shipped `.playdreams/config.json` sets
 `mcp.unified: true`. It is the only layout: a project installed before the unified server is moved

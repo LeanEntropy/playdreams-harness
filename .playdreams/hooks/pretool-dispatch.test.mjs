@@ -319,14 +319,15 @@ test("a correctly-tiered review Task passes through the dispatcher (no deny payl
 });
 
 // Wiring only; the rule's matrix lives in concise-directive-gate.test.mjs.
-test("concise-directive-gate fires through the dispatcher (opus Task, no directive -> denied)", () => {
+test("concise-directive-gate fires through the dispatcher (opus Task, no directive -> advisory, allowed)", () => {
   const r = runDispatcher({
     tool_name: "Task",
     tool_input: { subagent_type: "general-purpose", model: "opus", prompt: "Implement X." },
   });
   assert.equal(r.status, 0);
-  assert.match(denyReason(r), /BLOCKED \(concise-directive\)/);
-  assert.match(denyReason(r), /model-router\.mjs concise opus-5\.5/);
+  assert.equal(r.stdout, "", "warn-only: no deny payload");
+  assert.match(r.stderr, /ADVISORY \(concise-directive\)/);
+  assert.match(r.stderr, /model-router\.mjs concise opus-5\.5/);
 });
 
 test("an ordinary Task dispatch is never gated (no authoredBy declaration)", () => {

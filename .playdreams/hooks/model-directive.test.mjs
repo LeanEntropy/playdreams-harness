@@ -98,3 +98,21 @@ test("dispatched context: through dispatch-tool-checks, a Task with model sonnet
   carriesNone(impl, "sonnet ROLE: impl");
   assert.equal(existsSync(join(REPO, PENDING_DIR, sid)), false, "nothing left behind");
 });
+
+test("decide: a new sonnet/haiku/fable version gets its family directive, exactly like 5.5; a new opus gets none", () => {
+  for (const [neu, old] of [
+    ["claude-sonnet-5-6", "claude-sonnet-5-5"],
+    ["claude-haiku-5-6", "claude-haiku-5-5"],
+    ["claude-fable-5-3", "claude-fable-5-2"],
+    ["claude-sonnet-6-0", "sonnet-5.5"],
+  ]) {
+    const d = decide(agent(BODY, { model: neu }));
+    assert.equal(d.block, false, neu);
+    assert.ok(d.subagentContext, neu);
+    assert.equal(d.subagentContext, decide(agent(BODY, { model: old })).subagentContext, neu);
+  }
+  assert.deepEqual(decide(agent(BODY, { model: "claude-opus-5-6" })), { block: false });
+  assert.deepEqual(decide(agent(`ROLE: impl\n${BODY}`, { model: "claude-sonnet-5-6" })), {
+    block: false,
+  });
+});

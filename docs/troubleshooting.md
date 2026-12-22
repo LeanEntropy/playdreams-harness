@@ -76,13 +76,13 @@ Commands:
 node .playdreams/scripts/pd-key.mjs status     # add --json for the machine-readable form
 node .playdreams/scripts/pd-key.mjs ensure     # confirm the key and save it for your other projects
 node .playdreams/scripts/pd-key.mjs connect    # sign in free with Google or GitHub (--no-browser, --switch)
-node .playdreams/scripts/pd-key.mjs rotate
+node .playdreams/scripts/pd-key.mjs rotate     # a legacy shared key only; a device key: logout, then connect
 node .playdreams/scripts/pd-key.mjs logout
 ```
 
 **Where the key is read from, first hit wins:** the OS environment, the project `.env` layers, the publisher file, then `~/.playdreams/auth/pd-key.json`. Each source is checked on its own, so an old value in an earlier source never hides a good key in a later one. `PLAYDREAMS_MCP_TOKEN_FILE` overrides the key file path. `preflight.mjs` prints which source it used, never the value.
 
-**How sign-in works.** `connect` tries your `gh` login, then your SSH key, then the browser (the PlayDreams connect page, with Google or GitHub). On the same machine the browser returns to a local listener, so there is no Approve click. On another device it shows a code: compare it with your terminal, then Approve. Approve only a code your own agent just showed you. A key is never issued on a username alone.
+**How sign-in works.** Sign-in is website-only: `connect` opens the PlayDreams connect page, where you choose Google or GitHub. Nothing from your machine's GitHub or SSH login is read or sent. On the same machine the browser returns to a local listener, so there is no Approve click. On another device it shows a code: compare it with your terminal, then Approve. Approve only a code your own agent just showed you. A key is never issued on a username alone.
 
 Every failure prints `[pd-key] <reason>` and then `Fix: <line>`. Common ones:
 
@@ -91,20 +91,13 @@ Every failure prints `[pd-key] <reason>` and then `Fix: <line>`. Common ones:
 | `missing` | Sign in: `pd-key.mjs connect` |
 | `trial-ended` | The 7-day or 1,500-call trial is over. Sign in free with Google or GitHub: `pd-key.mjs connect` |
 | `trial-daily-limit` | The trial's 300 calls for today are spent (resets 00:00 UTC). Wait, or sign in: `pd-key.mjs connect` |
-| `gh-token-invalid` | pd-auth did not accept the GitHub CLI token. `connect` goes on to SSH or the browser by itself. Fix it with `gh auth login`, or set `PLAYDREAMS_SIGNIN_GH=off` to skip this step |
-| `missing-github` | Only `login` needs `--github <user>`. Use `connect` instead |
-| `no-ssh-key-on-github` | Add an SSH key at github.com/settings/keys, or use browser approval |
-| `ssh-sign-failed` | The key has a passphrase and no agent. Run `ssh-add`, or use browser approval |
-| `device-code-expired` | Re-run `pd-key.mjs connect` |
-| `access-denied` | You declined the browser approval. Re-run `login` |
-| `verifier-mismatch` | The approval belongs to another session. Re-run `login --start` |
-| `identity-mismatch` | The proof was for a different account. Re-run `login` with the right name |
-| `rotated` | Your key was rotated. Re-run `login` |
-| `unknown` | The service does not know this key. Remove it from `.env`, then re-run `login` |
+| `denied`, `expired` | You cancelled on the sign-in page, or it timed out. Nothing changed: re-run `pd-key.mjs connect` |
+| `rotated` | Your key was rotated. Sign in again: `pd-key.mjs connect` |
+| `unknown` | The service does not know this key. Remove it from `.env`, then sign in again: `pd-key.mjs connect` |
 | `untrusted-folder` | Accept the folder trust prompt in Claude Code, then reconnect MCP servers |
 | `unreachable` | The sign-in service did not answer. Retry later |
-| `not-allowlisted` | New sign-ups are paused. Retry later, or use an invite: `login --github <login> --invite <code>` |
-| `device-flow-unavailable` | Browser approval is not enabled. Add an SSH key on GitHub and re-run |
+| `not-allowlisted` | New sign-ups are paused. Retry later: `pd-key.mjs connect` |
+| `sign-in is website-only now` | A retired method (`login --github`, `--github-device`, the GitHub CLI token or SSH key). Run `pd-key.mjs connect` |
 | `quota-exhausted` | Daily quota reached. It resets at 00:00 UTC |
 | `quota-unavailable` | Accounting is unavailable. Retry in a minute |
 | `revoked`, `suspended`, `scope-forbidden` | Your access was removed or lacks a scope. Contact the maintainer |
@@ -115,11 +108,9 @@ The full table is in `.playdreams/agent-extensions/_pd-key-setup.md`.
 
 **The sign-in tab did not open (popup blocked) in Art Studio.** Use the "Open sign-in page" link under the button. It opens the same page.
 
-**`connect` skips SSH and goes to the browser.** The silent SSH path needs `github.com` in `~/.ssh/known_hosts` (run `ssh -T git@github.com` once and accept), and a key that is unencrypted or loaded in `ssh-agent` (`ssh-add`). Without them it falls through to the browser with no extra question.
-
 **You know your key.** Paste `PLAYDREAMS_MCP_TOKEN=pdk_...` into the project `.env`, run `pd-key.mjs ensure`, then reconnect with `/mcp` or restart Claude Code.
 
-**Windows: `status` warns about key file permissions.** A key file written by an old version can inherit extra groups. `status` names them and prints the `icacls` fix. A later `login` rewrites the file locked down.
+**Windows: `status` warns about key file permissions.** A key file written by an old version can inherit extra groups. `status` names them and prints the `icacls` fix. A later sign-in (`connect`) rewrites the file locked down.
 
 ## Engine not found
 

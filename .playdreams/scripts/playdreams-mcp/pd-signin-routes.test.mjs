@@ -1,6 +1,7 @@
 // The Keys page sign-in route: owner-only (token + page key), one action per request, driven
 // through the real lib/pd-key-signin.mjs on an injected pd-auth transport. No answer ever carries a
-// key; a restart resumes the grant; a switch skips gh and keeps the old key until the new one lands.
+// key; a restart resumes the grant; a switch keeps the old key until the new one lands. Sign-in is
+// website-only: no answer offers a GitHub CLI or SSH method.
 import assert from "node:assert/strict";
 import http from "node:http";
 import { join } from "node:path";
@@ -20,7 +21,7 @@ import {
 } from "./pd-signin-routes.mjs";
 import { httpRequest } from "./studio-testkit.mjs";
 
-const run = () => ({ status: 0, stdout: "", stderr: "" }); // no icacls / gh spawns
+const run = () => ({ status: 0, stdout: "", stderr: "" }); // no icacls spawns
 const START = {
   device_code: "d".repeat(43),
   user_code: "BCDF-GHJK",
@@ -79,20 +80,14 @@ function fakeAuth(keys) {
   return a;
 }
 
-async function serve({ keyFile, fetchFn, probe = async () => null, gh, step } = {}) {
+async function serve({ keyFile, fetchFn, step } = {}) {
   const ctx = { port: 0, token: "t".repeat(64), pageKey: "k".repeat(64) };
-  const calls = { gh: 0 };
   const stepOpts = {
     noBrowser: true, // approve mode: no loopback listener in tests
     sleep: async () => {},
-    detect: async () => null,
-    gh: async (o) => {
-      calls.gh++;
-      return gh ? gh(o) : { ok: false, reason: "gh-unavailable" };
-    },
   };
   const resolve = (o) => resolvePdKey({ ...o, resolver: () => ({ valuesOf: () => [] }) });
-  const deps = { probe, resolve, stepOpts, ...(step ? { step } : {}) };
+  const deps = { resolve, stepOpts, ...(step ? { step } : {}) };
   const routes = createPdSigninRoutes({ ctx, env: {}, keyFile, fetchFn, run, deps });
   const server = http.createServer(async (req, res) => {
     if (!(await routes.handle(req, res))) res.writeHead(404).end();
@@ -117,7 +112,7 @@ async function serve({ keyFile, fetchFn, probe = async () => null, gh, step } = 
     texts.push(r.text);
     return r;
   };
-  return { ctx, post, texts, calls, close: () => new Promise((r) => server.close(r)) };
+  return { ctx, post, texts, close: () => new Promise((r) => server.close(r)) };
 }
 
 const setup = (kind) => {
@@ -162,12 +157,11 @@ test("every action needs the token and the page key; unknown actions and GET are
 
 test("trial -> start -> poll -> connected -> sign out: no answer carries a key", async () => {
   const { keyFile, keys, auth } = setup("trial");
-  const s = await serve({ keyFile, fetchFn: auth.fetchFn, probe: async () => "gh" });
+  const s = await serve({ keyFile, fetchFn: auth.fetchFn });
   try {
     const p = (await s.post({ action: "probe" })).json;
     assert.equal(p.state, "trial");
-    assert.equal(p.silent, "gh");
-    assert.match(p.consent, /GitHub CLI token to .* \(retried once if the connection drops\)/);
+    assert.deepEqual([p.silent, p.consent], [undefined, undefined], "no gh or SSH method offered");
     assert.deepEqual(
       [p.trial.daysLeft, p.trial.callsLeft, p.trial.dailyCap, p.trial.ended],
       [5, 1140, 300, false],
@@ -212,19 +206,13 @@ test("a Studio restart resumes the grant: probe answers pending, poll finishes i
   }
 });
 
-test("switch skips gh even when it is logged in, asks for the picker, and keeps the old key on failure", async () => {
+test("switch asks for the picker and keeps the old key on failure", async () => {
   const { keyFile, keys, auth } = setup("device");
-  const s = await serve({
-    keyFile,
-    fetchFn: auth.fetchFn,
-    probe: async () => "gh",
-    gh: async () => ({ ok: true, key: generatePdKey() }),
-  });
+  const s = await serve({ keyFile, fetchFn: auth.fetchFn });
   try {
     const sw = (await s.post({ action: "switch" })).json;
     assert.equal(sw.state, "pending");
     assert.match(sw.url, /&switch=1$/, "the provider picker is asked for");
-    assert.equal(s.calls.gh, 0, "gh is never tried on a switch");
     auth.claim = [403, { error: "access-denied" }];
     const denied = (await s.post({ action: "poll" })).json;
     assert.deepEqual([denied.state, denied.reason], ["error", "denied"]);
@@ -248,20 +236,13 @@ test("switch skips gh even when it is logged in, asks for the picker, and keeps 
   }
 });
 
-test("probe says gh, silent sign-in fails: the start answer is pending and the screen shows the link", async () => {
+test("start goes to the website even with an old client's consentGh; the screen shows the link", async () => {
   const { keyFile, auth } = setup();
-  const s = await serve({
-    keyFile,
-    fetchFn: auth.fetchFn,
-    probe: async () => "gh",
-    gh: async () => ({ ok: false, reason: "gh-refused" }),
-  });
+  const s = await serve({ keyFile, fetchFn: auth.fetchFn });
   try {
-    const p = (await s.post({ action: "probe" })).json;
-    assert.equal(p.silent, "gh");
     const r = (await s.post({ action: "start", consentGh: true })).json;
-    assert.equal(s.calls.gh, 1, "gh was tried first");
-    const next = afterStep(r, { kind: "start", tab: false }); // no tab: the probe promised silent
+    assert.deepEqual([r.state, r.code], ["pending", "BCDF-GHJK"]);
+    const next = afterStep(r, { kind: "start", tab: false }); // no tab (a popup blocker closed it)
     const html = renderPdSignin({ view: next.view, tab: next.tab }, true);
     assert.match(
       html,

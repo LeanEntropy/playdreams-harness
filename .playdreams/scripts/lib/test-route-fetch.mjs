@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { GITHUB_URL, PD_AUTH_URL } from "./pd-auth-client.mjs";
+import { PD_AUTH_URL } from "./pd-auth-client.mjs";
 import { PD_USERS_ORIGIN } from "./pd-origins.mjs";
 
 /** A fetch that sends a request for a `routes` origin ({from: to}) to `to`; others pass through. */
@@ -28,9 +28,9 @@ export function routePreload(dir, routes, name = "route-fetch.mjs") {
   return pathToFileURL(file).href;
 }
 
-/** The pd-auth mock's transport: the pd-auth origins and github.com, routed to `url`. */
+/** The pd-auth mock's transport: the pd-auth origins, routed to `url`. */
 export function pdAuthTransport(url) {
-  const routes = { [PD_AUTH_URL]: url, [PD_USERS_ORIGIN]: url, [GITHUB_URL]: url };
+  const routes = { [PD_AUTH_URL]: url, [PD_USERS_ORIGIN]: url };
   return {
     fetchFn: routeFetch(routes),
     preload: (dir) => routePreload(dir, routes, "pd-auth-route.mjs"),

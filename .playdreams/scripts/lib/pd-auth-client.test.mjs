@@ -77,7 +77,7 @@ test("a redirect (the transport throws under redirect: error) is unreachable, ke
 test("a credential in the BODY is pinned by endpoint or sensitivity, not by the header", async () => {
   const off = { PLAYDREAMS_AUTH_URL: "https://evil.example" };
   const proof = { login: "a", nonce: "n", signature: "SIG", invite: "INV" };
-  for (const path of ["/v1/login/challenge", "/v1/login/ssh", "/v1/login/gh", "/v1/whoami"]) {
+  for (const path of ["/v1/connect/start", "/v1/connect/claim", "/v1/whoami"]) {
     const t = recorder();
     const r = await authRequest(path, {
       method: "POST",
@@ -100,21 +100,26 @@ test("a credential in the BODY is pinned by endpoint or sensitivity, not by the 
   // A PlayDreams origin that is not pd-auth (pd-gdk) never gets a proof either.
   const g = recorder();
   const gdk = { PLAYDREAMS_AUTH_URL: PD_GDK_ORIGIN };
-  await authRequest("/v1/login/ssh", { method: "POST", body: proof, env: gdk, fetchFn: g.fetchFn });
+  await authRequest("/v1/connect/claim", {
+    method: "POST",
+    body: proof,
+    env: gdk,
+    fetchFn: g.fetchFn,
+  });
   assert.equal(g.calls.length, 0);
   const ok = recorder();
-  await authRequest("/v1/login/ssh", { method: "POST", body: proof, env: {}, fetchFn: ok.fetchFn });
-  assert.equal(ok.calls[0].url, `${PD_AUTH_ORIGIN}/v1/login/ssh`);
+  await authRequest("/v1/connect/claim", {
+    method: "POST",
+    body: proof,
+    env: {},
+    fetchFn: ok.fetchFn,
+  });
+  assert.equal(ok.calls[0].url, `${PD_AUTH_ORIGIN}/v1/connect/claim`);
 });
 
 test("deny by default: every issuing, claim or new path is pinned; /health only bare", async () => {
   const off = { PLAYDREAMS_AUTH_URL: "http://127.0.0.1:8787" };
   const pinned = [
-    "/v1/login/start",
-    "/v1/login/poll",
-    "/v1/login/challenge",
-    "/v1/login/ssh",
-    "/v1/login/gh",
     "/v1/connect/start",
     "/v1/connect/claim",
     "/v1/trial",

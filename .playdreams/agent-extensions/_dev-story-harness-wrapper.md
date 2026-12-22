@@ -12,8 +12,8 @@ preserves "the implementer never reviews its own code." A review runs only on th
 
 **Every `model: "opus"` dispatch carries the concise directive:** paste the output of
 `node .playdreams/scripts/model-router.mjs concise opus-5.5` into the prompt, its first line alone on its
-own line, outside any fence. `hooks/concise-directive-gate.mjs` denies an opus Task without it (an
-omitted `model:` only warns — the inherited model is undecidable).
+own line, outside any fence. `hooks/concise-directive-gate.mjs` warns on an opus Task without it
+(it never blocks a dispatch).
 A `model: "sonnet"`, `"haiku"` or `"fable"` dispatch needs no paste: `hooks/model-directive.mjs` hands the subagent that model's prompt directive (`model-router.mjs directive <model>`) at SubagentStart, except a sonnet/haiku `ROLE: impl` dispatch or one with `BRIEF: none`.
 
 **Every implementation and review dispatch declares its role** on its own line, upper

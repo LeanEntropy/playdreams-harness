@@ -1,6 +1,6 @@
 // The key-file lock (lib/pd-key-lock.mjs) and the races it closes: exclusive across async contexts
 // and processes, re-entrant within one, stale locks broken; a device install between the trial's
-// check and its replace; CLI and Studio signing in at once. Fake transports only; no network.
+// check and its replace. Fake transports only; no network.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
@@ -8,8 +8,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { candidatePath, claimCandidate, readSilent } from "./pd-key-candidates.mjs";
-import { generatePdKey, readKeyFile, withKeyFileLock, writeKeyFile } from "./pd-key-file.mjs";
+import { generatePdKey, readKeyFile, withKeyFileLock } from "./pd-key-file.mjs";
 import {
   isStale,
   _lockInternals as L,
@@ -18,7 +17,6 @@ import {
   STALE_MS,
 } from "./pd-key-lock.mjs";
 import { saveKey } from "./pd-key-login.mjs";
-import { signInStep } from "./pd-key-signin.mjs";
 import { ensureTrial } from "./pd-key-trial.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
@@ -144,51 +142,6 @@ test("trial: a device install arriving between the check and the replace waits, 
     [file.key, file.kind],
     [device, "device"],
     "the device key is never overwritten",
-  );
-});
-
-test("CLI and Studio at once: the second waits for the first's candidate; each settles its own", async () => {
-  const f = fresh();
-  const cliGate = gate();
-  const cli = signInStep({
-    keyFile: f,
-    env: {},
-    run,
-    noBrowser: true,
-    detect: async () => ({ login: "ada" }),
-    ssh: async (o) => {
-      await cliGate.p;
-      return { ok: true, key: o.newKey, key_id: "cli1", login: "ada", account: "ada" };
-    },
-  });
-  await pause(50);
-  const cliKey = readSilent(f).new_key;
-  const studioSsh = [];
-  const unknown = async () => new Response(JSON.stringify({ reason: "unknown" }), { status: 401 });
-  const studio = await signInStep({
-    keyFile: f,
-    env: {},
-    run,
-    client: "studio",
-    noBrowser: true,
-    fetchFn: unknown,
-    detect: async () => ({ login: "ada" }),
-    ssh: async (o) => studioSsh.push(o),
-  });
-  assert.deepEqual([studio.ok, studio.recovering], [false, true], "Studio stops: not settled yet");
-  assert.equal(studioSsh.length, 0, "and makes no candidate of its own");
-  assert.equal(readSilent(f)?.new_key, cliKey, "nor touches the CLI's");
-  // A record of another attempt appears meanwhile (Studio's, on a client without the claim check).
-  const other = generatePdKey();
-  writeKeyFile(candidatePath(f, other), { flow: "silent", method: "gh", new_key: other }, { run });
-  cliGate.open();
-  const done = await cli;
-  assert.deepEqual([done.ok, readKeyFile(f).key], [true, cliKey]);
-  assert.equal(readSilent(f)?.new_key, other, "the CLI settled only its own record");
-  assert.equal(
-    await claimCandidate(f, "ssh", generatePdKey(), run),
-    false,
-    "one unsettled at a time",
   );
 });
 

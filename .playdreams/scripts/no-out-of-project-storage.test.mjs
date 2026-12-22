@@ -106,16 +106,6 @@ export const CODE_ALLOWLIST = new Map([
     `${NOT_PROJECT} the per-user PD key credential store`,
   ),
   allow(
-    "scripts/lib/pd-key-login.mjs",
-    /homedir\(/,
-    `${NOT_PROJECT} the per-user PD key credential store`,
-  ),
-  allow(
-    "scripts/lib/pd-key-ssh.mjs",
-    /homedir\(|tmpdir\(/,
-    `${NOT_PROJECT} the user's SSH identity; the sign-in nonce temp dir is removed in finally right after ssh-keygen signs it`,
-  ),
-  allow(
     "hooks/lib/key-path-glob.mjs",
     /homedir\(/,
     `${NOT_PROJECT} resolves credential paths in order to PROTECT them`,
