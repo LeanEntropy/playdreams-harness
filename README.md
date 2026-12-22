@@ -20,7 +20,9 @@ PlayDreams is a layer underneath your regular work with Claude Code, and it need
 learning. You keep working the way you do; its agents pick up the tasks that belong to them
 automatically: **Civi** the game design, **Jen** the art, **Dani** growth and the stores. Starting
 the Art Studio is one line: type **`/art-studio`** (it also opens Jen's own session), or tell Claude
-**"start the art studio"**.
+**"start the art studio"**. Once you choose an engine, the harness installs only the files
+and tools that engine uses: a Unity project gets no Godot or web tools, and switching engines
+swaps them.
 
 It is built for real games developed over many iterations, not for one-shot generation (looking for
 that? Try [MakeItAGame](https://github.com/LeanEntropy/make-it-a-game)). It speeds up game design,
