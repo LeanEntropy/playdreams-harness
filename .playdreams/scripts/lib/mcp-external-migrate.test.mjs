@@ -5,7 +5,7 @@
 // from mcp-external, an interrupted migration resumes, a repeat is a no-op, no node_modules migrates.
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import nodeFs, { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
+import nodeFs, { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { before, test } from "node:test";
 import { launch } from "../mcp-env-launch.mjs";
@@ -193,6 +193,12 @@ test("an interrupted migration resumes from its journal snapshot; a repeat is a 
   const calls = npm.calls.length;
   assert.equal(beforeCopy({ root, sourceRoot: join(T, "src"), npm }).state, "validated");
   assert.equal(npm.calls.length, calls, "validated + still valid: no reinstall");
+});
+
+test("a project with nothing to move gets no folder", () => {
+  const root = makeTempDir("mcp-ext-none-");
+  assert.deepEqual(beforeCopy({ root, sourceRoot: join(T, "src"), npm }), { state: "none" });
+  assert.deepEqual(readdirSync(root), []);
 });
 
 test("a project with no node_modules migrates from its declared specs", () => {

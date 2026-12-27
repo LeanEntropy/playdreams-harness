@@ -1,11 +1,13 @@
 // Test data for the guards: our own list of ordinary commands. Each line is judged through dispatch()
 // and NEVER executed. Add a line to extend the table.
 import { FIX_ALLOWED } from "./guard-fix-testkit.mjs";
+import { UPGRADE_ALLOWED } from "./guard-upgrade-testkit.mjs";
 
 const r = String.raw;
 
 /** Bash commands that must pass. */
-const fixed = (tool) => FIX_ALLOWED.filter((row) => row[1] === tool).map(([command]) => command);
+const fixed = (tool) =>
+  [...FIX_ALLOWED, ...UPGRADE_ALLOWED].filter((row) => row[1] === tool).map(([command]) => command);
 
 export const ORDINARY_BASH = [
   ...fixed("Bash"),

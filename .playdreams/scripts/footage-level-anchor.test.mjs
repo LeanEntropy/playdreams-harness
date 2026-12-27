@@ -17,6 +17,7 @@ import {
   ZERO,
   ZERO_MATCH_MIN,
 } from "./footage-level-anchor.mjs";
+import { skipInPublicClone } from "./lib/dev-repo.fixtures.test.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { decodePng } from "./png-codec.mjs";
 
@@ -163,7 +164,6 @@ test("THE CLI REFUSES AMBIGUITY, and exits nonzero on a rejected claim", () => {
 // gameplay frame from clip 2, and the check refused a genuine `Matches 0` frame at 0.517.
 
 const PINNED = join(HERE, "..", "..", "harness-dev", "reference", "pinned-frames");
-const hasPin = (f) => existsSync(join(PINNED, f));
 const pinFrame = (f) => decodePng(readFileSync(join(PINNED, f)));
 
 test("CLIP 1'S CALIBRATION IS UNCHANGED — the table is a superset, never a substitution", () => {
@@ -177,9 +177,8 @@ test("CLIP 1'S CALIBRATION IS UNCHANGED — the table is a superset, never a sub
   );
 });
 
-test("THE CLIP-1 BOX MISREADS CLIP 2 — the defect, pinned so it cannot come back", {
-  skip: !hasPin("clip2-f0090.png"),
-}, () => {
+test("THE CLIP-1 BOX MISREADS CLIP 2 — the defect, pinned so it cannot come back", (t) => {
+  if (skipInPublicClone(t)) return;
   const png = pinFrame("clip2-f0090.png"); // a genuine Matches 0
   const wrong = anchorVerdict(png); // clip-1 defaults
   assert.equal(wrong.anchored, false, "this is the false REFUSAL that started the investigation");
@@ -192,9 +191,8 @@ test("THE CLIP-1 BOX MISREADS CLIP 2 — the defect, pinned so it cannot come ba
   assert.equal(right.score, 1, "the glyph was lifted from this frame");
 });
 
-test("THE CLIP-2 CALIBRATION STILL REFUSES: a mid-level clip-2 frame is not an anchor", {
-  skip: !hasPin("clip2-f0400.png"),
-}, () => {
+test("THE CLIP-2 CALIBRATION STILL REFUSES: a mid-level clip-2 frame is not an anchor", (t) => {
+  if (skipInPublicClone(t)) return;
   const v = anchorVerdict(
     pinFrame("clip2-f0400.png"),
     CALIBRATIONS.clip2.box,
@@ -210,9 +208,8 @@ test("THE CLIP-2 CALIBRATION STILL REFUSES: a mid-level clip-2 frame is not an a
   assert.ok(v.score > 0.25, "and it is a real digit, not noise");
 });
 
-test("THE THRESHOLD WAS NOT LOWERED TO ADMIT THE PIN — separation is what moved", {
-  skip: !hasPin("clip2-f0090.png"),
-}, () => {
+test("THE THRESHOLD WAS NOT LOWERED TO ADMIT THE PIN — separation is what moved", (t) => {
+  if (skipInPublicClone(t)) return;
   assert.equal(ZERO_MATCH_MIN, 0.85, "unchanged from the clip-1 calibration");
   const cal = CALIBRATIONS.clip2;
   const zero = anchorVerdict(pinFrame("clip2-f0090.png"), cal.box, cal.zero).score;
@@ -223,9 +220,8 @@ test("THE THRESHOLD WAS NOT LOWERED TO ADMIT THE PIN — separation is what move
   );
 });
 
-test("MATCHES 0 IS NECESSARY AND NOT SUFFICIENT: a mid-entry frame passes this check", {
-  skip: !hasPin("clip2-f0045.png"),
-}, () => {
+test("MATCHES 0 IS NECESSARY AND NOT SUFFICIENT: a mid-entry frame passes this check", (t) => {
+  if (skipInPublicClone(t)) return;
   // The board is still animating in, and nothing in a Matches readout can say so. The settle
   // corroboration that catches it lives in reference-compare.mjs; this pins the limit here, where
   // a reader of this check will look for it.

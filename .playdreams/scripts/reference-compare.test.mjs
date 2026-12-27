@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { anchorVerdict, CALIBRATIONS } from "./footage-level-anchor.mjs";
+import { skipInPublicClone } from "./lib/dev-repo.fixtures.test.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { decodePng } from "./png-codec.mjs";
 import {
@@ -55,7 +56,8 @@ const byId = (record) =>
 
 // --- the pin ----------------------------------------------------------------------------------
 
-test("THE PIN IS VERIFIED, NOT TRUSTED: a declared sha256 that no longer matches stops the run", () => {
+test("THE PIN IS VERIFIED, NOT TRUSTED: a declared sha256 that no longer matches stops the run", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const f = writeFixture(d);
@@ -85,7 +87,8 @@ test("THE PIN IS VERIFIED, NOT TRUSTED: a declared sha256 that no longer matches
   );
 });
 
-test("the pinned frame on disk still hashes to what the pin declares", () => {
+test("the pinned frame on disk still hashes to what the pin declares", (t) => {
+  if (skipInPublicClone(t)) return;
   const pin = JSON.parse(readFileSync(PIN, "utf8"));
   const s = pin.screens.gameplay;
   const file = join(dirname(PIN), s.frame.file);
@@ -99,7 +102,8 @@ test("the pinned frame on disk still hashes to what the pin declares", () => {
 
 // --- the pin's own validity ---------------------------------------------------------------------
 
-test("THE PIN IS ANCHORED AND SETTLED, re-derived from the committed pixels", () => {
+test("THE PIN IS ANCHORED AND SETTLED, re-derived from the committed pixels", (t) => {
+  if (skipInPublicClone(t)) return;
   const out = tmp();
   const { record } = compare({ capture: BAD_CAPTURE, out });
   const a = record.referenceComparison.anchor;
@@ -117,7 +121,8 @@ test("THE PIN IS ANCHORED AND SETTLED, re-derived from the committed pixels", ()
   for (const s of a.settle) assert.equal(s.agrees, true, `settle frame ${s.frameIndex}`);
 });
 
-test("THE COMMITTED ANCHOR CHECK ACCEPTS THE PIN under the clip-2 calibration and refuses clip 2's own mid-play frame", () => {
+test("THE COMMITTED ANCHOR CHECK ACCEPTS THE PIN under the clip-2 calibration and refuses clip 2's own mid-play frame", (t) => {
+  if (skipInPublicClone(t)) return;
   const pin = JSON.parse(readFileSync(PIN, "utf8"));
   const s = pin.screens.gameplay;
   const cal = CALIBRATIONS[s.anchor.calibration];
@@ -131,7 +136,8 @@ test("THE COMMITTED ANCHOR CHECK ACCEPTS THE PIN under the clip-2 calibration an
   assert.ok(mid.score < 0.85);
 });
 
-test("`Matches 0` IS NOT ENOUGH: the mid-entry frame passes the anchor check and the settle rule still refuses it", () => {
+test("`Matches 0` IS NOT ENOUGH: the mid-entry frame passes the anchor check and the settle rule still refuses it", (t) => {
+  if (skipInPublicClone(t)) return;
   const pin = JSON.parse(readFileSync(PIN, "utf8"));
   const s = pin.screens.gameplay;
   const cal = CALIBRATIONS[s.anchor.calibration];
@@ -159,7 +165,8 @@ test("`Matches 0` IS NOT ENOUGH: the mid-entry frame passes the anchor check and
   assert.match(a.problems.join(" "), /the board was still changing/);
 });
 
-test("AN UNANCHORED PIN COSTS THE STRUCTURAL INVARIANTS ONLY — the rest still report", () => {
+test("AN UNANCHORED PIN COSTS THE STRUCTURAL INVARIANTS ONLY — the rest still report", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const pin = JSON.parse(readFileSync(PIN, "utf8"));
@@ -197,7 +204,8 @@ test("AN UNANCHORED PIN COSTS THE STRUCTURAL INVARIANTS ONLY — the rest still 
   assert.equal(status, "FAIL", "NOT MEASURED is never counted as a pass");
 });
 
-test("THE STRUCTURAL CLASSIFICATION IS RECORDED, so a reader can see which invariants needed the anchor", () => {
+test("THE STRUCTURAL CLASSIFICATION IS RECORDED, so a reader can see which invariants needed the anchor", (t) => {
+  if (skipInPublicClone(t)) return;
   const out = tmp();
   const { record } = compare({ capture: BAD_CAPTURE, out });
   const inv = Object.fromEntries(record.referenceComparison.invariants.map((i) => [i.id, i]));
@@ -208,7 +216,8 @@ test("THE STRUCTURAL CLASSIFICATION IS RECORDED, so a reader can see which invar
   assert.deepEqual([...STRUCTURAL].sort(), ["boardSilhouette", "tilePitchAspect"]);
 });
 
-test("THE TRAY BAND IS PHASE-INDEPENDENT: the glow pulses, and the band does not move with it", () => {
+test("THE TRAY BAND IS PHASE-INDEPENDENT: the glow pulses, and the band does not move with it", (t) => {
+  if (skipInPublicClone(t)) return;
   const pin = JSON.parse(readFileSync(PIN, "utf8"));
   const s = pin.screens.gameplay;
   const trayBand = s.bands.find((b) => b.name === "tray");
@@ -221,7 +230,8 @@ test("THE TRAY BAND IS PHASE-INDEPENDENT: the glow pulses, and the band does not
   }
 });
 
-test("M§A.1 CORROBORATION: the pinned frame measures 114x138 pitch and four clusters of four", () => {
+test("M§A.1 CORROBORATION: the pinned frame measures 114x138 pitch and four clusters of four", (t) => {
+  if (skipInPublicClone(t)) return;
   const pin = JSON.parse(readFileSync(PIN, "utf8"));
   const s = pin.screens.gameplay;
   const png = decodePng(readFileSync(join(dirname(PIN), s.frame.file)));
@@ -244,7 +254,8 @@ test("M§A.1 CORROBORATION: the pinned frame measures 114x138 pitch and four clu
 
 // --- the frozen bad corpus --------------------------------------------------------------------
 
-test("FIRES ON THE FROZEN BAD CORPUS: every one of the five invariants FAILs", () => {
+test("FIRES ON THE FROZEN BAD CORPUS: every one of the five invariants FAILs", (t) => {
+  if (skipInPublicClone(t)) return;
   const out = tmp();
   const { status, record } = compare({
     capture: BAD_CAPTURE,
@@ -258,7 +269,8 @@ test("FIRES ON THE FROZEN BAD CORPUS: every one of the five invariants FAILs", (
     assert.equal(inv[id].status, "FAIL", `${id} must fire on the frozen capture`);
 });
 
-test("FIRES ON THE FROZEN BAD CORPUS: one connected cluster of 42 where the reference has four", () => {
+test("FIRES ON THE FROZEN BAD CORPUS: one connected cluster of 42 where the reference has four", (t) => {
+  if (skipInPublicClone(t)) return;
   const out = tmp();
   const { record } = compare({ capture: BAD_CAPTURE, out });
   const s = byId(record).boardSilhouette;
@@ -275,7 +287,8 @@ test("FIRES ON THE FROZEN BAD CORPUS: one connected cluster of 42 where the refe
   assert.match(s.discrepancies[0], /cluster count 1 against the pinned 4/);
 });
 
-test("FIRES ON THE FROZEN BAD CORPUS: the permanent tile scrim leaves the tileBody family", () => {
+test("FIRES ON THE FROZEN BAD CORPUS: the permanent tile scrim leaves the tileBody family", (t) => {
+  if (skipInPublicClone(t)) return;
   const out = tmp();
   const { record } = compare({ capture: BAD_CAPTURE, out });
   const p = byId(record).paletteFamilies.families.find((f) => f.family === "tileBody");
@@ -283,7 +296,8 @@ test("FIRES ON THE FROZEN BAD CORPUS: the permanent tile scrim leaves the tileBo
   assert.equal(p.inLightness, false, "M§A.2: a Color(0.7,0.7,0.7) scrim over every non-free tile");
 });
 
-test("FIRES ON THE FROZEN BAD CORPUS: two assets each serve two roles", () => {
+test("FIRES ON THE FROZEN BAD CORPUS: two assets each serve two roles", (t) => {
+  if (skipInPublicClone(t)) return;
   const out = tmp();
   const { record } = compare({
     capture: BAD_CAPTURE,
@@ -302,7 +316,8 @@ test("FIRES ON THE FROZEN BAD CORPUS: two assets each serve two roles", () => {
 
 // --- the good candidate -----------------------------------------------------------------------
 
-test("PASSES A GOOD CANDIDATE: all five invariants PASS on the synthetic positive control", () => {
+test("PASSES A GOOD CANDIDATE: all five invariants PASS on the synthetic positive control", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const f = writeFixture(d);
@@ -313,7 +328,8 @@ test("PASSES A GOOD CANDIDATE: all five invariants PASS on the synthetic positiv
   assert.equal(status, "PASS");
 });
 
-test("THE EVIDENCE BUNDLE IS WRITTEN: one paired image per invariant, plus both inputs", () => {
+test("THE EVIDENCE BUNDLE IS WRITTEN: one paired image per invariant, plus both inputs", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const f = writeFixture(d);
@@ -340,7 +356,8 @@ const NEGATIVE_CONTROLS = [
 ];
 
 for (const [id, opts] of NEGATIVE_CONTROLS)
-  test(`${id} FIRES ON ITS OWN CAUSE: ${JSON.stringify(opts)}`, () => {
+  test(`${id} FIRES ON ITS OWN CAUSE: ${JSON.stringify(opts)}`, (t) => {
+    if (skipInPublicClone(t)) return;
     const d = tmp(),
       out = tmp();
     const f = writeFixture(d, opts);
@@ -351,7 +368,8 @@ for (const [id, opts] of NEGATIVE_CONTROLS)
     assert.equal(status, "FAIL");
   });
 
-test("the isolated controls leave the other invariants alone where they can", () => {
+test("the isolated controls leave the other invariants alone where they can", (t) => {
+  if (skipInPublicClone(t)) return;
   // Repainting the tile bodies changes no geometry; only the palette invariant may move.
   const d = tmp(),
     out = tmp();
@@ -363,7 +381,8 @@ test("the isolated controls leave the other invariants alone where they can", ()
 
 // --- the rules of §5.2 ---------------------------------------------------------------------------
 
-test("NO AGGREGATE SIMILARITY SCORE ANYWHERE IN THE RESULT (plan §5.2)", () => {
+test("NO AGGREGATE SIMILARITY SCORE ANYWHERE IN THE RESULT (plan §5.2)", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const f = writeFixture(d);
@@ -377,7 +396,8 @@ test("NO AGGREGATE SIMILARITY SCORE ANYWHERE IN THE RESULT (plan §5.2)", () => 
     );
 });
 
-test("A PERCEPTUAL OUTPUT NEVER SAYS 'MATCH': the icon pass reports which asset, not how close", () => {
+test("A PERCEPTUAL OUTPUT NEVER SAYS 'MATCH': the icon pass reports which asset, not how close", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const f = writeFixture(d);
@@ -389,7 +409,8 @@ test("A PERCEPTUAL OUTPUT NEVER SAYS 'MATCH': the icon pass reports which asset,
   }
 });
 
-test("NOT MEASURED IS NOT A PASS: without --bindings the icon invariant is NOT MEASURED and the run FAILs", () => {
+test("NOT MEASURED IS NOT A PASS: without --bindings the icon invariant is NOT MEASURED and the run FAILs", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const f = writeFixture(d);
@@ -406,7 +427,8 @@ test("the CLI refuses a flag it does not know and a flag with no value", () => {
   assert.throws(() => parseArgs(["--capture", "a.png"]), /--screen is required/);
 });
 
-test("a capture at the wrong resolution is refused rather than measured", () => {
+test("a capture at the wrong resolution is refused rather than measured", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   writeFixture(d);
@@ -431,7 +453,8 @@ test("a capture at the wrong resolution is refused rather than measured", () => 
   );
 });
 
-test("an unknown --screen names the screens the pin does carry", () => {
+test("an unknown --screen names the screens the pin does carry", (t) => {
+  if (skipInPublicClone(t)) return;
   const d = tmp(),
     out = tmp();
   const f = writeFixture(d);

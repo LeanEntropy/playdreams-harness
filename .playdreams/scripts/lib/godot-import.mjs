@@ -15,11 +15,21 @@
 //     `unverifiable` — the run that follows would be judging a half-imported project. Assets left
 //     without a `.import` sidecar only WARN (`unimported`): a project can disable an importer
 //     (FBX) or an asset can fail to import, so a missing sidecar is not proof the pass broke.
+//   * THIS pass must have reached its end (import-finish.mjs). A crash after that only warns.
 //   * STALENESS IS DECIDABLE. importCacheStatus() says whether a warmup is needed at all, so a
 //     runner (run-capture) can skip a multi-minute pass on a warm project.
 // The child is supervised by long-run (what it started is ended with it).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { crashed } from "./godot-export-run.mjs";
+import {
+  CRASH_NOTE,
+  failedNote,
+  finishStamp,
+  importedFiles,
+  lostNote,
+  NO_LIST_NOTE,
+} from "./import-finish.mjs";
 import { findBrokenSidecars, repairSidecars } from "./import-sidecar.mjs";
 import { longRun } from "./long-run.mjs";
 import { spawnSmokeChild, tailLines } from "./smoke-child.mjs";
@@ -152,27 +162,6 @@ export function importCacheStatus(projectDir) {
   };
 }
 
-// Pure: the `.import` sidecars in a file list.
-export const importSidecars = (files) => files.filter((f) => f.endsWith(".import"));
-
-// Pure (I033): sidecars present `after` that were not there `before` and lie outside every
-// `expect` path (a res:// or project-relative file or directory prefix).
-export function unexpectedImports(before, after, expect = []) {
-  const was = new Set(before);
-  const prefixes = expect.map((e) =>
-    String(e)
-      .replace(/^res:\/\//, "")
-      .replaceAll("\\", "/")
-      .replace(/^\.\//, "")
-      .replace(/\/$/, ""),
-  );
-  return after.filter(
-    (f) =>
-      !was.has(f) &&
-      !prefixes.some((p) => p && (f === p || f.startsWith(`${p}/`) || f.startsWith(`${p}.`))),
-  );
-}
-
 // The art tools re-render a preset correctly; an install without them only loses the bad line.
 async function repairFound(projectDir, found) {
   const presets = await import("../jen-import-presets.mjs").catch(() => null);
@@ -204,62 +193,82 @@ export async function runGodotImport({
   // A sidecar an older harness broke would hang the pass until its timeout: fix those first.
   const found = findBrokenSidecars(projectDir);
   if (found.length) await repairFound(projectDir, found);
-  let child;
+  const before = finishStamp(projectDir);
+  const pass = async () =>
+    longRun(spawnFn(godotBin, importArgs(projectDir)), {
+      limits: { ...timeLimits(), totalMs: timeoutMs },
+      what: "the import",
+      say: (line) => console.error(`[import] ${line}`),
+    });
+  const unwritten = () => before !== null && finishStamp(projectDir) === before;
+  let run;
   try {
-    child = spawnFn(godotBin, importArgs(projectDir));
+    run = await pass();
+    // A new GDExtension makes the editor restart before it imports: the second pass does the work.
+    if (run.code === 0 && !run.unfinished && unwritten()) run = await pass();
   } catch (e) {
     return bad("godot_missing", `the import pass could not start: ${e}`);
   }
-  const run = await longRun(child, {
-    limits: { ...timeLimits(), totalMs: timeoutMs },
-    what: "the import",
-    say: (line) => console.error(`[import] ${line}`),
-  });
   const tail = tailLines(run.output);
   if (run.unfinished) return bad("timeout", run.reason, { elapsedMs: Date.now() - started, tail });
   if (run.error) return bad("godot_missing", `the import pass could not start: ${run.error}`);
   const { code } = run;
-  if (code !== 0)
-    return bad("incomplete", `the import pass exited ${code} — the project is not fully imported`, {
+  const after = finishStamp(projectDir);
+  const { failed, lost } = importedFiles(projectDir, projectFiles(projectDir));
+  const crash = crashed(run) && after !== null && after !== before;
+  if (code !== 0 && !crash)
+    return bad(
+      "incomplete",
+      `the import pass exited ${code ?? run.signal} — the project is not fully imported`,
+      { exitCode: code, tail },
+    );
+  if (unwritten())
+    return bad(
+      "incomplete",
+      "the import pass exited 0 twice without finishing: Godot did not write its list of files",
+      { exitCode: 0, tail },
+    );
+  if (crash && lost.length)
+    return bad("incomplete", `Godot crashed during the import: ${lostNote(lost)}`, {
       exitCode: code,
       tail,
     });
+  const ended = crash ? "crashed" : "exited 0";
   const st = statusFn(projectDir);
   if (st.godotDir === false)
     return bad(
       "incomplete",
       "the import pass exited 0 but wrote no .godot/ — nothing was imported",
-      {
-        exitCode: 0,
-        tail,
-      },
+      { exitCode: code, tail },
     );
   if (st.cacheUnreadable)
-    return bad("cache_unreadable", `the import pass exited 0 but ${st.cacheUnreadable}`, {
-      exitCode: 0,
+    return bad("cache_unreadable", `the import pass ${ended} but ${st.cacheUnreadable}`, {
+      exitCode: code,
       tail,
     });
   if (st.missing?.length)
     return bad(
       "incomplete",
-      `the import pass exited 0 but ${st.missing.length} class_name(s) are still absent from ${CLASS_CACHE_REL}: ${st.missing.join(", ")}`,
-      { exitCode: 0, missing: st.missing, tail },
+      `the import pass ${ended} but ${st.missing.length} class_name(s) are still absent from ${CLASS_CACHE_REL}: ${st.missing.join(", ")}`,
+      { exitCode: code, missing: st.missing, tail },
     );
+  const gone = st.unimported ?? [];
+  const warnings = [
+    gone.length &&
+      `${gone.length} asset(s) still have no .import sidecar (importer disabled or the asset failed to import?): ${gone.slice(0, 5).join(", ")}`,
+    failed.length && failedNote(failed),
+    crash && CRASH_NOTE,
+    after === null && NO_LIST_NOTE,
+  ].filter(Boolean);
   return {
     ok: true,
     status: "complete",
-    exitCode: 0,
+    exitCode: code,
     declared: st.declared ?? 0,
     elapsedMs: Date.now() - started,
     timeoutMs,
-    ...(st.unimported?.length
-      ? {
-          unimported: st.unimported,
-          warnings: [
-            `${st.unimported.length} asset(s) still have no .import sidecar (importer disabled or the asset failed to import?): ${st.unimported.slice(0, 5).join(", ")}`,
-          ],
-        }
-      : {}),
+    ...(gone.length ? { unimported: gone } : {}),
+    ...(warnings.length ? { warnings } : {}),
   };
 }
 
@@ -275,9 +284,11 @@ export function importFailure(imp) {
 }
 
 // Warm the cache only when importCacheStatus says it is stale (run-capture). Resolves null when no
-// pass was needed or the pass completed, else the runner failure result (importFailure).
+// pass was needed or the pass completed, else the runner failure result (importFailure). The
+// warnings of a completed pass go to stderr: stdout is the runner's own report.
 export async function warmupIfStale({ statusFn = importCacheStatus, projectDir, ...opts }) {
   if (!statusFn(projectDir).stale) return null;
   const imp = await runGodotImport({ projectDir, statusFn, ...opts });
+  for (const w of imp.warnings ?? []) console.error(`[import] ${w}`);
   return imp.ok ? null : importFailure(imp);
 }

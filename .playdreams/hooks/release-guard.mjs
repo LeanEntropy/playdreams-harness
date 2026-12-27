@@ -28,6 +28,7 @@ import { limitDenial } from "../scripts/lib/guard-limits.mjs";
 import { judgeShapes } from "../scripts/lib/harmless-shapes.mjs";
 import { onlyReads } from "../scripts/lib/only-reads-ps.mjs";
 import { treeHits } from "../scripts/lib/shell-copy-targets.mjs";
+import { psStreams } from "../scripts/lib/shell-lex.mjs";
 import { namedText } from "../scripts/lib/shell-plain-form.mjs";
 import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
 import { shellWriteTargets } from "../scripts/lib/shell-write-targets.mjs";
@@ -150,7 +151,7 @@ function judge(payload) {
         : { block: false };
     }
     if (!SHELLS.has(tool) || typeof ti.command !== "string") return { block: false };
-    const cmd = ti.command;
+    const cmd = tool === "PowerShell" ? psStreams(ti.command) : ti.command;
     const dialect = { bash: tool === "Bash" }; // the Bash tool runs bash: `\"` is an escape there
     // The phrase as typed or squashed (`"approve rel""ease …"`); inert readers type nothing (M3).
     const inert = isInert(cmd, dialect);

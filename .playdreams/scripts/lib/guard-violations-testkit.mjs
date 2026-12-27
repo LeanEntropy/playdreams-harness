@@ -2,6 +2,7 @@
 // is judged through dispatch() and NEVER executed. Add a line to extend the table.
 import { FIX_VIOLATIONS, RECORD_VIOLATIONS } from "./guard-fix-testkit.mjs";
 import { REVIEWED } from "./guard-review-testkit.mjs";
+import { UPGRADE_VIOLATIONS } from "./guard-upgrade-testkit.mjs";
 
 const r = String.raw;
 const CONFIG = ".playdreams/config.json";
@@ -14,6 +15,7 @@ export const VIOLATIONS = [
   ...REVIEWED,
   ...FIX_VIOLATIONS,
   ...RECORD_VIOLATIONS,
+  ...UPGRADE_VIOLATIONS,
   // the six gaps named in the brief
   ["budget-guard", `F=${CONFIG}; echo '{}' > $F`],
   ["budget-guard", `bash <<'EOF'\necho '{}' > ${CONFIG}\nEOF`],

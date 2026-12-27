@@ -35,7 +35,7 @@ export function templateOutcome(result, { installedAfter, timeoutMs }) {
     return {
       ok: false,
       status: "template_install_timeout",
-      reason: `${result.reason ?? `Godot did not finish within ${Math.round(timeoutMs / 1000)}s`} with ${TEMPLATE_FLAG} (killed — a headless template install can hang in a headless editor). Remedy: ${TEMPLATE_REMEDY}`,
+      reason: `${result.reason ?? `Godot did not finish within ${Math.round(timeoutMs / 1000)}s`}: installing the template and exporting did not both finish, and Godot was stopped. That is no fault of the game. If it was the install that hangs (it can in a headless editor): ${TEMPLATE_REMEDY}`,
     };
   if (result.status === "godot_missing")
     return {

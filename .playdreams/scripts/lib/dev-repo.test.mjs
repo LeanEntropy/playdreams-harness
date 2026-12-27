@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { inHarnessRepo } from "../paths.mjs";
-import { markAsDevRepo, markAsPublicClone } from "./dev-repo.fixtures.test.mjs";
+import { markAsDevRepo, markAsPublicClone, skipInPublicClone } from "./dev-repo.fixtures.test.mjs";
 import { gitConfigText, inContributorClone, inHarnessDevRepo, originUrl } from "./dev-repo.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
@@ -113,4 +113,16 @@ test("a worktree of a clone is judged with its main checkout, whose game state G
   mkdirSync(join(main, ".playdreams/var/state"), { recursive: true });
   writeFileSync(join(main, ".playdreams/var/state/scope-state.json"), "{}");
   assert.equal(inContributorClone(tree), false);
+});
+
+test("a test that reads private files skips in a public clone only", () => {
+  const [pub, dev] = [makeTempDir("pd-private-pub-"), makeTempDir("pd-private-dev-")];
+  markAsPublicClone(pub);
+  markAsDevRepo(dev);
+  const said = [];
+  const t = { skip: (why) => said.push(why) };
+  assert.equal(skipInPublicClone(t, pub), true);
+  assert.equal(skipInPublicClone(t, dev), false);
+  assert.equal(skipInPublicClone(t, makeTempDir("pd-private-none-")), false, "no sign: it fails");
+  assert.deepEqual(said, ["reads reference files that are not in the public repo"]);
 });

@@ -20,13 +20,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveGameRoot } from "./game-dir.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
-import {
-  DEFAULT_IMPORT_TIMEOUT_MS,
-  importSidecars,
-  projectFiles,
-  runGodotImport,
-  unexpectedImports,
-} from "./lib/godot-import.mjs";
+import { DEFAULT_IMPORT_TIMEOUT_MS, projectFiles, runGodotImport } from "./lib/godot-import.mjs";
+import { importSidecars, unexpectedImports } from "./lib/import-sidecar.mjs";
 import { guardRunnerCli } from "./lib/runner-cli.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { EXIT } from "./verdict.mjs";

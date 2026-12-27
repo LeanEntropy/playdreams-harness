@@ -84,3 +84,24 @@ export function repairSidecars(gameDir, { render, found = findBrokenSidecars(gam
   }
   return fixed;
 }
+
+// Pure: the `.import` sidecars in a file list.
+export const importSidecars = (files) => files.filter((f) => f.endsWith(".import"));
+
+// Pure (I033): sidecars present `after` that were not there `before` and lie outside every
+// `expect` path (a res:// or project-relative file or directory prefix).
+export function unexpectedImports(before, after, expect = []) {
+  const was = new Set(before);
+  const prefixes = expect.map((e) =>
+    String(e)
+      .replace(/^res:\/\//, "")
+      .replaceAll("\\", "/")
+      .replace(/^\.\//, "")
+      .replace(/\/$/, ""),
+  );
+  return after.filter(
+    (f) =>
+      !was.has(f) &&
+      !prefixes.some((p) => p && (f === p || f.startsWith(`${p}/`) || f.startsWith(`${p}.`))),
+  );
+}

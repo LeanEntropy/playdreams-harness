@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -16,6 +16,7 @@ import {
   scanFrame,
   selectUnoccluded,
 } from "./footage-unoccluded-sweep.mjs";
+import { skipInPublicClone } from "./lib/dev-repo.fixtures.test.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -301,12 +302,12 @@ test("an unknown capture size demands --band instead of guessing a board region"
 
 // --- the recorded run ----------------------------------------------------------------------------
 
-test("the committed sweep artifact has the shape this script emits", () => {
+test("the committed sweep artifact has the shape this script emits", (t) => {
   const p = join(
     REPO_ROOT,
     "harness-dev/reports/2026-08-09-visual-comparison/sweep-representatives.json",
   );
-  if (!existsSync(p)) return; // dev-surface artifact; absent in a shipped project
+  if (skipInPublicClone(t)) return;
   const { stats, reps } = JSON.parse(readFileSync(p, "utf8"));
   assert.equal(reps.length, 44, "the recorded run found 44 board-scale representatives");
   assert.equal(

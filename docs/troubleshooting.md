@@ -134,7 +134,7 @@ See [Engine setup](engine-setup.md) for details.
 The block message names the condition. Most blocks are the harness working as designed:
 
 - **Editing generated files** (`.claude/skills`, `.claude/contexts`, `.claude/agents`, `_bmad/`): edit the source under `.playdreams/` and reproject.
-- **Reading secrets:** a command or file tool that would read `.env` values, keys, sign-in files such as `credentials.json` or `.netrc`, or copies of them, is refused.
+- **Reading secrets:** a command or file tool that would read `.env` values, keys, sign-in files such as `credentials.json` or `.netrc`, or copies of them, is refused. A command that only names the file (a search for the text `.env` in a log, `ls`, `test -f`) runs.
 - **Copying a folder with a `.env` in it:** a copy on this computer runs, with a note that names the file. Sending it elsewhere, or printing the archive, is refused. Leave the file out (`--exclude .env`), or run the command yourself with the `!` prefix.
 - **Unpacking or downloading into `.playdreams`:** refused, because it could replace your spending limits. Run the command yourself with the `!` prefix.
 - **Changing files in `.playdreams/scripts` or `.playdreams/hooks`, or deleting `.playdreams`:** refused for agents in a game project. Run the update to get released files. `.harness-new` files that an update left can be adopted. For your own version, use your editor, or run the command yourself with the `!` prefix.

@@ -25,16 +25,16 @@ This adds `Signed-off-by: Your Name <you@example.com>`, matching your git `user.
 
 ## Run the tests
 
-You need Node.js 18+ (CI runs 22). The harness scripts have no runtime dependencies, so tests need
-no install step.
+You need Node.js 18+ (CI runs 22).
 
 ```bash
+npm install                                       # once: installs Biome, which one test and the linter use
 node --test .playdreams/scripts/<file>.test.mjs   # one file, while you work
 npm test                                          # the whole suite, before you open the PR
 ```
 
 **Working with Claude Code?** In a clone of this repo or of your fork, Claude may change the
-scripts and hooks in `.playdreams/` and run both commands above. Two things to know:
+scripts and hooks in `.playdreams/` and run the tests. Two things to know:
 
 - **Keep the clone for the harness only.** Start a game, switch the engine or run
   `/update-playdreams-harness` in it, and it counts as a game: Claude can't change those files there any
@@ -43,7 +43,7 @@ scripts and hooks in `.playdreams/` and run both commands above. Two things to k
   counts as a game too. There, edit in your own editor.
 
 Add or update tests for what you change. Lint and format with Biome, not ESLint/Prettier:
-`npm install` once, then `npm run lint` (or `npm run lint:fix`).
+`npm run lint` (or `npm run lint:fix`).
 
 ## Repository layout
 

@@ -11,6 +11,7 @@ import {
   patchDetail,
   smoothnessVerdict,
 } from "./art-smoothness.mjs";
+import { skipInPublicClone } from "./lib/dev-repo.fixtures.test.mjs";
 import { decodePng } from "./png-codec.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -93,7 +94,8 @@ test("PURE NOISE IS NOT A BACKDROP EITHER — the ceiling guards the other direc
   assert.match(v.reason, /above the reference ceiling/);
 });
 
-test("FIRES ON THE FROZEN GHOSTED PLATE: 25 of its 66 patches are flat by construction", () => {
+test("FIRES ON THE FROZEN GHOSTED PLATE: 25 of its 66 patches are flat by construction", (t) => {
+  if (skipInPublicClone(t)) return;
   const v = smoothnessVerdict(decodePng(readFileSync(FROZEN)));
   assert.equal(v.ok, false);
   assert.equal(v.count, 66);

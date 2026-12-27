@@ -9,7 +9,8 @@
  * the semantic layer. It resolves: quotes, backslash-escaped metacharacters, `\`+newline
  * continuations, redirects (`>`,`>>`,`&>`,`2>`,`>|`,`>&word`,`<`,`<>`), heredocs (bodies are
  * NOT commands), `` `…` ``/`$(…)` command substitution (recursed), comma-separated and attached
- * (`if=…`, `-LiteralPath:…`/`=…`) path operands, read verbs, grep pattern-vs-file, `git
+ * (`if=…`, `-LiteralPath:…`/`=…`) path operands, read verbs, grep pattern-vs-file (Select-String by
+ * its parameter names), `git
  * show/diff/cat-file`, and PowerShell write cmdlets (`Set-Content`/`Add-Content`/`Out-File`/
  * `Tee-Object`). KNOWN MISSES (each fails toward NO-LOOSENING because block-secret-reads adds a
  * fail-CLOSED fallback, and ownership-guard fail-closes an unverifiable `..`-escaping write): a shell
@@ -28,10 +29,11 @@ const words = (s) => new Set(s.trim().split(/\s+/));
 const READ_VERBS = words(
   "cat tac nl head tail less more most strings od xxd hexdump base64 dd sed awk source type " +
     "gc gi cpi mi cp mv scp rsync copy move get-content get-item import-csv import-clixml " +
-    "copy-item move-item openssl ssh-keygen ssh-add keytool jarsigner apksigner gpg",
+    "copy-item move-item format-hex fhx openssl ssh-keygen ssh-add keytool jarsigner apksigner gpg",
 );
 // grep-family: the FIRST non-option operand is a PATTERN, not a file — only LATER operands are read.
-const GREP_CMDS = words("grep egrep fgrep rg ag ack select-string sls");
+const GREP_CMDS = words("grep egrep fgrep rg ag ack findstr");
+const SELECT_STRING = words("select-string sls");
 const GIT_READ_SUB = words("show diff cat-file");
 const GIT_GLOBAL_VALUE_OPTS = words(
   "-C -c --git-dir --work-tree --namespace --exec-path --super-prefix --config-env",
@@ -83,6 +85,69 @@ function cmdletWriteTargets(operands) {
   return targets;
 }
 
+const TAKES_NUMBER = /^(?:-[mABC]|--(?:max-count|(?:after-|before-)?context))$/;
+/** The files a grep-family command opens: every operand but its pattern. In doubt, a file. */
+function searchedFiles(name, operands) {
+  const slash = name === "findstr"; // its options are `/I`, `/C:text` (`//I` in Git Bash)
+  // `-e PAT`, `-ne PAT`, `-ePAT`, `--regexp=PAT`, `-f FILE`, `/C:PAT`: then no operand is the pattern.
+  const gives = slash ? /^\/{1,2}[cg]:/i : /^(?:-[a-zA-Z]*?[ef]|--(?:regexp|file)(?:=|$))/;
+  let given = operands.some((o) => gives.test(o.v));
+  const files = [];
+  for (let i = 0; i < operands.length; i++) {
+    const v = operands[i].v;
+    if (slash ? /^\/{1,2}[a-z]+(?::|$)/i.test(v) : isOption(v)) {
+      const next = operands[i + 1]?.v ?? "";
+      if (!slash && /^(?:-[a-zA-Z]*e|--regexp)$/.test(v)) i++;
+      else if (!slash && TAKES_NUMBER.test(v) && /^\d+$/.test(next)) i++;
+      continue;
+    }
+    if (given) files.push(...splitPaths(v));
+    else given = true;
+  }
+  return files;
+}
+
+/** Select-String names its operands: `-Path`, `-LiteralPath` and `-Include` are files; by place, the
+ * pattern comes first unless `-Pattern` gives it. Names may be cut short (`-Pat`), in any case. Only a
+ * list of files (`a.log, .env`) is followed; what comes after another list counts as a file. */
+function selectStringFiles(operands) {
+  const v = operands.map((o) => o.v);
+  const files = [];
+  const placed = [];
+  let pattern = false;
+  const listEnd = (i) => {
+    let end = i;
+    while (v[end + 1] !== undefined && (v[end].endsWith(",") || v[end + 1].startsWith(","))) end++;
+    return end;
+  };
+  for (let i = 0; i < v.length; i++) {
+    const [, name, glued] = /^-([a-z]+)(?::(.*))?$/i.exec(v[i]) ?? [];
+    if (!name) {
+      placed.push(v[i]);
+      continue;
+    }
+    const is = (full, least) => name.length >= least && full.startsWith(name.toLowerCase());
+    const isPattern = is("pattern", 3);
+    const isFile =
+      is("path", 1) || is("literalpath", 2) || is("include", 3) || /^(?:pspath|lp)$/i.test(name);
+    const other = [
+      ["encoding", 2],
+      ["context", 2],
+      ["exclude", 2],
+      ["culture", 2],
+      ["inputobject", 3],
+    ].some(([full, least]) => is(full, least));
+    if (!isPattern && !isFile && !other) continue; // a switch
+    if (isPattern) pattern = true;
+    if (isFile) {
+      const end = listEnd(glued ? i : i + 1);
+      files.push(...[glued ?? "", ...v.slice(i + 1, end + 1)].flatMap(splitPaths));
+      i = end;
+    } else if (!glued) i++;
+  }
+  return [...files, ...placed.slice(pattern ? 0 : 1).flatMap(splitPaths)];
+}
+
 function parseSegment(tokens, readTargets, writeTargets) {
   const w = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -124,15 +189,11 @@ function parseSegment(tokens, readTargets, writeTargets) {
     return;
   }
   if (GREP_CMDS.has(name)) {
-    let sawPattern = false;
-    for (const op of operands) {
-      if (isOption(op.v)) continue;
-      if (!sawPattern) {
-        sawPattern = true;
-        continue;
-      }
-      for (const p of splitPaths(op.v)) readTargets.push(p);
-    }
+    readTargets.push(...searchedFiles(name, operands));
+    return;
+  }
+  if (SELECT_STRING.has(name)) {
+    readTargets.push(...selectStringFiles(operands));
     return;
   }
   if (name === "git") {

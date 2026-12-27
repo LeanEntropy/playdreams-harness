@@ -102,6 +102,17 @@ export function extractSubs(s) {
   return { blanked: out, subs };
 }
 
+/**
+ * PowerShell's `*> file`, `*>> file` and `*>&1` (every stream) as the plain `>`, `>>` and `2>&1`, so
+ * that the `*` is not read as "every file". Text in quotes stays. For the PowerShell tool only.
+ */
+export const psStreams = (s) =>
+  String(s).replace(
+    /'[^']*'|"(?:`[\s\S]|[^"`])*"|`[\s\S]|(^|[\s;|&({])\*>(>|&1)?/g,
+    (all, before, more) =>
+      before === undefined ? all : `${before}${more === "&1" ? "2>&1" : `>${more ?? ""}`}`,
+  );
+
 // A redirect operator at the START of `rest`. Longest / most-specific first. `dup` (`2>&1`, `>&-`) is
 // fully consumed and names no file; `readwrite` (`<>`) both reads and writes; `>&word` is a write.
 const REDIRECT_FORMS = [

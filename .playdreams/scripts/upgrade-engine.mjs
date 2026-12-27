@@ -1,4 +1,4 @@
-// Backs /upgrade-engine [version] [--downgrade] [--fix-record]: VERIFY a Godot version in this project, then promote
+// Backs /upgrade-engine [version] [--downgrade] [--fix-record] [--project <dir>]: VERIFY a Godot version in this project, then promote
 // it. It refuses a version below the floor, one the active binary (.env GODOT_BIN) is not, and one
 // below any per-project pin unless --downgrade is given. It runs import → boot smoke → GUT FIRST and
 // only on a full pass reconciles the per-project pins (all-or-none; lowering them only with
@@ -19,6 +19,7 @@ import { classifyVersion, invalidVersionMessage, recordVerified } from "./lib/en
 import { spawnSync } from "./lib/env-child.mjs";
 import { resolveGameRoot } from "./lib/game-dir-config.mjs";
 import { failureReport, judgeSuite } from "./lib/gut-accept.mjs";
+import { upgradeRoot } from "./lib/upgrade-root.mjs";
 
 // A user-supplied version is a bare "4.7" or "4.7.1" — no status suffix. Default it to the ".stable" release (the export-templates dir name). Fall back to the full parser for a
 // fully-qualified string ("4.6.2.stable").
@@ -56,7 +57,8 @@ function readable({ status, note, reason, errors, output, tail }) {
 // A suite's output can be many MB (the 1 MB default would kill the check): it comes back whole in
 // `result` (the check's one JSON line), and only a short tail is ever printed.
 export function defaultRunCheck(root, args) {
-  const o = { cwd: root, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 };
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
+  const o = { cwd: root, env, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 };
   const r = spawnSync(process.execPath, args, o);
   let result = null;
   try {
@@ -69,6 +71,12 @@ export function defaultRunCheck(root, args) {
   const tail = out.trimEnd().split(/\r?\n/).slice(-20).join("\n").slice(-4000);
   return { ok: r.status === 0, tail, result };
 }
+
+// A time limit is not a failure of the game: the check, or the import before it, was cut off.
+const cutOff = (result) => result?.status === "timeout" || result?.import?.status === "timeout";
+/** What a passed check still warned about, shortened. */
+const warned = (result) =>
+  Array.isArray(result?.warnings) ? result.warnings.slice(0, 4).join("; ").slice(0, 800) : "";
 
 const hasSuite = (root) => {
   const game = resolveGameRoot(root);
@@ -110,7 +118,8 @@ export function planUpgrade({
   return out.join("\n");
 }
 
-const FLAGS = "--downgrade, --fix-record, --accept-failing <test>, --accept-errors";
+const FLAGS =
+  "--project <dir>, --downgrade, --fix-record, --accept-failing <test>, --accept-errors";
 // argv → { version, downgrade, and fixRecord / acceptFailing / acceptErrors when given }.
 export function parseArgs(argv) {
   const out = { version: undefined, downgrade: false };
@@ -120,7 +129,10 @@ export function parseArgs(argv) {
     if (a === "--downgrade") out.downgrade = true;
     else if (a === "--fix-record") out.fixRecord = true;
     else if (a === "--accept-errors") out.acceptErrors = true;
-    else if (a === "--accept-failing") {
+    else if (a === "--project") {
+      out.project = argv[++i];
+      if (!out.project || out.project.startsWith("--")) throw bad("--project needs a folder");
+    } else if (a === "--accept-failing") {
       const name = argv[++i];
       if (!name || name.startsWith("--")) throw bad("--accept-failing needs a test name");
       out.acceptFailing = [...(out.acceptFailing ?? []), name];
@@ -197,7 +209,7 @@ export function runUpgrade({
     else {
       const r = runCheck(root, [...c.args, ...(bin.bin ? ["--godot-bin", bin.bin] : [])]);
       const j =
-        c.id === "gut" && !r.ok
+        c.id === "gut" && !r.ok && !cutOff(r.result)
           ? judgeSuite(r.result, { accept: acceptFailing, acceptErrors })
           : null;
       if (j?.ok) {
@@ -211,11 +223,12 @@ export function runUpgrade({
         });
       } else if (r.ok) {
         verified.push(c.id);
-        verification.push({ id: c.id, status: "pass", note: "" });
+        verification.push({ id: c.id, status: "pass", note: warned(r.result) });
       } else {
         const total = r.result?.collected?.tests;
-        failed = { id: c.id, tail: j ? failureReport(j, { total, command }) : (r.tail ?? "") };
-        verification.push({ id: c.id, status: "fail", note: "" });
+        const how = cutOff(r.result) ? "did not finish" : "failed";
+        failed = { id: c.id, how, tail: j ? failureReport(j, { total, command }) : (r.tail ?? "") };
+        verification.push({ id: c.id, status: how === "failed" ? "fail" : how, note: "" });
       }
     }
   }
@@ -242,7 +255,7 @@ export function runUpgrade({
     ? `\nThe game's files are on ${majorMinor} already, only the record says ${recordOnly.record}: /upgrade-engine --fix-record corrects it without checks.`
     : "";
   const head = failed
-    ? `[upgrade-engine] ${majorMinor} stays untested: the ${failed.id} check failed.\n${failed.tail}${hint}`
+    ? `[upgrade-engine] ${majorMinor} stays untested: the ${failed.id} check ${failed.how}.\n${failed.tail}${hint}`
     : `[upgrade-engine] ${majorMinor} verified in this project (${verified.join(", ")}) — recorded in engine-verified.json.`;
   return { ok: !failed, verified: failed ? [] : verified, message: `${head}\n${plan}` };
 }
@@ -256,7 +269,19 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     console.error(e.message);
     process.exit(2);
   }
-  const r = runUpgrade({ root: process.env.CLAUDE_PROJECT_DIR || process.cwd(), ...args });
+  const { project, ...rest } = args;
+  const at = upgradeRoot({ cwd: process.cwd(), session: process.env.CLAUDE_PROJECT_DIR, project });
+  if (at.stop) {
+    console.log(`[upgrade-engine] ${at.stop}`);
+    process.exit(2);
+  }
+  const { root } = at;
+  process.chdir(root); // a relative GODOT_BIN means the same here and in the checks
+  const godot = resolveEngineVersion({ root });
+  console.log(
+    `[upgrade-engine] project: ${root}\n  game folder: ${resolveGameRoot(root)}\n  Godot: ${godot ? `${godot.full} (${godot.bin})` : "not found"}`,
+  );
+  const r = runUpgrade({ root, active: () => godot, ...rest });
   console.log(r.message);
   process.exit(r.ok ? 0 : 2);
 }

@@ -38,6 +38,7 @@ test("studio-secret-gate denies Read, Grep, Bash and PowerShell touching the lin
         command: `node -e "console.log(require('fs').readFileSync('${REL}','utf8'))"`,
       }),
       call(p.root, "PowerShell", { command: `Get-Content ${REL.replaceAll("/", "\\")}` }),
+      call(p.root, "PowerShell", { command: `Select-String -Path ${REL} -Pattern .` }),
     ];
     for (const d of denied) {
       const r = decide(d);

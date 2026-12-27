@@ -13,6 +13,7 @@ import {
   validateArtTypes,
   validateElement,
 } from "./art-types.mjs";
+import { skipInPublicClone } from "./lib/dev-repo.fixtures.test.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The artifact lives on the TRACKED dev surface, not under .playdreams/var/ — var/ is
@@ -154,14 +155,16 @@ test("parallaxVerdict does detect a real scroll with differing per-band displace
   assert.equal(v.layers, 3);
 });
 
-test("the published art-types.json validates against the contract", () => {
+test("the published art-types.json validates against the contract", (t) => {
+  if (skipInPublicClone(t)) return;
   const doc = JSON.parse(readFileSync(ARTIFACT, "utf8"));
   const { ok, errors } = validateArtTypes(doc);
   assert.deepEqual(errors, [], `art-types.json is invalid:\n${errors.join("\n")}`);
   assert.ok(ok);
 });
 
-test("the artifact answers the three questions the director named", () => {
+test("the artifact answers the three questions the director named", (t) => {
+  if (skipInPublicClone(t)) return;
   const doc = JSON.parse(readFileSync(ARTIFACT, "utf8"));
 
   // 1. parallax, with a layer count
@@ -185,7 +188,8 @@ test("the artifact answers the three questions the director named", () => {
   assert.ok(doc.elements.some((e) => e.kind === "animated-character"));
 });
 
-test("no choice is presented as a measurement", () => {
+test("no choice is presented as a measurement", (t) => {
+  if (skipInPublicClone(t)) return;
   const doc = JSON.parse(readFileSync(ARTIFACT, "utf8"));
   for (const el of doc.elements) {
     const r = el.composition.refutation;
@@ -206,14 +210,16 @@ test("no choice is presented as a measurement", () => {
   }
 });
 
-test("every element says what ONE replacement asset is", () => {
+test("every element says what ONE replacement asset is", (t) => {
+  if (skipInPublicClone(t)) return;
   const doc = JSON.parse(readFileSync(ARTIFACT, "utf8"));
   for (const el of doc.elements) {
     assert.ok(el.replaceability.unit.length > 0, `${el.id} has no replaceability.unit`);
   }
 });
 
-test("countByKind covers every element exactly once", () => {
+test("countByKind covers every element exactly once", (t) => {
+  if (skipInPublicClone(t)) return;
   const doc = JSON.parse(readFileSync(ARTIFACT, "utf8"));
   const counts = countByKind(doc);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);

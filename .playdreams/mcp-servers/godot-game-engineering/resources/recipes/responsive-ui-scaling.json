@@ -67,6 +67,6 @@
   "adaptation_guide": [
     "Adapt for hex grids: Modify grid_to_world to offset every other row by tile_size/2 for hex packing. Adjust available_height calculation for hex row spacing (0.866 factor).",
     "Add orientation support: Detect portrait vs landscape with viewport_size.x < viewport_size.y. Swap margin_top/margin_sides for landscape. Recalculate on orientation change.",
-    "Add safe area insets: On mobile, account for notch/home indicator with DisplayServer.get_display_safe_area(). Add inset values to margins."
+    "Add safe area insets: On mobile, account for notch/home indicator with DisplayServer.get_display_safe_area(). Add inset values to margins. Use it on Android and iOS only; treat an empty rect (headless) as no insets."
   ]
 }

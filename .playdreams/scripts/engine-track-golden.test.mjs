@@ -107,6 +107,7 @@
 // Re-pinned 2026-12-26: /upgrade-engine says that the user decides, and asks to play the game after.
 // Re-pinned 2026-12-26: /upgrade-engine has --fix-record and accepts known failing tests by name.
 // Re-pinned 2026-12-27: the description of the update command says what it does today.
+// Re-pinned 2026-12-27: /upgrade-engine names the project it works on and stops in another worktree.
 // UPDATE_GOLDEN=1 node --test .playdreams/scripts/engine-track-golden.test.mjs
 import assert from "node:assert/strict";
 import fs from "node:fs";

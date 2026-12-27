@@ -58,6 +58,7 @@ import { isEntrypoint } from "../scripts/entrypoint.mjs";
 import { bashIoTargets } from "../scripts/lib/bash-io-targets.mjs";
 import { withPart } from "../scripts/lib/blocked-part.mjs";
 import { limitDenial, limited, limitedDispatch } from "../scripts/lib/guard-limits.mjs";
+import { judgeMentions } from "../scripts/lib/harmless-mentions.mjs";
 import { judgeShapes } from "../scripts/lib/harmless-shapes.mjs";
 import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
 import { isScreen } from "./lib/archive-output.mjs";
@@ -125,6 +126,7 @@ export function pathIs(p, test, { fs = nodeFs, cwd = process.cwd() } = {}) {
 // (its stem is not a secret path). A paren group (extglob `.env@(.local)`, zsh qualifier `.env(.)`)
 // strips like a set. Read operands go through this in the precise layer.
 function globStemIsSecret(t) {
+  if (/(?:^|[\\/])\*\.env$/i.test(t)) return true; // PowerShell's `*.env` holds `.env` itself
   const stem = String(t)
     .replace(/(?:\[[^\]]*\]|\{[^}]*\}|[@!+*?]?\([^)]*\))+$/, "")
     .replace(/[*?.]+$/, "");
@@ -172,8 +174,9 @@ export function commandTouchesSecret(cmd, opts = {}) {
   if (readTargets.some((t) => isSecretPath(t, opts) || globStemIsSecret(t))) return true;
   if ([...readTargets, ...rawOperands(cmd, readTargets)].some((t) => mayReachKeyFile(t, opts)))
     return true;
-  if (searchedNames(cmd).some((t) => isSecretPath(t, opts) || globStemIsSecret(t))) return true;
-  if (showsSecret(cmd, (p) => isSecretPath(p, opts))) return true;
+  if (searchedNames(cmd, opts).some((t) => isSecretPath(t, opts) || globStemIsSecret(t)))
+    return true;
+  if (showsSecret(cmd, (p) => isSecretPath(p, opts), opts)) return true;
   const mentions = (t) => mentionsSecret(t) || Boolean(opts.publisherMention?.(t));
   if (inlineReadsMatching(cmd, mentions)) return true;
   if (hasUnresolvableConstruct(cmd) && mentions(cmd)) return true;
@@ -237,7 +240,7 @@ const grepReaches = (ti, cwd, pub) =>
  * file system the paths are looked up in.
  */
 export const decide = (payload, { guard = publisherGuard, copyOf = folderCopy, fs } = {}) =>
-  judgeShapes((p) => judge(p, guard, copyOf, fs), payload);
+  judgeMentions((q) => judgeShapes((p) => judge(p, guard, copyOf, fs), q), payload);
 
 function judge(payload, guard, copyOf, fs) {
   const tool = payload?.tool_name ?? "";
@@ -247,7 +250,9 @@ function judge(payload, guard, copyOf, fs) {
     const cwd = payload?.cwd || process.cwd();
     // The declared publisher file is secret whatever its name (lib/publisher-path.mjs, no spawn).
     const pub = guard(cwd);
-    const opts = { cwd, fs, publisher: pub.matches, publisherMention: pub.mentions };
+    const ps = tool === "PowerShell";
+    const [publisher, publisherMention, publisherNames] = [pub.matches, pub.mentions, pub.names];
+    const opts = { cwd, fs, ps, publisher, publisherMention, publisherNames };
     if ((tool === "Read" || tool === "Edit") && isSecretPath(ti.file_path, opts))
       return { block: true, reason: REASON };
     // A recursive Grep skips .env (hidden, git-ignored), but a glob overrides that (lib/secret-glob.mjs).

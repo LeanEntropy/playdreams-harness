@@ -27,6 +27,7 @@ import { judgeShapes } from "../scripts/lib/harmless-shapes.mjs";
 import { onlyReads } from "../scripts/lib/only-reads-ps.mjs";
 import { suspectHits } from "../scripts/lib/shell-brace-globs.mjs";
 import { globHits, treeHits } from "../scripts/lib/shell-copy-targets.mjs";
+import { psStreams } from "../scripts/lib/shell-lex.mjs";
 import { inCache, namedText } from "../scripts/lib/shell-plain-form.mjs";
 import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
 import { shellWriteTargets } from "../scripts/lib/shell-write-targets.mjs";
@@ -92,7 +93,7 @@ function judge(payload, platform) {
   }
   if (tool !== "Bash" && tool !== "PowerShell") return { block: false };
   if (typeof input.command !== "string") return { block: false };
-  const raw = input.command;
+  const raw = tool === "PowerShell" ? psStreams(input.command) : input.command;
   const cwd = payload?.cwd ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   let io;
   try {

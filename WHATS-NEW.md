@@ -5,6 +5,36 @@ first.
 
 ---
 
+## v1.223.3 — 2026-12-27
+
+**Your `.env` is better protected, and a Godot upgrade is easier to check.**
+
+### Do this after you update
+- **Does your game use our safe-area sample, `_safe_area_insets()`?** On desktop and in tests without a
+  window it gave wrong margins, and the layout could move off the screen. Phones were right. The fix is two
+  lines after the one that sets `safe`: `if not OS.has_feature("mobile") or not safe.has_area():` and,
+  indented below it, `return {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}`.
+
+### Added
+- **A warning before an Android export after a Godot upgrade.** It says when the build template in your game
+  is from another Godot version, and how to replace it. It also names missing Android Build Tools.
+  [Engine setup](docs/engine-setup.md).
+- **More Godot 4.8 notes for Claude:** layout tests without a window, touch scrolling, new texture import
+  settings and the new Android build template.
+
+### Changed
+- **`/upgrade-engine` shows which project, game folder and Godot it uses.** Started in another Git worktree
+  than your session, it stops, changes nothing and asks which one you mean.
+
+### Fixed
+- **Some everyday PowerShell commands could read a `.env` without being stopped.** They are refused now, and
+  so are a few similar commands in Bash.
+- **A finished Godot import counts as finished,** also when Godot crashes while closing. You get a warning. A
+  failed import no longer passes because of files from an earlier one.
+- **Fewer false alarms.** You can mention `.env` in a review prompt, search for the word in a log or check
+  that the file exists.
+- **New projects no longer get an empty `.playdreams/var/tool-currency` folder.**
+
 ## v1.223.2 — 2026-12-27
 
 **Updating a project from the public repo no longer asks about a file you never changed, and the guides

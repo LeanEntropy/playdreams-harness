@@ -31,6 +31,7 @@ import { exportGate } from "./build-verify.mjs";
 import { versionFromBin } from "./engine-version.mjs";
 import { runReleaseGates } from "./export-release-gates.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
+import { templateAdvice } from "./lib/android-template-version.mjs";
 import { buildFindings, RANK } from "./lib/build-findings.mjs";
 import { spawnSyncCmd } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
@@ -295,7 +296,10 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         requested: a.installTemplate,
         installed: templateInstalled(project),
       });
-      if (tpl.note) console.log(`[export-android] ${tpl.note}`);
+      const advice = templateAdvice({ project, preset, godot, sdk: tools.sdk });
+      for (const text of advice.warnings) findings.add(RANK.setup, text);
+      for (const text of [tpl.note, ...advice.notes].filter(Boolean))
+        console.log(`[export-android] ${text}`);
       const godotArgs = ["--headless", "--path", project, flag, preset, out];
       if (tpl.install) godotArgs.splice(3, 0, TEMPLATE_FLAG);
       const afterExport = async (code) => {

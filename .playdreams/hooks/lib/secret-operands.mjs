@@ -2,11 +2,14 @@
 // a prefix before the verb (`X=1 cat .env`, `time`, `if … then`), more readers (`wc`, `sort`, `jq`),
 // a glob that spells the name (`.e[n]v`), names piped into a reader (`ls .env | xargs cat`), uploads
 // (`curl -F f=@.env`) and inline code that opens a variable. Paths only; `isSecret` decides.
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { interpreterScripts } from "../../scripts/lib/interpreter-write-targets.mjs";
 import { xargsCommand } from "../../scripts/lib/shell-readers.mjs";
 import { head, leaf, optValues, readsEnv, segments } from "../../scripts/lib/shell-write-args.mjs";
 import { ghCommand, gitCommand, messageFiles } from "./message-files.mjs";
-import { globMayMatchSecret } from "./secret-glob.mjs";
+import { globFindsSecret, globMayMatchSecret } from "./secret-glob.mjs";
+import { nameIsSecret } from "./secret-names.mjs";
 
 const words = (s) => new Set(s.split(" "));
 const READERS = words(
@@ -69,8 +72,9 @@ const spacedInput = (ops) =>
     return file && !/^(?:-f|--raw-field)$/.test(before) ? [file] : [];
   });
 
-/** `isSecret(path)`; → true when the command shows or sends one. */
-export function showsSecret(cmd, isSecret) {
+/** `isSecret(path)`; → true when the command shows or sends one. `ps`: the PowerShell tool, where a
+ * listed file goes down the pipe as a file, and `cat` and `type` open it. */
+export function showsSecret(cmd, isSecret, { ps = false } = {}) {
   const secretFile = (v) => {
     const last = v.replaceAll("\\", "/").split("/").pop();
     return isSecret(v) || (/^\{?\./.test(last) && /[*?[{]/.test(last) && globMayMatchSecret(last));
@@ -81,8 +85,9 @@ export function showsSecret(cmd, isSecret) {
   const judge = (command) => {
     const { segs, subs } = segments(command);
     let named = false; // a secret name is on its way down the pipe
+    let listed = false; // the file itself is: `Get-ChildItem .env | Select-String KEY`
     for (const seg of segs) {
-      if (!seg.pipeIn) named = false;
+      if (!seg.pipeIn) named = listed = false;
       let w = head(seg.w);
       while (w[0] === "!" || WRAPPERS.has(leaf(w[0] ?? "")))
         w = head(w.slice(1).filter((_v, k, a) => k >= a.findIndex((x) => /^[A-Za-z./]/.test(x))));
@@ -100,6 +105,8 @@ export function showsSecret(cmd, isSecret) {
         if (READERS.has(run) || GREPS.has(run) || UPLOADERS.has(run)) return true;
       }
       if (named && /^(?:get-content|gc)$/.test(verb)) return true;
+      if (named && ps && /^(?:cat|type)$/.test(verb)) return true;
+      if (listed && /^(?:select-string|sls|format-hex|fhx)$/.test(verb)) return true;
       if (
         named &&
         /^(?:%|foreach-object|foreach)$/.test(verb) &&
@@ -116,7 +123,9 @@ export function showsSecret(cmd, isSecret) {
       if (verb === "node" && ops.some((v) => /^(?:-c|--check)$/.test(v)) && ops.some(secret))
         return true;
       if (messageFiles(verb, ops).some(secretFile)) return true;
-      if (verb === "git" && gitPrints(ops, (v) => [v, ...v.split(":")].some(secret))) return true;
+      // `HEAD:.env`; the `//host` of an address would be looked up as a Windows network drive.
+      const inGit = (v) => (/^[a-z][\w+.-]*:\/\//i.test(v) ? [v] : [v, ...v.split(":")]);
+      if (verb === "git" && gitPrints(ops, (v) => inGit(v).some(secret))) return true;
       const gh = verb === "gh" ? ghCommand(ops) : {};
       const ghSends = /^(?:gist (?:create|new|edit)|release (?:create|new|upload))$/.test(
         `${gh.noun} ${gh.act}`,
@@ -141,7 +150,11 @@ export function showsSecret(cmd, isSecret) {
         if (hit && at >= 0 && (READERS.has(run) || UPLOADERS.has(run) || GREPS.has(run)))
           return true;
       }
-      if (LISTERS.has(verb) && ops.some(secret)) named = true;
+      if (LISTERS.has(verb) && ops.some(secret)) {
+        named = true;
+        listed = /^(?:ls|dir|gci|get-childitem|get-item|gi)$/.test(verb);
+      }
+      if (ps && w.length === 1 && !seg.pipeIn && secret(w[0])) named = true; // `".env" | Get-Content`
     }
     if ([...command.matchAll(/\$\(<\s*([^\s)]+)\)/g)].some((m) => secret(m[1]))) return true;
     return subs.some(judge);
@@ -149,11 +162,38 @@ export function showsSecret(cmd, isSecret) {
   return judge(cmd) || interpreterScripts(cmd).some((code) => opensVariable(code, secret));
 }
 
-/** The names `grep -r --include='.env*'` opens: a recursive grep prints from them. */
-export const searchedNames = (cmd) =>
+const MOVES = /\b(?:cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)\b/i;
+/** Is the folder a glob names (`src/**`) really there? */
+const holdsFolder = (glob, cwd) =>
+  existsSync(resolve(cwd ?? ".", glob.replace(/[^/]*[*?[{].*$/, "") || "."));
+const NAMES_ONLY = /^(?:-[lc]|--files(?:-with-matches|-without-match)?|--count(?:-matches)?)$/;
+/** The names `grep -r --include='.env*'` and `rg -g .env` open: a recursive search prints from them. An
+ * rg glob comes back as spelled, and as `.env` too when the Grep tool would refuse it. That check may
+ * clear a folder it looked through, so it is only asked where the search surely starts in `cwd`. */
+export const searchedNames = (cmd, { cwd, publisherNames = [] } = {}) =>
   segments(cmd).segs.flatMap(({ w: words }) => {
     const w = head(words);
-    return /^[ef]?grep$/.test(leaf(w[0] ?? "")) ? optValues(w.slice(1), "", /^--include$/, "") : [];
+    if (leaf(w[0] ?? "") === "rg") {
+      // After another option the word may be that option's value: `-e -l`.
+      if (w.some((v, i) => NAMES_ONLY.test(v) && (i === 1 || w[i - 1][0] !== "-"))) return [];
+      const reaches = (v) =>
+        MOVES.test(cmd) || !holdsFolder(v, cwd)
+          ? globMayMatchSecret(v, publisherNames)
+          : globFindsSecret(v, {
+              bases: [cwd],
+              extraNames: publisherNames,
+              isSecret: nameIsSecret,
+            });
+      return optValues(w.slice(1), "g", /^--i?glob$/, "eftTmABCrMjdE")
+        .map((v) => v.replace(/^=/, ""))
+        .filter((v) => v[0] !== "!")
+        .flatMap((v) => (reaches(v) ? [v, ".env"] : [v]));
+    }
+    return /^[ef]?grep$/.test(leaf(w[0] ?? ""))
+      ? optValues(w.slice(1), "", /^--include$/, "").map((v) =>
+          /^\{?\./.test(v) && globMayMatchSecret(v) ? ".env" : v,
+        )
+      : [];
   });
 
 /** A `gh … --jq` filter that reads `env` or `$ENV` prints this session's variables, keys included. */

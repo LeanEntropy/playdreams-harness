@@ -79,7 +79,23 @@ Context7: `/websites/godotengine_en_4_8` if present, else the nearest lower lib 
 - SpinBox Format (prefix/suffix deprecated), TabBar Tab Sizing, Label/RichTextLabel automatic font
   size.
 
-Not covered by the 4.8 pages (command line, glTF import, export templates, GUT): same as 4.7.
+Changes the 4.8 migration guide does not name (found in Godot's source):
+
+- **Headless window is 64x64** (4.7: 0x0) and its size can now be set. The headless safe area is empty,
+  as in 4.7. Layout tests: set `get_window().size` first, and treat an empty safe area as no insets
+  (`_godot-responsive-layout.md`).
+- **`ScrollContainer` drags on touch events only.** Tests send `InputEventScreenTouch` and
+  `InputEventScreenDrag`; a simulated mouse drag scrolls only with `emulate_touch_from_mouse` on. On web,
+  lists may move about half as far per finger drag (reported, not verified): check them by hand.
+- **Three new texture import settings:** `compress/high_quality_mode`,
+  `mipmaps/preserve_alpha_test_coverage`, `mipmaps/alpha_test_threshold`. `.import` files change on the
+  first import.
+- **Android build template is new:** Android Gradle plugin 8.13.2, Gradle 8.14.5, and two library modules,
+  `dataLib/` (now holds `res/` and `GodotApp.java`) and `fusedDepsLib/`. A template of 4.7 does not
+  export with 4.8; see `_android-export.md`. `dataLib` names no Build Tools version, so Gradle asks for
+  35.0.0: install it if the build cannot download it.
+
+Export templates belong to one exact version: install those of 4.8. The command line and GUT work as in 4.7.
 
 ## Validator blind spots (the write-time hook passes; GUT parse / runtime fails)
 

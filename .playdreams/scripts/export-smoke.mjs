@@ -2,8 +2,9 @@ import "./lib/help-gate.mjs";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { androidSpawnOpts } from "./android-toolchain.mjs";
+import { androidSpawnOpts, resolveSdk } from "./android-toolchain.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
+import { templateAdvice } from "./lib/android-template-version.mjs";
 import { EXPORT_SMOKE } from "./lib/build-verify-store.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { resolveGodotBin } from "./lib/godot-bin.mjs";
@@ -263,6 +264,12 @@ async function main() {
         `[export-smoke] windows${row.label ? ` (${row.label})` : ""}: ${row.reason ?? "built and started"}`,
       );
       continue;
+    }
+    if (p.target === "android") {
+      const about = { project: projectDir, preset: PRESET_OF.android, godot: godotBin };
+      const { warnings, notes } = templateAdvice({ ...about, sdk: resolveSdk(process.env) });
+      for (const text of warnings) console.error(`[export-smoke] WARNING: ${text}`);
+      for (const text of notes) console.error(`[export-smoke] ${text}`);
     }
     const r = await runExport({
       godotBin,

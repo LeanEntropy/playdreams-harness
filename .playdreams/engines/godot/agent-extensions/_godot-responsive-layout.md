@@ -251,20 +251,24 @@ pixels (Android-specific), NOT the project's stretched logical coordinates** —
 const DESIGN_W: float = 720.0
 const DESIGN_H: float = 1280.0
 
-## Logical-space insets {left, top, right, bottom}. Zero on desktop/unsupported platforms
-## (get_display_safe_area() returns the full window rect there, so the diff is zero).
+## Logical-space insets {left, top, right, bottom}. Only Android and iOS report real ones: desktop
+## returns the usable part of the SCREEN (not the window), and headless returns an empty rect.
 func _safe_area_insets() -> Dictionary:
-    var win_px := Vector2(get_window().size)                      # real window pixels
-    var full   := Rect2i(Vector2i.ZERO, get_window().size)        # full window rect, device pixels
-    var safe   := DisplayServer.get_display_safe_area()           # display-space Rect2i, device pixels
-    var sc: float = min(win_px.x / DESIGN_W, win_px.y / DESIGN_H) # same scale factor as _logical_viewport()
+    var win  := Vector2(get_window().size)               # real window pixels
+    var safe := DisplayServer.get_display_safe_area()    # Rect2i, device pixels
+    if not OS.has_feature("mobile") or not safe.has_area() or win.x <= 0.0 or win.y <= 0.0:
+        return {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+    var sc: float = min(win.x / DESIGN_W, win.y / DESIGN_H) # same scale factor as _logical_viewport()
     return {
-        "left":   (safe.position.x - full.position.x) / sc,
-        "top":    (safe.position.y - full.position.y) / sc,
-        "right":  (full.end.x - safe.end.x) / sc,
-        "bottom": (full.end.y - safe.end.y) / sc,
+        "left":   maxf(0.0, safe.position.x / sc),
+        "top":    maxf(0.0, safe.position.y / sc),
+        "right":  maxf(0.0, (win.x - safe.end.x) / sc),
+        "bottom": maxf(0.0, (win.y - safe.end.y) / sc),
     }
 ```
+
+**An empty rect means "no insets".** Without that check a headless Godot 4.8 test (64x64 window) gets a
+bottom inset of 1280 and the whole layout moves off the screen.
 
 Apply on top of Rule 2's SPREAD, e.g. from the HUD's `_spread()`:
 

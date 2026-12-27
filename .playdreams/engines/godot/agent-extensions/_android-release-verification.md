@@ -432,6 +432,7 @@ layout was authored against the design canvas and never tested at a real device 
 - Inset every top/bottom/edge-anchored element (HUD, back/settings buttons, bottom action bar) by the
   **safe area**: `DisplayServer.get_display_safe_area()` returns the usable `Rect2i` in screen pixels;
   the difference from the full window rect is your top/bottom/side inset. Apply it in your relayout.
+  Use it on Android and iOS only, and treat an empty rect (headless) as no insets.
 - Cutouts vary: **top-center punch-hole** (Xiaomi/Samsung), notch, corner, rounded corners. Design
   the top HUD band to sit **below** the cutout on all of them.
 - Lock orientation deliberately (`display/window/handheld/orientation`); note it's an **int enum** in

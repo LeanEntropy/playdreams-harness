@@ -11,12 +11,11 @@ import {
   importArgs,
   importCacheStatus,
   importFailure,
-  importSidecars,
   projectFiles,
   runGodotImport,
-  unexpectedImports,
   warmupIfStale,
 } from "./godot-import.mjs";
+import { importSidecars, unexpectedImports } from "./import-sidecar.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
 const cacheCfg = (names) =>

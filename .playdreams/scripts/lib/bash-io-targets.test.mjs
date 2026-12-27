@@ -160,3 +160,22 @@ test("stripHeredocs returns bodies and keeps the introducer line", () => {
   assert.match(stripped, /echo done/);
   assert.deepEqual(bodies, ["line1\nline2"]);
 });
+
+test("Select-String: files by name or by place, never the pattern", () => {
+  const reads = (c) => bashIoTargets(c).readTargets;
+  assert.deepEqual(reads("Select-String -Path a.log -Pattern .env"), ["a.log"]);
+  assert.deepEqual(reads("Select-String -Pattern .env a.log"), ["a.log"]);
+  assert.deepEqual(reads("sls .env a.log"), ["a.log"]);
+  assert.deepEqual(reads("Select-String -Quiet -Path:.env KEY"), [".env"]);
+  assert.deepEqual(reads("sls -Path a.log, .env -Pattern KEY"), ["a.log", ".env"]);
+  assert.deepEqual(reads("sls -Encoding utf8 -Context 2 KEY .env"), [".env"]);
+});
+
+test("grep: a pattern given by an option leaves every operand a file", () => {
+  const reads = (c) => bashIoTargets(c).readTargets;
+  for (const c of ["grep -eKEY .env", "grep -ne KEY .env", "grep --regexp=KEY .env", "rg KEY .env"])
+    assert.deepEqual(reads(c), [".env"], c);
+  assert.deepEqual(reads("grep -m 1 -A 2 .env a.log"), ["a.log"]);
+  assert.deepEqual(reads("findstr /I KEY .env"), [".env"]);
+  assert.deepEqual(reads("findstr /C:KEY .env"), [".env"]);
+});

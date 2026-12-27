@@ -32,7 +32,7 @@ Per-machine settings go in the project `.env` ([Setup](setup.md)).
 **Use the Godot version of your game.** If your computer has another version, the session tells you once and changes nothing. You choose:
 
 - **Stay:** point `GODOT_BIN` at the game's version. An export with another version only warns, but Godot itself may fail.
-- **Move:** run `/upgrade-engine` (or `/upgrade-engine 4.7`). It tests the game on the new version, updates the project's version only when that passes, and prints the manual steps. Then play the game yourself. It does not install binaries or templates.
+- **Move:** run `/upgrade-engine` (or `/upgrade-engine 4.7`). It tests the game on the new version, updates the project's version only when that passes, and prints the manual steps. Started in another Git worktree than your session, it stops and asks which folder you mean. Then play the game yourself. It does not install binaries or templates.
 
 The floor is 4.6 and there is no ceiling.
 
@@ -48,6 +48,7 @@ The floor is 4.6 and there is no ceiling.
 **Common failures:**
 - *"no Godot program is set"* or *"GODOT_BIN points at a program that does not exist"*: run `node .playdreams/scripts/set-godot-bin.mjs "<path>"` with the right path, then restart.
 - *An export fails:* the templates are for a different build. Install the matching folder.
+- *The Android export says the build template is from another Godot version:* save your own changes in `android/build`, move that folder out of the project, then choose **Project > Install Android Build Template…** in the Godot editor.
 - *The export warns that the project and the binary differ:* use the matching Godot, or move the game with `/upgrade-engine`.
 - *The old binary is still active after you install a new one:* `engine-version.mjs` shows which binary is in use.
 

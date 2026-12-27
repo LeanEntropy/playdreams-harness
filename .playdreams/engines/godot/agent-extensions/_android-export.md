@@ -79,14 +79,15 @@ foldables and stretches the game to fill the window. Tier 0 reports a release AA
 `gradle_build/target_sdk="36"` (an empty value means the template default, 35), or move the project
 to 4.7. Godot's Tier 0 checks only a sane SDK range; the Play floor is enforced at upload, not here.
 
-**Gradle build template.** A gradle preset needs `<project>/android/build`. 4.8: the app module is
-`android/build/dataLib/`. Hand edits to `GodotApp.java` / `res/` go there
-(`dataLib/src/main/java/com/godot/game/`, `dataLib/src/main/res`). `--install-android-build-template`
-passes Godot's flag on the export, but **timeout-supervised** (default 30 min, `--template-timeout <sec>`):
-headless, Godot can hang in a headless editor. On a timeout — or exit 0 with no
-`android/build/build.gradle` — the export fails with the named remedy: **open the project in the Godot
+**Gradle build template.** A gradle preset needs `<project>/android/build`. In 4.8 `GodotApp.java` and
+`res/` moved into its library module `dataLib` (`dataLib/src/main/java/com/godot/game/`,
+`dataLib/src/main/res`): hand edits go there. `--install-android-build-template` passes Godot's flag on
+the export and is supervised, because Godot can hang in a headless editor (`--template-timeout <sec>`).
+When it does not finish, or no `android/build/build.gradle` appears: **open the project in the Godot
 editor, run Project ▸ Install Android Build Template…, then re-run without the flag.** It is skipped when
-the template is already installed.
+the template is already installed. After a Godot upgrade the old template stays, and Godot refuses to
+export with it; both export scripts warn and name the two versions. Save the project's own changes in
+`android/build`, move that folder out of the project, then install the new template in the editor.
 
 **Signature verdicts.** The debug APK check reads apksigner's stdout, stderr and exit status. Empty
 output or a launcher failure (missing java, a `.bat` that never ran) exits **2 = unverifiable** — never

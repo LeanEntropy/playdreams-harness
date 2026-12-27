@@ -13,6 +13,7 @@ import {
   run,
   smoothnessAudit,
 } from "./art-crop-audit.mjs";
+import { skipInPublicClone } from "./lib/dev-repo.fixtures.test.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { encodePng } from "./png-codec.mjs";
 
@@ -70,7 +71,8 @@ test("THE INK BBOX IS THE GLYPH'S OWN EXTENT, measured over every non-transparen
   assert.equal(auditImage(img(px)).inkBbox, "2x2");
 });
 
-test("FIRES ON THE FROZEN BAD CORPUS: 39 of 42 over 2%, and 30 of 42 share one 77x84 ink box", () => {
+test("FIRES ON THE FROZEN BAD CORPUS: 39 of 42 over 2%, and 30 of 42 share one 77x84 ink box", (t) => {
+  if (skipInPublicClone(t)) return;
   const a = familyAudit(join(FIXTURES, "tile-faces"));
   assert.equal(a.files, 42);
   assert.equal(a.over.length, 39, "V§C.1 measured 39 of 42 holding another slot's pixels");
@@ -79,7 +81,8 @@ test("FIRES ON THE FROZEN BAD CORPUS: 39 of 42 over 2%, and 30 of 42 share one 7
   assert.ok(a.bboxMode.share > 0.5, "a mode this size is the whole point of the check");
 });
 
-test("FIRES ON THE FROZEN BINDINGS: 2 double-bound textures, hint_pressed from 2 controls", () => {
+test("FIRES ON THE FROZEN BINDINGS: 2 double-bound textures, hint_pressed from 2 controls", (t) => {
+  if (skipInPublicClone(t)) return;
   const b = bindingsAudit(join(FIXTURES, "bindings", "icon-role-bindings.json"));
   assert.equal(b.roles, 5);
   assert.equal(b.distinctTextures, 3);
@@ -205,7 +208,8 @@ test("THE CLI REFUSES AMBIGUITY RATHER THAN GUESSING A MODE", () => {
   assert.equal(parseArgs(["--family", "f", "--dir", "d", "--smoothness"]).smoothness, true);
 });
 
-test("--smoothness FIRES ON THE FROZEN GHOSTED BACKDROP and passes a real capture crop", () => {
+test("--smoothness FIRES ON THE FROZEN GHOSTED BACKDROP and passes a real capture crop", (t) => {
+  if (skipInPublicClone(t)) return;
   const frozen = smoothnessAudit(join(FIXTURES, "backdrop"), "backdrop");
   assert.equal(frozen.files, 1);
   assert.equal(frozen.failing.length, 1, "the median-filled plate must be out of band");

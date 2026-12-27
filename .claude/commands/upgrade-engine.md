@@ -13,6 +13,8 @@ Run `node "$CLAUDE_PROJECT_DIR/.playdreams/scripts/upgrade-engine.mjs" {{args}}`
 - **`4.7 --downgrade`** → a version below the project's pins; refused without the flag.
 - **`--fix-record`** → the game's files and `GODOT_BIN` agree and only the harness's record names another version (an older harness changed it by itself): corrects the record, no checks, no game file changed. Ask first.
 
+It first prints the project folder, the game folder and the Godot it uses. Started in another project or Git worktree than the session's, it stops, changes nothing and prints a command for each: ask the user which one, then run that command (`--project <folder>`).
+
 It needs `.env` `GODOT_BIN` pointed at a build of the target version first (it refuses otherwise; `node .playdreams/scripts/set-godot-bin.mjs "<path>"` sets it). It verifies FIRST — import, boot smoke, then GUT (skipped without a `tests/` + `addons/gut/` suite) — and only on a full pass updates the per-project pins + `project.godot` `config/features` (all or none) and records `.playdreams/var/state/engine-verified.json`, which clears the "untested" label for this project only. A failure writes nothing and names the failing check. Failing tests are listed by name: show them and ask; only when the user accepts every one as already known, rerun with the printed `--accept-failing "<test>"` flags. Never accept one yourself. The accepted names are recorded with the verification. It never edits harness files, and does **not** install binaries or templates.
 
 `/upgrade-engine <older> --downgrade` is the only way to lower the version. Nothing else moves an existing game's version, up or down: a session start only says that this computer has another Godot (`engine-version-sync`).

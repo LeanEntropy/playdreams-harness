@@ -54,11 +54,16 @@ Use it to verify a version in THIS project — a version newer than the harness 
   and engine error lines in the same run need `--accept-errors`. Only the user accepts. The names are
   kept in `engine-verified.json`. A crash, a timeout or an engine warning cannot be accepted.
 
+**In a Git worktree.** The command prints the project folder, the game folder and the Godot it uses. When
+it was started in another project or worktree than the one the Claude session was opened in, it stops,
+changes nothing and prints the command for each. `--project <folder>` chooses one.
+
 First point `.env` `GODOT_BIN` at a build of that version: the command refuses when the active binary
 is another version, and refuses any version below the floor (4.6). It verifies FIRST, against the
 target binary (passed to every check): **import, boot smoke, then GUT** (GUT is skipped when the project has no suite,
 `tests/` + `addons/gut/`). The first failing check stops the run, nothing is written and the version
-stays untested. Only on a full pass does it reconcile the per-project pins — all four or none — and
+stays untested. A check that hit a time limit "did not finish": that says nothing about the game. An
+import that Godot finished before it crashed while closing passes, with a warning. Only on a full pass does it reconcile the per-project pins — all four or none — and
 record `.playdreams/var/state/engine-verified.json`, which clears the "untested" label for this project
 only. It prints the manual checklist (binary + templates + restart) it cannot do itself.
 

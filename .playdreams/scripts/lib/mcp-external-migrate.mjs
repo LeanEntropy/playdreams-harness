@@ -162,6 +162,8 @@ export function beforeCopy({
   now = Date.now,
   env = process.env,
 } = {}) {
+  // Nothing to move, as in every new project: no lock, whose empty folder would stay in the game.
+  if (!readJournal(root, fs) && !legacyPackages(root, fs).length) return { state: "none" };
   return locked(root, fs, () => {
     let j = readJournal(root, fs);
     if (j?.state === "finished") return { ...j, noop: true };

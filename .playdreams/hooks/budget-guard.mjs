@@ -32,6 +32,7 @@ import { interpreterScripts, writeCapable } from "../scripts/lib/interpreter-wri
 import { onlyReads } from "../scripts/lib/only-reads-ps.mjs";
 import { suspectHits } from "../scripts/lib/shell-brace-globs.mjs";
 import { globHits, treeHits } from "../scripts/lib/shell-copy-targets.mjs";
+import { psStreams } from "../scripts/lib/shell-lex.mjs";
 import { inCache, namedText } from "../scripts/lib/shell-plain-form.mjs";
 import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
 import { shellWriteTargets } from "../scripts/lib/shell-write-targets.mjs";
@@ -199,7 +200,7 @@ function judge(payload) {
         : { block: false };
     }
     if (!SHELLS.has(tool) || typeof ti.command !== "string") return { block: false };
-    const cmd = ti.command;
+    const cmd = tool === "PowerShell" ? psStreams(ti.command) : ti.command;
     const dialect = { bash: tool === "Bash" }; // the Bash tool runs bash: `\"` is an escape there
     // The phrases, on the command and with quotes/spaces squashed (`"approve sp""end …"`). A
     // pipeline of inert readers (grep, a commit message) types nothing into a session (M3); a nested

@@ -87,6 +87,49 @@ test("defaultRunCheck: the tail is readable lines, never the raw JSON", () => {
   assert.equal(tail, "status: ran\nSCRIPT ERROR: boom\none\ntwo");
 });
 
+test("defaultRunCheck: the check belongs to the chosen project, not to the session's", () => {
+  const root = makeTempDir("upgrade-run-");
+  writeFileSync(
+    join(root, "check.mjs"),
+    "console.log(JSON.stringify({ dir: process.env.CLAUDE_PROJECT_DIR }));",
+  );
+  assert.equal(defaultRunCheck(root, ["check.mjs"]).result.dir, root);
+});
+
+test("a time limit says 'did not finish', in every check, and nothing is written", () => {
+  const cut = {
+    import: { status: "timeout" },
+    smoke: { status: "import_unverifiable", import: { status: "timeout" } },
+    gut: { status: "timeout" },
+  };
+  for (const [id, result] of Object.entries(cut)) {
+    const root = project();
+    const runCheck = (_root, args) => {
+      const is = args.includes("--record-tests")
+        ? "gut"
+        : /import/.test(args[0])
+          ? "import"
+          : "smoke";
+      return is === id ? { ok: false, tail: "still running", result } : pass();
+    };
+    const r = runUpgrade({ root, version: "4.8", active, runCheck });
+    assert.equal(r.ok, false);
+    assert.match(r.message, new RegExp(`the ${id} check did not finish`));
+    assert.match(r.message, new RegExp(`${id}: did not finish`));
+    assert.doesNotMatch(r.message, /failed/);
+    assert.equal(recorded(root), "4.7");
+  }
+});
+
+test("what a passed import warned about is shown", () => {
+  const warnings = ["Godot crashed while closing, after the import had finished"];
+  const runCheck = (_root, args) =>
+    /import/.test(args[0]) ? { ...pass(), result: { status: "complete", warnings } } : pass();
+  const r = runUpgrade({ root: project(), version: "4.8", active, runCheck });
+  assert.equal(r.ok, true);
+  assert.match(r.message, /import: pass — Godot crashed while closing/);
+});
+
 const ID = "tests/test_android.gd::test_scan";
 const suite = {
   status: "ran",
@@ -137,4 +180,6 @@ test("parseArgs: --accept-failing repeats, --accept-errors", () => {
     { version: "4.7", downgrade: false, acceptFailing: ["a::b", "c::d"], acceptErrors: true },
   );
   assert.throws(() => parseArgs(["--accept-failing"]), /--accept-failing needs a test name/);
+  assert.equal(parseArgs(["4.8", "--project", "C:/my game"]).project, "C:/my game");
+  assert.throws(() => parseArgs(["--project"]), /--project needs a folder/);
 });

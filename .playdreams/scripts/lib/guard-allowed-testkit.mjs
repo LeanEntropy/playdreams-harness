@@ -2,6 +2,7 @@
 // each with the reason it is harmless. guard-differential.test.mjs fails on one that is not here.
 // Judged through dispatch() and NEVER executed.
 import { FIX_ALLOWED } from "./guard-fix-testkit.mjs";
+import { UPGRADE_ALLOWED } from "./guard-upgrade-testkit.mjs";
 
 const r = String.raw;
 const MESSAGE = "a commit message is stored, and nothing in the command reads it back";
@@ -22,10 +23,9 @@ const FOLDER = "no file in that folder has a secret name";
 const BESIDE = "the name is only in a message or a note, whatever the other step does";
 /** command -> reason. A tool call other than Bash is keyed `Tool: <input as JSON or the command>`. */
 export const NEWLY_ALLOWED = new Map([
-  ...FIX_ALLOWED.filter(([, , why]) => why).map(([command, tool, why]) => [
-    tool === "Bash" ? command : `${tool}: ${command}`,
-    why,
-  ]),
+  ...[...FIX_ALLOWED, ...UPGRADE_ALLOWED]
+    .filter(([, , why]) => why)
+    .map(([command, tool, why]) => [tool === "Bash" ? command : `${tool}: ${command}`, why]),
   ['npx tsc --noEmit && git commit -m "docs: compat-keys.json is signed" -- docs', BESIDE],
   [
     "cat > docs/compat.md <<'EOF'\ncompat-keys.json is signed by the owner\nEOF\nnpm run build",
