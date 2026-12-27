@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "./lib/env-child.mjs";
+import { liveGodot } from "./lib/godot-live-testkit.mjs";
 import { isolatedUserEnv, userDataRoot } from "./lib/isolated-user-dir.mjs";
 import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
 
@@ -47,8 +48,8 @@ for (const name of ["save_game", "save_json"]) {
 }
 
 test("live save recipe preserves the original bytes and backup for both writers", (t) => {
-  const bin = process.env.GODOT_BIN;
-  if (!bin) return t.skip("GODOT_BIN is unset");
+  const { bin, skip } = liveGodot({ optIn: false });
+  if (skip) return t.skip(skip);
   const root = makeTempDir("save-recipe-");
   const env = isolatedUserEnv(spawnEnvForTests(), root);
   const dir = path.join(userDataRoot(root), "SaveRecipeTest");
@@ -58,7 +59,9 @@ test("live save recipe preserves the original bytes and backup for both writers"
   const file = path.join(dir, "savegame.json");
   const bytes = Buffer.from('{"progress": 19,\r\n');
   writeFileSync(file, bytes);
-  writeFileSync(path.join(root, "check.gd"), `extends SceneTree
+  writeFileSync(
+    path.join(root, "check.gd"),
+    `extends SceneTree
 func _initialize() -> void:
 	var manager = preload("res://save_manager.gd").new()
 	if OS.get_user_data_dir().simplify_path() != ${JSON.stringify(dir.replaceAll("\\", "/"))}:
@@ -69,13 +72,13 @@ func _initialize() -> void:
 	manager.free()
 	print("REFUSED=", full == false and single == false)
 	quit()
-`);
+`,
+  );
   const run = spawnSync(bin, ["--headless", "--path", root, "--script", "res://check.gd"], {
     env,
     encoding: "utf8",
     timeout: 30000,
   });
-  if (run.error?.code === "ENOENT") return t.skip("GODOT_BIN unavailable");
   assert.ifError(run.error);
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /REFUSED=true/, run.stderr);

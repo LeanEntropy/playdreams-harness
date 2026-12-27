@@ -8,10 +8,12 @@ import Phaser from "phaser";
 import { TUNING } from "../config/tuning";
 import { FixedClock } from "../core/clock";
 import { getEnv } from "../core/env";
+import { reducedMotion, setReducedMotion } from "../core/motion";
 import { Simulation } from "../game/sim";
 import type { SimEvent } from "../game/types";
 import { Hud } from "../render/hud";
 import { THEME } from "../render/theme";
+import { Feel } from "../systems/feel";
 import { InputSystem } from "../systems/input";
 
 export class PlayScene extends Phaser.Scene {
@@ -19,6 +21,7 @@ export class PlayScene extends Phaser.Scene {
   private clock!: FixedClock;
   private controls!: InputSystem;
   private hud!: Hud;
+  private feel!: Feel;
   private testMode = false;
   private ready = false;
 
@@ -37,6 +40,9 @@ export class PlayScene extends Phaser.Scene {
     this.sim = new Simulation(env.seed);
     this.clock = new FixedClock(TUNING.sim.hz);
     this.controls = new InputSystem(this);
+    this.feel = new Feel(this);
+    // M switches reduced motion. Put the same call behind a button in your settings menu.
+    this.input.keyboard?.on("keydown-M", () => setReducedMotion(!reducedMotion()));
 
     const w = TUNING.design.width;
     const h = TUNING.design.height;
@@ -72,8 +78,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number): void {
+    const playMs = this.feel.update(deltaMs); // less than deltaMs during a hit freeze
     if (!this.testMode) {
-      this.clock.advance(deltaMs, (dt) => this.sim.step(this.controls.sample(false), dt));
+      this.clock.advance(playMs, (dt) => this.sim.step(this.controls.sample(false), dt));
     }
     this.syncView();
     this.hud.update(this.sim.state);
@@ -144,26 +151,24 @@ export class PlayScene extends Phaser.Scene {
     switch (event.type) {
       case "pickup":
         if (event.x !== undefined && event.y !== undefined) {
-          this.sparks.explode(16, event.x, event.y);
+          this.sparks.explode(TUNING.feel.small.sparks, event.x, event.y);
           this.popText(event.x, event.y, "+1", THEME.win);
         }
-        this.cameras.main.shake(70, 0.004);
+        this.feel.hit("small", this.playerSprite);
         break;
       case "hazardHit":
-        this.cameras.main.shake(180, 0.01);
-        this.cameras.main.flash(180, 255, 90, 90);
+        this.feel.hit("normal", this.playerSprite, {
+          x: this.playerSprite.x - this.hazardSprite.x,
+          y: this.playerSprite.y - this.hazardSprite.y,
+        });
         if (event.x !== undefined && event.y !== undefined) {
+          this.sparks.explode(TUNING.feel.normal.sparks, event.x, event.y);
           this.popText(event.x, event.y, `-${TUNING.hazard.penaltySeconds}s`, THEME.lose);
         }
         break;
       case "win":
-        this.cameras.main.flash(320, 120, 240, 150);
-        break;
-      case "lose":
-        this.cameras.main.flash(320, 240, 90, 90);
-        break;
-      case "reset":
-        this.cameras.main.flash(150, 255, 255, 255);
+        this.feel.hit("big", this.playerSprite);
+        this.sparks.explode(TUNING.feel.big.sparks, this.playerSprite.x, this.playerSprite.y);
         break;
       default:
         break;

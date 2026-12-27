@@ -29,7 +29,7 @@ or content.
 
 Every upload names the project only by a random `projectId` (stored in the project's scope ledger),
 never its name, folder or git remote; when you're signed in, uploads are also linked to your PlayDreams
-account. To name the project in reports instead, set `PLAYDREAMS_PROJECT_ID` (for example the game's
+account and key. To name the project in reports instead, set `PLAYDREAMS_PROJECT_ID` (for example the game's
 name; 1-64 letters, digits, spaces or `. _ -`). Each batch also carries the harness version and the
 send time. The rows:
 
@@ -55,8 +55,11 @@ and upload if you switch back on.
 
 - Free-text `notes` and `comment` fields are dropped.
 - File paths are cut to the file name.
-- The whole batch is then scrubbed: absolute paths, e-mail addresses, your git user name, URL
-  credentials and query tokens, and secret-like strings are replaced.
+- Insights marked for this project only stay on your machine.
+- The whole batch is then scrubbed: absolute paths, e-mail addresses, your git user name, the
+  project's own names, URL credentials and query tokens, and secret-like strings are replaced. Very
+  common names, such as `game` or `web`, are not. Other text, such as task titles and search queries,
+  is sent after this filtering.
 
 **Never sent:** your game's source code, scenes, assets, design documents, generated art, `.env`
 values and API keys.
@@ -65,12 +68,12 @@ values and API keys.
 
 - **Where:** the PlayDreams collector, a Cloudflare Worker with a D1 database run by the maintainer.
   The ingest key built into the harness can only append; reading needs a key only the maintainer
-  holds. The collector rate-limits by IP, storing a keyed hash of the address (never the address)
-  for an hour.
+  holds. The collector rate-limits by a keyed hash of your IP address and stores neither.
 - **Source:** `.playdreams/cloudflare/telemetry-worker/`, Apache 2.0 like the rest of the
   repository. The running service and its data are not
   ([what the licence covers](README.md#what-the-licence-covers)).
-- **Retention:** no automatic expiry. To have a project's data deleted, send a private report
+- **Retention:** events, costs, runs and review rounds are deleted after 180 days. Insights,
+  capability reports and one status record per project are kept until the maintainer deletes them. To have a project's data deleted, send a private report
   ([`SECURITY.md`](SECURITY.md)) with the `projectId` from `.playdreams/var/state/scope-state.json`.
 
 ## Other network calls (not telemetry)

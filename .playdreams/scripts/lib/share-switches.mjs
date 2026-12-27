@@ -6,8 +6,8 @@
 //                                                  reports and the reporting-status ping.
 //   PLAYDREAMS_SHARE_LESSONS                       the `knowledge` stream: consented agent lessons,
 //                                                  anonymised (lib/telemetry-knowledge.mjs).
-//   PLAYDREAMS_REPORT_INSIGHTS                     the `insights` stream: harness insights, which
-//                                                  carry the project's name.
+//   PLAYDREAMS_REPORT_INSIGHTS                     the `insights` stream: harness insights,
+//                                                  sent without the project's name.
 // Both new switches default ON (recommended), except where telemetry was already switched off
 // (THE OPT-OUT INHERITANCE below); `off` withholds only that stream's upload — its local
 // log keeps writing and the rows ship when it is switched on again. An unrecognised non-blank value

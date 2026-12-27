@@ -34,6 +34,7 @@ test("no installed runner: the layout migration, the .mcp.json auto-adopt, then 
     ["node", ".playdreams/scripts/migrations/playdreams-mcp.mjs"],
     ["node", ".playdreams/scripts/migrations/release-ledger.mjs"],
     ["node", ".playdreams/scripts/migrations/gds-stories.mjs"],
+    ["node", ".playdreams/scripts/migrations/ios-workflow-notice.mjs"],
   ]);
 });
 

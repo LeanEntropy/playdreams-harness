@@ -9,8 +9,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { stampFreshness } from "../scripts/feature-verify-record.mjs";
 import { resolveHarnessVersion } from "../scripts/harness-status.mjs";
+import { colourPng } from "../scripts/lib/reference-stage-fixture.mjs";
 import { makeTempDir } from "../scripts/lib/test-tmp.mjs";
+import { FEATURE_VERIFY } from "../scripts/paths.mjs";
 import { dispatch } from "./stop-dispatch.mjs";
 
 // A real HARNESS_NOTICE_FORCE in the shell must not add the forced notice to every spawned Stop.
@@ -316,6 +319,114 @@ test("dispatch(): a passing verify gate's warning surfaces as a notice (never a 
   assert.equal(r.block, false);
   assert.match(r.notice, /baseline taken over uncommitted UI changes/);
 });
+
+// A feature the owner closed without proof, through the same two real entries.
+for (const hook of ["stop-dispatch.mjs", "verify-feature-gate.mjs"])
+  test(`${hook}: "done, not verified" warns; a new kind of failure stops the turn once`, () => {
+    const state = {
+      lane: "production",
+      stage: "implementation",
+      feature: { id: "f1", status: "done" },
+      engine: { engine: "godot" },
+      verifyOverrides: [
+        {
+          feature: "f1",
+          round: null,
+          codeVersion: null,
+          findings: ["smoke:missing", "tests:missing", "capture:missing"],
+          reason: "Ship it.",
+          at: "2026-12-24T00:00:00.000Z",
+        },
+      ],
+    };
+    const tmp = mkTree({
+      ".playdreams/config.json": JSON.stringify({ engine: "godot", gameDir: "." }),
+      ".playdreams/var/state/scope-state.json": JSON.stringify(state),
+      "project.godot": "[application]\n",
+    });
+    const stop = () => {
+      const r = spawnSync(process.execPath, [join(HOOKS_DIR, hook)], {
+        windowsHide: true,
+        cwd: tmp,
+        input: "{}",
+        encoding: "utf8",
+        env: { ...process.env, GODOT_BIN: process.execPath },
+      });
+      return { blocked: r.stdout.includes('"decision":"block"'), text: r.stdout + r.stderr };
+    };
+    try {
+      const closed = stop();
+      assert.equal(closed.blocked, false);
+      assert.match(closed.text, /f1 is done, not verified/);
+      const smoke = stampFreshness({ ok: false }, { featureId: "f1", root: tmp });
+      writeFileSync(join(tmp, FEATURE_VERIFY), JSON.stringify({ smoke }));
+      const first = stop();
+      assert.equal(first.blocked, true);
+      assert.match(first.text, /new problem/);
+      assert.equal(stop().blocked, false);
+    } finally {
+      rmSync(tmp, RM_OPTS);
+    }
+  });
+
+// Outdated proof, through the real hook processes: the dispatcher, and the gate's own entry (projects
+// with customized settings still call it directly).
+for (const hook of ["stop-dispatch.mjs", "verify-feature-gate.mjs"])
+  test(`${hook}: outdated proof blocks once per code version; stop_hook_active does not spend it`, () => {
+    const tmp = mkTree({
+      ".playdreams/config.json": JSON.stringify({ engine: "godot", gameDir: "." }),
+      ".playdreams/var/state/scope-state.json": JSON.stringify({
+        lane: "production",
+        stage: "done",
+        feature: { id: "f1", status: "done" },
+        engine: { engine: "godot" },
+      }),
+      "project.godot": "[application]\n",
+      "main.gd": "extends Node\n",
+      "shots/cap.png": colourPng(1),
+    });
+    const pngPath = join(tmp, "shots", "cap.png");
+    const stamp = (r) => stampFreshness(r, { featureId: "f1", root: tmp, pngPath });
+    const smoke = stamp({ ok: true });
+    writeFileSync(
+      join(tmp, FEATURE_VERIFY),
+      JSON.stringify({ smoke, tests: smoke, capture: stamp({ pngPath }) }),
+    );
+    const stop = (active) => {
+      const r = spawnSync(process.execPath, [join(HOOKS_DIR, hook)], {
+        windowsHide: true,
+        cwd: tmp,
+        input: JSON.stringify({ stop_hook_active: active }),
+        encoding: "utf8",
+        env: { ...process.env, GODOT_BIN: join(tmp, "fake-godot.exe") },
+      });
+      assert.equal(r.status, 0);
+      return { blocked: r.stdout.includes('"decision":"block"'), text: r.stdout + r.stderr };
+    };
+    const ALREADY = /NOT verified on the current code/;
+    try {
+      assert.equal(stop(false).blocked, false, "control: the proof matches the code");
+      writeFileSync(join(tmp, "main.gd"), "extends Node2D\n");
+      const first = stop(false);
+      assert.equal(first.blocked, true);
+      assert.match(first.text, /proof is outdated/);
+      const second = stop(true); // Claude ends the turn again, code unchanged
+      assert.equal(second.blocked, false);
+      assert.match(second.text, ALREADY);
+      const nextTurn = stop(false);
+      assert.equal(nextTurn.blocked, false, "the same code never blocks twice");
+      assert.match(nextTurn.text, ALREADY);
+      // Edited while Claude was continuing after a block: stood down, and not spent.
+      writeFileSync(join(tmp, "main.gd"), "extends Node3D\n");
+      const stoodDown = stop(true);
+      assert.equal(stoodDown.blocked, false);
+      assert.match(stoodDown.text, /standing down/);
+      assert.equal(stop(false).blocked, true, "the new code still gets its one block");
+      assert.equal(stop(false).blocked, false);
+    } finally {
+      rmSync(tmp, RM_OPTS);
+    }
+  });
 
 // The skill-draft gate: an approved skill gap with no draft blocks ONCE, after the drift gate.
 const passing = {

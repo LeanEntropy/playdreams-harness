@@ -12,10 +12,21 @@ committed, per the project's targets. Build/sign an APK headless with
 `engines/godot/agent-extensions/_android-export.md`; readiness via `preflight.mjs` ("android SIGNED
 apk: …"), box setup via `android-doctor.mjs --fix`.
 
+## A password or key inside a build
+
+The one finding that stops a build, on every engine and platform (`lib/build-secrets.mjs`). The game's
+files are searched before the build, the finished app after it. Such a build is not started, or the app
+is set aside in `do-not-use-contains-a-secret/`. The message names the file and the key, never the value.
+The fix: a key like that belongs on a server. **Only the user can go on**, with the line the message
+shows, typed with `!` (`secret-in-build.mjs record-unverified`). It covers that finding for the next
+build of that platform; the upload asks again. For CI the user adds `--ci` and commits the file. Keys
+made to be in an app (Firebase, Google services, store and analytics ids) don't count. A doubtful one
+only warns.
+
 ## Release verification
 
 **Signed ≠ installable ≠ shippable.** A `--release` AAB export auto-runs **Tier 0**
-(`verify-manifest.mjs`) + **Tier 0.5** (`audit-package.mjs`) and **fails the build** on violation;
+(`verify-manifest.mjs`) + **Tier 0.5** (`audit-package.mjs`): a violation warns and refuses the upload;
 before any store upload the artifact also needs **Tier 1** (`local-launch-smoke.mjs`) plus a
 human-on-device check for `closed`/`open`/`production` tracks. `store-deploy.mjs`'s upload and bundle
 paths are **fail-closed** on that evidence (`.playdreams/var/state/release-verify.json`) — absent,

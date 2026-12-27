@@ -17,10 +17,29 @@ const HEADER =
   "FrameCompleted,DequeueBufferDuration,QueueBufferDuration,GpuCompleted,";
 const MS = 1e6;
 function row({ flags = 0, start = 0, issue = 8, gpu = 14, completed = 16 } = {}) {
-  const c = [flags, start * MS, start * MS, 0, 0, 0, 0, 0, 0, 0, 0, issue * MS, 0, completed * MS, 0, 0, gpu * MS];
+  const c = [
+    flags,
+    start * MS,
+    start * MS,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    issue * MS,
+    0,
+    completed * MS,
+    0,
+    0,
+    gpu * MS,
+  ];
   return c.join(",");
 }
-const profiledata = (rows) => ["---PROFILEDATA---", HEADER, ...rows, "---PROFILEDATA---"].join("\n");
+const profiledata = (rows) =>
+  ["---PROFILEDATA---", HEADER, ...rows, "---PROFILEDATA---"].join("\n");
 
 test("percentile is nearest-rank and returns null on an empty set", () => {
   assert.equal(percentile([], 95), null, "an absent distribution must never read as 0");
@@ -46,7 +65,11 @@ test("framestats: total frame time and the GPU-completion bucket are read by COL
 
 test("framestats: rows the platform flags as non-comparable are EXCLUDED, not averaged in", () => {
   const p = parseFramestats(
-    profiledata([row({ flags: 1, completed: 400 }), row({ completed: 16 }), row({ completed: 18 })]),
+    profiledata([
+      row({ flags: 1, completed: 400 }),
+      row({ completed: 16 }),
+      row({ completed: 18 }),
+    ]),
   );
   assert.equal(p.frames.length, 2);
   assert.equal(p.excluded, 1);
@@ -55,7 +78,12 @@ test("framestats: rows the platform flags as non-comparable are EXCLUDED, not av
 
 test("framestats: a device without the GpuCompleted column still yields frame times", () => {
   const header = HEADER.replace(",GpuCompleted,", ",");
-  const text = ["---PROFILEDATA---", header, "0,0,0,0,0,0,0,0,0,0,0,8000000,0,16000000,0,0", "---PROFILEDATA---"].join("\n");
+  const text = [
+    "---PROFILEDATA---",
+    header,
+    "0,0,0,0,0,0,0,0,0,0,0,8000000,0,16000000,0,0",
+    "---PROFILEDATA---",
+  ].join("\n");
   const p = parseFramestats(text);
   assert.equal(p.frames.length, 1);
   assert.equal(p.frames[0].totalMs, 16);
@@ -124,7 +152,7 @@ test("SurfaceFlinger latency on empty output reports nothing rather than 0 fps",
 
 test("collectOsPerf issues the three dumpsys reads through the injected runner (no adb spawned)", () => {
   const calls = [];
-  const run = (cmd, args) => {
+  const run = (_cmd, args) => {
     calls.push(args.join(" "));
     if (args.includes("gfxinfo")) return { code: 0, stdout: profiledata([row({ completed: 16 })]) };
     if (args.includes("meminfo")) return { code: 0, stdout: "TOTAL PSS:   262144" };
@@ -132,7 +160,10 @@ test("collectOsPerf issues the three dumpsys reads through the injected runner (
   };
   const out = collectOsPerf({ pkg: "com.x.y", serial: "S1", run });
   assert.equal(calls.length, 3);
-  assert.ok(calls.every((c) => c.startsWith("-s S1 ")), "the serial is pinned on every read");
+  assert.ok(
+    calls.every((c) => c.startsWith("-s S1 ")),
+    "the serial is pinned on every read",
+  );
   assert.equal(out.source, "os");
   assert.equal(out.memory.totalPssMb, 256);
   assert.equal(out.coverage, "profiled");

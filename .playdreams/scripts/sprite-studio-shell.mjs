@@ -26,6 +26,7 @@
 import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { humanLabel } from "./lib/human-identity.mjs";
+import { pageFrames } from "./lib/studio-extension-folders.mjs";
 import { pluginScriptTags } from "./lib/studio-plugins.mjs";
 import "./project-tabs.mjs"; // registers the plugin tabs' asset maps before any page renders
 import { projectPageScript } from "./project-tabs-http.mjs";
@@ -38,6 +39,7 @@ import {
   STYLES,
 } from "./sprite-studio-shell-assets.mjs";
 import * as firstPaint from "./sprite-studio-shell-first-paint.mjs";
+import { sessionScript } from "./sprite-studio-shell-session.mjs";
 import { embed, videoDataScript } from "./sprite-studio-shell-video.mjs";
 import { renderGear, renderKeysLink, renderTopNav } from "./studio-nav.mjs";
 import { readWanProviderSetting } from "./video-settings.mjs";
@@ -61,6 +63,14 @@ export { SHELL_ASSETS };
 const HTML = "text/html; charset=utf-8";
 const TEXT = "text/plain; charset=utf-8";
 const NOT_FOUND = "not found";
+// The page's frames (project assets, a character's Game look) carry their page as srcdoc and run
+// code the studio did not write. With "none" they cannot navigate themselves to an address. Only a
+// character page of a project without extensions may show Sketchfab. The page says which one it got
+// (data-frames), and stage-frame.js starts no effect without "none".
+const FRAME_POLICY = {
+  none: "frame-src 'none'",
+  sketchfab: "frame-src https://sketchfab.com/models/",
+};
 const READ_METHODS = new Set(["GET", "HEAD"]);
 
 const META = Object.assign(Object.create(null), {
@@ -72,6 +82,7 @@ const META = Object.assign(Object.create(null), {
     // mount: the page boots `mount({ root, apiFetch, fetchModel })` (project-tabs-http.mjs).
     mount: true,
     permissionsPolicy: "camera=(self)",
+    sketchfab: true,
   },
   studio: { title: "Sprites", nav: "sprite", crumb: "Subjects", script: "studio.js" },
   gallery: { title: "Gallery", nav: "gallery", crumb: null, script: "gallery.js" },
@@ -128,13 +139,20 @@ export function themeOf(cookieHeader) {
 }
 
 /** @param {{route: keyof SHELL_PATHS}} arg */
-export function renderShell({ route, login = null, video, theme = "light" } = {}) {
+export function renderShell({
+  route,
+  login = null,
+  video,
+  theme = "light",
+  frames = "none",
+  code,
+} = {}) {
   const dark = theme === "dark";
   if (typeof route !== "string" || !Object.hasOwn(META, route))
     throw new Error(`sprite-studio: unknown shell route`);
   const m = META[route];
   return `<!doctype html>
-<html lang="en"><head>
+<html lang="en" data-frames="${frames}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${m.title} &middot; Art Studio</title>
 ${STYLES.map((s) => `<link rel="stylesheet" href="${asset(s)}">`).join("\n")}
@@ -149,35 +167,7 @@ ${firstPaint.chatPlaceholder(route === "studio" ? "sprites" : route)}
 </div>
 ${firstPaint.modulePreloads(["theme.js", "studio-chat.js", m.script], asset)}
 <script type="module">
-  // The token arrives in the fragment (never sent to a server), is moved into sessionStorage and
-  // is stripped from the address bar so it cannot be copied out of a screenshot.
-  const m = /(?:^|[#&])t=([0-9a-f]{64})/.exec(location.hash);
-  // Keep the query — the picker routes on ?take=… — and drop only the token fragment.
-  if (m) { sessionStorage.setItem("ssToken", m[1]); history.replaceState(null, "", location.pathname + location.search); }
-  window.SS_TOKEN_HEADER = "X-Sprite-Studio-Token";
-  // studio_open's single-use bootstrap code arrives as ?code=. It is stripped from the address bar
-  // at once and traded for { linkToken, pageKey } over POST /api/bootstrap. The page key lives in
-  // this tab's sessionStorage beside the token (same origin, this tab only, gone when it closes), so
-  // the nav's full-page moves to Keys or Settings keep it; no tool, host file or URL holds it. Page
-  // fetches wait on SS_READY. A reused code reads "this link was already used". The generation is
-  // the host's hex nonce: kept as the string it is (a Number() of it is NaN and the chat never starts).
-  const q = new URLSearchParams(location.search);
-  const code = q.get("code");
-  if (code !== null) { q.delete("code"); const s = q.toString(); history.replaceState(null, "", location.pathname + (s ? "?" + s : "")); }
-  const kept = sessionStorage.getItem("ssPageKey");
-  if (!code && kept) window.SS_PAGE = Object.freeze({ pageKey: kept, generation: sessionStorage.getItem("ssGen") });
-  // A tab opened without a code (a bookmark, a restored tab, a copied address) and with no
-  // token from an earlier exchange has no session: say so, instead of letting every fetch go out
-  // tokenless and come back BAD_TOKEN.
-  const NO_SESSION = { ok: false, code: "NO_SESSION", error: "this tab has no studio session: ask Jen to open the studio again (studio_open)" };
-  window.SS_READY = !code ? (async () => (sessionStorage.getItem("ssToken") ? { ok: true } : NO_SESSION))() : fetch("/api/bootstrap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }), cache: "no-store" })
-    .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) return { ok: false, code: j.code ?? "ERROR", error: j.error ?? "the studio refused this link" };
-      sessionStorage.setItem("ssToken", j.linkToken); sessionStorage.setItem("ssGen", String(j.generation)); sessionStorage.setItem("ssPageKey", j.pageKey);
-      // The session that opened this tab: its chat goes there (studio-chat-target.js). Routing only.
-      if (j.openerLinkId) sessionStorage.setItem("ssOpener", j.openerLinkId); else sessionStorage.removeItem("ssOpener");
-      window.SS_PAGE = Object.freeze({ pageKey: j.pageKey, generation: j.generation }); return { ok: true }; })
-    .catch(() => ({ ok: false, code: "UNREACHABLE", error: "the studio did not answer" }));
-</script>
+${sessionScript(asset("session-keeper.js"), code)}</script>
 ${videoDataScript(route, video)}
 <script type="module" src="${asset("theme.js")}"></script>
 <script type="module" src="${asset("studio-chat.js")}"></script>
@@ -194,6 +184,19 @@ function importMapScript() {
 function send(res, status, contentType, body, headers) {
   res.writeHead(status, { "Content-Type": contentType, ...SECURITY_HEADERS, ...headers });
   res.end(body);
+}
+
+const CODE = /^code=([0-9a-f]{64})$/;
+/** The code in a form post from a local file, or null for any other request. */
+async function postedCode(req) {
+  const type = String(req.headers?.["content-type"] ?? "").split(";")[0];
+  if (type !== "application/x-www-form-urlencoded" || req.headers.origin !== "null") return null;
+  let body = "";
+  for await (const part of req) {
+    body += part;
+    if (body.length > 200) return null;
+  }
+  return CODE.exec(body)?.[1] ?? null;
 }
 
 function routeOf(rawPath) {
@@ -237,7 +240,10 @@ export async function handleShell(req, res, ctx = {}) {
     return true;
   }
   const method = typeof req?.method === "string" ? req.method.toUpperCase() : "";
-  if (!READ_METHODS.has(method)) {
+  // The page of studio-tab-open.mjs posts the sign-in code. The answer is this page with a code of its
+  // own in it: no address, header or file ever holds that one.
+  const code = method === "POST" && route !== null && ctx.enter ? await postedCode(req) : null;
+  if (code === null && !READ_METHODS.has(method)) {
     send(res, 405, TEXT, "method not allowed");
     return true;
   }
@@ -248,13 +254,13 @@ export async function handleShell(req, res, ctx = {}) {
     };
     const theme = themeOf(req?.headers?.cookie);
     const policy = META[route].permissionsPolicy;
-    send(
-      res,
-      200,
-      HTML,
-      renderShell({ route, login: ctx.login ?? null, video, theme }),
-      policy ? { "Permissions-Policy": policy } : undefined,
-    );
+    const frames = META[route].sketchfab ? pageFrames(ctx.repoRoot) : "none";
+    const entry = code === null ? {} : { code: ctx.enter(code) };
+    const look = { route, login: ctx.login ?? null, video, theme, frames };
+    send(res, 200, HTML, renderShell({ ...look, ...entry }), {
+      "Content-Security-Policy": FRAME_POLICY[frames],
+      ...(policy ? { "Permissions-Policy": policy } : {}),
+    });
     return true;
   }
   const name = raw.slice(ASSET_PREFIX.length);

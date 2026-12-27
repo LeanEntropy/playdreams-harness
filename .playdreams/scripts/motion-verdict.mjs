@@ -30,6 +30,26 @@ export function frameDelta(a, b) {
   return sum / (n * 3);
 }
 
+// Fraction of pixels whose RGB differs from the reference frame by more than `epsilon` on any
+// channel. Magnitude alone cannot separate "a small element animated hard" from "the whole
+// screen became a different screen"; area can.
+export function changedAreaFraction(a, b, epsilon = 8) {
+  if (a.width !== b.width || a.height !== b.height)
+    throw new Error(`frame size mismatch: ${a.width}x${a.height} vs ${b.width}x${b.height}`);
+  const n = a.width * a.height;
+  let changed = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    if (
+      Math.abs(a.data[o] - b.data[o]) > epsilon ||
+      Math.abs(a.data[o + 1] - b.data[o + 1]) > epsilon ||
+      Math.abs(a.data[o + 2] - b.data[o + 2]) > epsilon
+    )
+      changed++;
+  }
+  return changed / n;
+}
+
 // Per-pair delta timeline for a frame list (length = frames-1).
 export function deltaTimeline(frames) {
   const out = [];

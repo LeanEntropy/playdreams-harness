@@ -10,14 +10,18 @@ import { mountScreenshotsSection } from "./settings-screenshots.js";
 import { mountVideoSection } from "./settings-video.js";
 import { mountViewerSection } from "./settings-viewer.js";
 import { describeFailure, failurePanel, READ_ONLY_NOTE, renderSettings } from "./settings-view.js";
-import { esc, pageHead, session, sessionToken, TOKEN_HEADER } from "./ss-common.js";
+import { esc, pageHead, ready, session, sessionToken, TOKEN_HEADER } from "./ss-common.js";
 import "./studio-chat.js";
 
 const ROUTE = "/api/settings/budget";
 // Keys moved to their own page: old #keys / #env-KEY links (bookmarks, docs, old command copies)
 // land there with the same anchor.
 const oldKeys = /^#(keys|env-[A-Za-z_][A-Za-z0-9_]{0,63})$/.exec(location.hash);
-if (oldKeys) location.replace(`/art-studio/keys${oldKeys[1] === "keys" ? "" : location.hash}`);
+if (oldKeys)
+  ready().then((r) => {
+    // Only once the sign-in is kept: leaving earlier would lose it, or the reason why it failed.
+    if (r?.ok && !r.warning) location.replace(`/art-studio/keys${oldKeys[1] === "keys" ? "" : location.hash}`);
+  });
 const root = document.getElementById("ss-root");
 // A page key the host refused (this tab outlived the host that issued it) is dropped: the page then
 // shows its controls read-only.
@@ -49,7 +53,7 @@ async function call(path, { body, keyed } = {}) {
     const e = Object.assign(new Error(j.error ?? `request failed (${r.status})`), { code: j.code, keys: j.keys });
     if (e.code === "BAD_PAGE_KEY") {
       keyRefused = true;
-      globalThis.sessionStorage?.removeItem("ssPageKey");
+      globalThis.SS_DROP_PAGE_KEY?.();
     }
     throw e;
   }

@@ -4,6 +4,7 @@
 // factories server.mjs registers, with stub runtimes. No handler runs, nothing is spawned or read.
 // tool-list.test.mjs pins it to the server's in-process tools/list.
 import { toolsFor } from "./action-registry.mjs";
+import { charToolShape } from "./char-tools-gate.mjs";
 import { chatTools } from "./chat-tools.mjs";
 import { civchartsTools } from "./civcharts-tools.mjs";
 import { jenTools } from "./jen-tools.mjs";
@@ -33,5 +34,5 @@ export function listLocalTools(config = {}, { git = true } = {}) {
   return tools
     .filter((t) => toolEnabled(t.name, config))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    .map(({ handler: _h, ...def }) => def);
+    .map(({ handler: _h, ...def }) => charToolShape(def, config));
 }

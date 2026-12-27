@@ -12,8 +12,6 @@ import {
   citedClips,
   completionFrom,
   completionVerdict,
-  discover,
-  enumerationProblems,
   MANIFEST,
   NOT_PRINTED,
   runRoute,
@@ -54,7 +52,7 @@ test("templateForProject follows the resolved engine and refuses a pending engin
 });
 
 const okExec = () => "ok\n";
-const failing = (which) => (cmd, argv) => {
+const failing = (which) => (_cmd, argv) => {
   if (argv.join(" ").includes(which)) {
     const e = new Error("boom");
     e.status = 1;
@@ -293,7 +291,7 @@ test("FIRES: a declared slot whose pattern matches nothing is UNVERIFIED", () =>
 });
 
 test("the ONE surviving N/A is the real one: nothing index-addressed", () => {
-  const { root, route } = project({ identityManifest: undefined });
+  const { root } = project({ identityManifest: undefined });
   writeFileSync(join(root, "slots.json"), JSON.stringify({ slots: [{ id: "button-icon" }] }));
   writeFileSync(join(root, "art/tile-face-symbol-00.png"), "x"); // orphan, removed below
   const clean = project({ identityManifest: undefined });
@@ -593,7 +591,7 @@ test("FIRES: a failing smoothness audit fails the route even when the family aud
   // Only the smoothness invocation fails — the ghosted-backdrop shape exactly.
   const r = runRoute(route, {
     root,
-    exec: (cmd, argv) => {
+    exec: (_cmd, argv) => {
       if (argv.includes("--smoothness")) {
         const e = new Error("out of band");
         e.status = 1;
@@ -799,7 +797,7 @@ test("PASSES: the same fixture with the scene loading the manifest's own file", 
 // (the findings are live violations) nor a failure (audit mode refuses no record, and every id the
 // downstream rows cite is still there). The route says UNVERIFIED: the run continues, and
 // `mayClaimVerified` goes false (2026-08-17 external review, finding #3).
-const exiting = (which, code) => (cmd, argv) => {
+const exiting = (which, code) => (_cmd, argv) => {
   if (argv.join(" ").includes(which)) {
     const e = new Error("unverifiable");
     e.status = code;
@@ -885,7 +883,7 @@ test("FIRES: a DECLARED-but-ABSENT ledger halts the route as a FAIL — never a 
 // it) it was out of the window ALWAYS, and on the PASS path whenever any optional line was present.
 // The route's per-check record therefore never carried the number on exactly the ledgers where
 // reach matters. It is captured by its shared marker now, wherever in the output it appears.
-const verbose = (which, code, lines) => (cmd, argv) => {
+const verbose = (which, code, lines) => (_cmd, argv) => {
   if (argv.join(" ").includes(which)) {
     if (code === 0) return `${lines.join("\n")}\n`;
     const e = new Error("nonzero");

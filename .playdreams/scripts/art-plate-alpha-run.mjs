@@ -20,7 +20,6 @@ import {
   expandExposure,
   HOLE_MAP_COLOURS,
   holeMap,
-  KEPT_CLASS,
   promoteCorroborated,
 } from "./art-plate-alpha.mjs";
 import { decodePng, encodePng } from "./png-codec.mjs";
@@ -70,10 +69,10 @@ export function run(argv) {
         status: "DIAGNOSTIC ONLY — NOT AN ASSET",
         supersededBy: `${label}.png`,
         why:
-          "every decided pixel is baked opaque here, including the ones reached only by the "
-          + "darker-candidate tie-break. A temporal median cannot reject a STATIC occluder, so "
-          + "HUD, tray, mascot, wordmark and button furniture is present in this image as if it "
-          + "were backdrop. Useful for inspecting what the reconstruction saw; never ship it.",
+          "every decided pixel is baked opaque here, including the ones reached only by the " +
+          "darker-candidate tie-break. A temporal median cannot reject a STATIC occluder, so " +
+          "HUD, tray, mascot, wordmark and button furniture is present in this image as if it " +
+          "were backdrop. Useful for inspecting what the reconstruction saw; never ship it.",
         rights: sidecar.rights,
       },
       null,
@@ -106,18 +105,18 @@ export function run(argv) {
         },
         diagnosticSiblings: [rawName, `${label}.raw-median.json`],
         note:
-          `${opaque} of ${pixels} pixels are opaque; every other pixel is transparent because `
-          + "two independent screen states did not corroborate it. Transparent means unknown — "
-          + "nothing here is inpainted, mirrored or blurred.",
+          `${opaque} of ${pixels} pixels are opaque; every other pixel is transparent because ` +
+          "two independent screen states did not corroborate it. Transparent means unknown — " +
+          "nothing here is inpainted, mirrored or blurred.",
       }),
       null,
       2,
     )}\n`,
   );
   process.stdout.write(
-    `${label}: real ${(sidecar.coverage.corroboratedFraction * 100).toFixed(2)}% `
-      + `(${opaque}/${pixels} opaque), holes static-occluded ${holes.counts["static-occluded"]} / `
-      + `undersampled ${holes.counts.undersampled}\n${platePath}\n`,
+    `${label}: real ${(sidecar.coverage.corroboratedFraction * 100).toFixed(2)}% ` +
+      `(${opaque}/${pixels} opaque), holes static-occluded ${holes.counts["static-occluded"]} / ` +
+      `undersampled ${holes.counts.undersampled}\n${platePath}\n`,
   );
   return 0;
 }

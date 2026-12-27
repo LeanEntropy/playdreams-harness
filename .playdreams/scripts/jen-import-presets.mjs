@@ -11,12 +11,18 @@
  *   writeImport(assetPath)   -> writes <assetPath>.import sidecar (side-effect)
  *
  * CLI: node jen-import-presets.mjs <assetPath>
+ *      node jen-import-presets.mjs --repair <gameDir>   rewrite the sidecars older versions broke
+ *
+ * Every param key and enum value is the one Godot 4.6 and 4.8 write themselves (checked against
+ * sidecars from both; jen-import-presets.test.mjs pins the key sets). Godot drops an unknown key
+ * without a word, so a misspelt one is a preset that silently does nothing.
  */
 
 import "./lib/script-run.mjs";
-import { writeFileSync } from "node:fs";
-import { basename, dirname, extname } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, extname, isAbsolute, relative } from "node:path";
 import { pathToFileURL } from "node:url";
+import { repairSidecars } from "./lib/import-sidecar.mjs";
 
 // ---------------------------------------------------------------------------
 // Texture preset infrastructure
@@ -62,22 +68,23 @@ function texture(override) {
 // Font preset infrastructure
 // ---------------------------------------------------------------------------
 
+// No "Rendering/" prefix: the import dock shows that as a group title, the file has the bare key.
 /** @type {Record<string, unknown>} */
 const FONT_BASE = {
-  "Rendering/antialiasing": 1,
-  "Rendering/generate_mipmaps": false,
-  "Rendering/disable_embedded_bitmaps": true,
-  "Rendering/multichannel_signed_distance_field": false,
-  "Rendering/msdf_pixel_range": 8,
-  "Rendering/msdf_size": 48,
-  "Rendering/allow_system_fallback": true,
-  "Rendering/force_autohinter": false,
-  "Rendering/modulate_color_glyphs": false,
-  "Rendering/hinting": 1,
-  "Rendering/subpixel_positioning": 1,
-  "Rendering/keep_rounding_remainders": true,
-  "Rendering/oversampling": 0.0,
-  "metadata/compress": true,
+  antialiasing: 1,
+  generate_mipmaps: false,
+  disable_embedded_bitmaps: true,
+  multichannel_signed_distance_field: false,
+  msdf_pixel_range: 8,
+  msdf_size: 48,
+  allow_system_fallback: true,
+  force_autohinter: false,
+  modulate_color_glyphs: false,
+  hinting: 1,
+  subpixel_positioning: 1,
+  keep_rounding_remainders: true,
+  oversampling: 0.0,
+  compress: true,
 };
 
 /**
@@ -97,7 +104,7 @@ function font(override) {
 // ---------------------------------------------------------------------------
 
 /** @type {Record<string, { importer: string, type: string, params: Record<string, unknown>, forward_compat?: boolean }>} */
-const PRESETS = {
+export const PRESETS = {
   // --- 2D sprites ---
   "2d_sprite_smooth": texture({
     "compress/mode": 0,
@@ -191,9 +198,9 @@ const PRESETS = {
   font_ttf: font({}),
 
   font_msdf: font({
-    "Rendering/multichannel_signed_distance_field": true,
-    "Rendering/hinting": 0,
-    "Rendering/subpixel_positioning": 0,
+    multichannel_signed_distance_field: true,
+    hinting: 0,
+    subpixel_positioning: 0,
   }),
 
   // --- Audio ---
@@ -224,7 +231,7 @@ const PRESETS = {
       "force/max_rate_hz": 44100,
       "edit/trim": false,
       "edit/normalize": false,
-      "edit/loop_mode": 1,
+      "edit/loop_mode": 2, // 0 detect from WAV, 1 disabled, 2 forward, 3 ping-pong, 4 backward
       "edit/loop_begin": 0,
       "edit/loop_end": -1,
       "compress/mode": 2,
@@ -241,6 +248,24 @@ const PRESETS = {
       beat_count: 0,
       bar_beats: 4,
     },
+  },
+
+  audio_ogg_sfx: {
+    importer: "oggvorbisstr",
+    type: "AudioStreamOggVorbis",
+    params: { loop: false, loop_offset: 0.0, bpm: 0.0, beat_count: 0, bar_beats: 4 },
+  },
+
+  audio_mp3_music: {
+    importer: "mp3",
+    type: "AudioStreamMP3",
+    params: { loop: true, loop_offset: 0.0, bpm: 0.0, beat_count: 0, bar_beats: 4 },
+  },
+
+  audio_mp3_sfx: {
+    importer: "mp3",
+    type: "AudioStreamMP3",
+    params: { loop: false, loop_offset: 0.0, bpm: 0.0, beat_count: 0, bar_beats: 4 },
   },
 
   // --- glTF (forward-compat) ---
@@ -292,7 +317,6 @@ const SUFFIX_RULES = [
   ["_albedo", "pbr_albedo_tileable"],
   ["_diffuse", "pbr_albedo_tileable"],
   ["_basecolor", "pbr_albedo_tileable"],
-  ["_color", "pbr_albedo_tileable"],
   ["_ui", "ui_sprite"],
   ["_icon", "ui_sprite"],
   ["_bg", "ui_background"],
@@ -303,18 +327,25 @@ const SUFFIX_RULES = [
   ["_skybox", "panorama"],
 ];
 
-/** @type {Array<[string, string]>} */
-const DIR_RULES = [
-  ["icons/", "ui_sprite"],
-  ["backgrounds/", "ui_background"],
-  ["ui_backgrounds/", "ui_background"],
-  ["menu_bg/", "ui_background"],
-  ["ui/", "ui_sprite"],
-  ["pixel/", "2d_sprite_pixel"],
-  ["portraits/", "portrait"],
-  ["tiles/", "pbr_albedo_tileable"],
-  ["pbr/", "pbr_albedo_tileable"],
-];
+/** Folder NAME -> preset; compared with whole path segments, the nearest folder first. */
+const DIR_RULES = {
+  icons: "ui_sprite",
+  backgrounds: "ui_background",
+  ui_backgrounds: "ui_background",
+  menu_bg: "ui_background",
+  ui: "ui_sprite",
+  pixel: "2d_sprite_pixel",
+  portraits: "portrait",
+  pbr: "pbr_albedo_tileable",
+};
+
+// `_color` is the albedo map of a PBR set (ambientCG: Bricks076_1K-JPG_Color.jpg) but also an
+// ordinary sprite name, so it needs a second sign: a material folder, or the set's resolution tag.
+const MATERIAL_DIRS = new Set(["pbr", "surfaces", "materials"]);
+const RESOLUTION_TAG = /_\d+k[-_]/;
+// button_normal.png is a button state, not a normal map.
+const UI_STATE = /(?:^|[_-])(?:button|btn|tab|toggle|checkbox|slider)[_-](?:.*[_-])?normal$/;
+const MUSIC_WORDS = new Set(["music", "bgm", "soundtrack", "ost"]);
 
 /** Set of image extensions that go through texture classification. */
 const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg", ".exr", ".hdr"]);
@@ -327,25 +358,28 @@ const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg", ".exr", ".
  * Classify an asset file path into a preset name.
  * Rules (in order):
  *   1. Extension  -> font / audio / scene presets
- *   2. Filename stem suffix (e.g. _normal, _ui)
- *   3. Parent directory segment (e.g. icons/, tiles/)
+ *   2. Filename stem suffix (e.g. _normal, _ui); inside a UI folder a map suffix is just a name
+ *   3. Nearest parent folder with a rule (e.g. icons/, pbr/)
  *   4. Default: "2d_sprite_smooth"
  *
  * @param {string} assetPath
  * @returns {string} preset name
  */
 export function classifyAsset(assetPath) {
-  // Normalise to forward slashes for consistent dir-rule matching
-  const normalised = assetPath.replace(/\\/g, "/");
-  const ext = extname(normalised).toLowerCase();
-  const stem = basename(normalised, ext).toLowerCase();
-  // partsLower is the full path in lower-case with forward slashes
-  const partsLower = normalised.toLowerCase();
+  // Folders above the working directory say nothing about the asset.
+  const local = isAbsolute(assetPath) ? relative(process.cwd(), assetPath) : assetPath;
+  const normalised = local.replace(/\\/g, "/").toLowerCase();
+  const ext = extname(normalised);
+  const stem = basename(normalised, ext);
+  const dirs = normalised.split("/").slice(0, -1).reverse();
 
   // Rule 1: extension-based
   if (ext === ".ttf" || ext === ".otf" || ext === ".woff" || ext === ".woff2") return "font_ttf";
-  if (ext === ".wav") return "audio_wav_sfx";
-  if (ext === ".ogg") return "audio_ogg_music";
+  if (ext === ".wav" || ext === ".ogg" || ext === ".mp3") {
+    // Only music loops: a looping click never stops.
+    const isMusic = [...dirs, ...stem.split(/[^a-z0-9]+/)].some((w) => MUSIC_WORDS.has(w));
+    return `audio_${ext.slice(1)}_${isMusic ? "music" : "sfx"}`;
+  }
   if (ext === ".gltf" || ext === ".glb") return "gltf_model";
 
   if (!IMAGE_EXTS.has(ext)) {
@@ -354,14 +388,19 @@ export function classifyAsset(assetPath) {
   }
 
   // Rule 2: filename suffix rules
-  for (const [suffix, preset] of SUFFIX_RULES) {
-    if (stem.endsWith(suffix)) return preset;
-  }
+  const dir = dirs.find((d) => Object.hasOwn(DIR_RULES, d));
+  const byDir = dir && DIR_RULES[dir];
+  const bySuffix = SUFFIX_RULES.find(([suffix]) => stem.endsWith(suffix))?.[1];
+  if (UI_STATE.test(stem)) return "ui_sprite";
+  if (bySuffix && !(byDir === "ui_sprite" && bySuffix.startsWith("pbr_"))) return bySuffix;
+  if (
+    stem.endsWith("_color") &&
+    (RESOLUTION_TAG.test(stem) || dirs.some((d) => MATERIAL_DIRS.has(d)))
+  )
+    return "pbr_albedo_tileable";
 
   // Rule 3: directory rules
-  for (const [needle, preset] of DIR_RULES) {
-    if (partsLower.includes(needle)) return preset;
-  }
+  if (byDir) return byDir;
 
   // Rule 4: default
   return "2d_sprite_smooth";
@@ -424,33 +463,39 @@ function godotValue(v) {
 // ---------------------------------------------------------------------------
 
 /**
- * Render a full Godot .import INI string.
+ * Render a Godot .import INI string: the importer and its params, nothing else. `path` under
+ * [remap] is Godot's own field (the imported file under res://.godot/imported/); Godot fills it, the
+ * uid and [deps] on its first import. Writing the source path there hangs `--import` for good.
  *
- * @param {string} assetPath  - path of the source asset (written into [remap] path=)
+ * @param {string} assetPath  - path of the source asset (its extension selects the svg-only params)
  * @param {string} kind       - preset name (passed through presetFor)
+ * @param {{ uid?: string }} [o] - an existing sidecar's uid, kept so uid:// references survive
  * @returns {string}
  */
-export function renderImport(assetPath, kind) {
+export function renderImport(assetPath, kind, { uid } = {}) {
   const preset = presetFor(kind);
-  // Normalise path separators
-  const normPath = assetPath.replace(/\\/g, "/");
+  const isSvg = extname(assetPath).toLowerCase() === ".svg";
 
   const lines = [];
   lines.push("[remap]");
   lines.push("");
   lines.push(`importer="${preset.importer}"`);
   lines.push(`type="${preset.type}"`);
-  lines.push(`path="${normPath}"`);
+  if (uid) lines.push(`uid="${uid}"`);
   lines.push("");
   lines.push("[params]");
   lines.push("");
 
   for (const [key, val] of Object.entries(preset.params)) {
+    if (!isSvg && /^(?:svg|editor)\//.test(key)) continue;
     lines.push(`${key}=${godotValue(val)}`);
   }
 
   return lines.join("\n") + "\n";
 }
+
+/** The sidecar text for an asset by its own classification (the sidecar repair's `render`). */
+export const renderFor = (assetPath) => renderImport(assetPath, classifyAsset(assetPath));
 
 /**
  * Classify the asset at assetPath, then write the sidecar <assetPath>.import.
@@ -458,10 +503,10 @@ export function renderImport(assetPath, kind) {
  * @param {string} assetPath
  */
 export function writeImport(assetPath) {
-  const kind = classifyAsset(assetPath);
-  const content = renderImport(assetPath, kind);
   const outPath = assetPath + ".import";
-  writeFileSync(outPath, content, "utf8");
+  const old = existsSync(outPath) ? readFileSync(outPath, "utf8") : "";
+  const uid = /^uid="(uid:\/\/[^"]+)"/m.exec(old)?.[1];
+  writeFileSync(outPath, renderImport(assetPath, classifyAsset(assetPath), { uid }), "utf8");
   return outPath;
 }
 
@@ -471,10 +516,13 @@ export function writeImport(assetPath) {
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   const arg = process.argv[2];
-  if (!arg) {
-    console.error("Usage: node jen-import-presets.mjs <assetPath>");
+  if (!arg || (arg === "--repair" && !process.argv[3])) {
+    console.error("Usage: node jen-import-presets.mjs <assetPath> | --repair <gameDir>");
     process.exit(1);
   }
-  const written = writeImport(arg);
-  console.log(`Written: ${written}`);
+  if (arg === "--repair") {
+    const fixed = repairSidecars(process.argv[3], { render: renderFor });
+    for (const f of fixed) console.log(`Repaired: ${f}`);
+    console.log(`${fixed.length} broken .import sidecar(s) repaired`);
+  } else console.log(`Written: ${writeImport(arg)}`);
 }

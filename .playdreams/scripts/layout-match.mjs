@@ -56,12 +56,12 @@ export function pairCost(a, b, opts = {}) {
 export function matchComponents(refComps, buildComps, opts = {}) {
   const cfg = { ...MATCH_DEFAULTS, ...opts };
   const cands = [];
-  refComps.forEach((r, i) =>
+  refComps.forEach((r, i) => {
     buildComps.forEach((b, j) => {
       const cost = pairCost(r, b, cfg);
       if (cost <= cfg.maxCost) cands.push({ i, j, cost });
-    }),
-  );
+    });
+  });
   cands.sort((p, q) => p.cost - q.cost || p.i - q.i || p.j - q.j);
   const usedRef = new Set();
   const usedBuild = new Set();

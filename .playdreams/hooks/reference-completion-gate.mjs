@@ -124,7 +124,7 @@ export function unvalidatedTerminalPayload(v, { acknowledged = false } = {}) {
 // The completion run itself: the route RESULT is the record — there is no per-check file to
 // hand-edit, and the fingerprint is the current BYTES of the declared build manifest under the
 // engine's skip set (when an adapter is supplied), not the git index. Returns the same shape the
-// per-feature gate does: { block, payload?, featureId }.
+// per-feature gate does: { block, payload?, featureId }, plus the `verdict` behind a block.
 export function runReferenceCompletion({
   state: _state,
   cwd,
@@ -139,7 +139,7 @@ export function runReferenceCompletion({
     adapter ? { skip: skipDirRe(adapter) } : {},
   ).fingerprint;
   const v = completionVerdict(readJson(nodePath.join(cwd, RESULT_PATH)), { fingerprint });
-  if (!v.ok) return { block: true, payload: completionBlockPayload(v), featureId: "" };
+  if (!v.ok) return { block: true, payload: completionBlockPayload(v), featureId: "", verdict: v };
   // THE TERMINAL SPLIT. `ok` answers "did everything that could run, run and pass". It does NOT
   // answer "was this build verified" — on an unvalidated route the decisive checks could not judge
   // it. A `done-unvalidated` route may finish; it may not finish SILENTLY, because the next person
@@ -156,6 +156,7 @@ export function runReferenceCompletion({
         block: true,
         payload: unvalidatedTerminalPayload(v, { acknowledged }),
         featureId: "",
+        verdict: v,
       };
   }
   return { block: false };

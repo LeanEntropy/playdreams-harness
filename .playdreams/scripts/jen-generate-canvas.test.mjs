@@ -1,11 +1,15 @@
 // A10: an image EDIT that comes back on a different canvas (16:9 base -> 4:3 output, e.g. 1448x1086
 // for a 1672x941 base) means the model redrew the subject. It is flagged as an early reject in the
 // result and in the cost ledger instead of passing silently.
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { generate } from "./jen-generate.mjs";
 import { ASPECT_ONLY, canvasMismatch } from "./lib/edit-canvas.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { encodePng } from "./png-codec.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const png = (width, height) =>
   encodePng({ width, height, data: Buffer.alloc(width * height * 4, 200) });

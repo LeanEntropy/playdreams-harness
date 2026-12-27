@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { crc32 } from "node:zlib";
 import { register } from "../plugin.mjs";
 import { archive, files } from "../pack.mjs";
@@ -33,6 +33,17 @@ test("manifest and executable files match trust pins", () => {
     assert(manifest.sha256["client/"+asset]);
     assert(files.includes("client/"+asset));
   }
+});
+
+// The page cannot load a module that is missing from one of these lists, and nothing else notices.
+test("every client file, test and browser check on disk is in the lists that ship it", () => {
+  const disk = folder => readdirSync(new URL("../" + folder, import.meta.url), { withFileTypes:true })
+    .filter(f => f.isFile()).map(f => f.name).sort();
+  const client = disk("client");
+  assert.deepEqual([...manifest.assets].sort(), client);
+  assert.deepEqual(client.filter(f => !manifest.sha256["client/" + f]), []);
+  for (const folder of ["client","tests","harness-patch"])
+    assert.deepEqual(disk(folder).filter(f => !files.includes(folder + "/" + f)), [], folder);
 });
 
 test("ZIP directory points to the exact release files", () => {

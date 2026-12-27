@@ -34,7 +34,8 @@ const HEADER_RE = /^---\s+!u!\d+\s+&(-?\d+)/;
 const M_SCRIPT_RE = /^\s*m_Script:\s*\{fileID:\s*-?\d+,\s*guid:\s*([0-9a-fA-F]{32})/m;
 // A top-level (2-space) component field assigning an object reference: `body: {fileID: N, guid: G}`.
 // The guid is optional so `shadow: {fileID: 0}` still parses — then filtered out as unassigned.
-const FIELD_ASSIGN_RE = /^ {2}([A-Za-z_]\w*):\s*\{fileID:\s*(-?\d+)(?:,\s*guid:\s*([0-9a-fA-F]{32}))?/;
+const FIELD_ASSIGN_RE =
+  /^ {2}([A-Za-z_]\w*):\s*\{fileID:\s*(-?\d+)(?:,\s*guid:\s*([0-9a-fA-F]{32}))?/;
 
 const norm = (p) => String(p).replaceAll("\\", "/");
 function rel(root, p) {
@@ -95,7 +96,10 @@ function slotAttrs(s) {
 // bound (an unresolvable slot, not a silent pass).
 export function unitySlots(projectRoot, io = defaultIo(projectRoot)) {
   const slots = [];
-  for (const cs of io.list().map(norm).filter((p) => p.endsWith(".cs"))) {
+  for (const cs of io
+    .list()
+    .map(norm)
+    .filter((p) => p.endsWith(".cs"))) {
     const text = readText(io, cs);
     if (text === null) continue;
     const lines = text.split(/\r?\n/);
@@ -133,7 +137,10 @@ export function unitySlots(projectRoot, io = defaultIo(projectRoot)) {
 // guid -> project-relative asset path, from every `*.meta` (the meta path minus `.meta`).
 export function guidMap(projectRoot, io = defaultIo(projectRoot)) {
   const map = new Map();
-  for (const p of io.list().map(norm).filter((f) => f.endsWith(".meta"))) {
+  for (const p of io
+    .list()
+    .map(norm)
+    .filter((f) => f.endsWith(".meta"))) {
     const text = readText(io, p);
     const m = text?.match(GUID_RE);
     if (m) map.set(m[1], rel(projectRoot, p.replace(/\.meta$/, "")));
@@ -208,17 +215,34 @@ export function bindProjectUnity(projectRoot, io = defaultIo(projectRoot)) {
       const mb = monoBehaviourBindings(doc);
       if (!mb?.scriptGuid) continue;
       for (const [field, ref] of mb.fields)
-        assignments.push({ scriptGuid: mb.scriptGuid, field, guid: ref.guid, from: `${relP}#${doc.fileID}` });
+        assignments.push({
+          scriptGuid: mb.scriptGuid,
+          field,
+          guid: ref.guid,
+          from: `${relP}#${doc.fileID}`,
+        });
     }
   }
   const bindings = {};
   for (const s of slots) {
-    let b = { property: s.property, boundBy: null, from: null, resourcePaths: [], declaredAt: s.source };
+    let b = {
+      property: s.property,
+      boundBy: null,
+      from: null,
+      resourcePaths: [],
+      declaredAt: s.source,
+    };
     for (const a of assignments) {
       if (a.scriptGuid !== s.scriptGuid || a.field !== s.property) continue;
       const asset = gm.get(a.guid);
       if (!asset || !isImage(asset)) continue;
-      b = { property: s.property, boundBy: "scene", from: a.from, resourcePaths: [asset], declaredAt: s.source };
+      b = {
+        property: s.property,
+        boundBy: "scene",
+        from: a.from,
+        resourcePaths: [asset],
+        declaredAt: s.source,
+      };
       break;
     }
     bindings[s.id] = b;

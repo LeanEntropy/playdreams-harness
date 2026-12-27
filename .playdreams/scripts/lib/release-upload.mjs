@@ -13,6 +13,7 @@ import { captureSnapshot } from "../publish-ledger.mjs";
 import { ledgerRootFor } from "../publish-ledger-root.mjs";
 import { sha256File } from "../release-verify-record.mjs";
 import { mainCheckoutRootFs } from "./env-worktree.mjs";
+import { storeInfoHash } from "./release-apple-tool.mjs";
 import { buildManifest, uploadOperation } from "./release-manifest.mjs";
 
 /** Who the push authenticates as. Never returns key material. */
@@ -31,6 +32,9 @@ export function accountIdentity(store, env = {}, fs = nodeFs) {
     return `play-sa:unreadable:${path.basename(String(p))}`;
   }
 }
+
+/** Does the approval name the account? Without its key, or with one that can't be read, it can't. */
+export const accountNamed = (account) => !!account && !account.startsWith("play-sa:unreadable:");
 
 const safeHash = (p, hashFn) => {
   try {
@@ -67,10 +71,12 @@ export function uploadManifestFields({
   fs = nodeFs,
 }) {
   const store = args.store;
-  const binaryPath = plan?.opts?.aab ?? (store === "apple" ? args.artifact : null);
+  const binaryPath =
+    plan?.opts?.aab ?? plan?.opts?.ipa ?? (store === "apple" ? args.artifact : null);
   const binarySha256 =
     safeHash(binaryPath, hashFn) ??
     (plan?.mode === "promote" ? (plan?.verify?.record?.artifactHash ?? null) : null);
+  if (binaryPath && !binarySha256) throw new Error(`${binaryPath} could not be read`);
   const operation = uploadOperation({
     store,
     mode: plan?.mode,
@@ -80,6 +86,8 @@ export function uploadManifestFields({
     submit: args.submit,
     testflight: args.testflight,
   });
+  // deliver gets the number only to choose the build it submits (store-deploy uploadArgs).
+  const named = store === "play" || (args.submit && !binaryPath) ? args.versionCode : null;
   const sendsListing = Boolean(args.publishMetadata || args.releaseNotesOnly);
   const track = store === "apple" ? (args.testflight ? "testflight" : "app-store") : args.track;
   return {
@@ -92,10 +100,12 @@ export function uploadManifestFields({
     bundleSha256: sendsListing
       ? listingTreeHash({ spec, metadataRoot: args.metadataRoot, store, track, snapshotFn })
       : null,
-    versionCode: plan?.versionCode ?? plan?.verify?.record?.versionCode ?? args.versionCode ?? null,
+    versionCode: plan?.versionCode ?? plan?.verify?.record?.versionCode ?? named ?? null,
     appVersion: store === "apple" ? (args.appVersion ?? null) : null,
     rollout: args.rollout ?? null,
     screenshots: screenshotPolicy(args),
+    fromTrack: plan?.opts?.fromTrack ?? null,
+    storeInfoSha256: storeInfoHash(plan?.opts?.ipa, { hashFn }),
   };
 }
 

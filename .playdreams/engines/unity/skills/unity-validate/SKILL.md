@@ -76,6 +76,24 @@ via `unity-verify-record.mjs`.
 - `--expect-artifact` also fails when the artifact is missing or older than the run (a stale build
   from a previous run is not proof).
 
+## Editor closed: run the tests
+```
+node .playdreams/scripts/unity-test.mjs --project <unityProjectDir> --mode EditMode|PlayMode --results <file> [--filter <class or test names>]
+```
+It uses the same project lock and `UNITY_EDITOR` as the compile check. Exit 0 = every test that ran
+passed, 1 = a test failed or the project does not compile, 2 = no evidence (no test ran, no test
+package, no licence, a time-out), 3 = the project is open. `--filter` takes full names separated by
+`;`.
+
+**Test-first:** `test-first.mjs red --feature <ID> --tests <files> -- <this command, without --results>`.
+- A red is a failed NUnit assertion (`Assert`, `LogAssert`), never an exception, an error log or a
+  failed `SetUp`. `UnityEngine.Assertions.Assert` throws, so it does not count.
+- Every test that runs must be in a class that one of the `--tests` files declares: narrow the run
+  with `--filter`, and keep a test class in one file. A test file with `#if` cannot be read.
+- "not verified, no Unity runner" (exit 2) means the feature began before this command existed. It
+  stays that way, never a red or a green: write the acceptance tests first all the same;
+  `check --accept` still accepts once the `tests-run` record passes.
+
 ## Output
 - **PASS** — console shows **0 errors**. Safe to proceed (to review / `unity-capture`).
 - **FAIL** — list the errors grouped by category with `file:line`. The implementation dispatch

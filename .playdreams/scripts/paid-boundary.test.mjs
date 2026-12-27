@@ -79,7 +79,7 @@ const DEFINERS = new Map([
   ["scripts/art-gen-job.mjs", "generateJob"],
 ]);
 
-test("paid-boundary static: only the three generators call the budget's reserve()", () => {
+test("paid-boundary static: only the three generators and the cap itself call the budget's reserve()", () => {
   const callers = sources()
     .filter((f) => {
       const t = code(readFileSync(f.path, "utf8"));
@@ -89,6 +89,8 @@ test("paid-boundary static: only the three generators call the budget's reserve(
     .sort();
   assert.deepEqual(callers, [
     "scripts/art-gen-job.mjs",
+    // The cap inside generate(): a run with no reservation of its own makes one, never as approved.
+    "scripts/generator-spend.mjs",
     "scripts/sprite-studio-generate.mjs",
     "scripts/sprite-studio-images.mjs",
   ]);
@@ -158,7 +160,7 @@ test("paid-boundary dynamic: POST /images/generate with the link token alone res
   assert.equal(gen.calls.length, 2);
 });
 
-const MODEL = "veo-3.1-fast-generate-preview";
+const MODEL = "gemini-omni-1.2-flash";
 const provider = {
   info: {
     providerId: "google",

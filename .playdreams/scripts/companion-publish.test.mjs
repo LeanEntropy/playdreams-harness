@@ -326,7 +326,7 @@ test('uploadFile: refuses without calling `run` when a value contains a %VAR%-sh
   assert.equal(called, false, "run must never be invoked once an unsafe %VAR% arg is detected");
 
   // a single literal "%" (no closing pair) is not %VAR%-shaped and must NOT be rejected
-  const okRun = (bin, args) => ({ status: 0, stdout: "Uploaded" });
+  const okRun = (_bin, _args) => ({ status: 0, stdout: "Uploaded" });
   const r3 = uploadFile({ absPath: "/tmp/100%.png", key: "maj/100%.png", run: okRun });
   assert.equal(r3.ok, true);
 });
@@ -352,7 +352,7 @@ test("publishSite: uploads every collected file and summarizes; never throws wit
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "index.html"), "<html></html>");
     const calls = [];
-    const run = (bin, args) => {
+    const run = (_bin, args) => {
       calls.push(args);
       return { status: 0, stdout: "ok" };
     };

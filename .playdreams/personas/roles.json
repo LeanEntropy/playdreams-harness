@@ -178,7 +178,7 @@
         "covers": "visual direction, palette, style, UI look and theme, sprites/shaders/assets, screenshot verdicts, VFX plan"
       },
       "variants": {
-        "web": { "description": "Art on request for a web prototype — asks the art source once (asset-bank pack / web CC0 / GenAI via the fast gpt-image-1.5 low-quality path) and drops the assets into the prototype. No art direction, gates or verdicts.", "base": { "required": [] } },
+        "web": { "description": "Art on request for a web prototype — asks the art source once (asset-bank pack / web CC0 / GenAI via the fast low-quality gpt-image-2.5-flare path) and drops the assets into the prototype. No art direction, gates or verdicts.", "base": { "required": [] } },
         "art": { "description": "Art director for the art studio (art-only install). Talks with the artist in studio chat, generates and cleans images and animation takes, keeps characters consistent, and exports approved art for an engine. No game design, gates or engine work.", "base": { "required": [] } }
       }
     },

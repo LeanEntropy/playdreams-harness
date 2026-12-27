@@ -13,8 +13,8 @@ import {
   probeDispatcher,
   QUIET_STOP_THRESHOLD,
   readLiveness,
-  stampLiveness,
   STOP_DARK_THRESHOLD,
+  stampLiveness,
 } from "./hook-liveness.mjs";
 import { withLock } from "./lib/memory-lock.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
@@ -224,8 +224,6 @@ test("probeDispatcher reports (never throws) when the dispatcher is absent", () 
 // `--strict` gated the only nonzero exit, and nothing mandates passing it. These tests fail against
 // the version whose last line was
 //   `if (verdict.status === "blackout-suspected" && argv.includes("--strict")) process.exit(1)`.
-
-const silent = { log() {}, error() {} };
 
 test("a DETECTED blackout fails by default — --strict is no longer what makes it count", () => {
   const v = livenessVerdict({ pretool: { n: 4 }, stop: { n: 9 }, quietStops: 99 });

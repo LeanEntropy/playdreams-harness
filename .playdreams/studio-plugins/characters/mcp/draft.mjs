@@ -5,6 +5,7 @@ import { commit } from "../server/outfit.mjs";
 import { sockets, loadouts } from "../server/items.mjs";
 import { rigSettings } from "../server/rig-map.mjs";
 import { clipEvents } from "../server/events.mjs";
+import { saveValues } from "../server/extension-values.mjs";
 import { elementMap } from "../server/element-map.mjs";
 const character = readJson("schemas/character.json");
 const outfit = readJson("schemas/outfit.json");
@@ -26,7 +27,8 @@ const KINDS = {
   loadout:{keys:["rev","sha","previous","name","mode"],optional:["item"]},
   "rig-map":{keys:["rev","previous","map"]},
   events:{keys:["rev","sha","previous","clip","record"]},
-  elements:{keys:["rev","sha","previous","topoHash","labels"],optional:["edits","suggestedBy","initial"]}
+  elements:{keys:["rev","sha","previous","topoHash","labels"],optional:["edits","suggestedBy","initial"]},
+  extension:{keys:["extension","previous","values"]}
 };
 // The host's schema subset has no oneOf, so the payload is the union of the kinds' fields, every one
 // optional; run() then requires exactly the chosen kind's fields and the writer checks their values.
@@ -45,7 +47,9 @@ export const draft = {
       labels:{type:"array",items:{type:"integer",minimum:0,maximum:255}},
       initial:{type:"array",items:{type:"integer",minimum:0,maximum:255}},
       edits:anyJson("The element edits list, as the page sends it."),
-      suggestedBy:anyJson("The auto-parts provenance object, as the page sends it.")},[])})
+      suggestedBy:anyJson("The auto-parts provenance object, as the page sends it."),
+      extension:{type:"string",maxLength:64,pattern:"^[a-z0-9]+(-[a-z0-9]+)*$",description:"Kind extension: the studio extension id. Read char_extensions first."},
+      values:anyJson("Kind extension: the whole set of field values. A field left out uses its default.")},[])})
 };
 const outfitArgs = closed({id:character.properties.id,kind:{enum:["outfit"]},payload:closed(outfitPayload)});
 
@@ -77,6 +81,7 @@ export async function saveDraft(ctx,args) {
   try {
     if (shaped(args) && ctx.canWrite()===true) result = await write(ctx,args);
   } catch { /* Never expose local paths. */ }
+  if (result?.ok===false) throw Error(result.error);
   if (result) return result;
   throw Error("Draft unavailable or changed");
 }
@@ -84,6 +89,7 @@ export async function saveDraft(ctx,args) {
 function write(ctx,{id,kind,payload:p}) {
   const canWrite = ()=>ctx.canWrite();
   const previous = p.previous || null;
+  if (kind==="extension") return saveValues(ctx,id,p.extension,{previous,values:p.values},canWrite);
   if (kind==="sockets")
     return sockets(ctx.paths.characters,id,p.rev,p.sha,{previous,pos:p.pos,quat:p.quat},canWrite);
   if (kind==="loadout") {

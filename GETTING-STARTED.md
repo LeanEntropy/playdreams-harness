@@ -30,8 +30,10 @@ Secrets live in `.env` and must never reach a commit or the chat.
 1. **`.gitignore`** keeps `.env`, `.env.*` (except the `.example` templates) and `*.pem/*.key/*.p12/*.pfx`
    out of git.
 2. **A Claude Code hook** (`block-secret-reads.mjs`) blocks the agent from reading `.env`, private
-   keys and mobile signing material. A mention is not a read: it blocks only a secret path paired
-   with a read verb. To run such a command yourself, use the `!` prefix.
+   keys and mobile signing material, and from sending a folder that holds a `.env` off this computer.
+   A copy that stays here runs, with a note. Most plain mentions pass, but a command the hook can't
+   fully check is refused. To run such a command yourself, use the `!` prefix. It stops accidents, not
+   every possible way to read a file.
 3. **gitleaks pre-commit** blocks any commit containing secrets. Enable it once per clone:
    ```bash
    git config core.hooksPath .githooks
@@ -117,8 +119,8 @@ Start the Art Studio with `/art-studio` (it also starts Jen's own session), or t
 
 - **Art source is your choice, asked once:** the CC0 Assets Library, web CC0 (a URL Jen fetches and
   imports) or GenAI. GenAI is the default if you defer; the cost gate still applies.
-- **Generate:** one interface over RunComfy (Jen's default), local ComfyUI, GPT Image (OpenAI) and
-  Gemini (Nano Banana). Prompts are cleaned of filler and get your palette and a readability cue.
+- **Generate:** one interface over GPT Image (OpenAI, the default), Gemini (Nano Banana) and
+  RunComfy (FLUX). Prompts are cleaned of filler and get your palette and a readability cue.
 - **Transparency:** GPT Image outputs native alpha (sprites, characters, items and VFX transparent;
   icons and backgrounds opaque; override with `--background`). Other backends use a flat key colour
   and background removal.

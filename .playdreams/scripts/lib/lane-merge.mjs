@@ -12,7 +12,14 @@ import nodeFs from "node:fs";
 import nodePath from "node:path";
 import { runBaseline } from "../clean-baseline.mjs";
 import { syncBackState } from "../warm-worktree.mjs";
-import { lockPid, mainRootOf, parsePorcelain, pidAlive, runGit } from "./worktree-hygiene-core.mjs";
+import {
+  lockPid,
+  mainRootOf,
+  parsePorcelain,
+  pidAlive,
+  removeWorktree,
+  runGit,
+} from "./worktree-hygiene-core.mjs";
 
 const norm = (p) => {
   const s = nodePath.resolve(p).replaceAll("\\", "/");
@@ -142,7 +149,7 @@ export function mergeLane({
   // 4. remove worktree and branch (never forced: an untracked file in the lane keeps it)
   if (present()) {
     if (w.locked) runGit(main, ["worktree", "unlock", w.path]);
-    const r = runGit(main, ["worktree", "remove", w.path]);
+    const r = removeWorktree(main, w.path);
     if (!r.ok && present()) return stop("fail", `worktree remove refused: ${r.why} — branch kept`);
     note("remove", r.ok ? "worktree removed" : "worktree vanished — pruned");
   }

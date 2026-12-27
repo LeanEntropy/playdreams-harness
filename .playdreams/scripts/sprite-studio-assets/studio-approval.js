@@ -23,10 +23,14 @@ function publishLines(p) {
     Number.isInteger(inc[k]) && inc[k] > 0 ? [`${inc[k]} ${noun}${inc[k] === 1 ? "" : "s"}`] : [],
   );
   if (inc.eyeAtlas === true) extras.push("eye atlas");
+  const looks = Array.isArray(inc.extensions) ? inc.extensions : [];
+  if (looks.length) extras.push("Game look settings");
   return [
     `character ${String(p.id)} · revision ${String(p.rev)}`,
     `to ${String(p.destination)} (${String(p.profile)})`,
     extras.length ? `includes ${extras.join(" · ")}` : "no extras: the model only",
+    // The values of the game's own effects, in the words Export shows beside its button.
+    ...(looks.length ? ["Game look settings that go into the game:", ...looks.map(String)] : []),
   ];
 }
 

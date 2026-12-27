@@ -9,8 +9,8 @@ import { GROUP_IDS } from "../lib/env-groups.mjs";
 import { STUDIO_PRELOAD_HINT } from "../lib/studio-inbox-context.mjs";
 import { pluginExtensions } from "../lib/studio-plugins.mjs";
 import { TAB_PATHS, TABS } from "../sprite-studio-assets/studio-reducer.js";
-import { openBrowser } from "./browser-open.mjs";
 import { untrusted } from "./channel.mjs";
+import { openStudioTab } from "./studio-tab-open.mjs";
 
 /**
  * studio_open's `workdir` → the tab's edit target (plan 2026-11-18 §10): { checkoutId, label }, or
@@ -94,15 +94,17 @@ export const STUDIO_CORE_ACTIONS = [
     },
     // The calling session (meta.linkId) is the tab's opener: the tab's chat goes to it.
     handler: async ({ route, section, workdir } = {}, deps, meta = {}) => {
-      const { ctx, bootstrap, opener = openBrowser } = deps;
+      const { ctx, bootstrap, opener = openStudioTab } = deps;
       const { tab, hash } = landingOf(route, section);
       const base = new URL(`http://127.0.0.1:${ctx.port}${TAB_PATHS[tab]}`);
       if (hash) base.hash = hash;
       const withCode = new URL(base.href);
-      withCode.searchParams.set("code", bootstrap.issue({ openerLinkId: meta.linkId }));
+      const code = bootstrap.issue({ openerLinkId: meta.linkId });
+      withCode.searchParams.set("code", code);
       const edit = workdir === undefined ? null : editTargetOf(workdir, deps);
       if (edit?.checkoutId) withCode.searchParams.set("edit", edit.checkoutId);
-      opener(withCode.href);
+      const remove = await opener(withCode.href);
+      if (typeof remove === "function") bootstrap.whenUsed?.(code, remove);
       // No URL in the result: a model printed url_without_code as a link, the artist clicked it and
       // got a second tab with no code and no session (NO_SESSION). A URL the model never sees cannot
       // be handed out.

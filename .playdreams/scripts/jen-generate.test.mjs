@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { desloppify } from "./jen-generate.mjs";
+import { enterBudgetProject, withHeldItem } from "./lib/generator-spend-testkit.mjs";
+
+// As the child of an approved job holding `usd` for exactly this request.
+const heldGenerate = (usd, req, deps) => withHeldItem(usd, req, () => generate(req, deps));
+enterBudgetProject(); // generate() holds every run to a real budget
 
 test("desloppify strips slop tokens and appends 64px readability", () => {
   const out = desloppify("a knight, 8K, masterpiece, ultra-detailed, by Greg Rutkowski", {
@@ -264,7 +269,7 @@ function rcFetch({ statuses, results, imageBytes }) {
 }
 const rcReq = (over = {}) => ({
   backend: "runcomfy",
-  model: "m",
+  model: "blackforestlabs/flux-2/dev/text-to-image",
   size: "1024x1024",
   outPath: "/tmp/x.png",
   apiBase: "http://rc",
@@ -319,10 +324,10 @@ test("generate(runcomfy): an accepted job that fails 3043 is NOT resubmitted, at
   assert.equal(submits, 1);
 });
 
-test("generate(runcomfy): a terminal failure bills actualCostUsd 0 (no phantom budget spend)", async () => {
+test("generate(runcomfy): a job that fails after acceptance keeps its estimate, never $0", async () => {
   const costRows = [];
   await assert.rejects(
-    generate(rcReq({ maxAttempts: 1, pricing: {} }), {
+    generate(rcReq({ maxAttempts: 1, pricing: PRICING }), {
       fetch: rcFetch({
         statuses: ["completed"],
         results: [{ status: "failed", error: { code: 3043 } }],
@@ -337,7 +342,8 @@ test("generate(runcomfy): a terminal failure bills actualCostUsd 0 (no phantom b
   );
   assert.equal(costRows.length, 1);
   assert.equal(costRows[0].outcome, "fail");
-  assert.equal(costRows[0].actualCostUsd, 0); // the fix: failures contribute 0 to the budget gate
+  assert.equal(costRows[0].actualCostUsd, undefined, "the provider accepted it and may bill");
+  assert.ok(costRows[0].estCostUsd > 0, "so the estimate counts against the budget");
 });
 
 import { shapePrompt } from "./jen-generate.mjs";
@@ -646,7 +652,7 @@ test("generate: needsBgRemoval is true for EVERY backend without native alpha", 
   assert.equal((await run({ backend: "runcomfy", background: "opaque" })).needsBgRemoval, false);
 });
 
-import { buildConfig, DEFAULT_OPENAI_IMAGE_MODEL } from "./jen-config.mjs";
+import { buildConfig, DEFAULT_OPENAI_IMAGE_MODEL, PRICING } from "./jen-config.mjs";
 // ── The prompt actually SENT: the one place the prompt path and the body path must agree ──
 import { encodePng } from "./png-codec.mjs";
 
@@ -660,7 +666,8 @@ const alphaPng = () => {
 // Run the LIVE openai path against a mock fetch and return the prompt string that went out.
 async function sentPrompt(req) {
   let body = null;
-  await generate(
+  await heldGenerate(
+    0.01,
     { backend: "openai", prompt: "a knight", size: "1024x1024", outPath: "/tmp/x.png", ...req },
     {
       fetch: async (_url, opts) => {
@@ -700,7 +707,8 @@ test("generate(openai): a NON-native model gets a flat-key prompt, not a native 
 test("generate(openai): the prompt and the body agree on the mechanism, per model", async () => {
   let body = null;
   const run = (over) =>
-    generate(
+    heldGenerate(
+      0.01,
       {
         backend: "openai",
         prompt: "a knight",
@@ -771,34 +779,34 @@ test("generate dryRun VALIDATES the request it is standing in for", async () => 
 
 test("generate: an unpriceable spend reaches the ledger as UNKNOWN, not $0", async () => {
   const rows = [];
-  const res = await generate(
-    {
-      backend: "openai",
-      model: "no-such-image-model",
-      prompt: "a knight",
-      size: "1024x1024",
-      quality: "high",
-      outPath: "/tmp/x.png",
-      pricing: { "gpt-image-2": { "1024x1024": { high: 0.211 } } },
-    },
-    {
-      fetch: async () => ({
-        ok: true,
-        json: async () => ({ data: [{ b64_json: alphaPng().toString("base64") }] }),
-      }),
-      writeFile: async () => {},
-      appendCost: (r) => rows.push(r),
-      appendRun: () => {},
-      now: () => "T",
-      sleep: async () => {},
-    },
-  );
+  const req = {
+    backend: "openai",
+    model: "no-such-image-model",
+    prompt: "a knight",
+    size: "1024x1024",
+    quality: "high",
+    outPath: "/tmp/x.png",
+    pricing: { "gpt-image-2": { "1024x1024": { high: 0.211 } } },
+  };
+  // Only a job a human approved at a declared price can hold a reservation for one.
+  const res = await heldGenerate(0.2, req, {
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ data: [{ b64_json: alphaPng().toString("base64") }] }),
+    }),
+    writeFile: async () => {},
+    appendCost: (r) => rows.push(r),
+    appendRun: () => {},
+    now: () => "T",
+    sleep: async () => {},
+  });
   assert.equal(res.estCostUsd, null, "no price means UNKNOWN — 0 is a false claim about money");
   assert.equal(rows[0].estCostUsd, null);
   assert.equal(rows[0].costBasis, "unknown");
   // Declaring the figure makes the same spend representable, and marks it as the operator's number.
   const rows2 = [];
-  await generate(
+  await heldGenerate(
+    0.01,
     {
       backend: "openai",
       model: "no-such-image-model",
@@ -1074,7 +1082,7 @@ test("generate: a declared unpriced spend is ledgered at the declared cost and b
   assert.equal(rows[0].outcome, "pass");
 });
 
-import { assertPromptCoverage, NL_FAMILIES } from "./jen-generate.mjs";
+import { assertPromptCoverage } from "./jen-generate.mjs";
 import { promptFamily, RECIPES } from "./prompt-recipes.mjs";
 import { NATIVE_ALPHA_MODELS } from "./transparency.mjs";
 
@@ -1312,4 +1320,38 @@ test("registry: a registry failure still returns success with the image written"
   assert.ok(existsSync(run.res.imagePath));
   assert.ok(run.res.provenanceError, "provenanceError names the failure");
   assert.equal(run.res.artId, null);
+});
+
+test("desloppify: every palette shape the art direction allows reaches the prompt as colours", () => {
+  const clause = (palette) =>
+    /palette: (.*?), readable/.exec(desloppify("a knight", { palette }))?.[1];
+  assert.equal(
+    clause({ primary: { hex: "#59C778", role: "grass" }, accent: { hex: "#F2BF26" } }),
+    "#59C778, #F2BF26",
+  );
+  assert.equal(
+    clause({ ui: { panel: "#262438", note: "for menus" }, sky: "#388CD1" }),
+    "#262438, #388CD1",
+  );
+  assert.equal(clause([{ hex: "#111" }, "warm teal"]), "#111, warm teal");
+  assert.equal(clause({ note: { role: "none yet" } }), undefined);
+});
+
+test("desloppify: artist credits go, ordinary 'by ...' text stays", () => {
+  for (const p of [
+    "a cabin by Lake Tahoe at dusk",
+    "a cabin, by Lake Tahoe",
+    "a tower by Big Ben",
+    "a stall by Old Town Square",
+    "a knight standing by Castle Rock",
+  ])
+    assert.ok(desloppify(p).startsWith(p), desloppify(p));
+  for (const p of [
+    "a knight, by Jane Painter",
+    "a knight, by Jane Painter, side view",
+    "a knight, art by Jane Painter",
+    "a knight by Greg Rutkowski",
+    "a knight in the style of a poster painted by Alphonse Mucha",
+  ])
+    assert.doesNotMatch(desloppify(p), /\bby\b/, p);
 });

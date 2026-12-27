@@ -373,7 +373,10 @@ test("FIRES: a remedy missing a flag its script declares mandatory fails", () =>
         `remedy for "${id}" omits ${flag}, which ${named} itself declares mandatory in its "re-run as:" line — an operator following it exits 2 and records nothing: ${cmd}`,
       );
   }
-  assert.ok(examined >= 2, `only ${examined} remedy/remedies were examined against a script contract`);
+  assert.ok(
+    examined >= 2,
+    `only ${examined} remedy/remedies were examined against a script contract`,
+  );
 });
 
 // ── argument surface ─────────────────────────────────────────────────────────
@@ -402,7 +405,8 @@ test("the flags that would let an operator TYPE evidence are refused by name", (
 
 function cli(args, root) {
   try {
-    const stdout = execFileSync(process.execPath, [CLI, ...args, "--project", root], { windowsHide: true,
+    const stdout = execFileSync(process.execPath, [CLI, ...args, "--project", root], {
+      windowsHide: true,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -415,7 +419,10 @@ function cli(args, root) {
 test("CLI: --help exits 0, an unknown command exits 2, a refusal exits 1 with no stack trace", () => {
   const root = tmp();
   const art = seed(root);
-  const help = execFileSync(process.execPath, [CLI, "--help"], { windowsHide: true, encoding: "utf8" });
+  const help = execFileSync(process.execPath, [CLI, "--help"], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.match(help, /usage: release-attest\.mjs <command>/);
 
   const unknown = cli(["approve"], root);

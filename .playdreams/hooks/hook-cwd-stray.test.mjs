@@ -106,7 +106,7 @@ test("every registered hook, fired from a project subdirectory, writes no stray 
     CLAUDE_PROJECT_DIR: root,
     HOME: home,
     USERPROFILE: home,
-    NODE_OPTIONS: `--import=${PRELOAD}`,
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${PRELOAD}`,
   });
   const offenders = [];
   let runs = 0;

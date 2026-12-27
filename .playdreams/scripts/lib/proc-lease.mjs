@@ -157,7 +157,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * Kill one lease's process if (and only if) it is still ours. POSIX: SIGTERM through the checked
  * signal; SIGKILL only after a second checked signal once the grace period passes. Windows: one
- * compare-and-kill script. Resolves { verdict, killed }.
+ * compare-and-kill script. Resolves { verdict, killed }, plus `survivors: true` when only part of the
+ * process tree could be ended.
  */
 export async function closeLease(
   lease,
@@ -172,6 +173,7 @@ export async function closeLease(
 ) {
   if (platform === "win32") {
     const r = winKillFn(lease);
+    if (r === "survivors") return { verdict: "owned", killed: false, survivors: true };
     return { verdict: r === "signalled" ? "owned" : r, killed: r === "signalled" };
   }
   const first = signalFn(lease, "SIGTERM");

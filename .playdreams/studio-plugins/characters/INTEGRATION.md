@@ -10,7 +10,7 @@
 
 ## Engine runtime and proofs
 
-Publishing writes manifest schema version 2. Both importers still read version 1. A v2 character entry may carry sockets, loadouts (free, carry or reserved), a default loadout, springs, face clips, an eye atlas and a head offset. Items carry a revision, a digest-named GLB path, a SHA-256 and their licence. Units are metres, glTF axes, Y up. Publishing gathers the saved sockets, loadouts, items, springs and face clips. No eye-atlas store exists yet.
+Publishing writes manifest schema version 2. Both importers still read version 1. A v2 character entry may carry sockets, loadouts (free, carry or reserved), a default loadout, springs, face clips, an eye atlas and a head offset. Items carry a revision, a digest-named GLB path, a SHA-256 and their licence. Units are metres, glTF axes, Y up. Publishing gathers the saved sockets, loadouts, items, springs, face clips and Game look values. No eye-atlas store exists yet.
 
 Publishing runs only after approval. In Export, **Publish to game** is the owner's own click. Jen's `char_publish` shows a $0 approval card in the studio and publishes only after the owner approves it. The manifest entry records the approval ID. A destination manifest that moved since the card is refused.
 
@@ -23,16 +23,16 @@ node .playdreams/scripts/characters-engine.mjs check
 
 - Godot: the addon goes to `<gameDir>/addons/playdreams_characters`. `PlayDreamsCharacterLoadout` adds one socket per manifest socket and swaps loadouts. `PlayDreamsCharacterSprings` builds a SpringBoneSimulator3D from the springs.
 - Unity: the package goes to `<unityProject>/Packages/com.playdreams.characters`. `CharacterLoadout` applies loadouts. `CharacterSpring` runs the studio's spring solver at a fixed 120 Hz.
-- Install is idempotent. An edited installed file is kept unless `--force`. `check` exits pass, fail or absent.
+- Install is idempotent. An edited installed file is kept unless `--force`. Files are compared with LF line endings, so a git checkout with CRLF is no edit, and an updated file keeps the endings it had. `check` exits pass, fail or absent.
 
 The proofs publish a character into a scratch project under the project tmp dir and drive it in the real engine. The game is never written. A missing engine is `unverifiable`, never a pass.
 
 ```sh
-node .playdreams/scripts/characters-godot-proof.mjs --character <id> [--keep] [--report <json>]
-node .playdreams/scripts/characters-unity-proof.mjs --character <id> [--keep] [--report <json>]
+node .playdreams/scripts/characters-godot-proof.mjs --character <id> [--old-runtime v1.211.0] [--keep] [--report <json>]
+node .playdreams/scripts/characters-unity-proof.mjs --character <id> [--old-runtime v1.211.0] [--keep] [--report <json>]
 ```
 
-Set `GODOT_BIN` in the project `.env` so the harness finds Godot. Unity comes from `UNITY_EDITOR` or the newest Unity Hub install. Recorded results: Godot 4.8 passed all 10 checks (import, digest refusal, skeleton, body clips, face clip, head offset, eye atlas, socket, loadout, springs). Unity 6000.7 passed all 10 checks, including the package's own EditMode and PlayMode tests.
+Set `GODOT_BIN` in the project `.env` so the harness finds Godot. Unity comes from `UNITY_EDITOR` or the newest Unity Hub install. Recorded results: Godot 4.8 passed all 10 checks (import, digest refusal, skeleton, body clips, face clip, head offset, eye atlas, socket, loadout, springs). Unity 6000.7 passed all 10 checks, including the package's own EditMode and PlayMode tests. The proofs now also check that a game reads the values of studio extensions: an exported Godot game reads them from the manifest after a publish that changed only values, and Unity reads them from the catalog. `--old-runtime v1.211.0` adds a check that this release's runtime (0.169.0) imports the same manifest. A checkout without the tag reports `unverifiable`.
 
 ## Rotation gizmo
 
@@ -44,9 +44,11 @@ On a revision with matching ARKit shapes, choose Face → Review expressions. Se
 
 ## Host contract and trust
 
-The host lists the stock plugin folder in project-tabs.mjs. The harness stock hashes cover it like any shipped file. A linked file is refused. The current tab tables are static. Keep the nav, reducer, shell and parity metadata in sync until the host can generate them from plugin.json.
+The host lists the stock plugin folder in project-tabs.mjs. The harness stock hashes cover it like any shipped file, so an update never overwrites a file you edited: yours stays and the new version is saved beside it as `<file>.harness-new`, or both are merged when that is certain. A linked file is refused. The current tab tables are static. Keep the nav, reducer, shell and parity metadata in sync until the host can generate them from plugin.json.
 
-plugin.json pins every executable file by SHA-256. When changing one, update its pin to the hash of the committed LF bytes. A mismatched plugin fails host startup. Treat the whole checkout as trusted and protect it from concurrent writes.
+plugin.json pins every executable file by SHA-256. When changing one, update its pin to the hash of the committed LF bytes. The pins are a release check: tests/index.test.mjs compares them, the host does not, and an edited file never stops the studio from starting. The one runtime use is a local Blender job, which refuses a blender/*.py that does not match its pin. Treat the whole checkout as trusted and protect it from concurrent writes.
+
+plugin.json and plugin.mjs must come from one release: the host does start-up checks between them and refuses an action plugin.json does not list. So when an update keeps your edited copy of either one, it also holds back the other, pack.mjs, the server, mcp and client code, the schemas and the Blender scripts (the character-studio groups in template-manifest.json). Merge your edit into the new entry file, delete its `.harness-new`, and run the updater with --resolve to let the rest in. An edited file that is not one of these two holds back only files that cannot work with it. Going back to a release that does not protect this folder (v1.211.0 or older) stops before any write while a file here is edited.
 
 Only the selected shell imports the client. The browser receives mount({ root, apiFetch, fetchModel }) and uses the existing session. The host exposes exact allowlisted assets and gates GET /api/art-studio/plugin/characters/library through checkRequest. It supplies register(ctx) with auth, a scoped GET and POST registry, session ticket helpers and an absolute paths.characters rooted at art/characters under the host repoRoot. See server/host-contract.mjs for the remaining capabilities. By default only the jumper outfit draft can be written. Paid actions remain disabled. Provide absolute character, job and export roots through ctx.paths. Publishing runs only behind the approval described in [Engine runtime and proofs](#engine-runtime-and-proofs).
 
@@ -59,6 +61,10 @@ The preview checks GLB compatibility only. It reports maximum influences, morph 
 ## Browser regression
 
 From a host-side test, inject the patched sprite-studio-mount.mjs handlePrivateRequest, STUDIO_UI_ACTIONS as actions, the studio-reducer.js module as reducer, an absolute repoRoot, a captures directory and a headless Playwright Chrome browser into `smoke({ handlePrivateRequest, actions, reducer, repoRoot, captures, browser })` from harness-patch/smoke.mjs. It opens a temporary loopback listener and uses an ephemeral test session. Close the browser in the caller. No user session or host restart is required.
+
+`smoke({ checkProject:true })` also checks a real project. repoRoot must then be the development project with Hope (animated, `r0-legacy`, seven clips, masks, nine Tripo tasks), Stag (an approved quadruped concept with its six recorded source steps) and the fox, with their registry history (`.playdreams/var/art/registry`) and a web game under `prototypes/`. The library shows four portraits, and the art-direction palette needs a swatch named Lagoon. Use a copy of the project: the check opens the tab with a real session. Another biped is not enough. Without the flag, the playback and switching checks are skipped.
+
+`layoutSmoke({ page, url, captures, root })` from harness-patch/layout-smoke.mjs checks the layout, play bar, views, drafts, unsaved edits, Save image, Sketchfab and Game look. It needs no real character: `layoutProject(root)` seeds a disposable project. `page` needs a session and an open chat panel, and `url` is the Characters page. extension-smoke.mjs runs hostile and broken effects against the closed frame.
 
 ## Read-only seed data
 
@@ -96,7 +102,7 @@ Harness developers can check the importer in a disposable project.
 
 1. Copy `engines/godot/addons/playdreams_characters/` to `res://addons/playdreams_characters/`. This is an [EditorScenePostImport script](https://docs.godotengine.org/en/stable/classes/class_editorscenepostimport.html) selected per scene.
 2. Stage the complete godot4 snapshot under the configured project folder, for example `res://Art/Heroes/manifest.json` and `res://Art/Heroes/fox/fox.<sha256>.glb`. Keep paths relative to the manifest. Use the reviewed snapshot as the source of approval.
-3. Select the GLB in FileSystem. In the Import dock set Import Script to `res://addons/playdreams_characters/character_import.gd` and click Reimport. Keep the .import settings. Assign the script for each new digest filename and reimport after a manifest-only change or rollback.
+3. Select the GLB in FileSystem. In the Import dock set Import Script to `res://addons/playdreams_characters/character_import.gd` and click Reimport. Keep the .import settings. Assign the script for each new digest filename. After a manifest change that affects the imported scene, or a rollback, publishing marks the sidecar (`playdreams_manifest` under `_subresources`), so Godot reimports the model on its next scan or `--import`. A publish that changed only Game look values does not: the game reads them from the manifest while it runs. If you staged the manifest by hand, reimport the model yourself.
 4. For a clean import run `godot --headless --path <project> --import`. Inspect the scene root metadata. Compare playdreams_character, playdreams_revision, playdreams_outfit, playdreams_sha256 and playdreams_clips with the active entry. Compare the imported skeleton, animation playback and blend shapes with the GLB. The script leaves the native scene hierarchy and tracks intact.
 5. In a disposable copy change the manifest SHA for the matching path and reimport. Expect a digest error. A retained GLB outside the current binding gives a warning and imports without studio metadata. Metadata describes the last import and does not select the active revision at runtime.
 
@@ -292,7 +298,7 @@ Pass browser and cacheDir to jobSmoke to include the headless Chrome tests. Opti
 
 The package never approves a publish. It exports planPublish(ctx, req, {job, revision, profile?}) and publishTint(ctx, plan, approval, req). planPublish reviews the job through the job owner (checkout, generation, actor and trusted inputs) and returns the plan: {v:1, action:"char_publish", id, job, rev, generation, outfitRev, source, outputSha256, profile, format, destination, prevManifestHash, extrasSha256}. The destination is the configured export root relative to the project root; no request field names a path. extrasSha256 pins the host's v2 payload (ctx.publishExtras(character, lineage): sockets, loadouts, items, springs, face clips, eye atlas) by digest, or is null.
 
-The host freezes the plan, shows it on its destructive approval card and lets the human approve it. Only then does it call publishTint with the frozen plan and the approval id (apr_ followed by 24 hex), which becomes the manifest entry's approval. publishTint re-reads the live snapshot and refuses with code MANIFEST_MOVED (status 409) when the destination manifest is no longer prevManifestHash, and PLAN_CHANGED (409) when any other field differs. It checks again immediately before the manifest switch. Every other refusal is "Character publish unavailable". config.enablePublish must be true in the host context.
+The host freezes the plan, shows it on its destructive approval card and lets the human approve it. Only then does it call publishTint with the frozen plan and the approval id (apr_ followed by 24 hex), which becomes the manifest entry's approval. publishTint re-reads the live snapshot and refuses with code MANIFEST_MOVED (status 409) when the destination manifest is no longer prevManifestHash, and PLAN_CHANGED (409) when any other field differs. It checks again immediately before the manifest switch. Every other refusal is "Character publish unavailable". A godot4 publish whose .import sidecars could not all be marked still succeeds and lists them in reimportInGodot: reimport those models in the editor. config.enablePublish must be true in the host context.
 
 POST publish binds only when the host supplies localJobs and ctx.approvePublish(req, plan). The host answers {status:"approved", approval, plan} for the plan the human approved (the page sends its page key, the human's own click), or its card answer; needs_confirmation returns {ok:false, status:428, code:"NEEDS_CONFIRMATION"}. The package binds no MCP publish: the harness registers char_publish itself (playdreams-mcp/actions-char-publish.mjs) as a destructive action whose resolve freezes the plan, so the card's digest binds it, and a used card never publishes twice.
 
@@ -480,7 +486,7 @@ The repair object on job params and revision inputs pins request, base and corre
 
 Pass enableCharacterJobs and blender to partsSmoke for a disposable mixed-selection test with headless Blender. The test checks the GLB against the original decoded pixels and corrected label coverage. The mixed region intentionally includes other garments and is unsuitable for approval.
 
-For Hope, the comparison dialog adds ten wrist pairs. Fist curls the four fingers on each hand from rest, leaving the thumbs alone. Reach aims the upper and lower arms forward. The remaining pairs use the three rowing sweeps. These synthetic stress views test visible seams at the sampled angles only.
+For Hope, the comparison dialog adds four wrist pairs, fist and reach for each hand. Fist curls the four fingers on each hand from rest, leaving the thumbs alone. Reach aims the upper and lower arms forward. These synthetic stress views test visible seams at the sampled angles only.
 
 ## Sketchfab discovery
 
@@ -676,9 +682,9 @@ The three increasing band values are local Y in metres. Above the lower cutoff t
 
 ### Animation measurements
 
-Run animationSmoke from harness-patch/draft-smoke.mjs with the draftSmoke browser arguments. It opens the Animation deep link, compares the six fixed Hope contacts, changes simulated travel and checks trail removal and restoration at a held pose. Supply an existing captures directory for walk.png and run.png.
+Run animationSmoke from harness-patch/draft-smoke.mjs with the draftSmoke browser arguments. It opens the Animation deep link, sets and clears simulated travel, compares the contact estimates and checks trail removal and restoration at a held pose. Supply an existing captures directory for walk.png and run.png.
 
-The mixer samples a copy of the loaded revision. Hope uses the fixed walk and run fixture for game-parity slide. Automatic contacts use up to 240 intervals per loop. The estimate sums horizontal distance within each continuous low interval, including wrapped contacts, and reports the longest path for each marker. Travel adds displacement along -Z to the clip. Toe markers use L_ToeBase and R_ToeBase. Estimated heels follow the corresponding Foot joint from a point below the ankle at rest. These are joint diagnostics, independent of skin deformation and procedural layers.
+The mixer samples a copy of the loaded revision. Automatic contacts use up to 240 intervals per loop. The estimate sums horizontal distance within each continuous low interval, including wrapped contacts, and reports the longest path for each marker. Travel adds displacement along -Z to the clip. Toe markers use L_ToeBase and R_ToeBase. Estimated heels follow the corresponding Foot joint from a point below the ankle at rest. These are joint diagnostics, independent of skin deformation and procedural layers.
 
 ### Animation previews
 
@@ -711,6 +717,36 @@ Run node tests/rig-smoke.mjs "<absolute Blender executable>" "<absolute Hope GLB
 Call retargetSmoke from harness-patch/chain-smoke.mjs with the renderSmoke arguments. The disposable Hope check saves the suggested map, reloads during the running Nod-v1 job, checks the licence and mapped Head in the recovered draft, plays the new clip and compares parent bytes. Supply captures for retarget.png.
 
 The splitHeadFixture in tests/builders.mjs uses separate skinned Body and Head nodes with one shared joint. Bob moves the joint and Speak animates jawOpen. validateExports checks all three outputs with the injected validator. Export accepts STEP and LINEAR scalar weights with one value per named position target per time sample. The viewer still excludes these files pending the Face playback check.
+
+## Studio extensions of a game
+
+A game adds its own look and settings without changing this plugin. `server/extensions.mjs` reads the extensions, `schemas/extension.json` is their format and `schemas/extension-versions.json` lists the API numbers this version supports. `extension-template/` holds the starting files for web and Unity; `studio-extension.mjs new` fills them in.
+
+### Write extension.json by hand
+
+For Godot, which has no template. Make `.playdreams/studio-extensions/local-wet-coat/extension.json`:
+
+```json
+{
+  "api": 1,
+  "id": "local-wet-coat",
+  "label": "Wet coat",
+  "engine": "godot",
+  "dataVersion": 1,
+  "fields": [
+    { "key": "wetness", "type": "range", "label": "Wetness", "min": 0, "max": 1, "default": 0 }
+  ],
+  "preview": { "scene": "res://characters/{id}.tscn" }
+}
+```
+
+The `id` is the folder's name and starts with `local-`. A field is `range`, `toggle`, `colour` (such as `#a0b1c2`) or `choice` (with `options`). `preview` is optional: without it, the settings can still be saved and published. `{id}` stands for the character. What the scene needs is in the [Godot addon](engines/godot/addons/playdreams_characters/README.md#pictures-in-the-studio).
+
+### Changing the API
+
+When a change breaks existing extensions, raise `current`, keep the old number in `supported` for as long as it works, and write what to change in `notes`. An update prints that note for each extension that needs it, already in its dry run. Never ship a ready-made effect in `.playdreams/engines/<engine>/studio-extensions/`.
+
+Only install extensions you trust. The limits of the closed frame, and the accepted `preconnect` gap in Chrome, are in the [README](README.md#game-look).
 
 ## Face preview
 

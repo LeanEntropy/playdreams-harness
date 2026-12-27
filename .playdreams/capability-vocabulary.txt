@@ -334,6 +334,7 @@ approve
 approved
 approves
 approximate
+approximated
 apps
 appsflyer
 apv
@@ -457,9 +458,8 @@ attempts
 attention
 attenuating
 attenuation
-attestation
-attested
 attitude
+attributable
 attribute
 attributed
 attributes
@@ -693,6 +693,7 @@ blackboard
 blade
 blades
 blank
+blanked
 blanket
 blanks
 blast
@@ -709,6 +710,7 @@ blends
 blind
 blindly
 blink
+blinking
 blinks
 blit
 blitter
@@ -780,6 +782,7 @@ bought
 bounce
 bounces
 bouncing
+bouncy
 bouncybrain
 bound
 boundaries
@@ -891,6 +894,7 @@ burned
 burst
 bursts
 bus
+busiest
 business
 bust
 busy
@@ -913,6 +917,7 @@ bytes
 bz
 c
 ca
+cabin
 cables
 cache
 cached
@@ -948,6 +953,7 @@ campaign
 can
 cancel
 canceled
+cancelled
 cancels
 candidate
 candidates
@@ -966,6 +972,7 @@ cap
 capabilities
 capability
 capable
+capacitor
 capacity
 cape
 capped
@@ -1056,6 +1063,7 @@ centres
 centroid
 ceremony
 certain
+certificate
 certificates
 cfg
 cg
@@ -1079,6 +1087,7 @@ character
 charactercontroller
 characters
 charge
+charged
 charges
 chars
 chart
@@ -1209,6 +1218,7 @@ clipped
 clipping
 clips
 clis
+cloak
 clock
 clockwise
 clone
@@ -1273,11 +1283,11 @@ collapsing
 collar
 collect
 collected
-collecting
 collection
 collectioncheck
 collections
 collector
+collects
 collide
 collider
 colliders
@@ -1344,6 +1354,7 @@ competes
 competing
 competitive
 competitor
+competitors
 compilation
 compile
 compiled
@@ -1396,6 +1407,7 @@ concluded
 conclusion
 conclusions
 concrete
+concretely
 concurrent
 condition
 conditional
@@ -1534,7 +1546,6 @@ converted
 converting
 converts
 convex
-cook
 cookie
 cooking
 cool
@@ -1638,6 +1649,7 @@ creauctopus
 credential
 credentials
 credit
+credited
 credits
 creepy
 crevices
@@ -1660,6 +1672,7 @@ crouch
 crowd
 crowds
 crown
+crowns
 crt
 crunch
 crush
@@ -1684,6 +1697,7 @@ cues
 cull
 culled
 culling
+culls
 cumulative
 cumulus
 curate
@@ -1804,6 +1818,7 @@ declined
 decode
 decoded
 decodes
+decoding
 decomposition
 decompress
 decompressed
@@ -1995,6 +2010,7 @@ difference
 differences
 different
 differentiation
+differentiator
 differently
 differing
 differs
@@ -2022,6 +2038,7 @@ directed
 direction
 directional
 directions
+directive
 directives
 directly
 director
@@ -2056,6 +2073,7 @@ discovery
 discrete
 discriminator
 discussed
+discussing
 discussions
 disjoint
 disk
@@ -2090,6 +2108,7 @@ distracting
 distribute
 distributed
 distribution
+disturbs
 dither
 dithered
 dive
@@ -2139,12 +2158,15 @@ doorway
 doorways
 dot
 dots
+dotted
+dotween
 double
 doubled
 doubles
 doubling
 doubt
 down
+downgrade
 download
 downloaded
 downloading
@@ -2161,6 +2183,7 @@ dpi
 dpr
 draft
 drafted
+drafts
 drag
 draggable
 dragged
@@ -2212,6 +2235,7 @@ duration
 durations
 during
 dusk
+dust
 dv
 dwaa
 dx
@@ -2379,7 +2403,6 @@ entry
 entrypoint
 enum
 enumerate
-enumerated
 enumerates
 enumeration
 enums
@@ -2394,6 +2417,7 @@ epic
 epistemic
 epsilon
 equal
+equality
 equally
 equals
 equivalent
@@ -2401,6 +2425,7 @@ equivalents
 era
 erase
 eraser
+erases
 erasing
 erindale
 erosion
@@ -2455,6 +2480,7 @@ exact
 exactly
 exaggeration
 examine
+examined
 example
 examples
 exceed
@@ -2514,7 +2540,6 @@ experiment
 experimental
 expert
 experts
-expire
 expired
 expires
 expiry
@@ -2628,6 +2653,7 @@ farthest
 fast
 faster
 fastest
+fastfile
 fastlane
 fat
 faucets
@@ -2748,6 +2774,7 @@ flaky
 flame
 flare
 flash
+flashes
 flat
 flatten
 flattened
@@ -2760,6 +2787,7 @@ flesh
 flex
 flexible
 flicker
+flickering
 flight
 flip
 flipped
@@ -2771,6 +2799,7 @@ floating
 floats
 floaty
 flood
+floods
 floor
 floored
 floors
@@ -2952,6 +2981,7 @@ gate
 gated
 gates
 gather
+gathers
 gating
 gaussian
 gave
@@ -3266,6 +3296,7 @@ hdrp
 he
 head
 headband
+headed
 header
 headers
 heading
@@ -3429,6 +3460,7 @@ hundred
 hundreds
 hung
 huog
+hurts
 hxlpnwd
 hybrid
 hybrids
@@ -3460,6 +3492,7 @@ identically
 identified
 identifier
 identifiers
+identifies
 identify
 identities
 identity
@@ -3521,11 +3554,14 @@ importers
 importing
 imports
 impossible
+impostor
+impostors
 impression
 improve
 improvement
 improves
 improving
+impulse
 in
 inactive
 inanimate
@@ -3580,6 +3616,7 @@ information
 informational
 infos
 infrastructure
+ingest
 inherit
 inheritance
 inherited
@@ -3977,6 +4014,7 @@ launch
 launched
 launcher
 launches
+launching
 laundering
 law
 lay
@@ -4041,7 +4079,6 @@ letter
 letterbox
 lettering
 letters
-letting
 level
 levelplay
 levels
@@ -4191,6 +4228,7 @@ looping
 loops
 looptools
 loose
+loosen
 loosened
 lose
 loses
@@ -4225,6 +4263,7 @@ lumpier
 lumps
 lumpy
 lut
+lying
 lz
 m
 mac
@@ -4401,6 +4440,7 @@ meters
 method
 methods
 metre
+metres
 metric
 metrics
 mghszziyd
@@ -4481,7 +4521,6 @@ mobile
 mocap
 mock
 mockup
-mockups
 modal
 mode
 model
@@ -4523,11 +4562,11 @@ monobehaviours
 monotonic
 mont
 month
-monthly
 mood
 moods
 moon
 more
+morph
 morren
 moss
 most
@@ -4549,6 +4588,7 @@ movementrange
 mover
 movers
 moves
+movie
 moving
 mp
 mpb
@@ -4713,6 +4753,7 @@ noted
 notes
 nothing
 notice
+noticed
 notification
 notifications
 notify
@@ -4794,7 +4835,6 @@ olle
 omit
 omits
 omitted
-omitting
 on
 onboarding
 once
@@ -4841,6 +4881,7 @@ ops
 opt
 opted
 optimal
+optimise
 optimization
 optimizations
 optimize
@@ -4897,6 +4938,7 @@ outcomes
 outdated
 outdoor
 outer
+outfit
 outliers
 outline
 outlines
@@ -4939,7 +4981,6 @@ overwrites
 overwriting
 overwritten
 owe
-owed
 owes
 own
 owned
@@ -4980,6 +5021,7 @@ paired
 pairing
 pairs
 pale
+paler
 palette
 palettes
 palm
@@ -5027,6 +5069,7 @@ parting
 partition
 partitioned
 partly
+partner
 parts
 party
 pascalcase
@@ -5065,11 +5108,13 @@ payers
 payload
 payoff
 pays
+paywall
 pbee
 pbr
 pc
 pcm
 pd
+pdf
 peak
 peaks
 peers
@@ -5160,7 +5205,6 @@ piktiv
 pillar
 pillarbox
 pillars
-pillow
 pin
 pinch
 pinched
@@ -5325,6 +5369,7 @@ positives
 possible
 possibly
 post
+postcard
 postdates
 postfx
 postmortem
@@ -5525,9 +5570,11 @@ props
 prose
 protect
 protected
+protects
 protocol
 prototype
 prototypes
+prototyping
 proud
 proulx
 prove
@@ -5562,6 +5609,7 @@ publisher
 publishers
 publishes
 publishing
+puffs
 pull
 pulled
 pulling
@@ -5612,6 +5660,7 @@ quadriflow
 quadruped
 quads
 qualifiers
+qualify
 qualifying
 quality
 quantitative
@@ -5806,6 +5855,7 @@ redone
 redraw
 redrawing
 redrawn
+redraws
 reduce
 reduced
 reduces
@@ -5971,6 +6021,7 @@ repeatedly
 repeating
 repeats
 repetition
+repetitive
 replace
 replaceable
 replaced
@@ -5999,6 +6050,7 @@ reproduce
 reproduced
 reproduces
 reproducible
+reproject
 reprojection
 request
 requested
@@ -6021,6 +6073,7 @@ rescaling
 rescue
 research
 researched
+researching
 reseed
 resemblance
 resembles
@@ -6096,6 +6149,7 @@ retried
 retries
 retro
 retry
+retrying
 retune
 return
 returned
@@ -6173,6 +6227,7 @@ ringing
 rings
 rip
 ripple
+ripples
 rise
 rises
 rising
@@ -6247,6 +6302,7 @@ rpiao
 rps
 rqdnbyoje
 rql
+rs
 rsa
 rt
 rtl
@@ -6295,7 +6351,6 @@ sandbox
 sandboxed
 sane
 sanitize
-sanitized
 sanity
 sans
 sasquatch
@@ -6414,6 +6469,7 @@ searched
 searches
 season
 seat
+seated
 seats
 sebastian
 sec
@@ -6605,10 +6661,12 @@ shows
 shrank
 shrimp
 shrink
+shrinking
 shrinks
 shrinkwrap
 shrunken
 shuffle
+shut
 shutdown
 sibling
 siblings
@@ -6679,6 +6737,7 @@ skeletal
 skeleton
 sketch
 sketches
+sketchfab
 skew
 skews
 skill
@@ -6727,6 +6786,7 @@ slow
 slower
 slowly
 slows
+slug
 smaa
 small
 smaller
@@ -6775,6 +6835,7 @@ softens
 softer
 softness
 software
+solely
 soles
 solid
 solidify
@@ -6817,7 +6878,9 @@ spalling
 spam
 span
 spans
+spare
 sparingly
+sparks
 sparse
 spatial
 spawn
@@ -6845,6 +6908,7 @@ speedchar
 speeds
 speedtree
 spell
+spelling
 spencer
 spend
 spending
@@ -6860,6 +6924,7 @@ spill
 spills
 spin
 spine
+spinning
 spins
 spiral
 spirals
@@ -6993,6 +7058,7 @@ stiff
 still
 stills
 stimulus
+stipple
 stitch
 stitches
 stochastic
@@ -7090,7 +7156,6 @@ stylized
 sub
 subagent
 subagents
-subagentstart
 subagentstop
 subclass
 subclasses
@@ -7163,7 +7228,6 @@ sunlit
 sunset
 super
 superluminal
-superpowers
 supersede
 superseded
 supersedes
@@ -7210,6 +7274,7 @@ sweep
 sweeping
 sweeps
 swept
+swiftshader
 swims
 swing
 swings
@@ -7227,6 +7292,7 @@ symmetric
 symmetrize
 symmetry
 symptom
+symptoms
 sync
 synced
 synchronous
@@ -7427,6 +7493,7 @@ thumbnail
 thumbnails
 tick
 ticked
+ticket
 ticking
 ticks
 tie
@@ -7644,6 +7711,7 @@ tube
 tubes
 tufts
 tunable
+tunables
 tune
 tuned
 tuning
@@ -7669,6 +7737,7 @@ tweens
 twenty
 twice
 twin
+twins
 twist
 twisted
 twists
@@ -7717,7 +7786,9 @@ uncaught
 uncertain
 uncertainty
 unchanged
+unchecked
 uncited
+unclear
 uncommitted
 uncompressed
 unconditional
@@ -7791,6 +7862,7 @@ unreachable
 unread
 unreadable
 unreal
+unrecognised
 unrecorded
 unrecoverable
 unreferenced
@@ -7809,6 +7881,7 @@ unseen
 unset
 unsettled
 unsigned
+unsourced
 unspecified
 unstated
 unstructured
@@ -8029,11 +8102,13 @@ vtdczoxvyvq
 vulkan
 w
 wa
+wai
 waist
 wait
 waited
 waiting
 waits
+wake
 wakes
 walk
 walkable
@@ -8065,6 +8140,7 @@ washed
 wasm
 wasn
 wastage
+waste
 wasted
 watch
 watched
@@ -8114,6 +8190,7 @@ well
 went
 were
 wet
+wetness
 wfc
 what
 whatever
@@ -8172,6 +8249,7 @@ with
 withdrawn
 withheld
 withhold
+withholds
 within
 without
 witness

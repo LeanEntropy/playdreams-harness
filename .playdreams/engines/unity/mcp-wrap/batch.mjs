@@ -57,7 +57,10 @@ export const NO_REFLECTION = process.env.MCPWRAP_NO_REFLECTION === '1';
 // bulk asset-WRITE batch (Lever 4, Start/StopAssetEditing + one deferred Refresh).
 export const BATCH_METHOD = { namespace: 'PlayDreams.MCP.Editor', typeName: 'McpBatch', methodName: 'RunBatchFile' };
 export const ASSET_BATCH_METHOD = { namespace: 'PlayDreams.MCP.Editor', typeName: 'McpAssetBatch', methodName: 'RunAssetBatchFile' };
+// CharacterPreview.RenderFile = one still picture for the character studio (character-preview.mjs).
+export const CHARACTER_PREVIEW_METHOD = { namespace: 'PlayDreams.Characters.Editor', typeName: 'CharacterPreview', methodName: 'RenderFile' };
 export const METHOD_ALLOW_LIST = new Set([
+  'PlayDreams.Characters.Editor.CharacterPreview.RenderFile',
   'PlayDreams.MCP.Editor.McpBatch.RunBatchFile',
   'PlayDreams.MCP.Editor.McpAssetBatch.RunAssetBatchFile',
 ]);

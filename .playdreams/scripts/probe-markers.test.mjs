@@ -4,8 +4,8 @@ import {
   decodeMarkers,
   encodeMarkerLines,
   latestMarker,
-  newRunId,
   NO_RUN_ID,
+  newRunId,
   PROBE_SCHEMA_VERSION,
   scenarioSetSha,
 } from "./probe-markers.mjs";

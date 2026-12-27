@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bindProjectUnity } from "./art-scene-binding-unity.mjs";
 import { bindProject, resPathToFile } from "./art-scene-binding.mjs";
 import { binderFor } from "./art-scene-binding-select.mjs";
+import { bindProjectUnity } from "./art-scene-binding-unity.mjs";
 import { EngineUnknownError } from "./reference-engine-adapter.mjs";
 
 test("the Godot binder is the real bindProject/resPathToFile pair", () => {

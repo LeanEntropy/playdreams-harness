@@ -17,25 +17,40 @@ import { cleanWindowed } from "./sprite-studio-clean-windowed.mjs";
 import { StoreError } from "./sprite-studio-ids.mjs";
 import { TERMINAL } from "./sprite-studio-jobs.mjs";
 import { paths } from "./sprite-studio-paths.mjs";
-import { hashRecipe } from "./sprite-studio-recipes.mjs";
+import { recordGenerated } from "./sprite-studio-take-choice.mjs";
 import { advanceTake } from "./sprite-studio-take-run.mjs";
-import { importCleanRecipe, recordClean } from "./sprite-studio-takes.mjs";
+import { RUNNING_WAIT_MS } from "./sprite-studio-take-wait.mjs";
+import { importCleanRecipe } from "./sprite-studio-takes.mjs";
 
 const isoNow = () => new Date().toISOString();
+const SLEEP_MS = 2000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A take still worth polling. Anything else — terminal, unresolved-manual, or owned by another
 // runner — is dropped from the loop.
 const POLLABLE = new Set(["submitting", "submitted", "running", "downloading"]);
 
+// The takes a loop of this process is polling, so the resume sweep starts no second one.
+const driven = new Set();
+const driveKey = (root, ids) => [root, ids.characterId, ids.actionId, ids.takeId].join("|");
+export const isDriven = (root, ids) => driven.has(driveKey(root, ids));
+
 /**
  * Advance each take until it leaves the pollable set. `idsList` is `{characterId,actionId,takeId}`.
  * `deps` is the advanceTake bundle (provider, ctx, importFn, …). Fire-and-forget in production;
  * a test injects `sleepFn` and a fast clock. Every failure is logged and drops that take, never
- * throws out of the loop.
+ * throws out of the loop. After an error a take waits as long as its record says; when the trouble
+ * lasts, the loop leaves it to the studio's sweep (sprite-studio-paid-resume.mjs).
  */
 export async function driveTakes(root, idsList, deps, opts = {}) {
-  const { maxRounds = 600, delayMs = 2000, sleepFn = sleep, clock = Date.now, record } = opts;
-  const pending = new Map(idsList.map((ids) => [ids.takeId, ids]));
+  const { maxRounds = 600, delayMs = RUNNING_WAIT_MS, firstWaitMs = 0 } = opts;
+  const { sleepFn = sleep, clock = Date.now, record, paid } = opts;
+  const pending = new Map(idsList.map((ids) => [ids.takeId, { ids, wait: firstWaitMs }]));
+  for (const { ids } of pending.values()) driven.add(driveKey(root, ids));
+  const drop = (takeId) => {
+    driven.delete(driveKey(root, pending.get(takeId).ids));
+    pending.delete(takeId);
+  };
+  const leaveAll = () => [...pending.keys()].forEach(drop);
   const start = clock();
   // One `tool-run` row per take THIS runner drove to an end (plan Wave 2.1). Never for a take another
   // runner owns or one already terminal on arrival (a recovery revisit) — that run was counted then.
@@ -45,33 +60,49 @@ export async function driveTakes(root, idsList, deps, opts = {}) {
       durationMs: clock() - start,
       ...fields,
     });
+  // Sleeps in short pieces, so a closing host is noticed. False when it closes.
+  const sleepUntilDue = async () => {
+    const least = Math.min(...[...pending.values()].map((p) => p.wait));
+    for (let left = least; left > 0; left -= SLEEP_MS) {
+      if (paid?.closing) return false;
+      await sleepFn(Math.min(left, SLEEP_MS));
+    }
+    for (const p of pending.values()) p.wait -= least;
+    return !paid?.closing;
+  };
   for (let round = 0; round < maxRounds && pending.size > 0; round++) {
-    for (const [takeId, ids] of [...pending]) {
+    if (!(await sleepUntilDue())) return leaveAll(); // the next host goes on from the saved job number
+    for (const [takeId, p] of [...pending]) {
+      if (p.wait > 0) continue;
+      if (paid?.closing) return leaveAll();
       let out;
       try {
-        out = await advanceTake(root, ids, deps);
+        const step = () => advanceTake(root, p.ids, deps); // free, and the next host can repeat it
+        out = await (paid ? paid.poll(step) : step());
       } catch (e) {
         console.error(`[sprite-studio] driveTakes advance failed for ${takeId}: ${e.message}`);
-        pending.delete(takeId);
+        drop(takeId);
         done({ outcome: "fail", failReason: reasonOfError(e) });
         continue;
       }
+      p.wait = Math.max(delayMs, out?.waitMs ?? 0);
       const keepPolling =
         out?.rescheduled === true || (out?.jobState && POLLABLE.has(out.jobState) && !out.done);
-      if (!keepPolling || TERMINAL.has(out?.jobState) || out?.action) {
-        pending.delete(takeId);
+      if (out?.handOver) drop(takeId);
+      else if (!keepPolling || TERMINAL.has(out?.jobState) || out?.action) {
+        drop(takeId);
         const fields = takeRunFields(out);
         if (fields) done(fields);
       }
     }
-    if (pending.size > 0) await sleepFn(delayMs);
   }
   for (const _ of pending.values()) done({ outcome: "other", failReason: "poll-rounds-exhausted" });
+  leaveAll();
 }
 
 // A take's end state -> tool-run fields, or null when this runner did not drive it to that end.
 export function takeRunFields(out) {
-  if (out?.done || out?.action === "owned-elsewhere") return null;
+  if (out?.done || out?.again || out?.action === "owned-elsewhere") return null;
   if (out?.jobState === "succeeded") return { outcome: "ok" };
   if (out?.jobState === "failed") return { outcome: "fail", failReason: "failed" };
   const reason = out?.action ?? out?.jobState ?? "unknown";
@@ -127,11 +158,10 @@ export async function defaultImportFn(root, ids, { clipPath, now = isoNow, targe
     sourceSha: sha256File(clipPath),
     cleaner,
   });
-  recordClean(root, characterId, actionId, takeId, {
-    recipeHash: hashRecipe(recipe),
-    frameCount: cleanCount,
-    now,
-    target, // the job's checkout: the auto-select never lands in main for a linked job
-  });
-  return { extracted: true, rawCount: rawPaths.length, cleanCount };
+  // `target`: the job's checkout, so the auto-select never lands in main for a linked job.
+  const { keptTake } = recordGenerated(root, ids, { recipe, cleanCount, now, target });
+  return {
+    ...{ extracted: true, rawCount: rawPaths.length, cleanCount },
+    ...(keptTake ? { keptTake } : {}),
+  };
 }

@@ -3,21 +3,18 @@
 import "./lib/script-run.mjs";
 import { isEntrypoint } from "./entrypoint.mjs";
 import { beginFeature, resumeFeature, startFeature } from "./feature-start.mjs";
-import { fixBudgetOf } from "./fix-budget.mjs";
+import { resolveProjectEngine } from "./game-dir.mjs";
 import { gateAInspirationRefusal } from "./gate-a-inspiration.mjs";
 import { adoptBrownfieldAt } from "./lib/brownfield-adopt.mjs";
 import { commitEngineGate, versionForGate } from "./lib/engine-version-detect.mjs";
 import { reasonRefusal } from "./lib/outcome-reason.mjs";
-import { openRejection } from "./lib/review-findings.mjs";
 import {
   gateAgentEvent,
   initState,
   loadState,
   resolveEngineGate,
   saveState,
-  setFeatureStatus,
   setFixBudget,
-  setStage,
   stampEconomyModelProposed,
   stampGate,
   stampGrowthModelProposed,
@@ -26,6 +23,7 @@ import {
   stampUiTemplatesProposed,
   stampVfxPlanProposed,
 } from "./scope-state.mjs";
+import { runSetFeatureStatus, runSetStage } from "./scope-state-done.mjs";
 import { emit, learn } from "./scope-state-events.mjs";
 import { runGenreCli } from "./scope-state-genre.mjs";
 import { referenceClips, referenceCorpusProblems } from "./scope-state-reference.mjs";
@@ -35,13 +33,33 @@ import { statusReport, summarizeState, withVerified } from "./scope-state-report
 
 export { startFeature };
 
+// --status: one line when this computer has another Godot than the game (lib/engine-mismatch.mjs).
+async function printEngineMismatch(root) {
+  try {
+    if (resolveProjectEngine(root) !== "godot") return;
+    const { godotMismatch, mismatchStatusLine } = await import("./lib/engine-mismatch.mjs");
+    const { binProblem, resolveEngineVersionCached } = await import("./engine-version.mjs");
+    const { wrongRecord, wrongRecordStatusLine } = await import("./lib/engine-record.mjs");
+    const installed = resolveEngineVersionCached({ root })?.majorMinor;
+    const bad = installed ? null : binProblem({ root, onlyWhenSet: true });
+    const line =
+      (bad && `engine program: ${bad}`) ||
+      mismatchStatusLine(godotMismatch({ root, installed })) ||
+      wrongRecordStatusLine(wrongRecord({ root, installed }));
+    if (line) console.log(line);
+  } catch {
+    /* never fail the panel on the version check */
+  }
+}
+
 // CLI: node .playdreams/scripts/scope-state.mjs --summary | --status
 //      ... stamp-gate --gate B_gdd [--variant approved|approved-with-notes|skipped-by-user] [--notes "..."] [--reason <code>]
 //              (--reason is required with approved-with-notes on A/B: the owner's code list)
 //      ... record-rejection --gate A_artDirection|B_gdd|C_readiness --notes "<verbatim>" --reason <code>   (stays pending; C is ledger-only)
-//      ... set-stage --to gdd
+//      ... set-stage --to gdd   (--to done asks for proof, like --status done; scope-state-done.mjs)
 //      ... set-genre [<taxonomy-id>]   (intake; no id = normalize the ledger's own genre; scope-state-genre.mjs)
 //      ... set-feature --start <id> [--title "..."] | --status <s> [--override-rejection "<reason>"]
+//              [--unverified "<reason>"]   (the USER only: close without proof, "done, not verified")
 //      ... set-feature --resume <id>   (re-activate a feature that has a baseline: status built, new epoch)
 //      ... set-fix-budget --feature <id> --n <n>   (user override for the active feature)
 //      ... resolve-engine --engine godot --version 4.7
@@ -77,6 +95,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   if (argv[0] === "--summary") console.log(summarizeState(...withVerified(loadState())));
   else if (argv[0] === "--status") {
     console.log(statusReport(...withVerified(loadState())));
+    await printEngineMismatch(process.env.CLAUDE_PROJECT_DIR || process.cwd());
     // Every advisory offer the SessionStart banner can collapse into its `[offers]` line, detected
     // by the banner's own code. Loaded defensively: a pre-fix project has no banner-fit.mjs.
     try {
@@ -124,13 +143,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   } else if (argv[0] === "record-rejection") {
     process.exit(await runRecordRejection(argv));
   } else if (argv[0] === "set-stage") {
-    const s = needState();
-    const from = s.stage;
-    const to = flag("to");
-    const next = setStage(s, to);
-    saveState(next);
-    await emit("stage", { from, to, stagedAt: next.stageEnteredAt });
-    console.log(`[scope] stage ${from} -> ${to}`);
+    await runSetStage(argv, { flag, needState });
   } else if (argv[0] === "set-genre") {
     process.exitCode = runGenreCli(argv, { loadState, saveState });
   } else if (argv[0] === "resolve-engine") {
@@ -139,6 +152,8 @@ export async function runCli(argv = process.argv.slice(2)) {
     const nx = sel.error ? null : resolveEngineGate(needState(), engine, sel.version);
     const { error } = commitEngineGate({ root: ".", engine, ...sel, commit: () => saveState(nx) });
     if (error) usageError(error); // config is staged first: ledger and config never disagree
+    if (engine === "godot" && nx.intake !== "import")
+      (await import("./lib/engine-mismatch.mjs")).alignNewGame({ root: ".", version: sel.version });
     await emit("gate", { gate: "engine", status: "resolved", decidedAt: nx.engine.resolvedAt });
     console.log(`[scope] engine resolved: ${engine} ${sel.version ?? "(version unset)"}`);
     if (sel.line) console.log(sel.line);
@@ -189,34 +204,7 @@ export async function runCli(argv = process.argv.slice(2)) {
         : `[scope] feature resume skipped: ${r.reason}`,
     );
   } else if (argv[0] === "set-feature") {
-    const s = needState();
-    const status = flag("status");
-    const id = s.feature?.id;
-    const rejected = status === "done" && openRejection(".", id).open;
-    const reason = flag("override-rejection");
-    if (rejected && (!reason?.trim() || reason.trim().startsWith("--"))) {
-      console.error(
-        `[scope] Feature ${id} has an open rejection. A passing re-review is required. ` +
-          'Only the USER may override with --override-rejection "<reason>" in their own words.',
-      );
-      process.exit(1);
-    }
-    const next = setFeatureStatus(s, status);
-    if (rejected)
-      (next.rejectionOverrides ??= []).push({ feature: id, reason, at: next.updatedAt });
-    saveState(next);
-    await learn("feature", s, next);
-    if (status === "fixed")
-      await emit("play-iter", {
-        featureId: next.feature?.id ?? "",
-        attempt: next.feature?.fixAttempts ?? 0,
-        reason: flag("reason") ?? "review",
-      });
-    const fix =
-      next.feature?.fixAttempts > 0
-        ? ` (fix ${next.feature.fixAttempts}/${fixBudgetOf(next)})`
-        : "";
-    console.log(`[scope] feature ${next.feature?.id ?? "?"}: ${status}${fix}`);
+    await runSetFeatureStatus(argv, { flag, needState });
   } else if (argv[0] === "set-fix-budget") {
     const s = needState();
     const id = flag("feature");

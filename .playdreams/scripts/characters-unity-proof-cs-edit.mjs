@@ -20,6 +20,16 @@ namespace PlayDreams.Characters.Proof
         [Serializable] sealed class Motion { public string root; public double[] amplitude, frequency; public double yawDeg, yawFrequency; }
         [Serializable] sealed class Reference { public int hz; public Motion motion; public CharacterSpring.Settings settings; public Sample[] samples; public double toleranceM; }
 
+        [Serializable] struct Look { public float glow; public bool on; public string tone; }
+        sealed class ProofLook : ICharacterExtension
+        {
+            readonly string id;
+            public Look seen;
+            public ProofLook(string id) { this.id = id; }
+            public string ExtensionId => id;
+            public void Apply(string valuesJson, float seconds) { seen = JsonUtility.FromJson<Look>(valuesJson); }
+        }
+
         static string GlbPath(CharacterCatalog.Entry e) => AssetDatabase.GetAssetPath(e.prefab);
 
         static AnimationClip Clip(string glb, string name) =>
@@ -42,7 +52,15 @@ namespace PlayDreams.Characters.Proof
                 Assert.AreEqual(want, GlbPath(e));
                 Assert.AreEqual(s.shas[i], ProofSpec.Sha(want));
             }
-            ProofSpec.Detail(catalog.characters.Length + " character(s) in the catalog; digest, revision and glTFast prefab match the manifest");
+            var look = new ProofLook(s.look);
+            var main = s.Entry(s.main);
+            look.Apply(main.ValuesJson(look.ExtensionId), 0f);
+            Assert.AreEqual(s.lookGlow, look.seen.glow, 1e-6f, main.ValuesJson(s.look));
+            Assert.AreEqual(s.lookOn, look.seen.on);
+            Assert.AreEqual(s.lookTone, look.seen.tone);
+            Assert.IsNull(main.ValuesJson("local-none"));
+            Assert.IsNull(s.Entry(s.winks).ValuesJson(s.look), "values on a character that has none");
+            ProofSpec.Detail(catalog.characters.Length + " character(s) in the catalog; digest, revision and glTFast prefab match the manifest; ICharacterExtension reads the published values");
         }
 
         [Test]

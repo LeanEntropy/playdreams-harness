@@ -62,7 +62,7 @@ test("G1 plain loader CLI (jen-config): .env > .env.local > OS presence, unchang
   });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
-  assert.equal(out.backend, "runcomfy");
+  assert.equal(out.backend, "openai");
   assert.deepEqual(out.secretsPresent, {
     runcomfy: false,
     openai: true,
@@ -148,12 +148,23 @@ function matchTemplate(cwd, env = childEnv()) {
     };`,
   );
   const r = node(
-    ["--require", stub, join(SCRIPTS, "match-template.mjs"), "--json", "--engine", "godot", "puzzle"],
+    [
+      "--require",
+      stub,
+      join(SCRIPTS, "match-template.mjs"),
+      "--json",
+      "--engine",
+      "godot",
+      "puzzle",
+    ],
     { cwd, env },
   );
   assert.equal(r.status, 0, r.stderr);
   const seen = readFileSync(join(cwd, "seen.jsonl"), "utf8").trim().split("\n");
-  assert.deepEqual(seen.map((line) => JSON.parse(line)), [true]);
+  assert.deepEqual(
+    seen.map((line) => JSON.parse(line)),
+    [true],
+  );
   clean(r);
   assert.ok(!`${r.stdout}${r.stderr}`.includes(PD_CANARY), "the key leaked");
 }

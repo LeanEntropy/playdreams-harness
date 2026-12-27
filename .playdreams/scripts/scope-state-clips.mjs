@@ -118,7 +118,8 @@ export function referenceClip(s, id) {
 /** Every span id any clip carries, plus the flat legacy list — deduped, order-stable. */
 export function referenceClipSpans(s) {
   const out = [];
-  for (const id of s?.referenceIntake?.spans ?? []) if (named(id) && !out.includes(id)) out.push(id);
+  for (const id of s?.referenceIntake?.spans ?? [])
+    if (named(id) && !out.includes(id)) out.push(id);
   for (const c of referenceClips(s))
     for (const id of c.spans ?? []) if (named(id) && !out.includes(id)) out.push(id);
   return out;
@@ -140,7 +141,8 @@ export function addReferenceClip(s, clip, now = () => new Date().toISOString()) 
   const rec = normalizeClip(clip, now);
   const ts = now();
   const next = structuredClone(s);
-  const intake = (next.referenceIntake ??= { status: "in-progress", spans: [], clips: [] });
+  next.referenceIntake ??= { status: "in-progress", spans: [], clips: [] };
+  const intake = next.referenceIntake;
   intake.clips = Array.isArray(intake.clips) ? intake.clips : [];
   const at = intake.clips.findIndex((c) => c.id === rec.id);
   // A replace must not silently drop spans the operator stamped earlier and did not re-supply.

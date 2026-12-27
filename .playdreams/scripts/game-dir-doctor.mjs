@@ -72,6 +72,7 @@ import { GAME_FACING_SEEDS } from "./install-into.mjs";
 import { execFileSync, spawnSyncCmd } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { isHarnessHomed } from "./lib/harness-home.mjs";
+import { buildDist } from "./web-run-util.mjs";
 
 const GAME_FACING_SEED_PATHS = [...GAME_FACING_SEEDS.keys()];
 
@@ -735,9 +736,17 @@ export function runEntrypoint(root, engine, dest, { fsLike = nodeFs, execFn = nu
         status: "skipped",
         detail: `dependencies not installed. Run by hand: (cd ${dest} && npm install && npm run build)`,
       };
-    const r = runCombined("npm", ["run", "build"], { cwd: abs, timeout: 300000 }, execFn);
-    if (r.status !== 0)
-      return { status: "fail", detail: `build FAILED (exit ${r.status}):\n${r.out.trim()}` };
+    // buildDist: this output stays in the project, so it is scanned for secrets like any other build.
+    const run = (cwd, args, scrub) => {
+      const r = runCombined("npm", args, { cwd, timeout: 300000, scrub }, execFn);
+      return { ok: r.status === 0, exitCode: r.status, output: r.out };
+    };
+    const b = buildDist(abs, { run });
+    if (!b.ok)
+      return {
+        status: "fail",
+        detail: `build FAILED (${b.exitCode ? `exit ${b.exitCode}` : "secret check"}):\n${b.output.trim()}`,
+      };
     return { status: "pass", detail: `npm run build in ${dest} → exit 0` };
   }
   return {

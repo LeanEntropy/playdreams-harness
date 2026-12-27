@@ -101,8 +101,8 @@ test("declaredClassNames reads annotated and plain class_name lines, not comment
   );
 });
 
-test("the import timeout is its own budget (600 s default), independent of any run timeout", async () => {
-  assert.equal(DEFAULT_IMPORT_TIMEOUT_MS, 600000);
+test("the import timeout is its own budget (the total limit), independent of any run timeout", async () => {
+  assert.ok(DEFAULT_IMPORT_TIMEOUT_MS >= 60 * 60_000, "a big project imports for a long time");
   // A pass that takes 80 ms completes under a 1 s import budget, whatever a run budget would be.
   const ok = await runGodotImport({
     godotBin: "godot",

@@ -4,10 +4,9 @@
 // `submitted-without-job-id` — a MANUAL reconciliation state that no code path may retry.
 //
 // Every state transition below (lease claim/release, patch, finalize) runs inside that IMAGE's
-// own jobs/<imageId>.lock. It used to be the character's store.lock; ids are globally unique now
-// and an image need not have a subject at all, so the lock got finer and strictly less
-// contended. The CAS argument is unchanged: "read the current lease, decide it is free, write
-// mine" is ONE atomic critical section, not three steps a second runner can interleave with.
+// own jobs/<imageId>.lock, not the character's store.lock: ids are globally unique and an image
+// need not have a subject. "Read the current lease, decide it is free, write mine" is ONE atomic
+// critical section, not three steps a second runner can interleave with.
 import { newBilling } from "./sprite-studio-billing.mjs";
 import { readJson, withLock, writeJsonAtomic } from "./sprite-studio-fs.mjs";
 import { StoreError } from "./sprite-studio-ids.mjs";
@@ -64,9 +63,8 @@ export function outcomeOf(jobState) {
   return outcome;
 }
 
-// Terminal is a DIFFERENT question from outcome ("may this record still change?" rather than
-// "how did it end?"), so it stays its own set \u2014 but the two must not contradict each other, and
-// a test asserts that no `pending` state is terminal.
+// Terminal ("may this record still change?") is not outcome ("how did it end?"), so it is its own
+// set; a test asserts that no `pending` state is terminal.
 export const TERMINAL = new Set(["succeeded", "failed", "cancelled"]);
 
 const defaultNow = () => new Date().toISOString();
@@ -227,9 +225,11 @@ export function claimLease(root, itemId, { owner, ttlMs = 60_000, now = Date.now
   });
 }
 
-export function releaseLease(root, itemId, { locator } = {}) {
+/** `owner`: release only that owner's lease (another runner may have taken an expired one). */
+export function releaseLease(root, itemId, { locator, owner } = {}) {
   return withLock(locate(root, itemId, locator).lock, () => {
     const rec = readJobRecord(root, itemId, locator);
+    if (owner && rec.lease?.owner !== owner) return rec;
     return write(root, itemId, { ...rec, rev: rec.rev + 1, lease: null }, locator);
   });
 }

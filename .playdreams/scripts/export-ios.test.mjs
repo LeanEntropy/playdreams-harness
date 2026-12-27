@@ -66,12 +66,17 @@ test("resolveIosPreset finds the single iOS preset and reads its options section
   assert.equal(opts["application/export_project_only"], "true");
 });
 
-test("resolveIosPreset REFUSES rather than guesses when two iOS presets exist", () => {
+test("resolveIosPreset takes the obvious one of several iOS presets, and refuses a real tie", () => {
   const two = PRESETS.replace(
     'name="Android"\nplatform="Android"',
     'name="iOS Alt"\nplatform="iOS"',
   );
-  const r = resolveIosPreset(two);
+  const obvious = resolveIosPreset(two);
+  assert.deepEqual([obvious.preset.name, obvious.among], ["iOS", ["iOS Alt", "iOS"]]);
+  const named = (a, b) => two.replace('"iOS Alt"', a).replace('name="iOS"\n', `name=${b}\n`);
+  assert.equal(resolveIosPreset(named('"iOS"', '"iOS Release"')).preset.name, "iOS Release");
+  assert.equal(resolveIosPreset(named('"Phone debug"', '"Phone"')).preset.name, "Phone");
+  const r = resolveIosPreset(named('"A"', '"B"'));
   assert.equal(r.ok, false);
   assert.match(r.reason, /2 iOS presets/);
   // ...but an explicit --preset resolves it.

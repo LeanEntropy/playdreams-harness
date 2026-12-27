@@ -24,11 +24,12 @@ import { EXIT } from "./verdict.mjs";
 
 export const SMOKE_CLI_SPEC = {
   usage:
-    "usage: run-smoke.mjs [testPathOrDir] [--record-tests] [--timeout-ms N] [--import-timeout-ms N] [--isolate-user | --shared-user]\n" +
+    "usage: run-smoke.mjs [testPathOrDir] [--record-tests] [--timeout-ms N] [--import-timeout-ms N] [--isolate-user | --shared-user] [--godot-bin <path>]\n" +
     "  --shared-user uses real saves. By default each run gets a private user://.\n" +
     `  default target: ${DEFAULT_BOOT_SMOKE} (boot smoke, ${DEFAULT_SMOKE_TIMEOUT_MS / 1000} s);` +
     ` --record-tests: ${DEFAULT_TEST_SUITE} (suite, ${DEFAULT_SUITE_TIMEOUT_MS / 1000} s)`,
   booleans: ["record-tests", "isolate-user", "shared-user"],
+  values: ["godot-bin"], // this program instead of GODOT_BIN (/upgrade-engine)
   timeout: true,
   importTimeout: true, // the warmup import's own budget (default 600 s), never the run's
 };
@@ -41,7 +42,8 @@ export function resolveSmokeArgs(argv) {
   const p = parseRunnerArgs(argv, SMOKE_CLI_SPEC);
   const recordTests = p.flags["record-tests"] === true;
   const testPathOrDir = p.positional[0] || (recordTests ? DEFAULT_TEST_SUITE : DEFAULT_BOOT_SMOKE);
-  const wholeSuite = testPathOrDir === DEFAULT_TEST_SUITE || `${testPathOrDir}/` === DEFAULT_TEST_SUITE;
+  const wholeSuite =
+    testPathOrDir === DEFAULT_TEST_SUITE || `${testPathOrDir}/` === DEFAULT_TEST_SUITE;
   const bootSmoke = !recordTests && isBootSmokeTarget(testPathOrDir);
   return {
     recordTests,
@@ -121,7 +123,7 @@ export function recordSmokeRun(r, { recordSection, repoRoot, projectDir, state =
 
 export function main() {
   const argv = process.argv.slice(2);
-  guardRunnerCli(argv, SMOKE_CLI_SPEC); // help / unknown flag exit here, before any spawn
+  const cli = guardRunnerCli(argv, SMOKE_CLI_SPEC); // help / unknown flag exit here, before any spawn
   installCrashGuard("run-smoke"); // a throw past here is tool-failed (exit 4), never verdict-no
   const { recordTests, testPathOrDir, timeoutMs, importTimeoutMs, requireProgress, recordSection } =
     resolveSmokeArgs(argv);
@@ -134,7 +136,7 @@ export function main() {
   // feature-verify.json lives at the REPO root, never under config.gameDir.
   const state = readJsonSafe(path.join(repoRoot, SCOPE_STATE), null);
   runSmoke({
-    godotBin: process.env.GODOT_BIN || "godot",
+    godotBin: cli.flags["godot-bin"] || process.env.GODOT_BIN || "godot",
     projectDir,
     testPathOrDir,
     featureClaimed: !recordTests && featureClaimedFrom(state),

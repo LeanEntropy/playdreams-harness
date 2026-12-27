@@ -37,7 +37,8 @@ class LinkError extends Error {
  * (`generation` is the host's nonce, sent as x-pd-generation)
  * { register(), poll(), chat(op, body), action(name, args, meta), run({ onMessages, onLost }),
  * stop() }.
- * Any non-2xx answer rejects with a LinkError carrying `status` and the server's `code`.
+ * Any non-2xx answer rejects with a LinkError carrying `status` and the server's `code`; `sent`
+ * is true when no whole answer came and the host may have received the request.
  */
 export function createLinkClient({
   port,
@@ -68,9 +69,17 @@ export function createLinkClient({
         signal: ac.signal,
       });
     } catch (e) {
-      throw new LinkError(0, e?.name === "AbortError" ? "ABORTED" : "UNREACHABLE");
+      const err = new LinkError(0, e?.name === "AbortError" ? "ABORTED" : "UNREACHABLE");
+      // Only a refused connection proves that the host never got the request (a paid call may run).
+      err.sent = e?.cause?.code !== "ECONNREFUSED";
+      throw err;
     }
     const json = await res.json().catch(() => null);
+    if (!json) {
+      // The host got the request, and its answer broke off: whatever it did may have happened.
+      const text = `the studio's answer could not be read (HTTP ${res.status})`;
+      throw Object.assign(new LinkError(res.status, "BAD_ANSWER", text), { sent: true });
+    }
     if (!res.ok) throw new LinkError(res.status, json?.code, json?.error);
     return json;
   }

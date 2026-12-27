@@ -15,6 +15,7 @@ import {
   detectStale,
   injectModel,
   prependMarker,
+  prune,
   pruneStale,
   ROLE_MODEL_DEFAULTS,
   readModels,
@@ -124,7 +125,7 @@ test("injectModel: an unknown role still throws even against the merged defaults
 });
 
 test("build: a dani persona (role growth-lead) projects model:opus with NO config entry", () => {
-  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = fsReal;
+  const { mkdirSync, writeFileSync, readFileSync, rmSync } = fsReal;
   const tmp = makeTempDir("proj-growth-role-");
   try {
     const W = (rel, content) => {
@@ -231,6 +232,37 @@ test("build and checkDrift recognize projector headers and recorded orphans only
     checkDrift(root).sort(),
     expected.map((p) => `stale: ${p}`),
   );
+});
+
+test("a .harness-new sidecar is never projected; --prune removes a stray copy, never a user's file", () => {
+  const root = makeTempDir("projection-sidecar-");
+  const put = (rel, body) => {
+    const path = nodePathReal.join(root, rel);
+    fsReal.mkdirSync(nodePathReal.dirname(path), { recursive: true });
+    fsReal.writeFileSync(path, body);
+  };
+  const has = (rel) => fsReal.existsSync(nodePathReal.join(root, rel));
+  const canonical = ".playdreams/skills/plan/SKILL.md";
+  const sidecar = `${canonical}.harness-new`;
+  const stray = ".claude/skills/plan/SKILL.md.harness-new";
+  put(canonical, "mine\n");
+  put(sidecar, "stock\n");
+  assert.deepEqual(collectCanonicalSources(fsReal, root), [canonical]);
+  build({ root });
+  assert.ok(!has(stray), "the sidecar is not copied");
+  put(stray, prependMarker("stock\n", sidecar));
+  // The user's own: an unmarked note, an unmarked sidecar, and a copied skill that kept its header.
+  const note = ".claude/skills/plan/notes.md";
+  const unmarked = ".claude/skills/mine/SKILL.md.harness-new";
+  const copied = ".claude/skills/my-plan/SKILL.md";
+  put(note, "my notes\n");
+  put(unmarked, "mine\n");
+  put(copied, prependMarker("my variant\n", canonical));
+  prune(root);
+  assert.ok(!has(stray), "the stray copy is pruned");
+  for (const rel of [note, unmarked, copied]) assert.ok(has(rel), `kept: ${rel}`);
+  assert.ok(has(sidecar), "the canonical sidecar stays for the user to merge");
+  assert.deepEqual(checkDrift(root), []);
 });
 
 test("a linked projection tree cannot make an external orphan stale", () => {
@@ -361,7 +393,7 @@ test("resolveProjectionEngines: config engine filters; harness-dev/allEngines/no
 });
 
 test("build: a godot-configured project projects godot+cross skills only and flags the other engines' leftovers stale", () => {
-  const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } = fsReal;
+  const { mkdirSync, writeFileSync, existsSync, rmSync } = fsReal;
   const tmp = makeTempDir("proj-engine-filter-");
   try {
     const W = (rel, content) => {

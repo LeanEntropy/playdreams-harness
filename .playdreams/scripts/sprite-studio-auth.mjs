@@ -27,6 +27,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { closeSync, fsyncSync, mkdirSync, openSync, renameSync, rmSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { secretFolder } from "./lib/windows-private-file.mjs";
 import { fsyncDir } from "./sprite-studio-fs.mjs";
 import { assertStoreIgnored, paths } from "./sprite-studio-paths.mjs";
 
@@ -53,11 +54,15 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  * the staged file. Staging with an explicit mode and renaming keeps both the atomicity and the
  * mode — and because rename replaces the destination inode, a pre-existing 0666 token file is
  * replaced by this 0600 one rather than keeping its old mode.
+ *
+ * Windows has no such mode. There the staged file is made in a folder whose files a low-integrity
+ * program cannot read (lib/windows-private-file.mjs), from its first byte on. Where that cannot be
+ * done the studio still starts, and the protected Godot refuses to (characters-godot-session.mjs).
  */
-function writeSecretAtomic(dest, data, tmpDir) {
+function writeSecretAtomic(dest, data, tmpDir, secretDir = secretFolder) {
   mkdirSync(tmpDir, { recursive: true });
   mkdirSync(dirname(dest), { recursive: true });
-  const staged = join(tmpDir, `${randomUUID()}.token.part`);
+  const staged = join(secretDir(tmpDir) ?? tmpDir, `${randomUUID()}.token.part`);
   // "wx" so the mode is never skipped by landing on an existing file, and a unique name so it
   // cannot collide. On Windows the mode argument is ignored; the store tree is gitignored and
   // user-scoped there.
@@ -97,22 +102,11 @@ export function ensureSessionToken(root, deps = {}) {
     throw new Error(`session token source returned ${bytes?.length ?? "?"} bytes, expected 32`);
   const token = Buffer.from(bytes).toString("hex");
   const p = paths(root);
-  writeSecretAtomic(p.sessionToken, `${token}\n`, p.tmp);
+  writeSecretAtomic(p.sessionToken, `${token}\n`, p.tmp, deps.secretDir);
   return token;
 }
 
 export const expectedOrigins = (port) => [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
-/**
- * The hand-off URL. The token rides in the FRAGMENT, which the browser never sends to the server,
- * so it cannot land in an access log — but that is the only place the fragment protects it.
- *
- * CALLER CONSTRAINT: this URL must be printed ONCE, for the user, and never written to a file or a
- * structured log. It still reaches terminal scrollback, agent transcripts, browser history and the
- * session-restore store, and none of those are cleared when the process that minted the token
- * exits. Treat the whole string as the secret it contains.
- */
-export const oneShotUrl = (port, token) => `http://127.0.0.1:${port}/art-studio#t=${token}`;
-
 const deny = (status, code, error) => ({ ok: false, status, code, error });
 
 /**

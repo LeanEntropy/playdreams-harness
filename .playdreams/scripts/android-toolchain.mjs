@@ -72,6 +72,16 @@ export function findApksigner(sdk, existsFn = existsSync) {
   return existsFn(p) ? { path: p, version: ver } : null;
 }
 
+/** How to start apksigner: its .jar with the JDK's java. The .bat takes no escaped argument on Windows. */
+export function apksignerLaunch(
+  { apksigner, jdk },
+  { existsFn = existsSync, platform = process.platform } = {},
+) {
+  const jar = path.join(path.dirname(apksigner.path), "lib", "apksigner.jar");
+  if (platform !== "win32" || !jdk || !existsFn(jar)) return [apksigner.path, []];
+  return [path.join(jdk, "bin", "java.exe"), ["-jar", jar]];
+}
+
 // The debug keystore path. Order: GODOT_ANDROID_KEYSTORE_DEBUG_PATH → %APPDATA%\Godot\keystores →
 // ~/.android/debug.keystore. Returns null if none exists (the doctor can generate one).
 export function resolveKeystore(env = process.env, existsFn = existsSync) {
@@ -169,4 +179,13 @@ export function signingEnv(base = process.env, tools = resolveAndroid(base), opt
       env.GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = tools.releaseCreds.pass;
   }
   return env;
+}
+
+/** Godot refuses a keystore without its password. A debug build gets no release name at all. */
+export function androidSpawnOpts({ release = false, env = process.env } = {}) {
+  const RELEASE = /^GODOT_ANDROID_KEYSTORE_RELEASE_/i;
+  const all = Object.entries(signingEnv(env, resolveAndroid(env), { release }));
+  const keepEnv = ["GODOT_ANDROID_KEYSTORE_DEBUG_*"];
+  if (release) keepEnv.push("GODOT_ANDROID_KEYSTORE_RELEASE_*");
+  return { env: Object.fromEntries(all.filter(([k]) => release || !RELEASE.test(k))), keepEnv };
 }

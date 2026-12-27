@@ -20,14 +20,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { encodePng } from "./png-codec.mjs";
 
-export const W = 720, H = 1280;
+export const W = 720,
+  H = 1280;
 export const BACKDROP = [36, 71, 42]; // H130.3 L0.212 — inside the declared backdrop family
 export const TILE = [250, 247, 242]; // H37.5 L0.965 — inside the declared tileBody family
 export const DISC = [144, 96, 48]; // the warm bottom-bar brown
 export const GLOW = [70, 124, 85]; // the tray stroke: backdrop by colour, +46 luma over it
-export const PITCH = { x: 114, y: 138 }, FACE = { w: 110, h: 128 };
+export const PITCH = { x: 114, y: 138 },
+  FACE = { w: 110, h: 128 };
 export const BOARD_ORIGIN = { x: 20, y: 340 };
-export const CLUSTER_COLS = [0, 1, 4, 5], CLUSTER_ROWS = [0, 1, 3, 4];
+export const CLUSTER_COLS = [0, 1, 4, 5],
+  CLUSTER_ROWS = [0, 1, 3, 4];
 
 // Five shapes over the unit square. NONE OF THEM IS A BAR: the ink signature normalises each axis
 // independently, so a bar and its rotation are the same signature (reference-measure.mjs states
@@ -44,7 +47,11 @@ export const SHAPES = {
   wedge: (u, v) => v > 0.15 && Math.abs(u - 0.5) < (v - 0.15) * 0.6,
 };
 export const ROLE_SHAPE = {
-  back: "corner", settings: "ring", tool_left: "cross", tool_centre: "dots", tool_right: "wedge",
+  back: "corner",
+  settings: "ring",
+  tool_left: "cross",
+  tool_centre: "dots",
+  tool_right: "wedge",
 };
 
 const img = (w, h, rgb, alpha = 255) => {
@@ -55,7 +62,10 @@ const img = (w, h, rgb, alpha = 255) => {
 const put = (c, x, y, rgb, a = 255) => {
   if (x < 0 || y < 0 || x >= c.width || y >= c.height) return;
   const o = (y * c.width + x) * 4;
-  c.data[o] = rgb[0]; c.data[o + 1] = rgb[1]; c.data[o + 2] = rgb[2]; c.data[o + 3] = a;
+  c.data[o] = rgb[0];
+  c.data[o + 1] = rgb[1];
+  c.data[o + 2] = rgb[2];
+  c.data[o + 3] = a;
 };
 const rect = (c, x, y, w, h, rgb) => {
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) put(c, i, j, rgb);
@@ -83,7 +93,9 @@ const shape = (c, name, x, y, side, rgb, alpha = 255) => {
  *   tile             repaint the tile bodies                   -> paletteFamilies
  */
 export function goodCapture(opts = {}) {
-  const pitch = opts.pitch ?? PITCH, face = opts.face ?? FACE, tile = opts.tile ?? TILE;
+  const pitch = opts.pitch ?? PITCH,
+    face = opts.face ?? FACE,
+    tile = opts.tile ?? TILE;
   const cols = opts.fillBoardGaps ? [0, 1, 2, 3, 4, 5] : CLUSTER_COLS;
   const rows = opts.fillBoardGaps ? [0, 1, 2, 3, 4] : CLUSTER_ROWS;
   const barY = 1173 + (opts.bottomBarShiftY ?? 0);
@@ -130,7 +142,12 @@ export function write(outDir, opts = {}) {
   const roles = Object.keys(ROLE_SHAPE).map((role) => {
     writeFileSync(join(outDir, "icons", `icon-${role}.png`), encodePng(iconAsset(role)));
     const bound = opts.doubleBind && role === "tool_centre" ? "back" : role;
-    return { role, iconTexture: `icons/icon-${bound}.png`, emits: `${role}_pressed`, badgeLabel: null };
+    return {
+      role,
+      iconTexture: `icons/icon-${bound}.png`,
+      emits: `${role}_pressed`,
+      badgeLabel: null,
+    };
   });
   const bindings = {
     schemaVersion: 1,
@@ -142,7 +159,9 @@ export function write(outDir, opts = {}) {
   return { capture: join(outDir, name), bindings: join(outDir, bindingsName), assetRoot: outDir };
 }
 
-const invokedDirectly = process.argv[1]?.replaceAll("\\", "/").endsWith("reference-compare-fixture.mjs");
+const invokedDirectly = process.argv[1]
+  ?.replaceAll("\\", "/")
+  .endsWith("reference-compare-fixture.mjs");
 if (invokedDirectly) {
   const i = process.argv.indexOf("--out");
   if (i < 0 || !process.argv[i + 1]) {

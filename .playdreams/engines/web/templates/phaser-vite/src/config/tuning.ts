@@ -47,6 +47,14 @@ export const TUNING = {
     tapMaxMs: 300, // pointer held under this long = a tap
   },
 
+  // Impact effects (systems/feel.ts), by size of hit. Pixels are design pixels. Display
+  // only: these never change the sim. Guide: _game-feel.md.
+  feel: {
+    small: { freezeMs: 0, shakePx: 1.5, shakeMs: 100, squash: 0.9, sparks: 5 },
+    normal: { freezeMs: 40, shakePx: 5, shakeMs: 200, squash: 0.75, sparks: 8 },
+    big: { freezeMs: 90, shakePx: 13, shakeMs: 400, squash: 0.6, sparks: 18 },
+  },
+
   hud: {
     margin: 28, // inset from the safe-area edge (design px)
   },

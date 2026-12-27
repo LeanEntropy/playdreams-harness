@@ -1,6 +1,6 @@
 {
   "name": "PlayDreams.Characters.Tests.EditMode",
-  "references": ["PlayDreams.Characters", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["PlayDreams.Characters", "PlayDreams.Characters.Editor", "PlayDreams.Characters.Tests.PlayMode", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],

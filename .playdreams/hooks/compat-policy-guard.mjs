@@ -22,8 +22,13 @@
  * for remote copies, the owner's review of the release commit for the bundled one. No spawn, no fs.
  */
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
+import { limitDenial } from "../scripts/lib/guard-limits.mjs";
+import { judgeShapes } from "../scripts/lib/harmless-shapes.mjs";
+import { onlyReads } from "../scripts/lib/only-reads-ps.mjs";
 import { suspectHits } from "../scripts/lib/shell-brace-globs.mjs";
 import { globHits, treeHits } from "../scripts/lib/shell-copy-targets.mjs";
+import { inCache, namedText } from "../scripts/lib/shell-plain-form.mjs";
+import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
 import { shellWriteTargets } from "../scripts/lib/shell-write-targets.mjs";
 import { normalisePath } from "./codex-models-guard.mjs";
 
@@ -52,11 +57,10 @@ function hitsProtected(p, cwd, platform, lost = false, globs = []) {
   return BASENAMES.includes(last.toLowerCase());
 }
 
-const REASON = [
-  "BLOCKED (compat-policy-guard): the signed tool-compat policy and .playdreams/compat-keys.json are",
-  "  written only by the harness owner's compat CLI (OWNER-RUN: the `!` prefix or",
-  "  their terminal) and the release step (version.mjs --bump). Reading them is fine.",
-].join("\n");
+const REASON =
+  "BLOCKED (compat-policy-guard): this may write the signed tool-compat policy or its public keys, which " +
+  "every project trusts, so only the harness owner changes them, with the compat CLI (OWNER-RUN: the `!` " +
+  "prefix or their terminal).\nReading the files is fine.";
 const deny = { block: true, reason: REASON };
 
 function isProtected(p, payload, platform) {
@@ -67,7 +71,18 @@ function isProtected(p, payload, platform) {
   return PROTECTED.some((r) => got.endsWith(`/${fold(r)}`));
 }
 
+/** The verdict; a refusal is lifted for a command that only mentions a name (harmless-shapes.mjs). */
 export function decide(payload, { platform = process.platform } = {}) {
+  try {
+    return judgeShapes((p) => judge(p, platform), payload, { reads: onlyReads });
+  } catch (e) {
+    const denied = limitDenial("compat-policy-guard", e);
+    if (denied) return denied;
+    throw e; // the dispatcher refuses a protected guard that fails
+  }
+}
+
+function judge(payload, platform) {
   const tool = payload?.tool_name;
   const input = payload?.tool_input ?? {};
   if (tool === "Write" || tool === "Edit" || tool === "NotebookEdit") {
@@ -76,28 +91,31 @@ export function decide(payload, { platform = process.platform } = {}) {
     return isProtected(p, payload, platform) ? deny : { block: false };
   }
   if (tool !== "Bash" && tool !== "PowerShell") return { block: false };
+  if (typeof input.command !== "string") return { block: false };
   const raw = input.command;
-  if (typeof raw !== "string") return { block: false };
   const cwd = payload?.cwd ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   let io;
   try {
-    io = shellWriteTargets(raw);
+    io = shellWriteTargets(raw, { bash: tool === "Bash" });
   } catch {
-    return /compat-keys|tool-compat/i.test(raw) ? deny : { block: false }; // unparseable: fail closed
+    return MENTION.test(raw.replace(/["'`^+\s\\]/g, "")) ? deny : { block: false }; // unparseable: fail closed
   }
   const g = io.globs ?? []; // unquoted paren groups (`@(a|b)`, `x(.)`): globs too
-  const hit = (p) => hitsProtected(p, cwd, platform, io.dirLost, g);
+  // `.playdreams/var/cache/update/draft-*` cannot be a file of .playdreams itself.
+  const deeper = (p) => !io.dirLost && inCache(p, cwd);
+  const hit = (p) => !deeper(p) && hitsProtected(p, cwd, platform, io.dirLost, g);
   // A globbed target or suspect hits only where its literal prefix starts (globHits / globReaches);
   // a suspect's brace lists are expanded first (suspectHits).
   const suspectHit = (p) =>
-    suspectHits(p, cwd, TREE_DIRS, { lost: io.dirLost, globs: g, literal: hit });
+    !deeper(p) && suspectHits(p, cwd, TREE_DIRS, { lost: io.dirLost, globs: g, literal: hit });
   if (io.targets.some(hit) || io.suspects.some(suspectHit)) return deny;
   // A tree copy (cp -r, robocopy, a merge) landing in a protected dir or pouring into the root.
   if ((io.trees ?? []).some((t) => treeHits(t, cwd, TREE_DIRS, io.dirLost, g))) return deny;
   // BACKSTOP, independent of the target parse: a command that names a protected file is allowed
   // only when the parse is CERTAIN (every verb known, every write target seen). Uncertainty denies.
-  if (io.uncertain && MENTION.test(raw.replace(/["'`^+\s\\]/g, ""))) return deny;
-  return { block: false };
+  if (io.uncertain && MENTION.test(namedText(raw).replace(/["'`^+\s\\]/g, ""))) return deny;
+  const inner = payload.unwrapped ? null : refusedForm((p) => judge(p, platform), payload);
+  return inner ?? { block: false };
 }
 
 if (isEntrypoint(import.meta.url)) {

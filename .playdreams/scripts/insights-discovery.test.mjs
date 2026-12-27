@@ -62,6 +62,8 @@ const SURFACES = [
   ".claude/agents/civi.md", // composed: the insight bullet is the _base/insights.md fragment (Task 7.5)
   ".claude/agents/jen.md",
   ".claude/agents/dani.md",
+  ".claude/agents/pd-implementer.md",
+  ".claude/agents/pd-reviewer.md",
   ".playdreams/agent-extensions/_dev-story-harness-wrapper.md",
 ];
 

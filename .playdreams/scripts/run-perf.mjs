@@ -17,6 +17,7 @@ import {
   UNVERIFIABLE_RUN_STATUSES,
 } from "./lib/perf-screen.mjs";
 import { guardRunnerCli } from "./lib/runner-cli.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { report, unverifiable, verdict } from "./verdict.mjs";
 
 // Headless performance-regression gate for an arbitrary Godot project.
@@ -115,7 +116,7 @@ export function runPerf({
   runId = newRunId(), // the probe stamps it into its metrics; another run's file never passes
   probeGd = PROBE_GD,
   metricsFilename = METRICS_FILENAME,
-  timeoutMs = 120000,
+  timeoutMs = timeLimits().startMs,
   importTimeoutMs = DEFAULT_IMPORT_TIMEOUT_MS, // the warmup's own budget, never the probe's
   spawnFn = spawn,
   existsFn = existsSync,
@@ -235,7 +236,7 @@ function main() {
           "run-perf",
           noToolchain
             ? unverifiable(
-                `the perf probe could not run: ${run.status} — ${run.note ?? (run.scene ? `could not load ${run.scene}` : "no Godot on this box")}, so no budget was tested`,
+                `the perf probe could not run: ${run.status} — ${run.note ?? (run.status === "timeout" ? "it did not finish in time" : run.scene ? `could not load ${run.scene}` : "no Godot on this box")}, so no budget was tested`,
                 { of: BUDGET_RULES.length, unit: "budget(s) asserted" },
               )
             : verdict({

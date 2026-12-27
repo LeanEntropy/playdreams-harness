@@ -1,4 +1,4 @@
-<!-- on-demand: /write-plan template and development discipline. Read when planning implementation. -->
+<!-- on-demand: when to plan first, and development discipline. The plan format itself is in the write-plan skill. Read when planning implementation. -->
 # Indie Development Discipline
 
 Fast prototyping with guardrails to prevent expensive debugging cycles.
@@ -9,7 +9,7 @@ Fast prototyping with guardrails to prevent expensive debugging cycles.
 
 When the user asks you to implement, build, create, or code something:
 
-1. **Invoke `/write-plan` FIRST** - Create an implementation plan before writing any code
+1. **Invoke `/write-plan` FIRST** - Create an implementation plan before writing any code. The skill holds the plan format; no plugin is needed
 2. **Then invoke `/execute-plan`** - Execute the plan with verification checkpoints
 
 | Command | What it does |
@@ -58,8 +58,7 @@ Don't guess. First, understand the scope of the problem: use the **Grep tool**
 | "Resource not found" | Wrong path (use glob to find actual location) |
 
 ### Step 3: Fix ALL Occurrences
-Fix every instance in one pass, then verify with the `validate` skill (the write-time hook checks each
-`.gd` write; `node .playdreams/scripts/godot-import.mjs` must exit 0, then a one-file GUT run).
+Fix every instance in one pass, then run the compile check in `.claude/engine-manual.md`.
 
 ---
 
@@ -69,7 +68,7 @@ Fix every instance in one pass, then verify with the `validate` skill (the write
 |-----------|--------|
 | **User asks to implement something** | **Invoke `/write-plan` then `/execute-plan`** |
 | User says "help me design" | Invoke `/brainstorm` |
-| Created 1-3 files | Run the `validate` skill before continuing |
+| Created 1-3 files | Run the engine manual's compile check before continuing |
 | Need to edit a file | Read it first |
 | Build failed | Grep for scope, root cause, fix ALL |
 | User asks if done | Run verification BEFORE answering |

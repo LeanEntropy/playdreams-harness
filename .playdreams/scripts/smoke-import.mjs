@@ -11,6 +11,7 @@
 // that blocks updates is worse than the bug it reports.
 import "./lib/script-run.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import * as os from "node:os";
 import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveProjectEngine } from "./game-dir.mjs";
@@ -142,6 +143,55 @@ export function isManagedModule(rel, manifest) {
 // batch — so a run counts as passing only when its stdout carries this line.
 export const SMOKE_DONE = "__PD_SMOKE_DONE__";
 
+// The updater needs a synchronous answer, so ONE helper process runs the groups for it, at most this
+// many at once (more gave no gain under load). 1 switches the helper off.
+const MAX_CHILDREN = 4;
+
+// Runs under `node -e`, its job on stdin; prints one JSON list, true = that group passed. The time
+// is checked too: execFile reports no error when a module has exited but a process it left behind
+// kept the output open past the limit, and execFileSync does.
+const HELPER_CODE = `
+let text = "";
+for await (const chunk of process.stdin.setEncoding("utf8")) text += chunk;
+const { codes, node, timeout, limit, done, lib } = JSON.parse(text);
+const { execFile } = await import(lib);
+const options = { timeout, killSignal: "SIGKILL", windowsHide: true };
+const runGroup = (code) => new Promise((finish) => {
+  const start = performance.now();
+  execFile(node, ["--input-type=module", "-e", code], options, (error, out) => {
+    finish(!error && performance.now() - start < timeout && out.includes(done));
+  }).stdin.end();
+});
+const results = [];
+let next = 0;
+const worker = async () => {
+  for (let i = next++; i < codes.length; i = next++) results[i] = await runGroup(codes[i]);
+};
+await Promise.all(Array.from({ length: limit }, worker));
+console.log(JSON.stringify(results));
+`;
+
+// [] when the helper cannot be used or trusted: the caller then runs every group itself.
+function groupsPassed(codes, { root, node, timeoutMs, helper }) {
+  const cores = os.availableParallelism?.() ?? os.cpus().length;
+  const limit = Math.min(MAX_CHILDREN, cores, codes.length);
+  if (limit < 2) return [];
+  const lib = new URL("./lib/env-child.mjs", import.meta.url).href;
+  try {
+    const out = execFileSync(node, ["--input-type=module", "-e", helper], {
+      cwd: root,
+      encoding: "utf8",
+      input: JSON.stringify({ codes, node, timeout: timeoutMs, limit, done: SMOKE_DONE, lib }),
+      timeout: (Math.ceil(codes.length / limit) + 1) * timeoutMs, // one round in reserve
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const list = JSON.parse(out);
+    return list.length === codes.length && list.every((v) => typeof v === "boolean") ? list : [];
+  } catch {
+    return [];
+  }
+}
+
 // Imported in a CHILD process, not in-process: a module with a top-level throw or exit cannot take
 // the updater down, a top-level exit is caught by the missing sentinel, and a hang (an infinite
 // top-level await) is bounded by the timeout. A batch that fails either way — a throw or no
@@ -157,6 +207,7 @@ export function smokeImport(
     batch = 40,
     node = process.execPath,
     engine,
+    helper = HELPER_CODE, // tests pass a broken one
   } = {},
 ) {
   const all = targets ?? smokeImportTargets(root, { engine });
@@ -219,11 +270,14 @@ export function smokeImport(
 
   const failures = [];
   // Batched: one child per module over ~180 modules is minutes of process spawn on Windows.
-  // A batch that fails is retried one-by-one, so the report names the actual culprit rather
-  // than the batch it happened to sit in.
-  for (let i = 0; i < list.length; i += batch) {
-    const slice = list.slice(i, i + batch);
-    if (attempt(slice) === null) continue;
+  // A batch the helper did not pass runs again here, then one-by-one, so the report names the
+  // actual culprit rather than the batch it happened to sit in.
+  const slices = [];
+  for (let i = 0; i < list.length; i += batch) slices.push(list.slice(i, i + batch));
+  const job = { root, node, timeoutMs, helper };
+  const passed = run ? [] : groupsPassed(slices.map(importCode), job);
+  for (const [i, slice] of slices.entries()) {
+    if (passed[i] === true || attempt(slice) === null) continue;
     for (const p of slice) {
       const message = attempt([p]);
       if (message !== null) failures.push({ path: p, message });

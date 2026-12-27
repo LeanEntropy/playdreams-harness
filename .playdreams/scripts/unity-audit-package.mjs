@@ -3,7 +3,7 @@
 // `project.godot` (autoloads, .gdextension descriptors, plugin .so); a Unity player has none of those.
 // Its "did the right bytes ship" floor is read off the bundle's own layout instead:
 //   - dex: at least one `base/dex/*.dex` (the Java/Kotlin side, UnityPlayerActivity included).
-//   - native libs, per packaged ABI: libunity.so + libmain.so + a scripting runtime (libil2cpp.so,
+//   - native libs, per packaged ABI: libunity.so + the entry library + a scripting runtime (libil2cpp.so,
 //     or Mono's libmonobdwgc-2.0.so). arm64-v8a is mandatory on Play and, since ARM64 requires
 //     IL2CPP, must carry libil2cpp.so specifically.
 //   - player data: an `assets/bin/Data/` tree (base or an install-time asset pack).
@@ -24,6 +24,8 @@ import {
 } from "./unity-release-io.mjs";
 import { EXIT } from "./verdict.mjs";
 
+// The Activity entry point loads libmain.so. GameActivity, Unity 6's default, loads libgame.so.
+const ENTRY_LIBS = ["libmain.so", "libgame.so"];
 const RUNTIMES = ["libil2cpp.so", "libmonobdwgc-2.0.so"];
 
 // PURE: grade the packaged entries (+ the billing evidence) → { ok, status, missing, ... }.
@@ -51,10 +53,10 @@ export function auditUnityEntries(
   }
   for (const abi of new Set(["arm64-v8a", ...libs.keys()])) {
     const have = libs.get(abi) ?? new Set();
-    for (const so of ["libunity.so", "libmain.so"]) {
+    for (const names of [["libunity.so"], ENTRY_LIBS]) {
       checked++;
-      if (!have.has(so))
-        miss("unity-lib", `${abi}/${so}`, `Unity native lib not packaged for ${abi}`);
+      if (!names.some((so) => have.has(so)))
+        miss("unity-lib", `${abi}/${names.join("|")}`, `Unity native lib not packaged for ${abi}`);
     }
     checked++;
     const runtimes = abi === "arm64-v8a" ? ["libil2cpp.so"] : RUNTIMES;

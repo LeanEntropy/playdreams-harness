@@ -1,27 +1,42 @@
 ---
-description: Update the PlayDreams harness in THIS project — checks for a newer version, fetches it, installs safely (preserves your customized files), and auto-resolves the sidecars it can. Restart Claude Code after.
+description: Update the PlayDreams harness in THIS project with one command — tries the new version on a copy, keeps your changes, and asks you only about real conflicts. Restart Claude Code after.
 allowed-tools: Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run *), Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/pd-key.mjs" *), Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/mcp-probe.mjs" *)
 ---
 !`node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run --via command --name update-playdreams-harness`
 
 Update the harness installed in this game project.
 
-**Default flow.** Preview first, then update-and-resolve:
+**One command.** The user's `/update-playdreams-harness` approves the whole update. The user runs nothing by hand:
 
-1. `node .playdreams/scripts/update-harness.mjs --dry-run` — reports what would change, writes nothing.
-2. `node .playdreams/scripts/update-harness.mjs --resolve` — updates, then 3-way-merges the `.harness-new` sidecars and lands only the EXACT verdicts.
+`node .playdreams/scripts/update-harness.mjs --resolve`
 
-For supported arguments below, use `node .playdreams/scripts/update-harness.mjs $ARGUMENTS`.
+(With arguments: `node .playdreams/scripts/update-harness.mjs --resolve $ARGUMENTS`. `--dry-run` only previews: what would change, open questions, modules that would stop loading, new `.env` keys by name.)
+
+It tries the update on a copy of the project, settles everything that is not a real conflict, checks that every module loads, and then writes all of it at once. Until then the project keeps its old version. Act on the exit code:
+
+| Exit | Meaning | Do |
+|---|---|---|
+| 0 | done | report the summary |
+| 10 | real conflicts; nothing written | ask the user, as below |
+| 11 | refused, usually files that are not committed | name the files, ask whether to commit them, run it again after the commit. Never commit without a yes |
+| 12 | failed; nothing written | report the reason |
+| 13 | writing failed; the old version is back | report the reason; usually a program holds a file |
+
+**Questions (exit 10).** The output lists them, with the files of each in `.playdreams/var/cache/update/` (yours, new, before, draft).
+
+1. Read them. Where joining both sides makes sense, finish the draft file there. Never edit the harness files themselves.
+2. Ask ALL questions in one message, in plain words: what the project's change does, what the new version changes, every file that belongs to it, your recommendation. One answer counts for all files of a question: `mine` keeps the project's changes in all, `new` removes them in all, `draft` is your combined version. Recommend `new` when it provably covers what the project's change did, otherwise `draft`, with the reason in one sentence. Never decide for the user. Never show values of an MCP entry.
+3. Install the answers: `node .playdreams/scripts/update-harness.mjs --resolve --answers 1=mine,2=new,3=draft`
+
+**Undo.** When the user asks for it: `node .playdreams/hooks/update-recover.mjs --undo`. It restores the files of the last update and leaves alone what changed since. Blank keys added to `.env` stay.
 
 **Signed updates.** The updater prints its source. It uses an explicit `--source`, then the source recorded in `.playdreams/harness-version.json`, then the repository stamped at install in `.playdreams/update-source.json`. Remote updates select the newest stable `vX.Y.Z` tag and announce any fallback to `main`. A run with the owner's signature override never changes the default source.
 
 Release signing is off until the publisher pins a key in `.playdreams/update-keys.json` (empty `keys` = off): preview and apply then install from the source, check file hashes when the source carries a release manifest, and reject downgrades. Once a key is pinned they also verify the publisher signature and match the distribution, all before running fetched code. On refusal, stop, report the reason and point to `docs/updating-and-removing.md` § Signed updates. Never request or pass a signature override, even when forwarding arguments. Only the user can run it directly.
 
-`--resolve` does the update as well — do NOT run a plain update first and then `--resolve`, that updates twice.
+**Never pass** `--force` or `--adopt-all`: this flow refuses them, because they overwrite the project's own changes. Other flags: `--source=<path-or-url>` (a local clone or an HTTPS repository on github.com; private ones need GitHub read access) · `--adopt <path>` (one `.harness-new` file an older update left; does not update).
 
-**Flags:** `--dry-run` (preview, writes nothing) · `--resolve` (update, then auto-resolve the sidecars) · `--adopt <path>` (adopt ONE file's sidecar, repeatable; does not update) · `--adopt-formatting-only` (adopt every sidecar whose only diff is whitespace; does not update) · `--force` (update on a dirty tree / when already on this commit) · `--source=<path-or-url>` (a local clone or an HTTPS repository on github.com. Private repositories require GitHub read access) · `--adopt-all` (**last resort, destructive** — overwrites ALL your customizations with the incoming versions; prefer `--resolve`, which keeps what must be kept).
-
-What the update does: blocks on a dirty git tree (so the update lands as one reviewable diff) unless `--force`; fetches the harness into a shared cache; runs the safe installer (framework refreshed, your customized files preserved, stale-stock seeds auto-refreshed, dropped families removed); and for a customized REFRESHABLE seed writes the new version alongside as `<file>.harness-new`. **Project-owned files are seeded once and then NEVER refreshed or offered** — `CLAUDE.md` and `AGENTS.md` (your operating manual + agent index) and the state seeds `.mcp.json` / `.playdreams/config.json` stay yours untouched.
+**Project-owned files are seeded once and then never refreshed:** `CLAUDE.md`, `AGENTS.md` and `.playdreams/config.json`. In `.mcp.json` each server is compared on its own: servers of the user stay, and a field that both sides changed is a question. New user servers belong in `.playdreams/mcp-user.json`, never in `mcp-base.json`.
 
 **Hook wiring in `.claude/settings.json` is MERGED, not offered.** The file is seeded once, but every
 update merges the harness-owned hook entries into your copy: an entry is harness-owned iff its
@@ -34,21 +49,13 @@ writing) and records them under `settingsHooks` in `update-report.json`. A file 
 round-trip (JSONC comments, trailing commas) is NEVER written: it is reported as a MANUAL item listing
 the exact entries to add by hand.
 
-What `--resolve` does: for each sidecar it establishes a merge BASE (the version you started from — from the recorded upstream commit, else your own git history) and decides exactly: base==theirs → keep yours · base==yours → adopt · a clean `git merge-file` → merged · conflicting hunks, or no base → **left for you**. It never guesses: no base means manual. A file that already holds upstream's change is reported `already merged` (no sidecar, nothing to do). Dotenv examples (`.env.example` and friends) gain upstream's pure key additions automatically; every other dotenv file stays manual. Some files are never auto-resolved by design — `.playdreams/scripts/model-router.mjs` (it sets model routing including the reviewer floor) and `.mcp.json` (use `node .playdreams/scripts/mcp-resolve.mjs`).
-
-Hand resolution is "merge, then delete the sidecar": the next `--resolve` or `--apply-safe` records it automatically (the merge base moves to upstream's version). For a file you resolved by hand before v1.193.3, run `node .playdreams/scripts/resolve-sidecars.mjs --mark-resolved <path>` once to repair its base (it refuses a file that still has conflict markers).
+Settled without a question: only one side changed the file · both changes join cleanly · the file already contains the new release's changes · new blank keys in dotenv examples · a script of the project whose name the new release needs and that nothing in the project names (it becomes `<name>.project.mjs`) · unchanged test files of old versions (removed). Model choices written into `model-router.mjs` move to `routing` in `.playdreams/config.json`; the update names each one.
 
 Persona edits go in `.playdreams/var/<id>/persona.md` (the project overlay), never in the stock persona file; a customized legacy persona is moved there on update and the role layer is taken.
 
-The summary names every auto-resolved file. To re-inspect the plan later without updating again: `node .playdreams/scripts/resolve-sidecars.mjs` (prints the plan, writes nothing; `--apply-safe` lands the exact verdicts).
-
-MCP after an update: an `[update] your MCP server(s) … moved … to .playdreams/mcp-user.json` line means a server the user added to the harness-owned `mcp-base.json` (or an engine `mcp.json`) was a pure addition, so it now lives in their own `.playdreams/mcp-user.json` (composed last by `mcp-build`) and upstream's file was taken — report it; nothing to do. The post-update step `mcp-resolve.mjs --auto` adopts `.mcp.json.harness-new` by itself when the resolve keeps nothing of the user's (`N from the update + 0 preserved`); only when it prints `kept for review` does the user run `node .playdreams/scripts/mcp-resolve.mjs` (then `--apply`). New user servers belong in `.playdreams/mcp-user.json`, never in `mcp-base.json`.
-
-Report the tool's summary verbatim, then report the **residue** — the files `--resolve` left for judgment — and say plainly that everything else was resolved. Do not present the residue as "review all your sidecars"; most of them are already gone.
+Report the summary: the version, what was settled, what the user decided, every WARNING.
 
 If the update printed any **`[update] skill overlap`** lines, report each one verbatim: a harness skill this update brought in overlaps one of the project's own `local-` skills. **Never edit or delete the local skill yourself.** The owner decides: keep it, retire it by deleting its `.playdreams/project-skills/<local-name>/` dir, or clear the flag with `node .playdreams/scripts/skill-author.mjs overlaps --dismiss <local-name>`.
-
-Then **run `git diff --stat` and report any changed files under `.playdreams/scripts/`, `.playdreams/engine-maps/`, `.playdreams/skills/`, `contexts/`, `personas/`, `engines/`, or `.playdreams/mcp-base.json`** — these are harness modules. The evidence is `.playdreams/var/state/update-report.json`: `customizedManaged` lists modules you edited — kept in place, the incoming version saved beside each as `<file>.harness-new` — and `unknownManaged` lists modules with no stock-hash entry, preserved the same way because the harness cannot prove them stock. Report both lists. **Only if the `[update] v<from> -> v<to>` line shows a from-version below v1.96.0**, warn that the previous updater could not preserve module edits and overwrote them once; `git checkout -- .` reverts the whole update if the diff shows an overwrite you did not want.
 
 **PD key** (after the install, before the restart line): follow the update variant in `_pd-key-setup.md`
 (`.playdreams/agent-extensions/_pd-key-setup.md`). The update ran the pd-gdk migration

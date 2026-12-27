@@ -271,7 +271,8 @@ test("local override checks hashes when available; only the override downgrades"
     assert.equal(result.ok, allowed, mode);
     assert.ok(logs.includes(`[update] Source: ${opts.cacheDir} (explicit)`));
     assert.match(logs.join("\n"), /WARNING.*--allow-unsigned.*signature/i);
-    if (mode === "UNSIGNED") assert.match(logs.join("\n"), /no release manifest: file integrity is NOT checked/);
+    if (mode === "UNSIGNED")
+      assert.match(logs.join("\n"), /no release manifest: file integrity is NOT checked/);
     if (mode === "ROLLBACK")
       assert.match(
         logs.join("\n"),
@@ -302,7 +303,11 @@ for (const recorded of [stamped, null]) {
     const read = (rel) => readFileSync(join(opts.cwd, rel), "utf8");
     const before = [pins, stampPath].map(read);
     const res = await runUpdate({
-      ...opts, allowUnsigned: true, sourceFlag: opts.cacheDir, importFn: undefined, resolve: false,
+      ...opts,
+      allowUnsigned: true,
+      sourceFlag: opts.cacheDir,
+      importFn: undefined,
+      resolve: false,
     });
     assert.equal(res.ok, true, logs.join("\n"));
     assert.equal(read("installed.txt"), "verified bytes");
@@ -423,8 +428,13 @@ function remoteFetch(tags, { cached = false, ref } = {}) {
 
 test("fetchSource: fetch the newest stable semver tag in fresh and existing caches", () => {
   for (const cached of [false, true]) {
-    const { calls } = remoteFetch(["v1.10.0", "v1.9.0", "v1.10.0^{}", "v2.0.0-rc1", "v3.0"], { cached });
-    assert.ok(calls.some((c) => c.startsWith("ls-remote --tags")), calls.join());
+    const { calls } = remoteFetch(["v1.10.0", "v1.9.0", "v1.10.0^{}", "v2.0.0-rc1", "v3.0"], {
+      cached,
+    });
+    assert.ok(
+      calls.some((c) => c.startsWith("ls-remote --tags")),
+      calls.join(),
+    );
     assert.ok(calls.includes("fetch --depth 1 origin tag v1.10.0"), calls.join());
     assert.ok(calls.at(-1).includes("checkout") && calls.at(-1).includes("FETCH_HEAD"));
     assert.ok(!calls.some((c) => c.includes("main")));
@@ -736,41 +746,19 @@ test("runUpdate: survives a MISSING env-sync (the bootstrap deadlock) — still 
   );
 });
 
-test("runUpdate: model-router.mjs is project-owned — sidecar written when the incoming tier map differs", async () => {
+test("runUpdate: model-router.mjs is install()'s alone: the updater writes no sidecar for it", async () => {
+  // Its cases (converted, kept, refreshed, CRLF only) run the real install(): lib/routing-convert.test.mjs.
   const { fsLike, gitRunner } = fakeProject();
   const ROUTER = ".playdreams/scripts/model-router.mjs";
-  fsLike._f[`proj/${ROUTER}`] = "export const TIERS = { implement: 'sonnet' };\n"; // project's own
-  fsLike._f[`SRC/${ROUTER}`] = "export const TIERS = { implement: 'opus' };\n"; // incoming (differs)
+  const mine = "export const TIERS = { implement: 'sonnet' };\n";
+  fsLike._f[`proj/${ROUTER}`] = mine;
+  fsLike._f[`SRC/${ROUTER}`] = "export const TIERS = { implement: 'opus' };\n";
   signFakeSource(fsLike._f);
   const res = await runUpdate({ cwd: "proj", fsLike, gitRunner, sourceFlag: "SRC", log: () => {} });
   assert.equal(res.ok, true);
-  assert.equal(
-    fsLike._f[`proj/${ROUTER}`],
-    "export const TIERS = { implement: 'sonnet' };\n",
-    "project's model-router untouched",
-  );
-  assert.equal(
-    fsLike._f[`proj/${ROUTER}.harness-new`],
-    "export const TIERS = { implement: 'opus' };\n",
-    "incoming version saved as sidecar",
-  );
-  assert.ok(res.sidecars.includes(`${ROUTER}.harness-new`), "sidecar listed in the update report");
-});
-
-test("runUpdate: model-router.mjs identical → no sidecar written", async () => {
-  const { fsLike, gitRunner } = fakeProject();
-  const ROUTER = ".playdreams/scripts/model-router.mjs";
-  const same = "export const TIERS = { implement: 'opus' };\n";
-  fsLike._f[`proj/${ROUTER}`] = same;
-  fsLike._f[`SRC/${ROUTER}`] = same;
-  signFakeSource(fsLike._f);
-  const res = await runUpdate({ cwd: "proj", fsLike, gitRunner, sourceFlag: "SRC", log: () => {} });
-  assert.equal(res.ok, true);
-  assert.ok(
-    !(`proj/${ROUTER}.harness-new` in fsLike._f),
-    "no sidecar when the project's file already matches",
-  );
-  assert.ok(!res.sidecars.includes(`${ROUTER}.harness-new`), "no sidecar reported when identical");
+  assert.equal(fsLike._f[`proj/${ROUTER}`], mine);
+  assert.ok(!(`proj/${ROUTER}.harness-new` in fsLike._f));
+  assert.ok(!res.sidecars.includes(`${ROUTER}.harness-new`));
 });
 
 test("runUpdate: dirty tree blocks without --force", async () => {
@@ -800,6 +788,78 @@ test("runUpdate: same commit → up-to-date, no changes", async () => {
   });
   assert.equal(res.upToDate, true);
   assert.ok(logs.some((l) => /Already up to date/.test(l)));
+});
+
+const HELD = ".playdreams/mcp-servers/godot-game-engineering/dist/dispatch.mjs";
+
+test("runUpdate: a held file is listed by the update and by every repeat run until it is gone", async () => {
+  const { fsLike, gitRunner } = fakeProject();
+  const run = async () => {
+    const logs = [];
+    const res = await runUpdate({
+      cwd: "proj",
+      fsLike,
+      gitRunner,
+      sourceFlag: "SRC",
+      log: (m) => logs.push(m),
+      importFn: async (url) => {
+        if (url.includes("mcp-build.mjs")) return { buildMcpConfig: () => ({ mcpServers: {} }) };
+        return {
+          install: () => {
+            fsLike._f[`proj/${HELD}.harness-new`] = "new";
+            fsLike._f[`proj/${template}`] = fsLike._f[`SRC/${template}`]; // as install() does
+            const held = { file: HELD, dependsOn: ["x.mjs"], missing: ["y"] };
+            return { ...emptyReport(), heldWithDependency: [held] };
+          },
+          pruneObsoleteTemplates: () => ({ pruned: [] }),
+        };
+      },
+    });
+    return { res, log: logs.join("\n") };
+  };
+  assert.ok((await run()).log.includes(`${HELD}.harness-new`), "the update names it");
+  const again = await run();
+  assert.equal(again.res.upToDate, true);
+  assert.match(again.log, /Already up to date/);
+  assert.ok(again.log.includes(`${HELD}.harness-new`), again.log);
+  assert.match(again.log, /resolve-sidecars\.mjs/);
+  delete fsLike._f[`proj/${HELD}.harness-new`];
+  assert.doesNotMatch((await run()).log, /harness-new/);
+});
+
+// harness-version.json is untracked: after a Git rollback it still names the update taken back.
+test("runUpdate: after a Git rollback the same update is offered again, from the tracked version", async () => {
+  const { fsLike, gitRunner } = fakeProject({ recordedCommit: "newcommit" });
+  const VERSION = "proj/.playdreams/harness-version.json";
+  fsLike._f[`proj/${template}`] = JSON.stringify({ templateVersion: "1.40" });
+  fsLike._f[VERSION] = JSON.stringify({ version: "1.49", commit: "newcommit", source: "SRC" });
+  const logs = [];
+  const res = await runUpdate({
+    cwd: "proj",
+    fsLike,
+    gitRunner,
+    sourceFlag: "SRC",
+    log: (m) => logs.push(m),
+  });
+  assert.equal(res.ok, true, logs.join("\n"));
+  assert.notEqual(res.upToDate, true);
+  assert.match(logs.join("\n"), /rollback/i);
+  assert.ok(logs.some((l) => l.startsWith("[update] v1.40 -> v1.49")));
+  const state = JSON.parse(fsLike._f[VERSION]);
+  assert.equal(state.commit, "newcommit");
+  assert.equal(state.previousVersion, "1.40");
+  assert.equal(state.previousCommit, null, "the newer commit is no merge base for the older files");
+});
+
+test("runUpdate: a rolled-back project is judged by its tracked version, not refused as a downgrade", async () => {
+  const { opts, logs } = releaseFixture("signed");
+  const put = (rel, v) => writeFileSync(join(opts.cwd, rel), JSON.stringify(v));
+  // Rolled back from a release NEWER than the one offered (1.10.0) to 1.9.0.
+  put(marker, { version: "1.11.0", commit: "other", source: stamped });
+  const res = await runUpdate({ ...opts, resolve: false });
+  assert.equal(res.ok, true, logs.join("\n"));
+  assert.doesNotMatch(logs.join("\n"), /STOPPED|ROLLBACK|older than/);
+  assert.ok(logs.some((l) => l.startsWith("[update] v1.9.0 -> v1.10.0")));
 });
 
 test("runUpdate: not a harness project → ok:false", async () => {
@@ -1060,26 +1120,6 @@ test("runUpdate: appends new .env keys and records envKeysSeen", async () => {
 });
 
 // --- sidecar minimization (v1.108) ---
-
-test("runUpdate: a CRLF-only model-router difference no longer fabricates a sidecar", () => {
-  // The comparison used a raw `!==` while every other install-path check normalizes for BOM/CRLF,
-  // so a Windows checkout of the byte-identical stock router sidecar'd on EVERY update.
-  const { fsLike, gitRunner } = fakeProject();
-  const ROUTER = ".playdreams/scripts/model-router.mjs";
-  fsLike._f[`proj/${ROUTER}`] = "export const TIERS = {\r\n  implement: 'opus',\r\n};\r\n";
-  fsLike._f[`SRC/${ROUTER}`] = "export const TIERS = {\n  implement: 'opus',\n};\n";
-  signFakeSource(fsLike._f);
-  return runUpdate({ cwd: "proj", fsLike, gitRunner, sourceFlag: "SRC", log: () => {} }).then(
-    (res) => {
-      assert.equal(res.ok, true);
-      assert.ok(
-        !(`proj/${ROUTER}.harness-new` in fsLike._f),
-        "CRLF-only difference must not produce a sidecar",
-      );
-      assert.ok(!res.sidecars.includes(`${ROUTER}.harness-new`));
-    },
-  );
-});
 
 test("runUpdate: records previousVersion/previousCommit — the merge base for the resolver", async () => {
   const { fsLike, gitRunner } = fakeProject();

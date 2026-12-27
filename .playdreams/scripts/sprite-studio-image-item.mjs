@@ -23,6 +23,7 @@ import {
   markSubmitted,
   markSubmitting,
 } from "./sprite-studio-jobs.mjs";
+import { closedElsewhere, givenUpElsewhere } from "./sprite-studio-jobs-recover.mjs";
 
 /**
  * An item that never reached the CLI. Deliberately NOT routed through applyBillingOutcome, whose
@@ -71,7 +72,7 @@ export async function recordAccepted(root, imageId, r, now, o = {}) {
     mkdirSync(dir, { recursive: true });
     const line = {
       at: new Date().toISOString(),
-      imageId,
+      ...(o.ids ?? { imageId }), // a video take names its character, action and take
       backend: r.backend ?? null,
       requestId: r.requestId,
       tokenSlot: r.tokenSlot ?? null,
@@ -182,13 +183,15 @@ export async function runOne(root, opts, imageId, deps) {
   let item = null;
   const receipts = []; // id writes still retrying; settled before the record is closed
   try {
-    // imageId and job reach an in-process runner (spawnGenerateCli ignores them).
+    // The child draws on this item's reservation (operationId + imageId); job reaches an
+    // in-process runner only.
     // The provider's request id lands on the record the moment it is accepted (the receipt).
     const onAccepted = (r) => receipts.push(recordAccepted(root, imageId, r, now, deps.receipt));
     const run = await runCli({
       argv: buildImageArgv(plan),
       cwd: repoRoot,
       imageId,
+      operationId: opts.operationId,
       job: opts.job,
       onAccepted,
     });
@@ -208,6 +211,8 @@ export async function runOne(root, opts, imageId, deps) {
     await Promise.allSettled(receipts);
     stopLease();
   }
+  const theirs = closedElsewhere(root, imageId);
+  if (theirs) return theirs;
 
   let stored = null;
   let verdict = null;
@@ -252,13 +257,24 @@ export async function runOne(root, opts, imageId, deps) {
       console.error(`[sprite-studio] ledger resolution failed for ${imageId}: ${e.message}`);
     }
   const ok = Boolean(stored) && !failure;
-  finalizeJob(root, imageId, {
-    jobState: ok ? "succeeded" : after.billingStatus === "unknown" ? "timed-out-unknown" : "failed",
-    billing: after,
-    error: failure,
-    result: stored ? { imageId, slug: stored.slug, boundTo: stored.boundTo } : null,
-    now,
-  });
+  try {
+    finalizeJob(root, imageId, {
+      jobState: ok
+        ? "succeeded"
+        : after.billingStatus === "unknown"
+          ? "timed-out-unknown"
+          : "failed",
+      billing: after,
+      error: failure,
+      result: stored ? { imageId, slug: stored.slug, boundTo: stored.boundTo } : null,
+      now,
+    });
+  } catch (e) {
+    const closed = e.code === "ALREADY_TERMINAL" && closedElsewhere(root, imageId);
+    if (closed) return closed; // closed while this host was storing its copy
+    // Given up as unknown by another host: it stays so, still counted and never sent again.
+    if (after.billingStatus !== "unknown" || !givenUpElsewhere(root, imageId)) throw e;
+  }
   return {
     imageId,
     ok,

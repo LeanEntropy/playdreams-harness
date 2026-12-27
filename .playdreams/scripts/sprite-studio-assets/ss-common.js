@@ -27,7 +27,8 @@ export class ApiError extends Error {
   }
 }
 
-export const sessionToken = () => globalThis.sessionStorage?.getItem("ssToken") ?? "";
+// In the page's memory only, never in anything the browser saves (sprite-studio-shell.mjs).
+export const sessionToken = () => globalThis.SS_PAGE?.linkToken ?? "";
 
 // The tab's edit target (gallery-target.js installs the hook): its checkout id rides on every write
 // request as X-PD-Edit-Target, and a write refused for want of one opens the picker and retries.
@@ -106,6 +107,7 @@ export async function apiFetch(path, { keyed, ...opts } = {}, deps = {}) {
     if (generation != null) init.headers["X-PD-Generation"] = String(generation);
     if (opts.ticket) init.headers["X-Project-Ticket"] = opts.ticket;
     if (opts.signal) init.signal = opts.signal;
+    if (opts.keepalive) init.keepalive = true;
     const res = await fetchFn(`/api/art-studio/${path}`, init);
     const type = res.headers?.get?.("content-type")?.split(";")[0].trim().toLowerCase();
     if (res.ok && type === "model/gltf-binary") return res.arrayBuffer();

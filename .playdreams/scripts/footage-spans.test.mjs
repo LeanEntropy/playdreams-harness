@@ -286,7 +286,11 @@ test("analyzeFootage refuses without ffmpeg, on a missing file, and on an unread
 test("qualifiedSpanId prefixes the clip, and is BYTE-IDENTICAL to the old id without one", () => {
   assert.equal(qualifiedSpanId("clip-02", 1), "clip-02-span-01");
   assert.equal(qualifiedSpanId("clip-02", 12), "clip-02-span-12");
-  assert.equal(qualifiedSpanId(undefined, 1), "span-01", "no clip id: nothing already stamped moves");
+  assert.equal(
+    qualifiedSpanId(undefined, 1),
+    "span-01",
+    "no clip id: nothing already stamped moves",
+  );
   assert.equal(qualifiedSpanId(null, 7), "span-07");
 });
 

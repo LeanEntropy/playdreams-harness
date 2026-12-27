@@ -88,6 +88,7 @@ function makeSource() {
     "install-into.mjs",
     "mcp-build.mjs",
     "mcp-resolve.mjs", // a post-step (the .mcp.json auto-adopt)
+    "projection-build.mjs", // the last step (REPROJECT)
     "lib/update-post-steps.mjs",
   ]);
   copyAll(REPO, src, rels);
@@ -106,6 +107,7 @@ function makeSource() {
     `${SCRIPTS}/migrations/playdreams-mcp.mjs`,
     `${SCRIPTS}/migrations/release-ledger.mjs`,
     `${SCRIPTS}/migrations/gds-stories.mjs`,
+    `${SCRIPTS}/migrations/ios-workflow-notice.mjs`,
   ];
   for (const s of stubs) put(src, s, "// e2e stand-in: no probe, no network\n");
   const files = [...rels, `${SCRIPTS}/e2e-step.mjs`, ...stubs];

@@ -16,6 +16,7 @@
 // ok-flag flipped by hand with no real screenshot behind it. It does NOT defeat a determined local
 // operator who can fabricate a hash-matching artifact; that is out of scope by design.
 import { existsSync, readFileSync } from "node:fs";
+import { exceptionFor } from "./lib/release-exception-approval.mjs";
 import { evaluateReleasePolicy, normalizeTrackClass } from "./release-policy.mjs";
 import {
   fileHashMatches,
@@ -96,7 +97,7 @@ export function verifyForUpload({
   } catch (e) {
     return block(`could not hash artifact: ${String(e?.message ?? e)}`);
   }
-  const record = latestRecordFor(list, artifactHash);
+  let record = latestRecordFor(list, artifactHash);
   if (!record) return block(`no ledger record matches artifact hash ${artifactHash}`);
 
   // Staleness (when a max age is supplied).
@@ -121,16 +122,23 @@ export function verifyForUpload({
   // injected so the policy module stays pure; the override is validated here, where the store/track
   // it is scoped to is known. Policy decides which outcomes can be overridden.
   const corr = { existsFn, hashFn };
-  const policy = evaluateReleasePolicy({
-    record,
-    track,
-    trackClass: normalizeTrackClass(track),
-    stage,
-    contract,
-    root,
-    corroborate: (p, h) => fileHashMatches(p, h, corr),
-    overrideOk: overrideValid(record.override, { record, store, track, now }),
-  });
+  const judge = () =>
+    evaluateReleasePolicy({
+      record,
+      track,
+      trackClass: normalizeTrackClass(track),
+      stage,
+      contract,
+      root,
+      corroborate: (p, h) => fileHashMatches(p, h, corr),
+      overrideOk: overrideValid(record.override, { record, store, track, now }),
+    });
+  let policy = judge();
+  const exception = policy.ok ? null : exceptionFor({ root, record, store, track, policy, now });
+  if (exception?.override) {
+    record = { ...record, override: exception.override };
+    policy = judge();
+  }
   // `tier3Source` is surfaced on the RESULT (not just buried in the policy object) because the
   // question "which witness satisfied Tier 3 — a person or a device farm?" is exactly what a later
   // reader of an upload decision needs, and the whole point of the two-slot design is that the answer
@@ -138,8 +146,9 @@ export function verifyForUpload({
   if (!policy.ok)
     return {
       ok: false,
-      reason: `${policy.reason}${unityOverrideNote(record, track)}`,
+      reason: `${policy.reason}${unityOverrideNote(record, track)}${exception?.ask ? ` | ${exception.ask}` : ""}`,
       record,
+      exception: exception?.ask,
       policy,
       tier3Source: policy.tier3Source,
     };

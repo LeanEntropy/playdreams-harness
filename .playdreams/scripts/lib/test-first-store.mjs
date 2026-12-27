@@ -10,12 +10,18 @@
 // corrupting the evidence file therefore never grandfathers an enrolled feature: an absent record of an
 // enrolled feature, or any unreadable/invalid record, is UNVERIFIABLE — a block with the remedy.
 // A feature never enrolled and with no record is not under the rule (back-compat: never trapped).
+// UNITY OPTS IN PER FEATURE: its runner (unity-test.mjs) came after the first Unity features. A feature
+// enrolled as new since then has a second line, `runner=unity-test`, in its marker file and is held to
+// the whole rule. Any other Unity feature keeps a stated "not verified" notice, never a pass, for good;
+// a damaged record or a weakened recorded test still blocks it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { STATE_DIR } from "../paths.mjs";
 import { withFileLock, writeFileAtomic } from "../sprint-status.mjs";
 import { contractRel, readContract } from "./feature-contract-store.mjs";
+import { readConfig, readScopeState } from "./game-dir-config.mjs";
 import { formatViolations, integrityViolations } from "./test-integrity.mjs";
+import { hasRunner } from "./test-runners.mjs";
 
 export const TEST_FIRST_DIR = `${STATE_DIR}/test-first`;
 export const ENROLL_DIR = `${STATE_DIR}/test-first-enrolled`;
@@ -76,7 +82,8 @@ export function readRecord(root, id) {
 
 const blank = (id) => ({ version: 1, feature: id, implDispatches: [], reds: [], checks: [] });
 const damagedRemedy = (id) =>
-  `restore it from version control, or delete it and re-record the feature's REDs with test-first.mjs red --feature ${id}`;
+  `the user types \`! rm ${TEST_FIRST_DIR}/${id}.json\` in the prompt (or can restore it from version control), ` +
+  `then re-record the feature's REDs with test-first.mjs red --feature ${id}`;
 
 /** Read-modify-write one feature's record under its lock. Refuses to overwrite a damaged record. */
 export function updateRecord(root, id, fn) {
@@ -95,13 +102,26 @@ export function updateRecord(root, id, fn) {
   return held.value;
 }
 
-/** Persist enrollment apart from the evidence file (idempotent). */
-export function enroll(root, id, at = new Date().toISOString()) {
+const RUNNER_LINE = "runner=unity-test";
+const engineOf = (root, state) => state?.engine?.engine ?? readConfig(root)?.engine;
+
+/** Is this feature new to test-first: no marker, no record and no work on the ledger? Ask BEFORE an
+ * implementer dispatch moves the ledger. */
+export function isNewFeature(root, id, state = readScopeState(root)) {
+  if (existsSync(enrollPath(root, id)) || loadRecord(root, id).state !== "absent") return false;
+  const f = state?.feature;
+  return f?.id !== id || (f.testFirst !== true && [null, undefined, "planned"].includes(f.status));
+}
+
+/** Persist enrollment apart from the evidence file (idempotent: an existing marker never changes).
+ * `fresh` (isNewFeature) puts a feature under its engine's opt-in runner. */
+export function enroll(root, id, at = new Date().toISOString(), { fresh = false } = {}) {
   const p = enrollPath(root, id);
   recordPath(root, id); // validates the id
   if (existsSync(p)) return;
   mkdirSync(dirname(p), { recursive: true });
-  writeFileSync(p, `${at}\n`);
+  const optIn = fresh && !hasRunner(engineOf(root, readScopeState(root)));
+  writeFileSync(p, optIn ? `${at}\n${RUNNER_LINE}\n` : `${at}\n`);
 }
 
 /** Enrolled = a marker file, or the ledger's active feature flagged testFirst. */
@@ -113,9 +133,9 @@ export function isEnrolled(root, id, state) {
 export function recordImplDispatch(
   root,
   id,
-  { dispatchId = null, at = new Date().toISOString() } = {},
+  { dispatchId = null, at = new Date().toISOString(), fresh = isNewFeature(root, id) } = {},
 ) {
-  enroll(root, id, at); // first: a failed record write below still leaves the feature enrolled
+  enroll(root, id, at, { fresh }); // first: a failed record write below still leaves the feature enrolled
   return updateRecord(root, id, (r) => {
     r.implDispatches.push({ at, dispatchId });
     return r;
@@ -177,6 +197,25 @@ export function auditRecord(root, cwd, id, rec) {
   return { violations, uncovered };
 }
 
+const optedIn = (root, id) =>
+  ID_RE.test(id ?? "") &&
+  (readOrNull(enrollPath(root, id)) ?? "").split(/\r?\n/).slice(1).includes(RUNNER_LINE);
+
+/** The "not verified" sentence for a feature on an engine whose runner it did not opt in to, else null. */
+export function noRunnerNote(root, id, state = readScopeState(root)) {
+  return hasRunner(engineOf(root, state)) || optedIn(root, id)
+    ? null
+    : "test-first: not verified, no Unity runner";
+}
+
+const underRule = (root, id, state, rec) =>
+  isEnrolled(root, id, state) || rec?.implDispatches?.length > 0;
+
+const weakenedReason = (id, violations) =>
+  violations.length
+    ? `acceptance tests for ${id} were weakened after their red run:\n${formatViolations(violations)}`
+    : null;
+
 /**
  * The turn-end verdict for a feature claimed done: null when satisfied or not under the rule,
  * else a reason string. A damaged record, or a missing record of an enrolled feature, is UNVERIFIABLE.
@@ -188,8 +227,9 @@ export function testFirstReason(root, cwd, state) {
   if (loaded.state === "unreadable" || loaded.state === "invalid")
     return `UNVERIFIABLE — the test-first record for ${id} is damaged (${loaded.reason}); ${damagedRemedy(id)}`;
   const rec = loaded.record;
-  const enrolled = isEnrolled(root, id, state) || rec?.implDispatches?.length > 0;
-  if (!enrolled) return null;
+  if (!underRule(root, id, state, rec)) return null;
+  if (noRunnerNote(root, id, state))
+    return weakenedReason(id, auditRecord(root, cwd, id, rec).violations);
   if (!rec)
     return `UNVERIFIABLE — ${id} is enrolled under test-first but its record is missing; re-record its REDs with test-first.mjs red --feature ${id}`;
   if (!rec.reds.length)
@@ -203,8 +243,7 @@ export function testFirstReason(root, cwd, state) {
   if (last.at < rec.reds.at(-1).at)
     return `a RED was recorded after the last check for ${id} — re-run test-first.mjs check`;
   const { violations, uncovered } = auditRecord(root, cwd, id, rec);
-  if (violations.length)
-    return `acceptance tests for ${id} were weakened after their red run:\n${formatViolations(violations)}`;
+  if (violations.length) return weakenedReason(id, violations);
   if (uncovered.length)
     return `contract clause(s) with no red-recorded test tagged AC: <clause> for ${id}: ${uncovered.join(", ")}`;
   return null;
@@ -221,13 +260,13 @@ export function testFirstPayload(reason) {
   };
 }
 
-/** verify-feature-gate's step: { block: true, payload, featureId } when the record fails, else { block: false }. */
+/** verify-feature-gate's step: { block: true, payload, featureId } when the record fails, else
+ * { block: false }, with a `warning` when the rule applies but the feature has no runner. */
 export function testFirstBlock(cwd, state, featureId) {
   const reason = testFirstReason(cwd, cwd, state);
-  return reason ? { block: true, payload: testFirstPayload(reason), featureId } : { block: false };
-}
-
-/** Compose test-first after an earlier step: a block stands, otherwise test-first decides. */
-export function thenTestFirst(prior, cwd, state, featureId) {
-  return prior?.block ? prior : testFirstBlock(cwd, state, featureId);
+  if (reason) return { block: true, payload: testFirstPayload(reason), featureId };
+  const id = state?.feature?.id;
+  const ruled = ID_RE.test(id ?? "") && underRule(cwd, id, state, readRecord(cwd, id));
+  const warning = ruled ? noRunnerNote(cwd, id, state) : null;
+  return warning ? { block: false, warning } : { block: false };
 }

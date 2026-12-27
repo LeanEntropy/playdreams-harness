@@ -1,15 +1,19 @@
 // The provider request-id receipt and restart collection: the id is on disk the moment the
 // provider accepts, and a restart collects BY THAT ID — never by submitting again.
+
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { EXIT, run } from "./art-gen.mjs";
 import { generate } from "./jen-generate.mjs";
 import { discPng, JEN, jobRig } from "./lib/art-gen-job-testkit.mjs";
 import { gitWorktrees } from "./lib/art-write-testkit.mjs";
-import { makeTempDir } from "./lib/test-tmp.mjs";
+import { spawnSync } from "./lib/env-child.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
+import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
 import { emitAcceptedLine, parseAcceptedLine } from "./runcomfy-poll.mjs";
 import { listImages } from "./sprite-studio-collection.mjs";
 import { RECEIPT_AUDIT, recordAccepted } from "./sprite-studio-image-item.mjs";
@@ -17,6 +21,8 @@ import { spawnGenerateCli } from "./sprite-studio-image-run.mjs";
 import { collectAcceptedJobs, runcomfyCollector } from "./sprite-studio-jobs-collect.mjs";
 import { readEvents } from "./sprite-studio-ledger.mjs";
 import { STORE_REL } from "./sprite-studio-paths.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const FLUX = ["--backend", "runcomfy", "--model", "blackforestlabs/flux-2/dev/text-to-image"];
 const LATER = () => Date.now() + 3_600_000; // past every lease the crashed run held
@@ -175,7 +181,7 @@ test("generate(runcomfy) hands the request id to onAccepted before it polls", as
   await generate(
     {
       backend: "runcomfy",
-      model: "m",
+      model: "blackforestlabs/flux-2/dev/text-to-image",
       size: "1024x1024",
       outPath: "/tmp/x.png",
       apiBase: "http://rc",
@@ -412,4 +418,16 @@ test("the --out copy only goes to a live working copy of this project; anything 
   const ok = await collectInto(L.a);
   assert.equal(ok.res.out, "art/hero.png", JSON.stringify(ok.res));
   assert.ok(existsSync(join(L.a, "art", "hero.png")), "a live working copy still gets the copy");
+});
+
+test("without a studio folder the command says so instead of reporting nothing to do", () => {
+  const dir = makeTempDir("collect-none-");
+  const cli = fileURLToPath(new URL("./sprite-studio-jobs-collect.mjs", import.meta.url));
+  const o = { cwd: dir, encoding: "utf8", windowsHide: true, env: spawnEnvForTests() };
+  for (const args of [[], ["--root", "nowhere"]]) {
+    const r = spawnSync(process.execPath, [cli, ...args], o);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /no Art Studio folder at .*nothing was checked.*--root/);
+    assert.equal(r.stdout, "");
+  }
 });

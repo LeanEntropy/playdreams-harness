@@ -96,6 +96,36 @@ test("parseTestsRun FAILS CLOSED: unparseable payload and a zero-test run are ne
   assert.match(empty.reason, /0 tests passed/);
 });
 
+test("parseTestsRun: a success flag without counts is NOT VERIFIED; a false flag is a failure", () => {
+  for (const raw of [
+    { success: true },
+    { ok: true },
+    { isError: false },
+    { isError: false, content: [] },
+    { status: "success", structured: { result: { success: true } } },
+  ]) {
+    const r = parseTestsRun(raw);
+    assert.equal(r.ok, false, JSON.stringify(raw));
+    assert.equal(r.status, "not-verified", JSON.stringify(raw));
+    assert.match(r.reason, /the run reported success but no test counts/);
+    assert.match(r.reason, /run the Unity tests again with results included/);
+  }
+  const failed = parseTestsRun({ success: false });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.status, undefined, "a reported failure is a failure, not unknown");
+  assert.equal(parseTestsRun({ success: false, data: { ok: true } }).status, undefined);
+});
+
+test("parseTestsRun: counts beside or after a nested success flag still decide", () => {
+  const counts = { passCount: 5, failCount: 0 };
+  assert.equal(parseTestsRun({ structured: { success: true }, result: counts }).ok, true);
+  assert.equal(parseTestsRun({ data: { ok: true }, ...counts }).passed, 5);
+  const content = [{ type: "text", text: '{"success":true}' }];
+  assert.equal(parseTestsRun({ content }).status, "not-verified");
+  assert.equal(parseTestsRun({ content, structured: counts }).passed, 5);
+  assert.equal(parseTestsRun({ data: { ok: true }, passCount: 4, failCount: 1 }).failed, 1);
+});
+
 // ── the CLI: the record is DERIVED from the tool result, not typed ──
 
 test("a FAILING tests-run writes smoke.ok:false AND tests.ok:false (--section both)", () => {
@@ -133,6 +163,47 @@ test("a PASSING tests-run + a real PNG writes smoke, tests and a re-judged captu
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("CLI: what each tests-run payload records, and its exit code", () => {
+  const cases = [
+    [{ success: true }, "not-verified", 1],
+    [{ isError: false, content: [] }, "not-verified", 1],
+    [{ passCount: 5, failCount: 0 }, "ran", 0],
+    [{ testCount: 0, passCount: 0, failCount: 0 }, "failed", 1],
+    [{ success: false }, "failed", 1],
+  ];
+  for (const [payload, status, code] of cases) {
+    const root = tempRoot();
+    const f = path.join(root, "tr.json");
+    writeFileSync(f, JSON.stringify(payload));
+    const r = runCli(["--from-tests-run", f, "--section", "both", "--root", root]);
+    const label = JSON.stringify(payload);
+    assert.equal(r.code, code, label);
+    assert.equal(JSON.parse(r.stdout).ok, code === 0, label);
+    const s = readVerify(root);
+    for (const section of ["smoke", "tests"]) {
+      assert.equal(s[section].status, status, label);
+      assert.equal(s[section].ok, code === 0, label);
+    }
+    if (status === "not-verified") assert.match(s.tests.note, /no test counts/);
+  }
+});
+
+test("CLI: a result that cannot be saved fails the command and is not listed as recorded", () => {
+  const root = tempRoot();
+  mkdirSync(path.join(root, FEATURE_VERIFY)); // a folder where the file goes: every write fails
+  const f = path.join(root, "tr.json");
+  writeFileSync(f, JSON.stringify({ passCount: 5, failCount: 0 }));
+  const run = (...args) => {
+    const r = runCli([...args, "--root", root]);
+    return { code: r.code, out: JSON.parse(r.stdout) };
+  };
+  const failed = { code: 1, out: { ok: false, recorded: [] } };
+  assert.deepEqual(run("--from-tests-run", f, "--section", "both"), failed);
+  const png = writePng(path.join(root, "shot.png"), true);
+  assert.deepEqual(run("--png", png), failed);
+  assert.deepEqual(run("--from-tests-run", f, "--png", png), failed);
 });
 
 test("a BLANK PNG records NO capture and exits 1 (a black frame must not read as a pass)", () => {

@@ -16,7 +16,7 @@ import { createCharacter, initStore } from "./sprite-studio-store-core.mjs";
 
 const ISO = () => "2026-09-15T10:00:00.000Z";
 const RUN_STARTED = "2026-09-15T00:00:00.000Z";
-const MODEL = "veo-3.1-fast-generate-preview";
+const MODEL = "gemini-omni-1.2-flash";
 
 function makeRepo(prefix) {
   const repo = makeTempDir(prefix);
@@ -117,7 +117,10 @@ test("a provider that CANNOT cancel returns providerConfirmed:false, reservation
   const ctx = ctxFor(
     root,
     repo,
-    stubProvider(() => ({ ok: false, reason: "Veo cannot cancel an in-flight generation" })),
+    stubProvider(() => ({
+      ok: false,
+      reason: "the provider cannot cancel an in-flight generation",
+    })),
   );
   await submitOne(ctx);
   const r = await call(ctx, "POST", "job/goblin/walk/t-001/cancel", {}, KEY);

@@ -3,55 +3,50 @@
   "source": "common_pattern",
   "confidence": "verified",
   "system": "game_feel",
-  "last_updated": "2026-02-09",
+  "last_updated": "2026-12-25",
   "file_paths": {
     "script": "scripts/screen_shake.gd"
   },
-  "scene_tree": {
-    "type": "Camera2D",
-    "name": "Camera2D",
-    "properties": {
-      "script": "screen_shake.gd"
-    }
-  },
-  "tscn_snippet": ";; Attach this script to your Camera2D or Camera3D.\n;; For 2D: extends Camera2D\n;; For 3D: change offset to h_offset/v_offset on Camera3D\n;;\n;; Can also be used as an autoload that finds the active camera.",
-  "gdscript": "extends Camera2D\n\n## Screen shake effect using camera offset.\n## Call shake() to trigger. Supports intensity and duration.\n\n@export var decay_rate: float = 5.0\n@export var max_offset: float = 20.0\n\nvar _shake_intensity: float = 0.0\nvar _shake_duration: float = 0.0\nvar _shake_timer: float = 0.0\n\n\nfunc shake(intensity: float = 10.0, duration: float = 0.2) -> void:\n\t_shake_intensity = minf(intensity, max_offset)\n\t_shake_duration = duration\n\t_shake_timer = duration\n\n\nfunc _process(delta: float) -> void:\n\tif _shake_timer <= 0.0:\n\t\toffset = Vector2.ZERO\n\t\treturn\n\t_shake_timer -= delta\n\tvar progress: float = _shake_timer / _shake_duration\n\tvar current_intensity: float = _shake_intensity * progress\n\toffset = Vector2(\n\t\trandf_range(-current_intensity, current_intensity),\n\t\trandf_range(-current_intensity, current_intensity)\n\t)",
+  "scene_tree": null,
+  "tscn_snippet": ";; No scene change: ScreenShake.play(camera, pixels, seconds) adds its own node to the camera.\n;; Do not attach the script to the camera yourself. A camera that still has the earlier version attached keeps working.",
+  "gdscript": "# screen_shake.gd - The one camera shake of the game. Other effects call it too.\n#   ScreenShake.play(get_viewport().get_camera_2d(), 5.0, 0.2)        # a normal hit\n#   ScreenShake.play(get_viewport().get_camera_2d(), 14.0, 0.4, 1.0)  # a big hit, with tilt\n# It adds a child node to the camera on the first call. Nothing to set up.\n\nclass_name ScreenShake\nextends Node\n\n## Sizes are pixels on a screen whose shorter side is this long, at any zoom and resolution.\nconst REFERENCE_SIDE := 720.0\nconst MAX_PIXELS := 20.0\n\nvar _camera: Camera2D\nvar _pixels := 0.0\nvar _tilt := 0.0\nvar _seconds := 0.0\nvar _age := 0.0\nvar _clock := randf() * 100.0\nvar _tick: Tween\nvar _ticked := 0.0\n# Stored, so that a copy of the camera knows its resting place too.\n@export_storage var _rest_offset := Vector2.ZERO\n@export_storage var _rest_rotation := 0.0\n@export_storage var _set_offset := Vector2.ZERO\n@export_storage var _set_rotation := 0.0\n\n\n## Shake up to `pixels` from the centre, fading to nothing in `seconds`.\n## Tilt shows only on a camera with ignore_rotation off.\nstatic func play(camera: Camera2D, pixels: float = 5.0, seconds: float = 0.2, tilt_degrees: float = 0.0) -> void:\n\tif not is_instance_valid(camera) or not camera.is_inside_tree():\n\t\treturn\n\tif pixels <= 0.0 or seconds <= 0.0 or motion_reduced():\n\t\treturn\n\tvar shaker := camera.get_node_or_null(^\"ScreenShake\") as ScreenShake\n\tif shaker == null:\n\t\tshaker = ScreenShake.new()\n\t\tshaker.name = &\"ScreenShake\"\n\t\tshaker.process_mode = Node.PROCESS_MODE_ALWAYS\n\t\tcamera.add_child(shaker)\n\tshaker._camera = camera\n\tshaker._start(minf(pixels, MAX_PIXELS), seconds, deg_to_rad(tilt_degrees))\n\n\n## True when the player wants less motion: the game's own Settings.reduce_motion\n## if that autoload exists, otherwise the setting of the device.\nstatic func motion_reduced() -> bool:\n\tvar tree := Engine.get_main_loop() as SceneTree\n\tvar settings := tree.root.get_node_or_null(^\"Settings\") if tree else null\n\tif settings and \"reduce_motion\" in settings:\n\t\treturn bool(settings.reduce_motion)\n\treturn DisplayServer.accessibility_should_reduce_animation() == 1\n\n\n## For games made with the earlier version of this script, which sat on the camera:\n## camera.shake(10.0, 0.2) keeps working. In new code call ScreenShake.play().\nfunc shake(intensity: float = 10.0, duration: float = 0.2) -> void:\n\tvar here: Node = self\n\tplay(here as Camera2D if here is Camera2D else get_viewport().get_camera_2d(), intensity, duration)\n\n\nfunc _ready() -> void:\n\t# This camera was copied in the middle of a shake: the copy starts at rest.\n\tvar camera := get_parent() as Camera2D\n\tif camera and camera.offset == _set_offset:\n\t\tcamera.offset = _rest_offset\n\tif camera and camera.rotation == _set_rotation:\n\t\tcamera.rotation = _rest_rotation\n\n\nfunc _start(pixels: float, seconds: float, tilt: float) -> void:\n\tif _tick and _tick.is_valid():\n\t\tif pixels < _pixels * _fade():\n\t\t\treturn  # a small hit never cuts off a big shake\n\telse:\n\t\t_rest_offset = _camera.offset\n\t\t_rest_rotation = _camera.rotation\n\t\t_set_offset = _rest_offset\n\t\t_set_rotation = _rest_rotation\n\t\t# This tween only counts frame time that a hit freeze does not slow down. It runs after the\n\t\t# scripts that move the camera, and in a recording (--write-movie) it follows the film.\n\t\t_ticked = 0.0\n\t\t_tick = create_tween().set_ignore_time_scale(true)\n\t\t_tick.tween_method(_shake, 0.0, 3600.0, 3600.0)\n\t_pixels = pixels\n\t_seconds = seconds\n\t_tilt = tilt\n\t_age = 0.0\n\n\nfunc _shake(seconds: float) -> void:\n\tvar step := minf(seconds - _ticked, 0.1)\n\t_ticked = seconds\n\t_age += step\n\t_clock += step\n\n\t# The game moved the camera itself since the last frame: that is the new centre.\n\tif _camera.offset != _set_offset:\n\t\t_rest_offset = _camera.offset\n\tif _camera.rotation != _set_rotation:\n\t\t_rest_rotation = _camera.rotation\n\n\tvar fade := _fade()\n\tvar sway := Vector2(_wave(0.0), _wave(4.0)).limit_length(1.0)\n\tvar view := get_viewport().get_visible_rect().size\n\tvar screen_scale := minf(view.x, view.y) / REFERENCE_SIDE\n\t_camera.offset = _rest_offset + sway * _pixels * fade * screen_scale / _camera.zoom\n\t_camera.rotation = _rest_rotation + _wave(8.0) * _tilt * fade\n\t_set_offset = _camera.offset\n\t_set_rotation = _camera.rotation\n\tif fade <= 0.0:\n\t\t_tick.kill()\n\n\nfunc _fade() -> float:\n\treturn pow(maxf(0.0, 1.0 - _age / _seconds), 2.0)\n\n\n## Smooth movement between -1 and 1. Random jumps on every frame read as a fault.\nfunc _wave(shift: float) -> float:\n\treturn 0.6 * sin(_clock * 95.0 + shift) + 0.4 * sin(_clock * 151.0 + shift * 2.3)\n",
   "project_godot_config": {},
   "signal_connections": [],
   "depends_on": [],
   "required_assets": [],
   "asset_fallback": "No assets needed. Uses built-in Camera2D offset property.",
   "common_mistakes": [
-    "Forgetting to reset offset to Vector2.ZERO when shake ends - camera stays displaced permanently if not reset",
-    "Shake intensity too high clips content off screen - clamp with max_offset to prevent camera from revealing areas outside the game world",
-    "Using random offset without delta-based decay - causes jarring snap instead of smooth fade-out. Always decay intensity over time.",
-    "Shake on Camera3D uses different properties - use h_offset and v_offset instead of offset.x/y for Camera3D"
+    "Each effect with its own shake code - they take each other's shaken position for the centre and the view stays off centre. Every shake in the game goes through ScreenShake.play()",
+    "Shaking near the edge of the level shows what is outside it - draw the background about 20 pixels further than the camera limits",
+    "A plain Tween or _process(delta) for the shake - both almost stop during a hit freeze, so the shake comes after the impact. This script counts frame time that ignores Engine.time_scale. Time.get_ticks_msec() is no answer either: recorded clips then shake for the wrong time",
+    "A shake on Camera3D - this script is for Camera2D; see the adaptation guide"
   ],
   "verification": {
     "scene_checks": [
-      "Script is attached to Camera2D (or Camera3D with adapted offset properties)",
-      "Camera2D is the active camera (make_current() or enabled flag)"
+      "The camera gets one child named ScreenShake at the first shake, however many hits follow",
+      "The camera passed in is the active one: get_viewport().get_camera_2d()"
     ],
     "behavior_checks": [
-      "shake(10.0, 0.2) causes random camera offset for 0.2 seconds",
-      "Intensity decays linearly from full to zero over the duration",
-      "offset resets to Vector2.ZERO after shake ends",
-      "Multiple shake() calls use the stronger intensity (does not stack)"
+      "ScreenShake.play(camera, 10.0, 0.2) moves the view up to 10 pixels (on a screen whose shorter side is 720) for 0.2 seconds, at any zoom",
+      "The movement is smooth and fades to zero",
+      "After five hits 0.1 s apart, offset is exactly what it was before, or what the game set meanwhile",
+      "A small hit during a big shake does not shorten it, and shakes never add up"
     ],
     "integration_checks": [
-      "Player hit/damage calls camera.shake(8.0, 0.15)",
-      "Explosion/impact calls camera.shake(15.0, 0.3)",
-      "UI feedback calls camera.shake(3.0, 0.1) for light rumble"
+      "A normal hit calls ScreenShake.play(camera, 5.0, 0.2)",
+      "An explosion calls ScreenShake.play(camera, 14.0, 0.4)",
+      "With Settings.reduce_motion on (or the device setting, if the game has no such autoload) nothing shakes"
     ]
   },
   "error_recovery": {
-    "Camera offset permanently displaced": "Ensure _process resets offset to Vector2.ZERO when _shake_timer <= 0. Check that no other script modifies camera offset.",
-    "Shake does not appear": "Verify the script is on the ACTIVE camera. Check that shake() is called with non-zero intensity. Print _shake_timer to debug.",
-    "Shake is too smooth/too jarring": "Adjust decay_rate and duration. Short duration (0.1-0.2s) with high intensity (10-20) feels impactful. Long duration with low intensity feels rumbling."
+    "Camera offset permanently displaced": "Another script adds to camera.offset (offset += x) during a shake, or a second shake script is still in the project. Set offset to a whole value, and use only ScreenShake.",
+    "Shake does not appear": "Check that the camera is the ACTIVE one, that pixels is above zero, and that reduced motion is off (print ScreenShake.motion_reduced()). In a low-resolution pixel-art viewport a small shake is under one pixel: use at least 720 / the shorter side of the viewport.",
+    "Shake is too smooth/too jarring": "Change the two speeds in _wave(). Change size and length first: 5 pixels for 0.2 s is a normal hit, 14 pixels for 0.4 s a big one."
   },
   "adaptation_guide": [
-    "Convert to Camera3D: Replace offset = Vector2(...) with h_offset = randf_range(...) and v_offset = randf_range(...). Same decay logic applies.",
-    "Add trauma-based shake: Use a 'trauma' value (0-1) that decays over time. Intensity = trauma^2. Add trauma on hit, it naturally decays. More organic than flat shake.",
-    "Add directional shake: Instead of random offset, bias the shake in the direction of impact. Pass a direction parameter to shake() and weight the random range."
+    "Replacing the earlier screen_shake.gd, which was attached to the camera: camera.shake(10.0, 0.2) still works while the script is attached. When you next edit the scene, remove the script from the camera and call ScreenShake.play(camera, pixels, seconds). decay_rate and max_offset are gone: the shake always fades out, and MAX_PIXELS is the ceiling. A camera script that extends screen_shake.gd must extend Camera2D instead and call ScreenShake.play(self, pixels, seconds).",
+    "Camera3D: use h_offset and v_offset in place of offset. They are metres, so convert: metres = pixels / 720 * 2 * distance * tan(deg_to_rad(fov) / 2), with the distance to the thing the player looks at.",
+    "A steady rumble (engine, earthquake): call play() again every 0.2 s with 2 pixels. It continues the same movement.",
+    "A kick away from a shot: set camera.offset once in the opposite direction and spring it back with SpringProperty.spring_to(camera, camera, \"offset\", Vector2.ZERO). Shakes meanwhile follow it."
   ]
 }

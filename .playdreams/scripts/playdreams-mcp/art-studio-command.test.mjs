@@ -47,7 +47,10 @@ test("/art-studio opens the Gallery, then Jen's session without asking", () => {
   assert.match(body, /`studio_open`/);
   assert.doesNotMatch(body, /route: "keys"|--route keys/, "the Gallery, not the Keys page");
   assert.match(body, /studio\.mjs" open --route gallery/);
-  assert.ok(body.indexOf("studio_open") < body.indexOf("studio_jen_open"), "studio first, then Jen");
+  assert.ok(
+    body.indexOf("studio_open") < body.indexOf("studio_jen_open"),
+    "studio first, then Jen",
+  );
   assert.match(body, /\/art-studio IS the user's yes/);
   assert.match(body, /never (put|ask) .*`jen\.ask`/i);
   assert.ok(!body.includes(JEN_ASK), "the Jen question is never quoted for relay");
@@ -63,7 +66,7 @@ test("/art-studio never opens a second Jen; the listener is only the fallback wh
   assert.match(body, /studio-listener\.mjs" spawn`/);
   assert.match(body, /`"spawn": true`[\s\S]*`agent` object to the Agent tool unchanged/);
   assert.match(body, /never spawn it while Jen is running\s+or starting/i);
-  const fallback = body.indexOf("studio-listener.mjs\" spawn");
+  const fallback = body.indexOf('studio-listener.mjs" spawn');
   assert.ok(fallback > body.indexOf("studio_jen_open"), "the listener comes after Jen's open");
 });
 
@@ -77,7 +80,9 @@ test("/art-studio reports in at most three lines and never prints a URL", () => 
 test("/art-studio ships wherever /playdreams-keys does", () => {
   const manifest = JSON.parse(read(".playdreams/template-manifest.json"));
   assert.ok(manifest.managed.files.includes(CMD), "template-manifest managed.files");
-  assert.ok(JSON.parse(read(".playdreams/engines/web/track.json")).commands.includes("art-studio.md"));
+  assert.ok(
+    JSON.parse(read(".playdreams/engines/web/track.json")).commands.includes("art-studio.md"),
+  );
   assert.ok(read(".playdreams/profiles/art/profile.json").includes(`"${CMD}"`), "art profile");
   // The art profile's pinned file set (a dev-only fixture) is checked by install-profile-art.test.mjs.
 });

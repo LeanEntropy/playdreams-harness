@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { buildConfig } from "./jen-config.mjs";
 import { formatNotifySkip, NO_CHANNEL_REASON, notify } from "./notify.mjs";
 
 test("notify no-ops when telegram disabled (never calls fetch)", async () => {
@@ -27,7 +28,7 @@ test("notify calls sendMessage when enabled", async () => {
       _resolved: { telegramToken: "T", telegramChatId: "C" },
     },
     {
-      fetch: async (u, o) => {
+      fetch: async (u, _o) => {
         url = u;
         return { ok: true, json: async () => ({ ok: true }) };
       },
@@ -88,4 +89,12 @@ test("formatNotifySkip defaults to the no-channel reason and omits an empty URL 
   const b = formatNotifySkip();
   assert.match(b, new RegExp(NO_CHANNEL_REASON));
   assert.ok(!/^!!!\s*$/m.test(b), "no blank !!! line when there is no url");
+});
+
+test("the banner names the variables the config reads", () => {
+  const { telegram } = buildConfig({});
+  const banner = formatNotifySkip();
+  for (const name of [telegram.botTokenEnv, telegram.chatIdEnv]) {
+    assert.match(banner, new RegExp(`(?<![A-Z_])${name}\\b`));
+  }
 });

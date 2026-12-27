@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   approveQuality,
   beginIntake,
@@ -35,8 +35,22 @@ const ANALYSIS = {
   source: { durationS: 30, fps: 30, width: 1080, height: 1920 },
   spans: [
     { id: "span-01", startS: 0, endS: 8, openedBy: "clip-start", cutStrength: 1, ambiguous: false },
-    { id: "span-02", startS: 8, endS: 20, openedBy: "scene-cut", cutStrength: 0.8, ambiguous: false },
-    { id: "span-03", startS: 20, endS: 30, openedBy: "motion-change", cutStrength: 0.3, ambiguous: true },
+    {
+      id: "span-02",
+      startS: 8,
+      endS: 20,
+      openedBy: "scene-cut",
+      cutStrength: 0.8,
+      ambiguous: false,
+    },
+    {
+      id: "span-03",
+      startS: 20,
+      endS: 30,
+      openedBy: "motion-change",
+      cutStrength: 0.3,
+      ambiguous: true,
+    },
   ],
   validated: false,
 };
@@ -74,7 +88,11 @@ function sandbox(to = "analysed") {
 const state = (ctx) => JSON.parse(readFileSync(ctx.statePath, "utf8"));
 const write = (ctx, s) => writeFileSync(ctx.statePath, JSON.stringify(s, null, 2));
 const refuses = (fn, code) =>
-  assert.throws(fn, (e) => e instanceof IntakeRefusal && (!code || e.refusal === code), `expected refusal ${code}`);
+  assert.throws(
+    fn,
+    (e) => e instanceof IntakeRefusal && (!code || e.refusal === code),
+    `expected refusal ${code}`,
+  );
 
 // ── the happy path exists (a gate that cannot pass is not a gate) ─────────────
 
@@ -82,7 +100,10 @@ test("the full intake path issues permission and hands a span set downstream", (
   const ctx = sandbox("quality-approved");
   const out = downstreamSpanSet(ctx.statePath);
   assert.equal(out.ok, true);
-  assert.deepEqual(out.spans.map((s) => s.id), ["span-02"]);
+  assert.deepEqual(
+    out.spans.map((s) => s.id),
+    ["span-02"],
+  );
   assert.equal(out.spans[0].classification.regime, "affine");
   assert.equal(plateOperation({ spanId: "span-02", stateOrPath: ctx.statePath }).ok, true);
 });
@@ -91,7 +112,15 @@ test("the full intake path issues permission and hands a span set downstream", (
 
 test("BYPASS BLOCKED — plate-class work refuses before user span validation", () => {
   const ctx = sandbox("classified");
-  refuses(() => plateOperation({ spanId: "span-02", operation: "background-plate", stateOrPath: ctx.statePath }), "stage-not-reached");
+  refuses(
+    () =>
+      plateOperation({
+        spanId: "span-02",
+        operation: "background-plate",
+        stateOrPath: ctx.statePath,
+      }),
+    "stage-not-reached",
+  );
 });
 
 test("BYPASS BLOCKED — the downstream handoff refuses before user span validation", () => {
@@ -101,12 +130,18 @@ test("BYPASS BLOCKED — the downstream handoff refuses before user span validat
 
 test("BYPASS BLOCKED — registration cannot be claimed before validation", () => {
   const ctx = sandbox("classified");
-  refuses(() => markRegistered({ spanIds: ["span-02"], statePath: ctx.statePath }), "stage-not-reached");
+  refuses(
+    () => markRegistered({ spanIds: ["span-02"], statePath: ctx.statePath }),
+    "stage-not-reached",
+  );
 });
 
 test("BYPASS BLOCKED — quality cannot be approved before validation", () => {
   const ctx = sandbox("classified");
-  refuses(() => approveQuality({ metricsBySpan: { "span-02": GOOD_METRICS }, statePath: ctx.statePath }), "stage-not-reached");
+  refuses(
+    () => approveQuality({ metricsBySpan: { "span-02": GOOD_METRICS }, statePath: ctx.statePath }),
+    "stage-not-reached",
+  );
 });
 
 test("BYPASS BLOCKED — an intake that never started refuses every entry point", () => {
@@ -139,14 +174,25 @@ test("BYPASS BLOCKED — mixed footage cannot be consumed without a user selecti
 
 test("BYPASS BLOCKED — a span outside the validated set is refused plate-class work", () => {
   const ctx = sandbox("spans-validated");
-  refuses(() => plateOperation({ spanId: "span-01", stateOrPath: ctx.statePath }), "unvalidated-span");
-  refuses(() => markRegistered({ spanIds: ["span-03"], statePath: ctx.statePath }), "unvalidated-span");
+  refuses(
+    () => plateOperation({ spanId: "span-01", stateOrPath: ctx.statePath }),
+    "unvalidated-span",
+  );
+  refuses(
+    () => markRegistered({ spanIds: ["span-03"], statePath: ctx.statePath }),
+    "unvalidated-span",
+  );
 });
 
 test("BYPASS BLOCKED — a shake-only span refuses plate work until registration has run", () => {
   const ctx = sandbox("spans-validated");
   refuses(
-    () => plateOperation({ spanId: "span-02", operation: "temporal-median", stateOrPath: ctx.statePath }),
+    () =>
+      plateOperation({
+        spanId: "span-02",
+        operation: "temporal-median",
+        stateOrPath: ctx.statePath,
+      }),
     "plate-operation-refused",
   );
   markRegistered({ spanIds: ["span-02"], statePath: ctx.statePath });
@@ -165,7 +211,11 @@ test("BYPASS BLOCKED — the downstream handoff refuses before quality approval"
 test("BYPASS BLOCKED — an UNMEASURED quality metric drops the span, and nothing is emitted", () => {
   const ctx = sandbox("registered");
   refuses(
-    () => approveQuality({ metricsBySpan: { "span-02": { ...GOOD_METRICS, ghosting: undefined } }, statePath: ctx.statePath }),
+    () =>
+      approveQuality({
+        metricsBySpan: { "span-02": { ...GOOD_METRICS, ghosting: undefined } },
+        statePath: ctx.statePath,
+      }),
     "all-spans-dropped",
   );
   refuses(() => downstreamSpanSet(ctx.statePath), "stage-not-reached");
@@ -204,12 +254,18 @@ test("BYPASS BLOCKED — a hand-edited registration list invalidates the token",
   const s = state(ctx);
   s.registered = ["span-02"]; // claim registration without running it
   write(ctx, s);
-  refuses(() => plateOperation({ spanId: "span-02", stateOrPath: ctx.statePath }), "token-mismatch");
+  refuses(
+    () => plateOperation({ spanId: "span-02", stateOrPath: ctx.statePath }),
+    "token-mismatch",
+  );
 });
 
 test("BYPASS BLOCKED — re-classifying after validation drops every permission", () => {
   const ctx = sandbox("quality-approved");
-  recordClassifications({ classifications: { ...CLASSIFICATIONS, "span-02": { regime: "static", shakeOnly: false } }, statePath: ctx.statePath });
+  recordClassifications({
+    classifications: { ...CLASSIFICATIONS, "span-02": { regime: "static", shakeOnly: false } },
+    statePath: ctx.statePath,
+  });
   refuses(() => downstreamSpanSet(ctx.statePath), "stage-not-reached");
 });
 
@@ -219,7 +275,10 @@ test("BYPASS BLOCKED — a state whose token does not match the ANALYSIS on disk
   const recut = { ...ANALYSIS, spans: ANALYSIS.spans.map((s) => ({ ...s, endS: s.endS + 1 })) };
   writeFileSync(ctx.analysisPath, JSON.stringify(recut, null, 2));
   refuses(() => downstreamSpanSet(ctx.statePath), "analysis-changed");
-  refuses(() => plateOperation({ spanId: "span-02", stateOrPath: ctx.statePath }), "analysis-changed");
+  refuses(
+    () => plateOperation({ spanId: "span-02", stateOrPath: ctx.statePath }),
+    "analysis-changed",
+  );
 });
 
 test("BYPASS BLOCKED — a state pointing at a deleted analysis cannot be validated", () => {
@@ -252,7 +311,11 @@ test("the CLI refuses (exit 1, named refusal) instead of emitting an unvalidated
   let code = 0;
   let stderr = "";
   try {
-    execFileSync(process.execPath, [CLI, "downstream", "--state", ctx.statePath], { windowsHide: true, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync(process.execPath, [CLI, "downstream", "--state", ctx.statePath], {
+      windowsHide: true,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
   } catch (e) {
     code = e.status;
     stderr = String(e.stderr);
@@ -263,10 +326,16 @@ test("the CLI refuses (exit 1, named refusal) instead of emitting an unvalidated
 
 test("the CLI emits the span set once every gate has actually run", () => {
   const ctx = sandbox("quality-approved");
-  const out = execFileSync(process.execPath, [CLI, "downstream", "--state", ctx.statePath], { windowsHide: true, encoding: "utf8" });
+  const out = execFileSync(process.execPath, [CLI, "downstream", "--state", ctx.statePath], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   const doc = JSON.parse(out);
   assert.equal(doc.ok, true);
-  assert.deepEqual(doc.spans.map((s) => s.id), ["span-02"]);
+  assert.deepEqual(
+    doc.spans.map((s) => s.id),
+    ["span-02"],
+  );
 });
 
 // ── THE MULTI-CLIP CORPUS ────────────────────────────────────────────────────
@@ -282,8 +351,22 @@ const CLIP2 = (clipId) => ({
   clipId,
   source: { durationS: 24, fps: 30, width: 1080, height: 1920 },
   spans: [
-    { id: `${clipId}-span-01`, startS: 0, endS: 9, openedBy: "clip-start", cutStrength: 1, ambiguous: false },
-    { id: `${clipId}-span-02`, startS: 9, endS: 24, openedBy: "scene-cut", cutStrength: 0.9, ambiguous: false },
+    {
+      id: `${clipId}-span-01`,
+      startS: 0,
+      endS: 9,
+      openedBy: "clip-start",
+      cutStrength: 1,
+      ambiguous: false,
+    },
+    {
+      id: `${clipId}-span-02`,
+      startS: 9,
+      endS: 24,
+      openedBy: "scene-cut",
+      cutStrength: 0.9,
+      ambiguous: false,
+    },
   ],
   validated: false,
 });

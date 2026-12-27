@@ -32,7 +32,7 @@ export const GAP_TASK_TYPE = "implement";
 export const isGapCandidate = (c) => c?.kind === GAP_KIND;
 
 // The tier is resolved by RUNNING model-router.mjs, never by importing it: this module ships, the
-// router is project-owned seed, and a named import across that boundary is a SyntaxError on a
+// project may keep an edited, older router: a named import across that boundary is a SyntaxError on a
 // mixed-version project (ship-boundary.test.mjs). The path is this file's own sibling, so the
 // answer comes from the harness that is running, whatever the cwd. The router's CLI fails loudly
 // on an unknown task type, and that failure refuses the approval rather than inventing a tier.

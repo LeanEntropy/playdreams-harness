@@ -92,7 +92,7 @@ test("flushQueue: two overlapping flushes do not double-send the same entry", as
   enqueueReply(s, { ref: "a" }, () => "t1");
   let postCount = 0;
   const gate = deferred();
-  const post = async (payload) => {
+  const post = async (_payload) => {
     postCount++;
     await gate.promise;
     return true;

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { newSpriteSet } from "./sprite-studio-schema.mjs";
-import { VIDEO_MODEL_PROFILES, WAN_22 } from "./video-model-profiles.mjs";
+import { OMNI_12, VIDEO_MODEL_PROFILES, WAN_22 } from "./video-model-profiles.mjs";
+import { info as omni } from "./video-providers/omni.mjs";
 import { MAGENTA_PROMPT_SUFFIX } from "./video-providers/prompt-suffix.mjs";
 import { buildSubmitBody } from "./video-providers/wan.mjs";
 import { estimateCost, info, WAN_MODEL_ID } from "./video-providers/wan-modes.mjs";
@@ -53,4 +54,20 @@ test("prompting and keying are the code's own: suffix asks for a flat ground and
   assert.equal(WAN_22.frames.sampleFps, 12);
   assert.ok(WAN_22.prompting.dos.length && WAN_22.prompting.donts.length);
   assert.equal(VIDEO_MODEL_PROFILES["wan-2.2"], WAN_22);
+});
+
+test("the Omni profile matches the adapter's model, durations and per-second price", () => {
+  const { providers, family } = OMNI_12;
+  const model = omni.models[0];
+  assert.equal(VIDEO_MODEL_PROFILES[family], OMNI_12);
+  assert.equal(providers.google.modelId, model.id);
+  const sizes = [...new Set(model.modes.map((m) => m.resolution))];
+  assert.deepEqual(Object.keys(providers.google.resolutions), sizes);
+  assert.deepEqual(providers.google.durationsSec, [
+    ...new Set(model.modes.map((m) => m.durationSec)),
+  ]);
+  for (const m of model.modes) {
+    const extras = m.usd - m.durationSec * providers.google.resolutions[m.resolution];
+    assert.ok(extras >= 0.05 && extras < 0.061, `${m.durationSec} s: ${extras}`);
+  }
 });

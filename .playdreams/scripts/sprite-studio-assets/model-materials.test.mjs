@@ -18,7 +18,15 @@ const clayMaker = () => {
   return {
     made,
     make: (side) => {
-      const c = { clay: true, side, wireframe: false, disposed: false, dispose() { this.disposed = true; } };
+      const c = {
+        clay: true,
+        side,
+        wireframe: false,
+        disposed: false,
+        dispose() {
+          this.disposed = true;
+        },
+      };
       made.push(c);
       return c;
     },
@@ -41,7 +49,10 @@ test("textures off swaps in clay per side; on restores the very same originals",
   assert.equal(s.a.material, origA);
   assert.equal(s.b.material, origB);
   assert.equal(k.made.length, 2);
-  assert.ok(k.made.every((c) => !c.disposed), "clay lives until dispose");
+  assert.ok(
+    k.made.every((c) => !c.disposed),
+    "clay lives until dispose",
+  );
 });
 
 test("wireframe follows the showing set and the originals' own flags come back", () => {

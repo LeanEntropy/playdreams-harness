@@ -92,7 +92,14 @@ test("frameSplitter holds a partial tail instead of emitting a short frame", () 
 
 test("parseArgs requires every mandatory flag and defaults the sample rate", () => {
   const a = parseArgs([
-    "--video", "v.mp4", "--mask", "m.png", "--plate", "p.png", "--out", "o.json",
+    "--video",
+    "v.mp4",
+    "--mask",
+    "m.png",
+    "--plate",
+    "p.png",
+    "--out",
+    "o.json",
   ]);
   assert.deepEqual(a, {
     fps: 12,

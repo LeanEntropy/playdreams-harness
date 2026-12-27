@@ -40,50 +40,63 @@ const lerp = (a, b, t) => Math.round(a + (b - a) * t);
 // Rounded-rectangle coverage at a pixel centre, 0..1, sampled 4x4 for the corners.
 function coverage(x, y, w, h, r) {
   let hit = 0;
-  for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
-    const px = x + (sx + 0.5) / 4, py = y + (sy + 0.5) / 4;
-    if (px < 0 || py < 0 || px > w || py > h) continue;
-    const cx = Math.min(Math.max(px, r), w - r);
-    const cy = Math.min(Math.max(py, r), h - r);
-    const dx = px - cx, dy = py - cy;
-    if (dx * dx + dy * dy <= r * r) hit++;
-  }
+  for (let sy = 0; sy < 4; sy++)
+    for (let sx = 0; sx < 4; sx++) {
+      const px = x + (sx + 0.5) / 4,
+        py = y + (sy + 0.5) / 4;
+      if (px < 0 || py < 0 || px > w || py > h) continue;
+      const cx = Math.min(Math.max(px, r), w - r);
+      const cy = Math.min(Math.max(py, r), h - r);
+      const dx = px - cx,
+        dy = py - cy;
+      if (dx * dx + dy * dy <= r * r) hit++;
+    }
   return hit / 16;
 }
 
-export function drawBody(w, h, { ramp = DEFAULTS.ramp, edge = DEFAULTS.edge, radius = DEFAULTS.radius, rgb = CREAM } = {}) {
+export function drawBody(
+  w,
+  h,
+  { ramp = DEFAULTS.ramp, edge = DEFAULTS.edge, radius = DEFAULTS.radius, rgb = CREAM } = {},
+) {
   const fill = rgb;
   const data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const cov = coverage(x, y, w, h, radius);
-    if (cov <= 0) continue;
-    // Distance INTO the tile from the two shaded sides only. The lit sides get nothing.
-    const fromRight = w - 1 - x;
-    const fromBottom = h - 1 - y;
-    const d = Math.min(fromRight, fromBottom);
-    let rgb;
-    if (d < edge) {
-      rgb = EDGE;
-    } else if (d < edge + ramp) {
-      // Ramp from the face toward the edge: nearest the edge is darkest.
-      const t = (edge + ramp - d) / ramp;
-      rgb = [lerp(fill[0], RAMP_END[0], t), lerp(fill[1], RAMP_END[1], t), lerp(fill[2], RAMP_END[2], t)];
-    } else {
-      rgb = fill;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const cov = coverage(x, y, w, h, radius);
+      if (cov <= 0) continue;
+      // Distance INTO the tile from the two shaded sides only. The lit sides get nothing.
+      const fromRight = w - 1 - x;
+      const fromBottom = h - 1 - y;
+      const d = Math.min(fromRight, fromBottom);
+      let rgb;
+      if (d < edge) {
+        rgb = EDGE;
+      } else if (d < edge + ramp) {
+        // Ramp from the face toward the edge: nearest the edge is darkest.
+        const t = (edge + ramp - d) / ramp;
+        rgb = [
+          lerp(fill[0], RAMP_END[0], t),
+          lerp(fill[1], RAMP_END[1], t),
+          lerp(fill[2], RAMP_END[2], t),
+        ];
+      } else {
+        rgb = fill;
+      }
+      const o = (y * w + x) * 4;
+      data[o] = rgb[0];
+      data[o + 1] = rgb[1];
+      data[o + 2] = rgb[2];
+      data[o + 3] = Math.round(cov * 255);
     }
-    const o = (y * w + x) * 4;
-    data[o] = rgb[0];
-    data[o + 1] = rgb[1];
-    data[o + 2] = rgb[2];
-    data[o + 3] = Math.round(cov * 255);
-  }
   return { width: w, height: h, data };
 }
 
 export function parseSize(text) {
   const m = /^(\d+)x(\d+)$/.exec(String(text).trim());
   if (!m) throw new Error(`--size wants WxH, got "${text}"`);
-  const w = Number(m[1]), h = Number(m[2]);
+  const w = Number(m[1]),
+    h = Number(m[2]);
   if (w < 8 || h < 8) throw new Error(`--size ${text} is too small to carry a bevel`);
   return [w, h];
 }
@@ -94,7 +107,8 @@ function main(argv) {
     const a = argv[i];
     if (!a.startsWith("--")) throw new Error(`unexpected argument ${a}`);
     const key = a.slice(2);
-    if (!["size", "out", "ramp", "edge", "radius", "rgb"].includes(key)) throw new Error(`unknown flag ${a}`);
+    if (!["size", "out", "ramp", "edge", "radius", "rgb"].includes(key))
+      throw new Error(`unknown flag ${a}`);
     const value = argv[++i];
     if (value === undefined) throw new Error(`${a} needs a value`);
     args[key] = value;
@@ -113,29 +127,39 @@ function main(argv) {
     throw new Error(`--rgb wants three 0-255 integers, got "${args.rgb}"`);
   }
   for (const [k, v] of Object.entries(opts)) {
-    if (!Number.isInteger(v) || v < 0) throw new Error(`--${k} wants a non-negative integer, got "${v}"`);
+    if (!Number.isInteger(v) || v < 0)
+      throw new Error(`--${k} wants a non-negative integer, got "${v}"`);
   }
   const img = drawBody(w, h, { ...opts, rgb: fillRgb });
   writeFileSync(args.out, encodePng(img));
   // Report the FACE's own extent — the number the shipped tile body got wrong. "Face" means the
   // fill area, so it is measured against whatever colour was drawn rather than against cream.
-  let x0 = w, x1 = -1, y0 = h, y1 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const o = (y * w + x) * 4;
-    if (img.data[o + 3] < 128) continue;
-    const isFill = img.data[o] === fillRgb[0] && img.data[o + 1] === fillRgb[1] && img.data[o + 2] === fillRgb[2];
-    if (!isFill) continue;
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (y < y0) y0 = y;
-    if (y > y1) y1 = y;
-  }
+  let x0 = w,
+    x1 = -1,
+    y0 = h,
+    y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      if (img.data[o + 3] < 128) continue;
+      const isFill =
+        img.data[o] === fillRgb[0] &&
+        img.data[o + 1] === fillRgb[1] &&
+        img.data[o + 2] === fillRgb[2];
+      if (!isFill) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
   console.log(`wrote ${args.out}  ${w}x${h}`);
-  console.log(`  ramp ${opts.ramp} edge ${opts.edge} radius ${opts.radius} fill rgb(${fillRgb.join(",")})` +
-    ` — face ${x1 - x0 + 1}x${y1 - y0 + 1} (${((x1 - x0 + 1) / w).toFixed(3)} x ${((y1 - y0 + 1) / h).toFixed(3)} of the cell)`);
+  console.log(
+    `  ramp ${opts.ramp} edge ${opts.edge} radius ${opts.radius} fill rgb(${fillRgb.join(",")})` +
+      ` — face ${x1 - x0 + 1}x${y1 - y0 + 1} (${((x1 - x0 + 1) / w).toFixed(3)} x ${((y1 - y0 + 1) / h).toFixed(3)} of the cell)`,
+  );
 }
 
-if (process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("/art-tile-body.mjs")) {
+if (process.argv[1]?.replace(/\\/g, "/").endsWith("/art-tile-body.mjs")) {
   try {
     main(process.argv.slice(2));
   } catch (err) {

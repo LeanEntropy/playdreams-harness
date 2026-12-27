@@ -203,7 +203,12 @@ export function modal(values, tol = 0) {
   }
   let best = null;
   let n = 0;
-  for (const [k, c] of counts) if (c > n) ((n = c), (best = k));
+  for (const [k, c] of counts) {
+    if (c > n) {
+      n = c;
+      best = k;
+    }
+  }
   return { value: best, count: n, total: values.length };
 }
 
@@ -284,4 +289,3 @@ export function cellDescriptor(frame, box, gx = 3, gy = 3) {
     }
   return out;
 }
-

@@ -71,7 +71,10 @@ test("collectGalleryItems: newest-first, ledger captions/notes applied, unlogged
       "ruby tile",
       "cost-ledger notes become the caption when no prompt",
     );
-    assert.equal(items.find((i) => i.img === "art/web/wood.png").caption, "by Example Artist (CC0)");
+    assert.equal(
+      items.find((i) => i.img === "art/web/wood.png").caption,
+      "by Example Artist (CC0)",
+    );
     assert.equal(items.find((i) => i.img === "art/hero.png").caption, "glowing hero knight");
     assert.equal(
       items.find((i) => i.img === "art/orphan.png").caption,

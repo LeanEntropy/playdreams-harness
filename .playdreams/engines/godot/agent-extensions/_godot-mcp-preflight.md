@@ -15,9 +15,11 @@ below is red, fall back to file truth and continue — never block.
 
 **Replaceable — a setting, not a dependency.** GoPeak is the Godot default *adapter*
 (`engines/godot/editor-bridges/gopeak.json`: its server entry, tool-currency entry and port data).
-`.playdreams/config.json` `editorBridge`: absent = the default; `"none"` = no bridge (nothing composed,
-installed or port-checked); `"<id>"` = another adapter — add yours as `.playdreams/editor-bridges/<id>.json`
-with the same keys. Then `node .playdreams/scripts/mcp-build.mjs` and restart Claude Code. To drop any
+`.playdreams/config.json` `editorBridge`: `"none"` = no bridge (nothing composed, installed or
+port-checked) — what a new project ships with; absent = the default (projects from before that);
+`"<id>"` = that adapter. **To add GoPeak**, set it to `"gopeak"`; for another bridge, add
+`.playdreams/editor-bridges/<id>.json` with the same keys and set its id. Then run
+`node .playdreams/scripts/mcp-build.mjs` and restart Claude Code. To drop any
 other composed server, set it to `null` in `.playdreams/mcp-user.json` (`{"mcpServers": {"<name>": null}}`).
 The rest of this page is GoPeak-specific.
 

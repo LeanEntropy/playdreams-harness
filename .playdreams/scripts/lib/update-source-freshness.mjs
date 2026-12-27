@@ -27,7 +27,9 @@ const realLsRemote = (repo) =>
 // Share tag parsing with the updater. A failed listing must propagate there, while
 // the optional local-clone freshness check below can tolerate an offline remote.
 export function releaseVersions(listing) {
-  const tags = String(listing).matchAll(/^[^\s]+\s+refs\/tags\/v((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})$/gm);
+  const tags = String(listing).matchAll(
+    /^[^\s]+\s+refs\/tags\/v((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})$/gm,
+  );
   return [...new Set(Array.from(tags, (m) => m[1]))].sort(semverCmp);
 }
 

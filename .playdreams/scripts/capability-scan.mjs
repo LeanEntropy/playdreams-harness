@@ -9,12 +9,12 @@ import { createRequire } from "node:module";
 import nodePath from "node:path";
 import {
   differsOnlyInFormatting,
-  hashContent,
   inManagedHashScope,
   MANAGED_HASH_FILES,
   MANAGED_HASH_SCOPES,
   STOCK_HASHES_PATH,
 } from "./install-into.mjs";
+import { isBinaryPath } from "./lib/binary-files.mjs";
 import { areaOf, isNeverMember } from "./lib/capability-areas.mjs";
 import { guardPath } from "./lib/capability-check.mjs";
 import {
@@ -26,6 +26,7 @@ import {
   writeState,
 } from "./lib/capability-state.mjs";
 import { readBaseBlob, readBaseRecord } from "./lib/install-base.mjs";
+import { hashManaged } from "./lib/managed-hash.mjs";
 import { readUserServers, USER_MCP_REL } from "./lib/mcp-user.mjs";
 import { escapesDir } from "./lib/win-cmd.mjs";
 
@@ -104,7 +105,7 @@ const memberOf = (rel, status, text, origin, churn) => {
   return {
     rel,
     status,
-    hash: hashContent(text),
+    hash: hashManaged(rel, text),
     lines,
     churn: churn ?? lines,
     origin,
@@ -192,17 +193,14 @@ export function scanMembers(
     }
     const old = prev.entries[rel];
     const trusted =
+      !isBinaryPath(rel) && // a cached hash may predate the raw-byte one
       isPlainObject(old) &&
       old.size === st.size &&
       old.mtimeMs === st.mtimeMs &&
       st.mtimeMs <= old.at - MTIME_SLACK_MS &&
       (since === null || old.at >= since);
-    let text = null;
-    const readText = () => {
-      text ??= fsLike.readFileSync(abs, "utf8");
-      return text;
-    };
-    const hash = trusted ? old.hash : hashContent(readText());
+    const readText = () => fsLike.readFileSync(abs, "utf8");
+    const hash = trusted ? old.hash : hashManaged(rel, fsLike.readFileSync(abs));
     entries[rel] = trusted ? old : { size: st.size, mtimeMs: st.mtimeMs, hash, at: now };
     const m = classify(root, rel, hash, readText, inputs, fsLike);
     if (m) members.push(m);

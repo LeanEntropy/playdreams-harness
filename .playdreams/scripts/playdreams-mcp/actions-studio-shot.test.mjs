@@ -94,7 +94,7 @@ test("POST /api/capture needs the page gate, and element needs a selector", asyn
   }
 });
 
-test("full: one fake Chrome, the profile under var/tmp/studio-chrome and removed, the token only in the fragment", async () => {
+test("full: one fake Chrome, the profile under var/tmp/studio-chrome and removed, the token never in the address", async () => {
   const fake = fakeChrome({ png });
   const { root, a } = await app({ chrome: fake });
   try {
@@ -106,7 +106,7 @@ test("full: one fake Chrome, the profile under var/tmp/studio-chrome and removed
     assert.ok(!existsSync(fake.profiles[0]));
     assert.deepEqual(readdirSync(join(root, ".playdreams/var/tmp/studio-chrome")), []);
     const nav = fake.calls.find((c) => c.method === "Page.navigate").params.url;
-    assert.equal(nav, `http://127.0.0.1:${a.port}/art-studio#t=${a.ctx.token}`);
+    assert.equal(nav, `http://127.0.0.1:${a.port}/art-studio`);
     assert.ok(!JSON.stringify(r).includes(a.ctx.token));
   } finally {
     await a.close();

@@ -52,6 +52,7 @@ export function shellChecks() {
   const codex = {
     name: "codex-exec-guard",
     protected: true,
+    quiet: true, // its refusal never repeats the option it refuses
     run: (p) => codexExecGuard(p),
     telemetryGate: "codex-exec",
   };

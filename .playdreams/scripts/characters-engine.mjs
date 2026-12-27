@@ -39,7 +39,21 @@ const SOURCES = {
   unity: { src: join(ENGINES, "unity", PACKAGE_NAME), dest: `Packages/${PACKAGE_NAME}` },
 };
 
+const IMPORTER = "character_import.gd";
+const REIMPORT =
+  "The Godot import script is new: it keeps small body movements that earlier versions lost. " +
+  "In Godot, select each character's .glb file, open the Import tab and click Reimport, or ask Claude to do it.";
+const KEPT =
+  `Your edited ${IMPORTER} was kept. If it comes from an earlier version, it can lose small body movements: ` +
+  "ask Claude to move your edits into the new script, or use --force to replace it.";
+
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+// Every runtime file is text, and git may check it out with other line endings (core.autocrlf): that is
+// no edit. Files are compared as LF, and an updated file keeps the endings that the game's copy has.
+const hasCrlf = (bytes) => bytes.includes("\r\n");
+const toLf = (bytes) =>
+  hasCrlf(bytes) ? Buffer.from(bytes.toString("utf8").replaceAll("\r\n", "\n")) : bytes;
+const toCrlf = (bytes) => Buffer.from(toLf(bytes).toString("utf8").replaceAll("\n", "\r\n"));
 
 /** The stable GUID of a package-relative path (the Editor .meta files carry these). */
 export function packageGuid(rel) {
@@ -119,14 +133,15 @@ function plan(where, force) {
   const recorded = readStamp(where.target);
   return walk(where.src).map((rel) => {
     const bytes = readFileSync(join(where.src, rel));
-    const want = sha256(bytes);
+    const want = sha256(toLf(bytes));
     const dst = join(where.target, rel);
-    const have = existsSync(dst) ? sha256(readFileSync(dst)) : null;
-    let action = "create";
-    if (have === want) action = "same";
-    else if (have !== null)
-      action = recorded[rel] === have ? "update" : force ? "overwrite" : "kept";
-    return { rel, action, bytes, want, have };
+    if (!existsSync(dst)) return { rel, action: "create", bytes, want };
+    const game = readFileSync(dst);
+    // An earlier installer recorded the bytes as they were, so with either ending.
+    const unedited = [toLf(game), toCrlf(game)].some((b) => sha256(b) === recorded[rel]);
+    let action = "same";
+    if (sha256(toLf(game)) !== want) action = unedited ? "update" : force ? "overwrite" : "kept";
+    return { rel, action, bytes: hasCrlf(game) ? toCrlf(bytes) : toLf(bytes), want };
   });
 }
 
@@ -197,6 +212,16 @@ export function checkEngine({ root = ".", engine } = {}) {
   };
 }
 
+/** Is the game's import script not the stock one, so an earlier or edited version? Asked after a publish: never throws. */
+export function oldGodotImporter(root) {
+  try {
+    const { files } = checkEngine({ root, engine: "godot" });
+    return files.some((f) => f.rel === IMPORTER && f.state === "differs");
+  } catch {
+    return false;
+  }
+}
+
 function toVerdict(r, what) {
   const n = r.files.length;
   if (r.status === "absent") return absent(r.reason);
@@ -232,6 +257,9 @@ export async function main(
   const dryRun = rest.includes("--dry-run");
   const r = installEngine({ root, engine, dryRun, force: rest.includes("--force") });
   if (dryRun) for (const f of r.files) io.log(`${f.action} ${f.rel}`);
+  const importer = r.files.find((f) => f.rel === IMPORTER)?.action;
+  if (!dryRun && (importer === "update" || importer === "overwrite")) io.log(REIMPORT);
+  if (importer === "kept") io.log(KEPT);
   return report(TOOL, toVerdict(r, dryRun ? "dry run" : "install"), io);
 }
 

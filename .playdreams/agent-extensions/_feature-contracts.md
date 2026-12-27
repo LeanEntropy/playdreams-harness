@@ -178,12 +178,12 @@ hashes and the contract are local files any process on the machine can rewrite.
 
 `export-android.mjs` and `export-ios.mjs` call `build-verify.mjs` before the Godot export and again
 after it. A **distribution build** is a `--release` AAB or the iOS export (always the IPA's source);
-every other build is **DIAGNOSTIC**: never blocked, always labelled, its failures printed.
+every other build is **DIAGNOSTIC**. No build is blocked: failures are printed as warnings.
 
 - **Snapshot.** sha256 over every tracked and untracked-not-ignored file under the game dir, read
   from the working tree (dirty files count). Engine caches and export outputs (`.godot/`,
   `.import/`, `.export/`, `screenshots/`, gradle output) are not identity. The post-export call
-  re-hashes; a changed digest fails the build. So do checks that write into the game dir:
+  re-hashes; a changed digest is a failure. So are checks that write into the game dir:
   gitignore their outputs.
 - **Checks.** Every required check of every `in-progress`/`shipped` contract, plus every check an
   acceptance links to, cached by (check, snapshot, contract revision, reference id, scenario sha).
@@ -193,14 +193,14 @@ every other build is **DIAGNOSTIC**: never blocked, always labelled, its failure
   must pass. No linked check = **unresolved**. A named commit's ancestry is a diagnostic only
   (a revert passes it, a cherry-pick fails it); the checks decide.
 - **Ownership.** Files changed since the last distribution build (all files when none) that no
-  contract owns are listed; they block only with `"featureContracts": {"unresolvedBlocks": true}`
+  contract owns are listed; they are a failure only with `"featureContracts": {"unresolvedBlocks": true}`
   in `.playdreams/config.json`.
 - **Pins.** Contract pins in dispatch rows since the last build are revalidated; drift is reported.
 
-A failing distribution build is REFUSED before Godot starts. Every build appends one record to
+A distribution build that fails its checks is still built; the store upload refuses it. Every build appends one record to
 `<main checkout>/.playdreams/var/state/build-verify.jsonl` (label `distribution` | `REFUSED` |
 `DIAGNOSTIC`, commit, dirty paths, snapshot digest, check verdicts, acceptances, artifact sha256).
-`release-policy.mjs` row `featureVerify` (export and every ship stage, every track) requires a
+`release-policy.mjs` row `featureVerify` (a warning at the export, a refusal at every ship stage) requires a
 `distribution` record for the artifact. Projects without contracts can still ship. An unreadable
 `docs/features/` makes verification `unverifiable`. The Stop hook checks the configured Godot
 paths and then PATH. If Godot is missing, it warns and records the active feature as
@@ -212,11 +212,12 @@ node .playdreams/scripts/build-verify.mjs check [--version <v>]   # same verific
 node .playdreams/scripts/build-verify.mjs show --artifact <path>   # the record for an artifact
 ```
 
-Godot's `exportSmoke` row checks the declared targets against the latest `export-smoke.mjs`
-verdict. A partial export is `unverifiable` and names the skipped targets. For an unverifiable
-`exportSmoke` or `featureVerify` row the user can approve a release override with a recorded
-`reason`. The approval must match the artifact, version, store and track, name `approvedBy`
-and have a future `expiresAt`. Production also requires `acknowledgedRisk: true`.
+Godot's `exportSmoke` row checks the build's own platform against the latest `export-smoke.mjs`
+verdict. A failed run refuses. A missing one matters only for a platform with no build or release yet
+(`lib/built-before.mjs`): never call a live platform unchecked because of it. For an unverifiable
+`exportSmoke` or `featureVerify` row, the refused upload prints one line, `approve release rel_<id>`.
+Only the user can type it in the chat. It lets this build go to this track without the named checks for
+24 hours, and is saved in the build's release record.
 
 Unity has no harness feature-check runner. Its `featureVerify` row warns
 `unverifiable (unsupported)` and never blocks release. Web is never exported here.

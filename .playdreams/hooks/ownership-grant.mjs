@@ -41,8 +41,8 @@ import { isDispatchTool } from "./hook-io.mjs";
 import { isImplRole } from "./implementer-brief.mjs";
 import { isDeclaredReview } from "./model-routing-gate.mjs";
 
-export { dispatchIdFor, GRANT_TTL_MS, GRANTS_DIR, grantRoot };
 export { dispatchRefFor, roleBindingFor } from "../scripts/lib/ownership-dispatch.mjs";
+export { dispatchIdFor, GRANT_TTL_MS, GRANTS_DIR, grantRoot };
 export const GRANT_LINE_RE = /^[ \t]*OWNERSHIP-GRANT[ \t]*:(.*)$/;
 const FENCE_RE = /^[ \t]*(?:```|~~~)/;
 

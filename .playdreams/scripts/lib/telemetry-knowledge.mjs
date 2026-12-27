@@ -20,7 +20,7 @@ import { agentCandidates, readLines, WITHHELD } from "./agent-lesson-store.mjs";
 import { PROOF_CLASSES } from "./field-knowledge-nomination.mjs";
 import { leakDeps, nominationErrors, UPGRADE_KEYS } from "./knowledge-outbox.mjs";
 import { provenanceSet, rowHash } from "./knowledge-provenance.mjs";
-import { gitUserNames, scrubBatch } from "./outbound-scrub.mjs";
+import { gitUserNames, projectNames, scrubBatch } from "./outbound-scrub.mjs";
 import { sourceUrlRefusals } from "./research-finding.mjs";
 import { lessonEvidencePattern } from "./roles-derive.mjs";
 
@@ -86,8 +86,8 @@ export function centralRefusals(env) {
   return out;
 }
 
-const scrubAlters = (rec, userNames) =>
-  JSON.stringify(scrubBatch({ knowledge: [rec] }, { userNames }).payload.knowledge[0]) !==
+const scrubAlters = (rec, names) =>
+  JSON.stringify(scrubBatch({ knowledge: [rec] }, names).payload.knowledge[0]) !==
   JSON.stringify(rec);
 
 /**
@@ -97,14 +97,14 @@ const scrubAlters = (rec, userNames) =>
 export function knowledgeEntries(
   root,
   rows,
-  { fsLike = nodeFs, leak = leakDeps, userNames: names = null } = {},
+  { fsLike = nodeFs, leak = leakDeps, userNames: users = null, projectNames: own = null } = {},
 ) {
   const entries = [];
   const withheld = [];
   let blocked = null;
   let proven = null;
   let deps = null;
-  let userNames = names;
+  let names = null;
   const withhold = (fingerprint, reason) =>
     withheld.push({ fingerprint: String(fingerprint ?? "?"), reason: reason.slice(0, 200) });
   const envelopeOf = (fp) =>
@@ -117,7 +117,10 @@ export function knowledgeEntries(
     try {
       blocked ??= candidateIndex(root, { fsLike });
       proven ??= provenanceSet(root, { fsLike });
-      userNames ??= gitUserNames(root);
+      names ??= {
+        userNames: users ?? gitUserNames(root),
+        projectNames: own ?? projectNames(root),
+      };
       let errors;
       if (upgrade) {
         const keys = Object.keys(rec).sort();
@@ -139,7 +142,7 @@ export function knowledgeEntries(
         errors = [...nominationErrors(rec, deps), ...centralRefusals(rec)];
       }
       if (!proven.has(rowHash(rec))) errors.push(NO_PROVENANCE);
-      if (!errors.length && scrubAlters(rec, userNames))
+      if (!errors.length && scrubAlters(rec, names))
         errors.push("the outbound scrub would alter the row");
       if (!errors.length && rowBytes(rec) > KNOWLEDGE_MAX_BYTES)
         errors.push("the row exceeds KNOWLEDGE_MAX_BYTES");

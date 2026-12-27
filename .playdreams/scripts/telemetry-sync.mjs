@@ -14,7 +14,7 @@ import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { compactInsights } from "./harness-insights.mjs";
 import { resolveHarnessVersion } from "./harness-status.mjs";
-import { gitUserNames, scrubBatch } from "./lib/outbound-scrub.mjs";
+import { gitUserNames, projectNames, scrubBatch } from "./lib/outbound-scrub.mjs";
 import { PD_TELEMETRY_ORIGIN } from "./lib/pd-origins.mjs";
 import { allowedStreams } from "./lib/share-switches.mjs";
 import { anonymize } from "./lib/telemetry-anonymize.mjs";
@@ -172,12 +172,12 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   const last = readLastSync(root);
   const { bearer } = ingestCredential(TELEMETRY_KEY, { root: queueRoot });
   // THE OUTBOUND GUARD: every POST goes through the whole-batch scrub (lib/outbound-scrub.mjs).
-  const userNames = gitUserNames(root);
+  const names = { userNames: gitUserNames(root), projectNames: projectNames(root, queueRoot) };
   const scrubbed = {};
   // Reporting on counts as acknowledged only when a response says the collector SAVED it.
   let statusSaved = false;
   const send = async (payload) => {
-    const s = scrubBatch(payload, { userNames });
+    const s = scrubBatch(payload, names);
     for (const [k, n] of Object.entries(s.scrubbed)) scrubbed[k] = (scrubbed[k] ?? 0) + n;
     const res = await postBatch(TELEMETRY_ENDPOINT, bearer, s.payload);
     await noteRelease(root, res.clone()); // the knowledge ack reads the body too
@@ -247,7 +247,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   const by = (s) => entries.filter((e) => e.stream === s).length;
   const summary = `${by("telemetry")} telemetry, ${by("insights")} insights, ${by("costs")} cost, ${by("studio")} studio charge, ${by("runs")} run, ${by("decisions") + by("replies")} companion, ${by("knowledge")} knowledge (${withheld.length} withheld); ${chunks.length} chunk(s)`;
   if (dry) {
-    const shown = scrubBatch(payloadOf(meta, entries), { userNames }); // what would leave
+    const shown = scrubBatch(payloadOf(meta, entries), names); // what would leave
     log(`DRY RUN — ${count} record(s) (${summary}); scrubbed ${JSON.stringify(shown.scrubbed)}`);
     console.log(JSON.stringify(shown.payload, null, 2).slice(0, 2000));
     process.exit(0);

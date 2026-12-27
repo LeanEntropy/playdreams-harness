@@ -1,11 +1,13 @@
 // art-bypass-gate — PreToolUse core (Bash/PowerShell via pretool-dispatch) that DENIES a raw shell,
 // inline-interpreter or non-harness-script call to a paid generation host (bypass-rules.mjs
 // detectBypass). Such a call skips the cost ledger, the budget gate and the provenance registry.
-// It also denies the two studio bypasses (detectStudioBypass): an agent running jen-generate-cli.mjs
-// directly (the studio spawns it as a child, which this hook never sees), and an art-gen command
+// It also denies the studio bypasses (detectStudioBypass): an agent running jen-generate-cli.mjs
+// directly (the studio spawns it as a child, which this hook never sees), a `node -e` line calling
+// the generator's paid functions, and an art-gen command
 // carrying its own --approve-usd (a caller approving its own spend).
 //
-// THIS IS A GUARDRAIL, NOT A TRUST BOUNDARY (same class as art-record-guard.mjs). It catches the
+// THIS IS A HINT, NOT A TRUST BOUNDARY (same class as art-record-guard.mjs): the spending cap is
+// enforced inside the generator (generator-spend.mjs), whatever route calls it. This hook catches the
 // honest shortcut — a curl to the API, a `node -e` fetch, a hand-written script next to the game.
 // It cannot see a host assembled at runtime, a script that imports the call from another module,
 // a binary, or work in an external terminal (detectBypass's header lists every blind spot).
@@ -57,6 +59,13 @@ export function studioDenyReason(kinds, command) {
       "approve its own spend (SELF_APPROVAL): only the artist's Approve in the studio, or a human " +
       `terminal, is consent. Run ${ART_GEN} without --approve-usd: ${FLOW}. ${WARN_NOTE}`
     );
+  if (!kinds.includes("direct-cli"))
+    return (
+      "BLOCKED (art-bypass): this command imports the image generator and calls it from its own " +
+      "code, so the run is not recorded in the studio. Run instead:\n" +
+      `  ${ART_GEN_CMD} --prompt "<what to draw>" --out <path.png>\n` +
+      `(price it first with \`quote\`, same flags; several images: \`--batch <file.json>\`)\n${FLOW}. ${WARN_NOTE}`
+    );
   const same = studioEquivalent(command) ?? ART_GEN_CMD;
   return (
     "BLOCKED (art-bypass): this command runs the generator CLI directly, so the run is not " +
@@ -65,12 +74,22 @@ export function studioDenyReason(kinds, command) {
   );
 }
 
+function found(detect) {
+  try {
+    return detect();
+  } catch (e) {
+    console.error(`[art-bypass] a check failed (${e.message}); the others still ran`);
+    return [];
+  }
+}
+
 export function decide(payload, { root } = {}) {
   if (!SHELLS.has(payload?.tool_name)) return { block: false };
   const r = root ?? (process.env.CLAUDE_PROJECT_DIR || payload?.cwd || process.cwd());
   const command = payload?.tool_input?.command;
-  const studio = detectStudioBypass(command);
-  const hits = detectBypass(command, { cwd: payload?.cwd || r });
+  // Each detector alone: one that throws must not hide what the other found.
+  const studio = found(() => detectStudioBypass(command));
+  const hits = found(() => detectBypass(command, { cwd: payload?.cwd || r }));
   if (!hits.length && !studio.length) return { block: false };
   if (bypassMode(r) === "warn") return { block: false };
   return {

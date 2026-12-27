@@ -43,7 +43,10 @@ print(json.dumps(out))
 function python() {
   for (const bin of ["python3", "python"]) {
     try {
-      execFileSync(bin, ["-I", "-c", "import sys; assert sys.version_info >= (3, 9)"], { stdio: "ignore", windowsHide: true });
+      execFileSync(bin, ["-I", "-c", "import sys; assert sys.version_info >= (3, 9)"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
       return bin;
     } catch {}
   }
@@ -68,7 +71,12 @@ function withHub(versions, fn) {
 }
 
 const probe = (hub, args) =>
-  JSON.parse(execFileSync(PY, ["-I", "-B", "-c", PROBE, SCRIPTS, hub, ...args], { encoding: "utf8", windowsHide: true }));
+  JSON.parse(
+    execFileSync(PY, ["-I", "-B", "-c", PROBE, SCRIPTS, hub, ...args], {
+      encoding: "utf8",
+      windowsHide: true,
+    }),
+  );
 
 const opts = { skip: PY ? false : "no python 3.9+ on PATH" };
 
@@ -76,7 +84,10 @@ test("no version, no UNITY_EDITOR, no Hub install: raises the neutral message", 
   withHub([], (hub) => {
     const r = probe(hub, ["plain"]);
     assert.equal(r.version, undefined);
-    assert.match(r.error, /^no Unity version given: pass the project's ProjectSettings\/ProjectVersion\.txt version, set UNITY_EDITOR, or install the latest Unity 6 release with Unity Hub; installed: \[\]$/);
+    assert.match(
+      r.error,
+      /^no Unity version given: pass the project's ProjectSettings\/ProjectVersion\.txt version, set UNITY_EDITOR, or install the latest Unity 6 release with Unity Hub; installed: \[\]$/,
+    );
   });
 });
 
@@ -84,7 +95,10 @@ test("no version, several Hub installs: raises and lists them (the agent asks)",
   withHub(["6000.3.1f1", "6000.0.5f1"], (hub) => {
     const r = probe(hub, ["plain"]);
     assert.equal(r.version, undefined);
-    assert.match(r.error, /^no Unity version given: .*installed: \['6000\.0\.5f1', '6000\.3\.1f1'\]$/);
+    assert.match(
+      r.error,
+      /^no Unity version given: .*installed: \['6000\.0\.5f1', '6000\.3\.1f1'\]$/,
+    );
   });
 });
 
@@ -105,7 +119,10 @@ test("preflight(project) uses the project's ProjectVersion.txt version", opts, (
     const proj = join(tmp, "Proj");
     mkdirSync(join(proj, "Assets"), { recursive: true });
     mkdirSync(join(proj, "ProjectSettings"));
-    writeFileSync(join(proj, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.2.0f1\n");
+    writeFileSync(
+      join(proj, "ProjectSettings", "ProjectVersion.txt"),
+      "m_EditorVersion: 6000.2.0f1\n",
+    );
     assert.deepEqual(probe(hub, ["preflight", proj]), { version: "6000.2.0f1", error: null });
   });
 });

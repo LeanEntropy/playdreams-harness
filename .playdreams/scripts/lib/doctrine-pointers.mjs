@@ -5,11 +5,12 @@
 //   - `_gotchas.md` — § Game directory · § Engine gate · § Shared tree
 //
 // A pointer that leads nowhere is a lost rule, so this checks it on the files the project actually
-// loads: the active doctrine and the active target files, never a `.harness-new` sidecar. Two
+// loads: the active doctrine (and the engine manual it imports) and the active target files, never a `.harness-new` sidecar. Two
 // problems: the file is missing, or it lacks a heading for a section the pointer names. Pure parse +
 // an injectable fs; preflight.mjs prints the result.
 import nodeFs from "node:fs";
 import { join } from "node:path";
+import { ENGINE_MANUAL } from "./engine-manual.mjs";
 
 export const DOCTRINE_REL = ".playdreams/harness-doctrine.md";
 export const POINTER_DIR = ".playdreams/agent-extensions";
@@ -55,6 +56,10 @@ export function pointerProblems(root = process.cwd(), fsLike = nodeFs) {
   const doctrine = read(DOCTRINE_REL);
   if (doctrine === null) return [];
   const problems = [];
+  if (/^@\S*engine-manual\.md\s*$/m.test(doctrine) && read(ENGINE_MANUAL) === null)
+    problems.push(
+      `${ENGINE_MANUAL}: missing (the doctrine imports it) — run node .playdreams/scripts/projection-build.mjs`,
+    );
   for (const { file, sections } of parsePointers(doctrine)) {
     const rel = `${POINTER_DIR}/${file}`;
     const text = read(rel);

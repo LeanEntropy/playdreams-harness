@@ -2,6 +2,7 @@
 
 Short definitions for the words you will meet in PlayDreams. Alphabetical.
 
+- **AAB.** The app file that Google Play takes. An APK is the kind you put on a phone yourself.
 - **Adopt vs dispatch.** Two ways an agent works. *Adopt* (`/civi`, `/jen`, `/dani`) brings it into
   your session for conversation and light work. *Dispatch* runs it in the background for a big job.
   `/orchestrator` returns you to the coordinator.
@@ -13,6 +14,7 @@ Short definitions for the words you will meet in PlayDreams. Alphabetical.
   any runtime error. Unity and Web have `unity-playmode-smoke` and `web-smoke`.
 - **Brief (game brief).** Civi's one or two page starting document, `docs/game-brief.md`. In the
   prototype lane it is approved in conversation.
+- **Capacitor.** The tool that puts a web game inside a phone app.
 - **CC0 Assets Library.** A hosted library of 71,500+ CC0 assets (`assets_*` tools). Needs your
   PlayDreams key.
 - **Civi.** The game designer agent. Owns the brief, the GDD, feature documents, the economy model
@@ -24,6 +26,8 @@ Short definitions for the words you will meet in PlayDreams. Alphabetical.
   (`economy-model.json`).
 - **Engine gate.** The step where the engine (Godot, Unity or Web) is chosen, after Gate B and before
   technical design. `/select-engine`.
+- **Game look.** A tab in the 3D Character Studio with settings for your game's own effects, such as
+  how wet a coat is. It appears when the project has a studio extension.
 - **Gate A, B, C.** The three production-lane stops where the harness asks you and waits. **A**
   approves the art direction, **B** the GDD, **C** that design, plan and tech agree and are ready to
   build. Answer yes, no with reasons, or yes with notes.
@@ -47,6 +51,9 @@ Short definitions for the words you will meet in PlayDreams. Alphabetical.
   approved, the engine and the lane. `/game-status` prints it.
 - **Stages.** 0 Intake, 1 Discovery (Civi), 1.5 Visual (Jen), 2 GDD (Civi), 3 Tech design (Tim), 3.5
   Plans, 4 Implementation.
+- **Studio extension.** A small folder in your game that tells the studio which settings an effect has
+  and how to preview it. See
+  [3D Character Studio](art-studio-characters.md#game-look-and-studio-extensions).
 - **Templates.** Complete starter games in a hosted catalog (mahjong, match-3, bubble shooter and
   more). The harness checks for one before writing a game from scratch: `match-template.mjs` finds
   it, `apply-template.mjs <id>` clones it.

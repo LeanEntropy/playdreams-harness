@@ -148,10 +148,22 @@ export function largestComponent(mask, w, h) {
       cells.push(p);
       const x = p % w;
       const y = (p - x) / w;
-      if (x > 0 && mask[p - 1] && !seen[p - 1]) (seen[p - 1] = 1), stack.push(p - 1);
-      if (x < w - 1 && mask[p + 1] && !seen[p + 1]) (seen[p + 1] = 1), stack.push(p + 1);
-      if (y > 0 && mask[p - w] && !seen[p - w]) (seen[p - w] = 1), stack.push(p - w);
-      if (y < h - 1 && mask[p + w] && !seen[p + w]) (seen[p + w] = 1), stack.push(p + w);
+      if (x > 0 && mask[p - 1] && !seen[p - 1]) {
+        seen[p - 1] = 1;
+        stack.push(p - 1);
+      }
+      if (x < w - 1 && mask[p + 1] && !seen[p + 1]) {
+        seen[p + 1] = 1;
+        stack.push(p + 1);
+      }
+      if (y > 0 && mask[p - w] && !seen[p - w]) {
+        seen[p - w] = 1;
+        stack.push(p - w);
+      }
+      if (y < h - 1 && mask[p + w] && !seen[p + w]) {
+        seen[p + w] = 1;
+        stack.push(p + w);
+      }
     }
     if (!best || cells.length > best.length) best = cells;
   }
@@ -175,10 +187,22 @@ export function countComponents(mask, w, h, minSize = 1) {
       n += 1;
       const x = p % w;
       const y = (p - x) / w;
-      if (x > 0 && mask[p - 1] && !seen[p - 1]) (seen[p - 1] = 1), stack.push(p - 1);
-      if (x < w - 1 && mask[p + 1] && !seen[p + 1]) (seen[p + 1] = 1), stack.push(p + 1);
-      if (y > 0 && mask[p - w] && !seen[p - w]) (seen[p - w] = 1), stack.push(p - w);
-      if (y < h - 1 && mask[p + w] && !seen[p + w]) (seen[p + w] = 1), stack.push(p + w);
+      if (x > 0 && mask[p - 1] && !seen[p - 1]) {
+        seen[p - 1] = 1;
+        stack.push(p - 1);
+      }
+      if (x < w - 1 && mask[p + 1] && !seen[p + 1]) {
+        seen[p + 1] = 1;
+        stack.push(p + 1);
+      }
+      if (y > 0 && mask[p - w] && !seen[p - w]) {
+        seen[p - w] = 1;
+        stack.push(p - w);
+      }
+      if (y < h - 1 && mask[p + w] && !seen[p + w]) {
+        seen[p + w] = 1;
+        stack.push(p + w);
+      }
     }
     if (n >= minSize) sizes.push(n);
   }
@@ -193,4 +217,3 @@ export function noiseFloor(staticCrops, w, h, { percentile = 0.9 } = {}) {
   const sorted = Array.from(spread).sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * percentile))];
 }
-

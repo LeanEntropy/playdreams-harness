@@ -60,7 +60,13 @@ export function unityManifestChecks(
 ) {
   const dexKnown = Array.isArray(dexFiles) && dexFiles.length > 0;
   const requireBilling = dexKnown && auditBillingDex(dexFiles).ok;
-  const base = manifestChecks(xml, { requireBilling, release, expectedPackage, abis });
+  const base = manifestChecks(xml, {
+    engine: "unity",
+    requireBilling,
+    release,
+    expectedPackage,
+    abis,
+  });
   const checks = base.checks.map((c) => {
     if (c.name === "sdk-versions") return targetSdkCheck(xml, targetSdkFloor);
     if (c.name === "permission:INTERNET" && !c.ok && !requireBilling)

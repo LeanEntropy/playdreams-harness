@@ -99,7 +99,7 @@ export default {
         if (!okAgainst(req, env.REPORT_KEY)) return json({ error: "unauthorized" }, 401);
         const range = rangeOf(url);
         if (range.error) return json({ error: range.error }, 400);
-        // ?projectId= / ?account= narrow every events/aux/insights slice (src/range.js filtersOf).
+        // ?projectId= / ?account= / ?keyId= narrow every events/aux/insights slice (src/range.js filtersOf).
         const filters = filtersOf(url);
         if (filters.error) return json({ error: filters.error }, 400);
         return await report(env, wantsProcessed(url), { ...range, ...filters });

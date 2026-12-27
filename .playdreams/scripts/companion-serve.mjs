@@ -1,3 +1,12 @@
+// The Companion local server: serves the static site AND closes the bi-directional
+// loop. It binds 127.0.0.1 ONLY (a dev tool, never exposed) and serves files from
+// the PROJECT ROOT so page asset refs like `art/hero.png` resolve. Its single
+// write endpoint, POST /api/reply, appends the human's response to replies.events
+// (the inbox the AI reads next turn) -- it can write nothing else. Zero deps.
+// Every write (reply + manage) passes lib/companion-write-guard.mjs first: loopback Host, same
+// Origin, and the per-server-start token injected into the HTML pages this server serves.
+// Reads need a loopback or this project's own public Host, and never reach a secret file
+// (servablePath in companion-private-path.mjs).
 import "./lib/script-run.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -7,10 +16,11 @@ import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { archive, deleteEntry, unarchive } from "./companion-archive.mjs";
 import { ensureDnsRoute } from "./companion-dns.mjs";
-import { hasRootDesignator } from "./companion-private-path.mjs";
+import { hasRootDesignator, servablePath } from "./companion-private-path.mjs";
 import {
   cloudflareEnabled,
   deregister,
+  publicHosts,
   publicUrl,
   register,
   registryPath,
@@ -19,7 +29,12 @@ import {
 import { appendReply, COMPANION_DIR, REPLIES_PATH } from "./decision-companion.mjs";
 import { startBackgroundPublish } from "./lib/companion-publish-async.mjs";
 import { studioLinkLine } from "./lib/companion-studio-link.mjs";
-import { injectToken, newSessionToken, writeRefusal } from "./lib/companion-write-guard.mjs";
+import {
+  hostRefusal,
+  injectToken,
+  newSessionToken,
+  writeRefusal,
+} from "./lib/companion-write-guard.mjs";
 import { spawn } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { STATE_DIR } from "./paths.mjs";
@@ -31,14 +46,6 @@ import { recordApproval } from "./taste-memory.mjs";
 // wiring — which is where the whole token-gate story becomes true or stays theoretical — is
 // readable in one place with its obligations written next to it.
 export { spriteStudioContext } from "./sprite-studio-mount.mjs";
-
-// The Companion local server: serves the static site AND closes the bi-directional
-// loop. It binds 127.0.0.1 ONLY (a dev tool, never exposed) and serves files from
-// the PROJECT ROOT so page asset refs like `art/hero.png` resolve. Its single
-// write endpoint, POST /api/reply, appends the human's response to replies.events
-// (the inbox the AI reads next turn) -- it can write nothing else. Zero deps.
-// Every write (reply + manage) passes lib/companion-write-guard.mjs first: loopback Host, same
-// Origin, and the per-server-start token injected into the HTML pages this server serves.
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -187,6 +194,7 @@ export function createCompanionServer({
   indexUrl = `/${COMPANION_DIR}/index.html`,
   spriteStudio = null,
   token = newSessionToken(),
+  hosts = [],
 } = {}) {
   const replies = repliesPath ?? resolve(root, REPLIES_PATH);
   const compDir = companionDir ?? resolve(root, COMPANION_DIR);
@@ -208,6 +216,11 @@ export function createCompanionServer({
           res.end(JSON.stringify({ ok: false, error: `forbidden: ${refusal}` }));
           return;
         }
+      }
+      if (hostRefusal(req.headers, hosts)) {
+        res.writeHead(403);
+        res.end("forbidden");
+        return;
       }
       if (isReply) {
         const stored = await handleReply(await readBody(req), replies);
@@ -245,14 +258,15 @@ export function createCompanionServer({
         res.end("forbidden");
         return;
       }
-      const st = await stat(abs).catch(() => null);
+      const file = servablePath(root, abs);
+      const st = file && (await stat(file).catch(() => null));
       if (!st || st.isDirectory()) {
         res.writeHead(404);
         res.end("not found");
         return;
       }
       const type = contentType(abs);
-      const raw = await readFile(abs);
+      const raw = await readFile(file);
       // Pages carry this server start's write token; companion.js sends it back on every write.
       const body = type.startsWith("text/html") ? injectToken(raw.toString("utf8"), token) : raw;
       res.writeHead(200, {
@@ -288,8 +302,9 @@ export function startWithRegistry({
   register: doRegister = true,
   spriteStudio = null,
 } = {}) {
-  const server = createCompanionServer({ root, spriteStudio });
   const sub = subdomain ?? slugifySubdomain(basename(resolve(root)));
+  const hosts = doRegister ? publicHosts(sub) : [];
+  const server = createCompanionServer({ root, spriteStudio, hosts });
   return new Promise((res, rej) => {
     const attempt = (p, allowFallback) => {
       server.once("error", (e) => {

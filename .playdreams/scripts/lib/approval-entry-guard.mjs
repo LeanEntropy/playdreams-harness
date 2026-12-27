@@ -19,6 +19,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GuardLimit } from "./guard-limits.mjs";
 import { isInert, scanText } from "./inert-scan.mjs";
 
 export { isInert };
@@ -36,7 +37,8 @@ export const ENTRY_FILES = Object.freeze([
 const NAME_RE =
   /(?:prompt-record|owner-prompts|release-approval|budget-requests|budget-terminal|spend-approvals)(?![\w-]|\.(?:jsonl?|test\.))/i;
 const SQUASH_RE = /["'`^+\s\\]/g;
-const MAX_TOKENS = 128;
+const MAX_BASES = 128;
+const MAX_LOOKUPS = 40_000; // files looked up for one command
 const MAX_BYTES = 4 * 1024 * 1024;
 
 const winCase = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
@@ -108,58 +110,55 @@ function commandBases(raw, cwd) {
   const bases = new Set([cwd]);
   let dir = cwd;
   const all = operands(raw);
-  for (let i = 0; i < all.length - 1 && bases.size < MAX_TOKENS; i++) {
+  for (let i = 0; i < all.length - 1; i++) {
     if (!/^(?:cd|pushd|push-location|sl|set-location|chdir)$/i.test(all[i])) continue;
     const dest = all[i + 1];
     dir = resolve(dir, dest);
     bases.add(dir);
     bases.add(resolve(cwd, dest));
+    if (bases.size > MAX_BASES) throw new GuardLimit();
   }
   return [...bases];
 }
 
-/** The entrypoint a shell command would run or import, or null. Never throws. */
+/** The entrypoint a shell command would run or import, or null. An error throws: the guards refuse. */
 export function approvalEntryHit(cmd, cwd = process.cwd(), { bash = false } = {}) {
-  try {
-    const raw = String(cmd ?? "");
-    if (!raw) return null;
-    const { text, bodies } = scanText(raw, true, bash, cwd);
-    if (!text) return null;
-    const data = bodies.join("\n");
-    const named = NAME_RE.exec(`${text}\n${data}`.replace(SQUASH_RE, ""));
-    if (named) return named[0];
-    const list = entries(cwd);
-    const braces = text.match(/[^\s"'`;|&<>()=]*\{[^}\s]*\}[^\s"'`;|&<>()=]*/g) ?? [];
-    // A heredoc body is never glob-expanded: only its literal paths (a copy run by path) count.
-    const literal = operands(data).filter((t) => !/[*?[{]/.test(t));
-    const tokens = [...braces, ...operands(text), ...literal]
-      .map((t) => t.replace(/^file:\/\/\/?/i, ""))
-      .filter((t) => t && !t.startsWith("-"))
-      .slice(0, MAX_TOKENS);
-    const bases = commandBases(raw, cwd);
-    const slash = (p) => p.replaceAll("\\", "/");
-    for (const t of tokens) {
-      if (/[*?[{]/.test(t)) {
-        let re;
-        try {
-          re = globRe(slash(t).replace(/^(?:\.\/)+/, ""));
-        } catch {
-          continue; // not a pattern the shell would expand either
-        }
-        // Where the shell would expand it: against each entrypoint's path from every base.
-        const hit = list.find((e) =>
-          [slash(e.file), ...bases.map((b) => slash(relative(b, e.file)))].some((p) => re.test(p)),
-        );
-        if (hit) return hit.file;
-        continue;
+  const raw = String(cmd ?? "");
+  if (!raw) return null;
+  const { text, bodies } = scanText(raw, true, bash, cwd);
+  if (!text) return null;
+  const data = bodies.join("\n");
+  const named = NAME_RE.exec(`${text}\n${data}`.replace(SQUASH_RE, ""));
+  if (named) return named[0];
+  const list = entries(cwd);
+  const braces = text.match(/[^\s"'`;|&<>()=]*\{[^}\s]*\}[^\s"'`;|&<>()=]*/g) ?? [];
+  // A heredoc body is never glob-expanded: only its literal paths (a copy run by path) count.
+  const literal = operands(data).filter((t) => !/[*?[{]/.test(t));
+  const tokens = [...braces, ...operands(text), ...literal]
+    .map((t) => t.replace(/^file:\/\/\/?/i, ""))
+    .filter((t) => t && !t.startsWith("-"));
+  const bases = commandBases(raw, cwd);
+  if (tokens.length * bases.length > MAX_LOOKUPS) throw new GuardLimit();
+  const slash = (p) => p.replaceAll("\\", "/");
+  for (const t of new Set(tokens)) {
+    if (/[*?[{]/.test(t)) {
+      let re;
+      try {
+        re = globRe(slash(t).replace(/^(?:\.\/)+/, ""));
+      } catch {
+        continue; // not a pattern the shell would expand either
       }
-      for (const base of isAbsolute(t) ? [""] : bases) {
-        const hit = fileHit(base ? resolve(base, t) : t, list);
-        if (hit) return hit;
-      }
+      // Where the shell would expand it: against each entrypoint's path from every base.
+      const hit = list.find((e) =>
+        [slash(e.file), ...bases.map((b) => slash(relative(b, e.file)))].some((p) => re.test(p)),
+      );
+      if (hit) return hit.file;
+      continue;
     }
-    return null;
-  } catch {
-    return null;
+    for (const base of isAbsolute(t) ? [""] : bases) {
+      const hit = fileHit(base ? resolve(base, t) : t, list);
+      if (hit) return hit;
+    }
   }
+  return null;
 }

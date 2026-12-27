@@ -217,3 +217,41 @@ test("the mount routes GET images to these routes, and an image's bytes are serv
   assert.equal(m.headers["Content-Type"], "image/png");
   assert.deepEqual(Buffer.from(m.body), PNG);
 });
+
+test("GET images takes the Gallery's dates, sort and prompt search", async () => {
+  const ctx = ctxFor("ss-imgops-sort-");
+  const ids = allocateImageIds(ctx.root, 3, { now: NOW }).imageIds;
+  const put = (i, name, at, prompt) =>
+    putImage(ctx.root, {
+      imageId: ids[i],
+      pngBytes: PNG,
+      slug: `s${i}`,
+      w: 4,
+      h: 2,
+      source: "generated",
+      displayName: name,
+      generation: gen({ subject: "hero", prompt }),
+      billing: { usd: 0.04 },
+      now: () => at,
+    });
+  put(0, "Bravo", "2026-11-01T10:00:00.000Z", "a knight on a hill");
+  put(1, "Alpha", "2026-11-03T10:00:00.000Z", "a dragon at dusk");
+  put(2, "Charlie", "2026-11-02T10:00:00.000Z", "a castle");
+  const order = async (q) =>
+    (await get(ctx, `/api/art-studio/images?${q}`)).json().items.map((i) => i.displayName);
+  assert.deepEqual(
+    await order(""),
+    ["Bravo", "Alpha", "Charlie"],
+    "no sort: the collection's own order",
+  );
+  assert.deepEqual(await order("sort=newest"), ["Alpha", "Charlie", "Bravo"]);
+  assert.deepEqual(await order("sort=oldest"), ["Bravo", "Charlie", "Alpha"]);
+  assert.deepEqual(await order("sort=path"), ["Alpha", "Bravo", "Charlie"]);
+  assert.deepEqual(await order("from=2026-11-02&tz=UTC&sort=oldest"), ["Charlie", "Alpha"]);
+  assert.deepEqual(await order("from=2026-11-02&to=2026-11-02&tz=UTC"), ["Charlie"]);
+  assert.deepEqual(await order("text=dragon"), ["Alpha"], "search reads the prompt too");
+  for (const q of ["sort=random", "from=11/02/2026"]) {
+    const { r } = await get(ctx, `/api/art-studio/images?${q}`);
+    assert.equal(r.statusCode, 400, q);
+  }
+});

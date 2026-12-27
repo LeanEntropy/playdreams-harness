@@ -27,7 +27,10 @@ import {
 } from "./install-into.mjs";
 import { backup } from "./lib/eject-backup.mjs";
 import { recordEntryScriptRun } from "./lib/pipeline-event.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
+
+const EJECT = ".playdreams/scripts/eject.mjs";
 
 function write(root, rel, body = "x") {
   const abs = join(root, rel);
@@ -237,7 +240,7 @@ test("nested parent repo refuses a sibling backup even with --no-git-check", () 
 
 for (const engine of ["Unity", "Godot"]) {
   test(`${engine} install keeps credentials and build outputs ignored after eject`, () => {
-    const root = installFresh(engine.toLowerCase());
+    const root = installFresh(engine.toLowerCase(), smallSource(EJECT));
     const git = gitAt(root);
     git("init", "-q");
     // Keep the install itself out of status. Only stage the original ignore file
@@ -260,7 +263,7 @@ for (const engine of ["Unity", "Godot"]) {
 }
 
 test("interrupted removal reports recovery paths and the installed CLI can retry", () => {
-  const root = installFresh("godot");
+  const root = installFresh("godot", smallSource(EJECT));
   const first = makeTempDir("first-");
   write(root, `${state}/release-mint.key`, "original");
   const stopped = join(root, ".claude");
@@ -291,12 +294,16 @@ test("interrupted removal reports recovery paths and the installed CLI can retry
   assert.ok(existsSync(cli));
   write(root, `${state}/release-mint.key`, "new");
   const second = makeTempDir("second-");
-  const retry = spawnSync(process.execPath, [cli, "--apply", "--no-git-check", "--backup", second], {
-    cwd: root,
-    encoding: "utf8",
-    windowsHide: true,
-    env: spawnEnvForTests(),
-  });
+  const retry = spawnSync(
+    process.execPath,
+    [cli, "--apply", "--no-git-check", "--backup", second],
+    {
+      cwd: root,
+      encoding: "utf8",
+      windowsHide: true,
+      env: spawnEnvForTests(),
+    },
+  );
   assert.equal(retry.status, 0, retry.stderr);
   assert.ok(!existsSync(join(root, ".playdreams")));
   assert.equal(readFileSync(join(first, state, "release-mint.key"), "utf8"), "original");
@@ -470,7 +477,11 @@ test("CLI preview, git failure and explicit non-repo override with a custom back
   ];
   write(root, folded[2]);
   write(root, folded[3]);
-  write(root, ".playdreams/stock-hashes.json", JSON.stringify({ [folded[4]]: [hashContent("//")] }));
+  write(
+    root,
+    ".playdreams/stock-hashes.json",
+    JSON.stringify({ [folded[4]]: [hashContent("//")] }),
+  );
   const cli = fileURLToPath(new URL("./eject.mjs", import.meta.url));
   const run = (...args) =>
     spawnSync(process.execPath, [cli, ...args, "--backup", backupRoot, root], {

@@ -60,18 +60,19 @@ jobs:
       - uses: actions/checkout@v4
 
       # Source preflight: preset, icons, privacy/ATT, AdMob ids and declared stacks, decided from the
-      # checkout before any Godot download or export. Blocks by default (exit 1). `internal` makes a
-      # missing ATT eyewitness record a warning — this internal build is how the sighting gets taken.
+      # checkout. With --before-build a blocker is a warning and the build goes on; verify-ipa.mjs refuses
+      # the finished .ipa because of it, before the upload. `internal` makes a missing ATT eyewitness
+      # record a warning — this internal build is how the sighting gets taken.
       - name: Source preflight
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          node .playdreams/scripts/preflight-ios.mjs --project "${{ github.workspace }}" --distribution internal \
+          node .playdreams/scripts/preflight-ios.mjs --before-build --project "${{ github.workspace }}" --distribution internal \
             --preset "$IOS_PRESET" \
             --short-version "${{ inputs.short_version }}"
 
-      - name: Select Xcode and enforce the SDK floor
+      - name: Select Xcode and look at its SDK
         run: |
           set -euo pipefail
           # Pick the NEWEST installed Xcode rather than grepping for one version's app name — a
@@ -81,9 +82,11 @@ jobs:
           xcodebuild -version
           sdk="$(xcodebuild -showsdks | sed -n 's/.*-sdk iphoneos\([0-9][0-9]*\).*/\1/p' | sort -n | tail -n1)"
           echo "iphoneos SDK major: ${sdk:-none}"
-          if [ -z "${sdk:-}" ] || [ "$sdk" -lt "$XCODE_SDK_FLOOR" ]; then
-            echo "::error::iphoneos SDK $sdk is below the required floor $XCODE_SDK_FLOOR — App Store Connect will reject this build. HARD FAIL (never a fallback)."
+          if [ -z "${sdk:-}" ]; then
+            echo "::error::this Xcode has no iphoneos SDK, so it cannot build for iPhone or iPad."
             exit 1
+          elif [ "$sdk" -lt "$XCODE_SDK_FLOOR" ]; then
+            echo "::warning::iphoneos SDK $sdk is older than $XCODE_SDK_FLOOR. The build goes on, but App Store Connect would reject it, so the step before the upload refuses it."
           fi
 
       - name: Cache Godot
@@ -198,7 +201,7 @@ jobs:
           set -euo pipefail
           ipa="$(ls "$RUNNER_TEMP"/ipa/*.ipa | head -n1)"
           echo "ipa=$ipa" >> "$GITHUB_OUTPUT"
-          # FAIL-CLOSED and BEFORE the upload. A blocked artifact must not reach TestFlight, where
+          # FAIL-CLOSED and BEFORE the upload, for everything the build only warned about too. A blocked artifact must not reach TestFlight, where
           # removing it is a manual App Store Connect chore.
           node .playdreams/scripts/verify-ipa.mjs \
             --artifact "$ipa" \

@@ -19,7 +19,7 @@
 // remember to add.
 import "./lib/script-run.mjs";
 import { pathToFileURL } from "node:url";
-import { BY_ID, DIMENSION_IDS, DIMENSIONAL_IDS, DIMENSIONS } from "./capability-matrix-table.mjs";
+import { BY_ID, DIMENSION_IDS, DIMENSIONS } from "./capability-matrix-table.mjs";
 import { is3d, remedyFor } from "./footage-clip-catalogue.mjs";
 import { CAPABILITY_MATRIX, readJsonSafe } from "./paths.mjs";
 import { ID_IN_TEXT, ID_RE } from "./reference-measurements.mjs";

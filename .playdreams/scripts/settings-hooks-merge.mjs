@@ -68,12 +68,20 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 // Execution-mode fields decide whether a hook blocks the turn. Stock owns them: a project copy that
 // lost `asyncRewake` would run studio-rewake synchronously and hold every turn end for minutes.
 const EXEC_MODE_FIELDS = ["async", "asyncRewake"];
+// Fields stock only DEFAULTS: added where the project's entry has none, never changed or removed.
+// `onFailure: "continue"` is the user's way out of a hook that blocks, so an update must not erase it.
+export const DEFAULT_FIELDS = ["onFailure"];
+const fillDefaults = (entry, from) => {
+  for (const k of DEFAULT_FIELDS) if (k in from && !(k in entry)) entry[k] = clone(from[k]);
+};
+// `a` is the project's entry, `b` stock's.
 const sameEntry = (a, b) =>
   (a.type ?? "command") === (b.type ?? "command") &&
   normalizeCommand(a.command) === normalizeCommand(b.command) &&
   ifOf(a) === ifOf(b) &&
   (a.timeout ?? null) === (b.timeout ?? null) &&
-  EXEC_MODE_FIELDS.every((k) => (a[k] ?? null) === (b[k] ?? null));
+  EXEC_MODE_FIELDS.every((k) => (a[k] ?? null) === (b[k] ?? null)) &&
+  DEFAULT_FIELDS.every((k) => k in a || !(k in b));
 
 // Mutates `target` in place. Returns { changes, kept } or { error } (target left as it was, so a
 // caller that hit `error` has nothing to write).
@@ -107,6 +115,7 @@ export function mergeHookEntries({
         return { error: `a hooks.${event} group is malformed` };
   }
   const matched = new Set();
+  const addedEntries = [];
   const change = (op, event, matcher, entry) => {
     const c = { op, event, matcher, hook: hookFileOf(entry.command) };
     if (ifOf(entry)) c.if = ifOf(entry);
@@ -141,6 +150,7 @@ export function mergeHookEntries({
           const added = clone(se);
           tg.hooks.push(added);
           matched.add(added);
+          addedEntries.push({ event, entry: added });
           change("add", event, matcher, se);
           continue;
         }
@@ -153,6 +163,7 @@ export function mergeHookEntries({
             if (k in se) updated[k] = clone(se[k]);
             else delete updated[k];
           }
+          fillDefaults(updated, se);
           tg.hooks[tg.hooks.indexOf(te)] = updated;
           matched.add(updated);
           change("update", event, matcher, se);
@@ -176,6 +187,10 @@ export function mergeHookEntries({
         // The stock wiring names this file under another event/matcher: this entry is what the
         // migration left behind, and keeping it would double-run the hook.
         if (stockBases.has(base) || (authoritative && shipped.has(base))) {
+          // The user's own value on a defaulted field moves along to the entry that replaces it.
+          for (const a of addedEntries)
+            if (a.event === event && hookFileOf(a.entry.command) === base)
+              for (const k of DEFAULT_FIELDS) if (k in e) a.entry[k] = clone(e[k]);
           change("remove", event, matcherOf(g), e);
           return false;
         }

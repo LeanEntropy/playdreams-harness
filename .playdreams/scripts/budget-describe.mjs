@@ -18,6 +18,7 @@ import {
 import { DEFAULT_LIMITS, LIMIT_KEYS, ownerSpend, spendCaps } from "./spend-limits.mjs";
 import { readEvents } from "./sprite-studio-ledger.mjs";
 import { storeRoot } from "./sprite-studio-paths.mjs";
+import { retiredModel } from "./video-providers/retired-models.mjs";
 
 const shown = (n) => (n === Number.POSITIVE_INFINITY ? null : n);
 const sourceOf = ({ owned, effective, configured, present }) =>
@@ -77,7 +78,11 @@ export function describeModelBudgets(repoRoot, env = {}, models = [], now = new 
   const known = new Set(models.map((m) => m.id));
   const extra = modelIdsOf(ledger)
     .filter((id) => !known.has(id))
-    .map((id) => ({ id, kind: "other", label: id }));
+    .map((id) => ({
+      id,
+      kind: "other",
+      label: retiredModel(id) ? `${id} (no longer offered)` : id,
+    }));
   return [...models, ...extra].map((m) => {
     const key = modelLimitKey(m.id);
     const raw = rawOf(ledger, key);
@@ -93,7 +98,11 @@ export function describeModelBudgets(repoRoot, env = {}, models = [], now = new 
       default: DEFAULT_MODEL_MONTHLY_USD,
       configured,
       effective,
-      source: sourceOf({ owned, effective, configured, present: raw.present }),
+      source: sourceOf({
+        ...{ owned, effective, configured },
+        // Not the default either: the lower cap of the model it replaced (configModelLimit).
+        present: raw.present || configured !== DEFAULT_MODEL_MONTHLY_USD,
+      }),
       envVar: MODEL_BUDGET_ENV,
       envOverride: owned,
       spentUsd: Math.round((spent[m.id] ?? 0) * 1e6) / 1e6,

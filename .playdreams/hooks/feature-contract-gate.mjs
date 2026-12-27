@@ -212,7 +212,12 @@ export function decide(payload, { root: rootOpt } = {}) {
     if (carried.present && (carried.opens !== 1 || carried.block !== d.block))
       return { block: true, reason: forgedReason(carried.block, d.pins) };
     const notes =
-      dispatchClass(ti) === "review" ? [] : engageLifecycle(root, decls.map((x) => x.id));
+      dispatchClass(ti) === "review"
+        ? []
+        : engageLifecycle(
+            root,
+            decls.map((x) => x.id),
+          );
     const advisory = notes.length ? { warn: true, reason: notes.join("\n") } : {};
     if (carried.present) return { block: false, pins: d.pins, ...advisory };
     return {

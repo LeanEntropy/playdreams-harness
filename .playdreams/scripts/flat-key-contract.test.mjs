@@ -11,6 +11,7 @@
 //
 // This drives all three sides from ONE config, through the real outbound request, for BOTH a
 // non-default shared key and per-family overrides.
+
 import assert from "node:assert/strict";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,15 +20,19 @@ import { buildConfig, flatKeyColorFor } from "./jen-config.mjs";
 import { generate } from "./jen-generate.mjs";
 import { buildGenerateReq } from "./jen-generate-cli.mjs";
 import { removeBackground, resolveKeyColor } from "./jen-remove-bg.mjs";
+import { enterBudgetProject, withHeldItem } from "./lib/generator-spend-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { decodePng, encodePng } from "./png-codec.mjs";
 import { promptFamily } from "./prompt-recipes.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 // The prompt that actually goes out on the wire, per backend body shape.
 async function sentPrompt(req) {
   let body = null;
   const png = encodePng({ width: 1, height: 1, data: Buffer.from([1, 2, 3, 255]) });
-  await generate(req, {
+  const run = (r, deps) => withHeldItem(0.25, r, () => generate(r, deps)); // one model has no price
+  await run(req, {
     fetch: async (url, opts) => {
       const u = String(url);
       // runcomfy is submit -> poll status -> poll result -> download; only the submit carries a body

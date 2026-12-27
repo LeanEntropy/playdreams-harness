@@ -75,7 +75,7 @@ import { pathToFileURL } from "node:url";
 import { ffmpegPreflight } from "./jen-frames-ffmpeg.mjs";
 import { execFileSync } from "./lib/env-child.mjs";
 import { EXTRACTIONS_REGISTRY } from "./paths.mjs";
-import { report, unverifiable, verdict } from "./verdict.mjs";
+import { unverifiable, verdict } from "./verdict.mjs";
 
 const round3 = (v) => Number(v.toFixed(3));
 

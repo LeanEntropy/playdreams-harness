@@ -24,7 +24,10 @@ test("a card shows the cube, the 3D badge and the triangle count; a thumbnail on
 });
 
 test("the drawer host carries the version; the facts block escapes file text", () => {
-  assert.match(modelDrawerMedia({ pathId: "p-1", sha256: SHA, rev: SHA }), /data-model-sha="a{64}"/);
+  assert.match(
+    modelDrawerMedia({ pathId: "p-1", sha256: SHA, rev: SHA }),
+    /data-model-sha="a{64}"/,
+  );
   const html = modelFactsBlock({
     status: "ok",
     format: "glb",

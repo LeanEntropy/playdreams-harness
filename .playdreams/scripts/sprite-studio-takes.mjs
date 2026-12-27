@@ -82,9 +82,10 @@ export function recordClean(
   characterId,
   actionId,
   takeId,
-  { recipeHash, frameCount, ifMatchRev, now, target } = {},
+  { recipeHash, frameCount, ifMatchRev, now, target, chosenAt, check } = {},
 ) {
   // `target` (a resolved checkout) picks whose selection moves; absent or w-main is today's.
+  // `check(action)` may refuse by throwing; `chosenAt` marks a choice that a person made.
   const out = mutateFor(
     root,
     characterId,
@@ -93,8 +94,10 @@ export function recordClean(
     (draft) => {
       const action = findAction(draft, actionId);
       if (!action.takes.includes(takeId)) throw new StoreError("NOT_FOUND", `no take "${takeId}"`);
+      check?.(action);
       action.selectedTake = takeId;
-      action.artifacts = { ...action.artifacts, clean: { takeId, recipeHash, frameCount } };
+      const clean = { takeId, recipeHash, frameCount, ...(chosenAt ? { chosenAt } : {}) };
+      action.artifacts = { ...action.artifacts, clean };
       return action.artifacts.clean;
     },
     { ifMatchRev, now, target },
@@ -142,6 +145,7 @@ export function approveTake(
   return recordClean(root, characterId, actionId, takeId, {
     recipeHash: record.cleanRecipeHash,
     frameCount: record.cleanCount,
+    chosenAt: now(),
     ifMatchRev,
     now,
     target,
@@ -198,10 +202,36 @@ export function listTakes(root, { checkoutId } = {}) {
         out.push({ ...base, sourceFps: null, source: null, error: "NO_RECORD" });
         continue;
       }
-      out.push({ ...base, sourceFps: record.sourceFps ?? null, source: record.source ?? null });
+      out.push({
+        ...base,
+        sourceFps: record.sourceFps ?? null,
+        source: record.source ?? null,
+        ...takeFacts(record),
+      });
     }
   }
   return out;
+}
+
+const MAX_PROMPT = 400;
+/**
+ * What the Sprites toolbar filters and sorts a clip by, from its take record: when it was made,
+ * how (an import names its source; a generated take is a job record with provenance), the model
+ * and actor of a generated take, and the start of its prompt (search only).
+ */
+function takeFacts(record) {
+  const meta = record.provenanceMeta ?? null;
+  const a = meta?.actor;
+  const actor =
+    a && typeof a === "object" && a.type ? (a.name ? `${a.type}:${a.name}` : a.type) : null;
+  const prompt = record.request?.prompt;
+  return {
+    createdAt: typeof record.createdAt === "string" ? record.createdAt : null,
+    origin: record.source ?? (meta || record.kind === "take" ? "generated-video" : null),
+    model: meta?.modelId ?? record.request?.modelId ?? null,
+    actor,
+    prompt: typeof prompt === "string" ? prompt.slice(0, MAX_PROMPT) : null,
+  };
 }
 
 // The clean frames' pixel size, read off the FIRST frame — display only (the picker shows the take's

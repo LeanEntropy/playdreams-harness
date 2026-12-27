@@ -284,12 +284,12 @@ test("decide: a file already holding upstream's change is keep-local (subsumed),
   const d = decideOver(A, { base: lines(SB), ours: lines(SO), theirs: lines(ST) });
   assert.equal(d.verdict, "keep-local");
   assert.equal(d.subsumed, true);
-  const router = decideOver(".playdreams/scripts/model-router.mjs", {
+  const mcp = decideOver(".mcp.json", {
     base: lines(SB),
     ours: lines(SO),
     theirs: lines(ST),
   });
-  assert.notEqual(router.subsumed, true, "model-router is never settled as subsumed");
+  assert.notEqual(mcp.subsumed, true, ".mcp.json is never settled as subsumed");
 });
 
 test("decide: the two-function case is not subsumed; a duplicated clean merge is a conflict", () => {
@@ -342,6 +342,16 @@ test("legacy target (no base manifest) resolves its base from harness-version co
   const m = JSON.parse(read(t, BASE_MANIFEST_REL));
   assert.equal(m.files[B], hashContent(B1), "legacy conflict records the resolved base");
   assert.equal(lf(readFileSync(join(t, ".playdreams/install-base/blobs", m.files[B]))), B1);
+});
+
+test("legacy target after a Git rollback: the newer commit still recorded is no merge base", () => {
+  const t = patchedTarget({ repo: false });
+  rmSync(join(t, BASE_MANIFEST_REL));
+  const commit = git(R["v2.0.0"], "rev-parse", "HEAD");
+  put(t, ".playdreams/harness-version.json", JSON.stringify({ version: "2.0.0", commit }));
+  const r = run("v2.0.0", t);
+  assert.ok(r.mergedClean.includes(C), "upstream's change lands beside the local one");
+  assert.match(read(t, C), /c upstream/);
 });
 
 test("legacy target with no route keeps today's sidecar behaviour", () => {

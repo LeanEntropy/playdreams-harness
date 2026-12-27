@@ -248,3 +248,24 @@ test("UNCONFIRMED NOTE: a review that RESUMES an existing agent (possibly the im
   const repair = task("ROLE: impl\nFEATURE: F1", { resume: "agent-impl-123" });
   assert.equal(decide(repair, { root }).block, false, "control: resuming for a repair is fine");
 });
+
+test("a feature review by a model the project's `routing` names is recorded as rank not checked", async () => {
+  const root = project();
+  const cfg = join(root, ".playdreams/config.json");
+  const by = {
+    ...task("FEATURE: F1\nAUTHORED-BY: opus", { model: "my-model-2.1" }),
+    tool_use_id: "toolu_rev1",
+  };
+  assert.equal(decide(by, { root }).block, true, "control: nobody named it");
+  writeFileSync(cfg, JSON.stringify({ engine: "godot", routing: { review: "my-model-2.1" } }));
+  assert.equal(decide(by, { root }).block, false);
+  await landReview(root, "All clauses covered.\nVerdict: pass");
+  assert.equal(readFindings(root, "F1").at(-1).floor, "rank not checked");
+
+  const of = task("FEATURE: F1\nAUTHORED-BY: my-model-2.1", { model: "opus" });
+  assert.equal(decide(of, { root }).block, false);
+  const invented = task("FEATURE: F1\nAUTHORED-BY: opus", { model: "my-model-3" });
+  assert.match(decide(invented, { root }).reason, /not a router tier/);
+  const weak = task("FEATURE: F1\nAUTHORED-BY: opus", { model: "sonnet" });
+  assert.match(decide(weak, { root }).reason, /reviewer floor/);
+});

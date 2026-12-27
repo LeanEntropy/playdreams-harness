@@ -12,7 +12,9 @@
 // `account` is what IS stored on rows (migration 016, src/ingest.js account_id): pd-auth's stable userId
 // from its verify answer (pd-auth src/verify.mjs `base.userId`; a trial's is `t` + its install hash),
 // so the owner can see issues per user. '' when verify names no user and for legacy traffic: never the
-// key, never a key hash.
+// key, never a key hash. `keyId` is stored beside it: pd-auth's key id for the uploading PD key, the
+// first 8 hex of the key's SHA-256 (pd-auth src/keys.mjs keyIdOf), so rows join pd-auth's key table
+// per key. Never the raw key or the full hash; '' for legacy traffic.
 //
 // A trial key pd-auth answers `trial-ended` for is a 403 pd-key-refused (the user must sign in);
 // `trial-daily-limit` is a 429 pd-key-limited carrying pd-auth's retryAfterSec (resets 00:00 UTC).
@@ -47,6 +49,9 @@ export async function senderIdOf(salt, value) {
   return hex(await crypto.subtle.sign("HMAC", salted.key, enc.encode(value)), 16);
 }
 
+// pd-auth src/keys.mjs keyIdOf, over the same lowercase SHA-256 hex (sha256Hex above).
+export const keyIdOf = (keyHash) => keyHash.slice(0, 8);
+
 export const bearerOf = (req) => (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
 export const legacyOn = (env) => env.LEGACY_INGEST === "on";
 export const scopeLenient = (env) => env.TELEMETRY_SCOPE === "lenient";
@@ -79,7 +84,7 @@ async function verify(env, keyHash, now) {
 const no = (status, error, extra = {}) => ({ ok: false, status, body: { error, ...extra } });
 
 /**
- * {ok:true, sender, legacy, account} or {ok:false, status, body}. `ip` is CF-Connecting-IP. `admit()` is the
+ * {ok:true, sender, legacy, account, keyId} or {ok:false, status, body}. `ip` is CF-Connecting-IP. `admit()` is the
  * per-IP admission limit: it runs after the free local checks and BEFORE the legacy acceptance or
  * the remote pd-auth call, so refused and failed credentials count against it too.
  */
@@ -90,7 +95,7 @@ export async function authenticate(req, env, ip, now = Date.now(), admit = async
   if (env.INGEST_KEY && token === env.INGEST_KEY) {
     if (!legacyOn(env)) return no(410, "legacy-ingest-off");
     if (!(await admit())) return no(429, "rate-limited");
-    return { ok: true, legacy: true, account: "", sender: await senderIdOf(env.SENDER_SALT, `ip:${ip}`) };
+    return { ok: true, legacy: true, account: "", keyId: "", sender: await senderIdOf(env.SENDER_SALT, `ip:${ip}`) };
   }
   if (!KEY_RE.test(token)) return no(401, "unauthorized");
   if (!env.PD_AUTH) return no(503, "auth-unavailable");
@@ -110,7 +115,7 @@ export async function authenticate(req, env, ip, now = Date.now(), admit = async
     const named = typeof r.userId === "string" && r.userId;
     const who = named ? `user:${r.userId}` : `key:${keyHash}`;
     const account = named ? r.userId.slice(0, 64) : "";
-    return { ok: true, legacy: false, account, sender: await senderIdOf(env.SENDER_SALT, who) };
+    return { ok: true, legacy: false, account, keyId: keyIdOf(keyHash), sender: await senderIdOf(env.SENDER_SALT, who) };
   }
   if (UNAUTH.has(r?.reason)) return no(401, "pd-key-refused", { reason: r.reason });
   if (FORBIDDEN.has(r?.reason) || r?.reason === "scope-forbidden") return no(403, "pd-key-refused", { reason: r.reason });

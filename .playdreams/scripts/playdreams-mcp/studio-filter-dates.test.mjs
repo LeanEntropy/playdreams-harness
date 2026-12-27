@@ -63,7 +63,10 @@ test("a range with explicit days, or a bad day, is refused", async () => {
   assert.equal(await refused({ range: "today", from: "2026-11-01" }), "BAD_ARGS");
   assert.equal(await refused({ range: "today", clear: true }), "BAD_ARGS");
   assert.equal(await refused({ from: "21/11/2026" }), "BAD_ARGS");
-  assert.equal(await refused({ tab: "images", range: "today" }), "BAD_ARGS");
+  // Every list page takes dates now (Images, Sprites); a facet of another tab is still refused.
+  assert.equal(await refused({ tab: "images", range: "today" }), null);
+  assert.equal(await refused({ tab: "sprites", range: "today" }), null);
+  assert.equal(await refused({ tab: "sprites", subject: "hero" }), "BAD_ARGS");
 });
 
 test("studio_navigate reaches every studio page, Settings included", async () => {

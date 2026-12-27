@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { makeTempDir, spawnEnvForTests } from "../scripts/lib/test-tmp.mjs";
 import { studioPaths } from "../scripts/playdreams-mcp/studio-paths.mjs";
 import { artChecksFor, artDispatch } from "./art-pretool-dispatch.mjs";
+import { MALFORMED } from "./hook-io.mjs";
 import { dispatch } from "./pretool-dispatch.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -86,6 +87,19 @@ test("a throwing core is skipped; the first block wins", () => {
   const deny = { name: "deny", run: () => ({ block: true, reason: "no" }) };
   const r = artDispatch({ tool_name: "Read" }, [boom, deny, boom]);
   assert.deepEqual(r, { block: true, gate: "deny", message: "no" });
+});
+
+test("a secret gate that throws, and input that cannot be read, refuse the call", () => {
+  for (const name of ["block-secret-reads", "studio-secret-gate"]) {
+    const gate = artChecksFor({ tool_name: "Bash" }).find((c) => c.name === name);
+    const boom = () => {
+      throw new Error("x");
+    };
+    const r = artDispatch({ tool_name: "Bash" }, [{ ...gate, run: boom }]);
+    assert.equal(r.block, true, name);
+    assert.equal(r.gate, name);
+  }
+  assert.equal(artDispatch({ [MALFORMED]: true, raw: "{" }).block, true);
 });
 
 test("process: a deny is the JSON alone on stdout, exit 0", () =>

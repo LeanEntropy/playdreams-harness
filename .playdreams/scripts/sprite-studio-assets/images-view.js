@@ -1,7 +1,9 @@
 // Pure markup + request shaping for the Images page. No DOM, so node:test imports it directly.
 // Every interpolated value is escaped (names, prompts, models and tags are untrusted). Images carry
 // data-src — never src; the page fetches them with the session token and swaps in an object URL.
-// The filter controls render from IMAGE_FILTER_FACETS, the same constant studio_filter validates.
+// The filter controls render from IMAGE_FILTER_FACETS, the same constant studio_filter validates,
+// with the Gallery's shared toolbar pieces (list-toolbar.js): search, dates, quick ranges and sort.
+import { dateControls, facetSelect, localZone, searchBox, sortOf, sortSelect } from "./list-toolbar.js";
 import { esc } from "./ss-common.js";
 import { APPROVED, IMAGE_FILTER_FACETS } from "./studio-reducer.js";
 
@@ -16,42 +18,36 @@ const LABELS = { subject: "Subject", tag: "Tag", op: "Made by", approved: "Appro
 const APPROVED_LABEL = { "": "All", yes: "Approved", no: "Not approved" };
 const usd = (n) => (Number.isFinite(n) ? `$${n.toFixed(n > 0 && n < 0.1 ? 3 : 2)}` : "$?");
 
-/** The API list query for one page of the Images filters. */
-export function listQuery(filters, offset = 0, limit = PAGE_SIZE) {
+/** The API list query for one page of the Images filters, in `sort` order (default newest). */
+export function listQuery(filters, offset = 0, limit = PAGE_SIZE, sort = "newest") {
   const q = new URLSearchParams();
   for (const k of IMAGE_FILTER_FACETS) if (filters?.[k]) q.set(k, String(filters[k]));
+  if ((filters?.from || filters?.to) && localZone()) q.set("tz", localZone());
+  q.set("sort", sortOf(sort)); // always: the host's default is the collection's own order
   q.set("offset", String(Number(offset) || 0));
   q.set("limit", String(Number(limit) || PAGE_SIZE));
   return `images?${q.toString()}`;
 }
 
-function select(name, counts, value) {
-  const keys = Object.keys(counts ?? {}).sort();
-  if (value && !keys.includes(value)) keys.unshift(value);
-  const opts = keys
-    .map((k) => {
-      const n = counts?.[k];
-      const sel = k === value ? " selected" : "";
-      return `<option value="${esc(k)}"${sel}>${esc(k)}${n != null ? ` (${Number(n) || 0})` : ""}</option>`;
-    })
-    .join("");
-  return `<select name="${name}" data-action="studio_filter"><option value="">All</option>${opts}</select>`;
-}
-
 function control(k, facets, value) {
-  if (k === "text")
-    return `<label class="g-pill g-grow"><span>Search</span><input type="search" name="text" placeholder="name, prompt or tag" data-action="studio_filter" value="${esc(value)}"></label>`;
-  const input =
-    k === "approved"
-      ? `<select name="approved" data-action="studio_filter">${APPROVED.map((v) => `<option value="${v}"${v === value ? " selected" : ""}>${APPROVED_LABEL[v]}</option>`).join("")}</select>`
-      : select(k, facets?.[k], value);
-  return `<label class="g-pill"><span>${LABELS[k]}</span>${input}</label>`;
+  if (k === "approved")
+    return `<label class="g-pill"><span>${LABELS[k]}</span><select name="approved" data-action="studio_filter">${APPROVED.map((v) => `<option value="${v}"${v === value ? " selected" : ""}>${APPROVED_LABEL[v]}</option>`).join("")}</select></label>`;
+  return facetSelect(k, LABELS[k], facets?.[k], value);
 }
 
-/** The filter bar: one control per IMAGE_FILTER_FACETS entry, in that order. */
-export function renderFilters(facets, filters) {
-  const row = IMAGE_FILTER_FACETS.map((k) => control(k, facets, filters?.[k] ?? "")).join("");
-  return `<form class="g-filters im-filters" id="im-filters" data-action="studio_filter" autocomplete="off"><div class="g-row">${row}</div></form>`;
+/**
+ * The filter bar, the Gallery's toolbar (list-toolbar.js): Search on top; then this page's own
+ * dropdowns (subject, tag, made by, approved, model), From / To with the quick ranges, and Sort.
+ */
+export function renderFilters(facets, filters, sort = "newest") {
+  const f = filters ?? {};
+  const own = IMAGE_FILTER_FACETS.filter((k) => LABELS[k]).map((k) => control(k, facets, f[k] ?? "")).join("");
+  return `<form class="g-filters im-filters" id="im-filters" data-action="studio_filter" autocomplete="off">
+<div class="g-row">${searchBox("name, prompt, subject or tag", f.text)}</div>
+<div class="g-row">${own}
+${dateControls(f.from, f.to)}
+${sortSelect(sort)}</div>
+</form>`;
 }
 
 function tile(it, sel) {

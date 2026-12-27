@@ -150,6 +150,18 @@ test("Godot: in-minor patch is an update; a new minor is one dismissible info li
   assert.doesNotMatch(banner(root, NOW, false).offer, /4\.7\.2/);
 });
 
+test("Godot: the new-version line names the game's own version, not the computer's", () => {
+  const root = project();
+  const line = () => /^\[tools\] Godot 4\.7.*$/m.exec(banner(root, NOW, false).offer ?? "")?.[0];
+  const game = (v) => put(root, "project.godot", `config/features=PackedStringArray("${v}")\n`);
+  assert.match(line(), /is out \(this computer has 4\.6\.2\.stable\)/);
+  game("4.5");
+  assert.match(line(), /\(this game is on 4\.5, this computer has 4\.6\.2\.stable\)/);
+  assert.match(line(), /stays on its version until you choose/);
+  game("4.7");
+  assert.equal(line(), undefined);
+});
+
 test("a Git / file: UPM reference never alerts; toolCurrency.enabled=false silences everything", () => {
   const root = makeTempDir("tool-alerts-unity-");
   put(root, ".playdreams/config.json", { engine: "unity", gameDir: "." });
@@ -192,6 +204,7 @@ test("banner path: no network, one detached scheduler spawn at most, Godot from 
     windowsHide: true,
     env: {
       ...spawnEnvForTests(),
+      PLAYDREAMS_TEST_CHILD: "", // spawn is a spy here, so the launch must really be asked for
       ALERTS,
       ROOT: root,
       GODOT_BIN: godotBin,

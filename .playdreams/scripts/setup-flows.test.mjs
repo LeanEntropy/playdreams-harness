@@ -113,7 +113,7 @@ test("the update flow completes the migration through ensure", () => {
     assert.ok(text.includes("migrations/pd-gdk.mjs"), `${name} names the pd-gdk migration`);
     assert.match(text, /pending[^\n]*pd-key\.mjs ensure/, `${name}: pending → pd-key.mjs ensure`);
   }
-  const summary = update.indexOf("Report the tool's summary verbatim");
+  const summary = update.indexOf("Report the summary:");
   const key = update.indexOf("**PD key**");
   const restart = update.indexOf("**restart Claude Code**");
   assert.ok(summary >= 0 && key >= 0 && restart >= 0, "the three steps are present");

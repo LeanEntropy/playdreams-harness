@@ -60,11 +60,12 @@ test("memory classifies; game code and harness code do not", () => {
 
 test("separators are normalized and an absolute path is classified relative to the root", () => {
   assert.equal(kindOf(".playdreams\\agent-extensions\\_telemetry.md"), "extension");
-  const root = "C:/projects/game";
-  const hit = classifyKnowledgePath("C:\\projects\\game\\docs\\GDD.md", root);
+  const drive = process.platform === "win32" ? "C:" : ""; // a drive path is absolute only there
+  const root = `${drive}/projects/game`;
+  const hit = classifyKnowledgePath(`${drive}\\projects\\game\\docs\\GDD.md`, root);
   assert.deepEqual(hit, { kind: "doc", rel: "docs/GDD.md" });
   // A path OUTSIDE the root is not classified against it.
-  assert.equal(classifyKnowledgePath("C:/elsewhere/docs/GDD.md", root), null);
+  assert.equal(classifyKnowledgePath(`${drive}/elsewhere/docs/GDD.md`, root), null);
 });
 
 test("a leading ./ and a repeated separator do not defeat the match", () => {

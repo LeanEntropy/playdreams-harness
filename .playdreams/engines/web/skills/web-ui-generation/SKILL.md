@@ -20,15 +20,68 @@ visually. The web engine renders UI as HTML **in front of the game canvas**, not
 ## When to Use
 
 - A resolved ui-spec exists for a web prototype and you need the actual screens built
-- Regenerating after a Figma/HTML round-trip edit (`figma-ui-compose` / `ui-mockup-edit` →
-  re-resolve → here)
+- Regenerating after any edit to the design files under `docs/ui/` (re-resolve → here)
 - Engine is `web` (the Godot analog is `godot-ui-generation`, Unity `unity-ui-generation`)
 
 ## Prerequisites
 
 1. `config.json.engine == "web"` (`/select-engine web`)
-2. Engine-agnostic UI sources under `docs/ui/` (tokens + templates + instances)
+2. Engine-agnostic UI sources under `docs/ui/` (tokens + templates + instances). None yet: write them
+   by hand, see **The design files**
 3. A prototype to emit into (`prototypes/<id>/` — the registry's current, or pass an explicit dir)
+
+## The design files
+
+Three small files make one screen. This is a complete pause screen; copy it and change it.
+
+`docs/ui/tokens.json`
+
+```json
+{
+  "palette": { "primary": "#C4623E", "surface": "#FBFAF6", "ink": "#1C1B19" },
+  "typography": { "title": { "size": 48 }, "button": { "size": 28 } },
+  "styles": {
+    "panel": { "fill": "surface", "corner_radius": 24 },
+    "button": { "fill": "primary", "corner_radius": 16, "font_color": "surface" }
+  }
+}
+```
+
+`docs/ui/templates/dialog.template.json`
+
+```json
+{
+  "template": "dialog",
+  "type": "dialog",
+  "viewport": { "width": 720, "height": 1280 },
+  "slots": ["title", "primary"],
+  "elements": [
+    {
+      "id": "card", "node": "panel", "style": "panel",
+      "anchor": { "preset": "top_left", "offset_x": 100, "offset_y": 440 }, "min_size": [520, 400]
+    },
+    {
+      "id": "title", "node": "text", "slot": "title", "font": "title", "color": "ink", "h_align": "center",
+      "anchor": { "preset": "top_left", "offset_x": 100, "offset_y": 520 }, "min_size": [520, 64]
+    },
+    {
+      "id": "primary", "node": "button", "slot": "primary", "font": "button", "style": "button",
+      "anchor": { "preset": "top_left", "offset_x": 180, "offset_y": 680 }, "min_size": [360, 96]
+    }
+  ]
+}
+```
+
+`docs/ui/instances/pause.instance.json`
+
+```json
+{ "screen": "pause", "extends": "dialog", "slots": { "title": { "text": "Paused" }, "primary": { "text": "Resume" } } }
+```
+
+- **Place every element** with `anchor` (`preset` + offsets, in px of the template's `viewport`) and
+  `min_size` (width, height). Without them it lands in the top-left corner, and nothing warns.
+- Later elements are drawn on top of earlier ones.
+- All fields: `.playdreams/ui-schemas/ui-{tokens,template,instance}-schema.json`.
 
 ## Steps
 

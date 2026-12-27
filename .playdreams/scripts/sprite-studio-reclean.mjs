@@ -211,7 +211,7 @@ export function recleanTake(
       // invalidation.
       action.artifacts = {
         ...action.artifacts,
-        clean: { takeId, recipeHash, frameCount: cleanCount },
+        clean: { takeId, recipeHash, frameCount: cleanCount, chosenAt: now() }, // the user's choice
       };
       return { recipeHash, cleanCount };
     },

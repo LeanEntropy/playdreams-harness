@@ -204,7 +204,7 @@ export function captureSnapshot({
   } catch (e) {
     return {
       ok: false,
-      reason: `snapshot write failed: ${String((e && e.message) || e)}`,
+      reason: `snapshot write failed: ${String(e?.message || e)}`,
       dirs: scanned,
       files,
       treeHash: th,

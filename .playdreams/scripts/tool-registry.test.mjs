@@ -2,8 +2,8 @@
 // an official URL; no recipe launches npx or npm view; usage follows engine and targets.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLASSES, guidedSteps, projectUses, TOOL_IDS, TOOLS, toolById } from "./tool-registry.mjs";
 import { cliSurface } from "./lib/tool-tree.mjs";
+import { CLASSES, guidedSteps, projectUses, TOOL_IDS, TOOLS, toolById } from "./tool-registry.mjs";
 import { parseVersion } from "./tool-versions.mjs";
 
 const SAMPLE = { semver: "1.2.3", godot: "4.7.2.stable", unity: "6000.0.41f1", dotted: "34.0.0" };

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Harness-shipped named-shot driver (Godot 4.6+) for run-capture-shot.mjs.
 ##
-## Runs WINDOWED off-screen (the headless server's dummy renderer draws nothing) with the engine's
+## Runs WINDOWED (the headless server's dummy renderer draws nothing), its window started hidden on
+## Windows by the runner, with the engine's
 ## --fixed-fps pinning the frame delta, so N frames are always N * (1/fps) simulated seconds and the
 ## physics tick count per frame is fixed. Nothing is installed in the project: the runner passes this
 ## file by absolute path and the shot after a bare `--` (read from OS.get_cmdline_user_args()):
@@ -16,6 +17,8 @@ extends SceneTree
 
 const SCENE_WAIT_FRAMES := 120
 const DRAW_WAIT_FRAMES := 120
+## Beyond any screen. Windows accepts it for a running window; as a START position it is pulled back.
+const OFF_SCREEN := Vector2i(-32000, -32000)
 
 var _shot: Dictionary = {}
 var _out: String = ""
@@ -32,7 +35,18 @@ func _initialize() -> void:
 		return
 	seed(int(_shot.get("seed", 0)))
 	var vp: Dictionary = _shot.get("viewport", {})
-	root.size = Vector2i(int(vp.get("width", 1280)), int(vp.get("height", 720)))
+	var size := Vector2i(int(vp.get("width", 1280)), int(vp.get("height", 720)))
+	# A project that starts maximised or fullscreen shows its window whatever the runner asks for, and
+	# keeps the screen's size: back to a normal window, moved where no screen is. Asked of the display
+	# server, since `root` does not know its real mode this early.
+	if (
+		OS.get_name() == "Windows"
+		and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED
+	):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_position(OFF_SCREEN)
+		DisplayServer.window_set_size(size)
+	root.size = size
 	var scene_path := String(_shot.get("scene", ""))
 	var packed: PackedScene = null
 	if ResourceLoader.exists(scene_path):
@@ -65,7 +79,7 @@ func _process(_delta: float) -> bool:
 			_phase = "draw"
 			_wait = 0
 			RenderingServer.frame_post_draw.connect(_on_drawn, CONNECT_ONE_SHOT)
-			# Draw now instead of waiting for a frame the OS may never composite off-screen.
+			# Draw now instead of waiting for a frame the OS may never composite for a hidden window.
 			RenderingServer.force_draw(false)
 		"draw":
 			_wait += 1

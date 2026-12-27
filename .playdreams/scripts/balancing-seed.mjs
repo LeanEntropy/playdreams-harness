@@ -14,8 +14,8 @@ import "./lib/script-run.mjs";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseCsv, toCsv } from "./csv-codec.mjs";
 import { BASE_HEADER, OPTIONAL_COLUMNS } from "./balancing-validate.mjs";
+import { parseCsv, toCsv } from "./csv-codec.mjs";
 
 const ALL_COLUMNS = [...BASE_HEADER, ...OPTIONAL_COLUMNS];
 
@@ -23,11 +23,15 @@ const ALL_COLUMNS = [...BASE_HEADER, ...OPTIONAL_COLUMNS];
 export function parseParamSpec(spec) {
   const parts = String(spec).split(":");
   if (parts.length < 5)
-    throw new Error(
-      `--param needs at least system:parameter:value:unit:type (got "${spec}")`,
-    );
+    throw new Error(`--param needs at least system:parameter:value:unit:type (got "${spec}")`);
   const [system, parameter, value, unit, type, ...rest] = parts;
-  const row = { system: system.trim(), parameter: parameter.trim(), value: value.trim(), unit: unit.trim(), type: type.trim() };
+  const row = {
+    system: system.trim(),
+    parameter: parameter.trim(),
+    value: value.trim(),
+    unit: unit.trim(),
+    type: type.trim(),
+  };
   if (rest.length) row.notes = rest.join(":").trim();
   return row;
 }
@@ -59,7 +63,8 @@ export function mergeRows(sheet, newRows) {
   for (const row of newRows) {
     const k = key(row);
     if (!row.system || !row.parameter || have.has(k)) {
-      if (row.system && row.parameter && have.has(k)) skipped.push(`${row.system}+${row.parameter}`);
+      if (row.system && row.parameter && have.has(k))
+        skipped.push(`${row.system}+${row.parameter}`);
       continue;
     }
     // Add any non-base column this row introduces (e.g. source) to the header.
@@ -87,15 +92,24 @@ export function extractFromDocs(docsDir = "docs") {
   if (existsSync(gdd)) files.push(gdd);
   const featuresDir = join(docsDir, "features");
   if (existsSync(featuresDir))
-    for (const e of readdirSync(featuresDir)) if (e.toLowerCase().endsWith(".md")) files.push(join(featuresDir, e));
+    for (const e of readdirSync(featuresDir))
+      if (e.toLowerCase().endsWith(".md")) files.push(join(featuresDir, e));
   const rows = [];
-  const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
+  const slug = (s) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 48);
   const numRe = /^-?\d+(\.\d+)?$/;
   for (const f of files) {
     const system = slug(f.replace(/^.*[/\\]/, "").replace(/\.md$/i, "")) || "misc";
     for (const line of readFileSync(f, "utf8").split(/\r?\n/)) {
       // prose "jump height 3 tiles" / "coyote time: 6 frames"
-      const m = /^[-*+]?\s*([A-Za-z][A-Za-z0-9 _-]{2,40}?)[:\s]+(-?\d+(?:\.\d+)?)\s*([A-Za-z%]{1,12})?\s*$/.exec(line.trim());
+      const m =
+        /^[-*+]?\s*([A-Za-z][A-Za-z0-9 _-]{2,40}?)[:\s]+(-?\d+(?:\.\d+)?)\s*([A-Za-z%]{1,12})?\s*$/.exec(
+          line.trim(),
+        );
       if (m && numRe.test(m[2])) {
         rows.push({
           system,
@@ -129,7 +143,8 @@ async function stampRequired(file) {
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   const argv = process.argv.slice(2);
-  const flagAll = (n) => argv.reduce((acc, a, i) => (a === `--${n}` ? [...acc, argv[i + 1]] : acc), []);
+  const flagAll = (n) =>
+    argv.reduce((acc, a, i) => (a === `--${n}` ? [...acc, argv[i + 1]] : acc), []);
   const flag = (n) => flagAll(n)[0];
   const file = flag("file") ?? "docs/balancing.csv";
   const newRows = [];
@@ -147,7 +162,12 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   writeFileSync(file, serialize(merged));
   await stampRequired(file);
 
-  const summary = { file, added: merged.added, skipped: merged.skipped, total: merged.records.length };
+  const summary = {
+    file,
+    added: merged.added,
+    skipped: merged.skipped,
+    total: merged.records.length,
+  };
   const jsonOut = flag("json");
   if (jsonOut) {
     mkdirSync(dirname(jsonOut), { recursive: true });

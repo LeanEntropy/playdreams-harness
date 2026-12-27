@@ -14,6 +14,7 @@ import {
   PINNED_FACETS,
   pathFor,
   reduce,
+  SPRITE_FILTER_FACETS,
   snapshot,
   TAB_PATHS,
   UI_ACTIONS,
@@ -42,7 +43,9 @@ test("the reducer gives the same state for a button event and an MCP event", asy
     ["studio_select", { ids: ["art_1", "art_9"] }],
     ["studio_set_view", { zoom: 4, bg: "dark", onion: true }],
     ["studio_navigate", { tab: "sprites" }],
+    // On Sprites a filter is the clip list's: a Gallery facet (kind) changes nothing there.
     ["studio_filter", { kind: "" }],
+    ["studio_filter", { action: "walk", from: "2026-12-01", to: "2026-12-02" }],
   ];
   let viaButton = initialState({ tab: "gallery" });
   let viaMcp = initialState({ tab: "gallery" });
@@ -60,7 +63,7 @@ test("the reducer gives the same state for a button event and an MCP event", asy
     filters: {
       gallery: {
         category: "game",
-        kind: "",
+        kind: "sprite",
         origin: "",
         actor: "",
         model: "",
@@ -68,8 +71,18 @@ test("the reducer gives the same state for a button event and an MCP event", asy
         from: "",
         to: "",
       },
-      images: { subject: "", tag: "", op: "", approved: "", model: "", text: "" },
+      images: { subject: "", tag: "", op: "", approved: "", model: "", text: "", from: "", to: "" },
       models: { category: "", origin: "", actor: "", model: "", text: "", from: "", to: "" },
+      sprites: {
+        character: "",
+        action: "walk",
+        origin: "",
+        actor: "",
+        model: "",
+        text: "",
+        from: "2026-12-01",
+        to: "2026-12-02",
+      },
     },
     view: {
       zoom: 4,
@@ -186,11 +199,31 @@ test("the reducer's tabs are exactly the shell's routes", () => {
 });
 
 test("filters are kept per tab: each tab's facets come from FILTERS_BY_TAB", () => {
-  assert.deepEqual(IMAGE_FILTER_FACETS, ["subject", "tag", "op", "approved", "model", "text"]);
+  assert.deepEqual(IMAGE_FILTER_FACETS, [
+    "subject",
+    "tag",
+    "op",
+    "approved",
+    "model",
+    "text",
+    "from",
+    "to",
+  ]);
+  assert.deepEqual(SPRITE_FILTER_FACETS, [
+    "character",
+    "action",
+    "origin",
+    "actor",
+    "model",
+    "text",
+    "from",
+    "to",
+  ]);
   assert.deepEqual(FILTERS_BY_TAB, {
     gallery: FILTER_FACETS,
     images: IMAGE_FILTER_FACETS,
     models: MODEL_FILTER_FACETS,
+    sprites: SPRITE_FILTER_FACETS,
   });
   let s = initialState({ tab: "images", filters: { subject: "goblin", location: "build" } });
   assert.equal(s.filters.images.subject, "goblin");
@@ -211,7 +244,14 @@ test("filters are kept per tab: each tab's facets come from FILTERS_BY_TAB", () 
   assert.equal(held.filters.images.approved, "yes", "an enum facet keeps its value");
   assert.deepEqual(snapshot(s).filters, s.filters.images, "studio_state: the focused tab's");
   assert.equal(pathFor(s), "/art-studio/images?subject=goblin&approved=yes");
-  assert.deepEqual(snapshot(initialState({ tab: "sprites" })).filters, {}, "sprites has none");
+  assert.deepEqual(snapshot(initialState({ tab: "settings" })).filters, {}, "settings has none");
+  // The Sprites clip list's facets come from its URL like any list page's.
+  const sp = initialState({
+    tab: "sprites",
+    filters: { character: "hero", take: "hero/walk/t-001" },
+  });
+  assert.equal(snapshot(sp).filters.character, "hero");
+  assert.equal(pathFor(sp), "/art-studio?character=hero");
 });
 
 test("createStore tells subscribers the new state, the old one and the event", () => {

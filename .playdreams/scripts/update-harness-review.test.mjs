@@ -1,5 +1,5 @@
 // The updater's final summary tells the truth about what is on disk AFTER --resolve: a sidecar the
-// resolver removed (a KEEP_LOCAL drop of model-router.mjs.harness-new) is not listed for review; a
+// resolver removed (a KEEP_LOCAL drop of reconcile.md.harness-new) is not listed for review; a
 // file held back with its dependency is named as a group; and a stale .git/index.lock is reported
 // up front.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { signFakeSource } from "./lib/update-release-testkit.mjs";
 import { runUpdate } from "./update-harness.mjs";
 
-const ROUTER = ".playdreams/scripts/model-router.mjs";
+const OTHER = ".claude/commands/reconcile.md";
 const SEED = ".claude/settings.json";
 
 function fakeProject() {
@@ -23,8 +23,6 @@ function fakeProject() {
       source: "SRC",
     }),
     "proj/.mcp.json": '{"mcpServers":{"x":1}}',
-    [`proj/${ROUTER}`]: "export const TIERS = { mine: 1 };\n",
-    [`SRC/${ROUTER}`]: "export const TIERS = { stock: 1 };\n",
     "SRC/.playdreams/template-manifest.json": JSON.stringify({
       templateVersion: "1.49",
       managed: { files: [], directories: [] },
@@ -56,7 +54,7 @@ const report = (extra = {}) => ({
   skipped: [],
   refreshed: [],
   current: [],
-  customized: [SEED],
+  customized: [SEED, OTHER],
   declined: [],
   declinedIgnored: [],
   staleRootSeeds: [],
@@ -85,7 +83,7 @@ async function update({ resolver, installReport = report(), indexLockLinesFn } =
       if (url.includes("smoke-import.mjs")) throw new Error("no smoke gate in this fake");
       return {
         install: () => {
-          fsLike._f[`proj/${SEED}.harness-new`] = "{}";
+          for (const rel of installReport.customized) fsLike._f[`proj/${rel}.harness-new`] = "{}";
           for (const h of installReport.heldWithDependency ?? [])
             fsLike._f[`proj/${h.file}.harness-new`] = "new";
           return installReport;
@@ -100,21 +98,21 @@ async function update({ resolver, installReport = report(), indexLockLinesFn } =
 test("REVIEW is computed after resolution: a sidecar the resolver removed is not listed", async () => {
   const { res, logs } = await update({
     resolver: (fsLike) => {
-      // KEEP_LOCAL on model-router: the sidecar goes, nothing is "applied" to the file.
-      delete fsLike._f[`proj/${ROUTER}.harness-new`];
+      // KEEP_LOCAL: the sidecar goes, nothing is "applied" to the file.
+      delete fsLike._f[`proj/${OTHER}.harness-new`];
       return { appliedFiles: [], plan: { residue: [SEED] } };
     },
   });
   const review = logs.split("\n").find((l) => l.includes("REVIEW — your customized files"));
   assert.ok(review, logs);
   assert.ok(review.includes(`${SEED}.harness-new`), "the sidecar still on disk is listed");
-  assert.ok(!review.includes("model-router.mjs.harness-new"), review);
-  assert.ok(!res.sidecars.includes(`${ROUTER}.harness-new`));
+  assert.ok(!review.includes("reconcile.md.harness-new"), review);
+  assert.ok(!res.sidecars.includes(`${OTHER}.harness-new`));
 });
 
-test("without --resolve the model-router sidecar on disk is still listed", async () => {
+test("without --resolve a sidecar on disk is still listed", async () => {
   const { logs } = await update();
-  assert.match(logs, /REVIEW — your customized files.*model-router\.mjs\.harness-new/);
+  assert.match(logs, /REVIEW — your customized files.*reconcile\.md\.harness-new/);
 });
 
 test("a file held back with its dependency is named as a group in REVIEW", async () => {

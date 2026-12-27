@@ -100,10 +100,15 @@ Web prototypes:
   exposes may carry a secret value. If Vite cannot be loaded, the check **fails closed**: a config
   that mentions `envPrefix`, `envDir`, `define` or `loadEnv` in any form, or uses a spread, a
   computed key or dynamic object assembly, is refused unless it is exactly a shipped template's
-  shape. Children get no secrets either way.
-- **Build-output scan** after a build: `dist/` is searched for resolved secret values — raw,
+  shape. Children get no secrets either way. **A build is stopped only by a certain secret**, until the
+  user allows it (`_export-security.md`); every other finding here is a warning for it.
+- **Build-output scan** after a build: `dist/` and every output folder the script or the Vite config
+  names (whole, whatever the file dates), and every other project file new since the build began, are
+  searched, any file type, for resolved secret values — raw,
   JSON-escaped, base64 and base64url (at any byte offset inside a larger blob) and URI-encoded
-  (`encodeURIComponent` / `encodeURI`). A hit fails the build, naming the key and file only.
+  (`encodeURIComponent` / `encodeURI`). A hit stops the build and sets
+  the output aside until the user allows it, naming the key and file only. A file, folder or link it cannot
+  read, or a build that made no web page or script, is a warning.
 - **Residuals** (not covered): a value emitted in **fragments that are concatenated at runtime**, or
   transformed any other way (hex, XOR, reversed, compressed) — the scan cannot see it, which is why
   the pre-check refuses a `define` it cannot inspect; values under 8 characters; builds run by hand outside the harness (use
@@ -122,7 +127,7 @@ node .playdreams/scripts/env-run.mjs [--root <dir>] [--web] [--only K1,K2] -- <c
 |---|---|
 | default | every resolved key (all layers), deprecated names back-filled — the explicit "give this command everything" path |
 | `--only K1,K2` | every registered secret and publisher key removed, **even ones already in the parent OS env**, except `K1,K2`; non-secret vars pass |
-| `--web` | nothing secret; the exposure pre-check runs first (config from the workspace root); cwd is `--root`; after a command whose args include `build`, `dist/` is scanned |
+| `--web` | nothing secret; the exposure pre-check runs first (config from the workspace root); cwd is `--root`; after a `build` or `build:*` script, what it wrote is scanned (§ 4) |
 
 ```bash
 # Unity batchmode build

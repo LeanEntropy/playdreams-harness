@@ -23,7 +23,7 @@
 <rect class="bg" width="1200" height="1490"/>
 
 <text x="40" y="44" class="t" style="font-size:24px">PlayDreams harness architecture</text>
-<text x="40" y="68" class="s">A gated multi-agent workflow on Claude Code. Godot 4.6+ (version from your binary), Unity 6+, or the web engine (Phaser 4 / three.js). Targets: web, Android, iOS, any subset.</text>
+<text x="40" y="68" class="s">A gated multi-agent workflow on Claude Code. Godot 4.6+ (version from your binary), Unity 6+, or web (Phaser 4 / three.js). Targets: web, Android, iOS, Windows (Godot), any subset.</text>
 
 <!-- START ROUTES -->
 <text x="40" y="104" class="h">THREE WAYS TO START</text>
@@ -33,7 +33,7 @@
 <rect class="box" x="412" y="124" width="376" height="68" rx="8"/>
 <text x="426" y="146" class="t">From existing code (Godot or Unity)</text><text x="426" y="166" class="code">/install-to-existing-game &lt;path&gt; → /setup-game</text><text x="426" y="183" class="m">check first with /test-existing-game · needs a GDD</text>
 <rect class="box" x="804" y="124" width="340" height="68" rx="8"/>
-<text x="818" y="146" class="t">From a reference game</text><text x="818" y="166" class="code">/start-from-reference</text><text x="818" y="183" class="m">gameplay video driven · Godot only · production lane</text>
+<text x="818" y="146" class="t">From a reference game</text><text x="818" y="166" class="code">/start-from-reference</text><text x="818" y="183" class="m">gameplay video driven · validated on Godot · production</text>
 
 <!-- LANES -->
 <text x="40" y="232" class="h">LANES</text>
@@ -124,7 +124,7 @@
 <text x="70" y="1328" class="t">Godot 4.6+</text>
 <text x="70" y="1348" class="s">GDScript · .tscn · version from your binary</text>
 <text x="70" y="1370" class="s">godot_* tools in the playdreams server</text>
-<text x="70" y="1390" class="s">GoPeak editor bridge (default, optional)</text>
+<text x="70" y="1390" class="s">GoPeak editor bridge (optional, off)</text>
 <text x="70" y="1410" class="s">gates: validate · GUT boot-smoke · capture</text>
 <text x="70" y="1430" class="m">template catalog, reference lane</text>
 <text x="70" y="1450" class="m">fragment adds no other server</text>
@@ -143,7 +143,7 @@
 <text x="822" y="1370" class="s">no engine MCP</text>
 <text x="822" y="1390" class="s">context7 + playdreams (CC0 Assets Library)</text>
 <text x="822" y="1410" class="s">gates: web-validate · web-smoke · capture</text>
-<text x="822" y="1430" class="m">web target only · prototype-first</text>
+<text x="822" y="1430" class="m">web, Android, iOS · prototype-first</text>
 
 <!-- SERVICES -->
 <text x="40" y="1512" class="h">HOSTED SERVICES (Cloudflare Workers)  ·  ENFORCEMENT</text>

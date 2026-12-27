@@ -26,7 +26,7 @@ Record it per category, not globally: `assetMapping.<category>.method = "video-t
 
 ## Route it away if it isn't this
 
-- Static single pose → `jen-generate.mjs`. Stop here. **Only add `jen-remove-bg.mjs` for a flat-key backend** (google/Nano Banana, runcomfy/FLUX, comfyui-local) or for art the harness did not generate; the `openai`/gpt-image-2 path returns NATIVE alpha already cropped, and chroma-keying it would delete legitimate key-colored pixels inside the subject. `generate()` tells you which: `needsBgRemoval`.
+- Static single pose → `art-gen.mjs`. Stop here. **Only add `jen-remove-bg.mjs` for a flat-key backend** (google/Nano Banana, runcomfy/FLUX, comfyui-local) or for art the harness did not generate; the `openai`/gpt-image-2 path returns NATIVE alpha already cropped, and chroma-keying it would delete legitimate key-colored pixels inside the subject. `generate()` tells you which: `needsBgRemoval`.
 - Ambient/procedural motion (particles, breathing, shake, UI juice) → the zero-dep `_draw`/`_process`
   VFX recipes. **That stays the default for anything that isn't a painted character.** Stop here.
 - Hand-painted frames on a non-magenta background → the hard chroma key will fail. Say so; don't run

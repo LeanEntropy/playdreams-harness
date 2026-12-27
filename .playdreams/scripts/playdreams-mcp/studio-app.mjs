@@ -12,6 +12,8 @@ import { promptAt } from "../lib/permission-mode.mjs";
 import { loadStudioPlugins } from "../lib/studio-plugins.mjs";
 import { startProjectJobs } from "../project-tabs.mjs";
 import { readImage } from "../sprite-studio-collection.mjs";
+import { startPaidResume } from "../sprite-studio-paid-resume.mjs";
+import { createPaidWork } from "../sprite-studio-paid-work.mjs";
 import { invoke as registryInvoke } from "./action-registry.mjs";
 import { createBudgetRoutes, isBudgetRequestId } from "./budget-routes.mjs";
 import { createCaptureRoutes } from "./capture-routes.mjs";
@@ -28,28 +30,12 @@ import { createLiveRoutes } from "./live-stream.mjs";
 import { createPdSigninRoutes } from "./pd-signin-routes.mjs";
 import { studioApprovals } from "./spend-host-approvals.mjs";
 import { createBootstrap } from "./studio-bootstrap.mjs";
+import { hostDrain } from "./studio-drain.mjs";
 import { pidAlive, studioPaths } from "./studio-host.mjs";
-import { mountStudioRoutes } from "./studio-routes.mjs";
+import { listen, mountStudioRoutes } from "./studio-routes.mjs";
 import { hostStartTasks } from "./studio-start-tasks.mjs";
 import { openStudioStore } from "./studio-store-heal.mjs";
 import { createVideoSettingsRoutes } from "./video-settings-routes.mjs";
-
-function listen(server, preferredPort) {
-  return new Promise((resolve, reject) => {
-    const attempt = (port, fallback) => {
-      server.once("error", (e) => {
-        if (e.code === "EADDRINUSE" && fallback) attempt(0, false);
-        else reject(e);
-      });
-      server.listen(port, "127.0.0.1", () => {
-        server.removeAllListeners("error");
-        server.on("error", () => {});
-        resolve(server.address().port);
-      });
-    };
-    attempt(preferredPort || 0, Boolean(preferredPort));
-  });
-}
 
 /**
  * createStudioApp({ root, generation, hostLinkId, preferredPort, storeDeps, invoke, approve,
@@ -83,8 +69,11 @@ export async function createStudioApp({
   backgroundScan = false,
   osEnvSnapshot,
   envChanged,
+  studioDeps,
 }) {
   const ss = openStudioStore({ root, storeDeps });
+  if (studioDeps) ss.deps = studioDeps; // test seam: a fake video provider
+  ss.paidWork = createPaidWork({ onChange: (running) => emit({ type: "paid", running }) });
   // Host start: the screenshot sweep, and (the real worker) refs migrate within a time budget.
   hostStartTasks(root, { repoRoot: ss.repoRoot, now, refs: backgroundScan });
   const ctx = {
@@ -96,8 +85,7 @@ export async function createStudioApp({
     // The human's GitHub login (PD key file identity, read once here; never the key), else null.
     login: login === undefined ? ownerLogin() : login,
   };
-  // The shells show the viewer by this login (sprite-studio-shell.mjs viewerBadge).
-  ss.login = ctx.login;
+  ss.login = ctx.login; // the shells show the viewer by it
   ss.pageKey = ctx.pageKey; // the Gallery's delete / Empty trash routes check it
   let budget = null;
   let store = null;
@@ -120,7 +108,7 @@ export async function createStudioApp({
       return false;
     }
   };
-  // Known key values (Keys plan G4): the stored chat is swept once BEFORE the store restores it.
+  // Known key values: the stored chat is swept once BEFORE the store restores it.
   const known = prepareChatGuard({ studioRoot: root, envRoot: ss.repoRoot, osEnv: osEnvSnapshot });
   const threads = createThreads({ files: createThreadFiles(root), now });
   store = guardChatSink(
@@ -148,7 +136,7 @@ export async function createStudioApp({
   }, 1000);
   ticker.unref();
   const server = createCompanionServer({ root, spriteStudio: ss });
-  let [closed, scan, projectJobs] = [false, null, null];
+  let [closed, scan, projectJobs, resume] = [false, null, null, null];
   const close = () =>
     new Promise((resolve) => {
       if (closed) return resolve();
@@ -156,22 +144,22 @@ export async function createStudioApp({
       clearInterval(ticker);
       scan?.stop();
       projectJobs?.stop();
+      resume?.stop();
       hub.close();
       server.close(() => resolve());
       server.closeAllConnections();
     });
   // The host lock is exclusive for the process's life; only a closed app refuses mutating requests.
-  const fence = async () => closed;
+  const [fence, onSuperseded] = [async () => closed, () => {}];
   Object.assign(ss, { projectGeneration: generation, projectLive: () => !closed && !!generation });
   if (backgroundScan && ss.repoRoot) projectJobs = startProjectJobs(ss, hub);
-  const onSuperseded = () => {};
-  // Paid cards over the durable spend record: the chat's `approve spend <id>` decides the same one.
   const gate =
     approvals === undefined
       ? studioApprovals({ ctx, hub, now, store: ss.root, tainted: (id) => store.tainted?.(id) })
       : approvals;
   if (gate) ss.approvals = gate;
   const bootstrap = createBootstrap({ ctx, now });
+  ss.enter = bootstrap.enter; // for the form post of studio-tab-open.mjs
   // Budget requests are approval cards too: a bgt_ id is decided by the budget routes (Settings).
   budget = createBudgetRoutes({
     ctx,
@@ -186,8 +174,7 @@ export async function createStudioApp({
     repoRoot: ss.repoRoot,
     cfg: () => ss.cfg,
   });
-  // The Keys page (owner-only): `osEnvSnapshot` is the OS env from before the first .env load.
-  const envSnapshot = osEnvSnapshot ?? { ...process.env };
+  const envSnapshot = osEnvSnapshot ?? { ...process.env }; // the OS env before the first .env load
   const envSettings = createStudioEnvRoutes({
     ctx,
     ss,
@@ -195,7 +182,6 @@ export async function createStudioApp({
     osEnvSnapshot: envSnapshot,
     envChanged,
   });
-  // The Keys page: sign in to PlayDreams (lib/pd-key-signin.mjs, one action per call).
   const pdSignin = createPdSigninRoutes({ ctx, home: ss.repoRoot, osEnv: envSnapshot });
   const cards = gate && {
     ...gate,
@@ -249,20 +235,29 @@ export async function createStudioApp({
     ...{ ctx, hostLinkId, fence, onSuperseded, scan: () => scan },
     groups: [budget, videoSettings, envSettings, pdSignin, routes, captures],
   });
+  const drain = hostDrain(server, ss.paidWork);
   const port = await listen(server, preferredPort);
   ctx.port = port;
   ss.port = port; // checkRequest and the shell refuse a context without the bound port
   scan = backgroundScan && ss.repoRoot ? startHostScan(ss.repoRoot) : null;
   ss.artScan = scan; // the Gallery reads its state and stops / resumes it (art-gallery-scan-routes)
-  return { port, ctx, hub, store, server, approvals: gate, invoke: invoke ?? runAction, close };
+  if (backgroundScan) resume = startPaidResume(ss, ss.deps?.resume); // the last host's open jobs
+  const app = { port, ctx, hub, store, server, approvals: gate, invoke: invoke ?? runAction };
+  return { ...app, drain, close };
 }
 
-/** The worker_thread entry. Posts `listening`, `links` or `failed` (a code only). */
-export async function runWorker() {
+/** The worker_thread entry. Posts `listening`, `links`, `paid`, `drained` or `failed` (a code only). */
+export async function runWorker(extra = {}) {
   const emit = (m) => parentPort.postMessage(m);
   const envChanged = envAckChannel(parentPort, emit);
   try {
-    const app = await createStudioApp({ ...workerData, emit, envChanged, backgroundScan: true });
+    const app = await createStudioApp({
+      ...{ ...workerData, emit, envChanged, backgroundScan: true },
+      ...extra,
+    });
+    parentPort.on("message", (m) => {
+      if (m?.type === "drain") app.drain().then(() => emit({ type: "drained" }));
+    });
     emit({ type: "listening", port: app.port });
   } catch (e) {
     emit({ type: "failed", code: typeof e?.code === "string" ? e.code : "ERROR" });
@@ -289,6 +284,10 @@ export function inProcessWorkerFactory(extra = {}) {
         return null;
       },
     );
+    handle.postMessage = (m) => {
+      if (m?.type === "drain")
+        ready.then((app) => app?.drain()).then(() => emit({ type: "drained" }));
+    };
     handle.terminate = async () => {
       if (gone) return;
       gone = true;

@@ -201,11 +201,23 @@ test("an unknown route is a programming error, not a blank page", () => {
     assert.throws(() => renderShell({ route }), /route/i, String(route));
 });
 
-test("the shell moves the token from the fragment into sessionStorage and never inlines it", () => {
+test("the shell takes the keys into memory, stores and inlines none, and reads none from the address", () => {
   const html = renderShell({ route: "studio" });
-  assert.match(html, /sessionStorage/);
-  assert.match(html, /location\.hash/);
-  assert.match(html, /X-Sprite-Studio-Token/);
+  assert.match(html, /window\.SS_PAGE = Object\.freeze\(keys\)/);
+  // The page's anchor is kept as it is. Nothing else looks at it.
+  assert.equal(html.split("location.hash").length, 2);
+  assert.match(html, /replaceState\(.*location\.hash \?\? ""\)\)/);
+  assert.deepEqual(
+    [...new Set([...html.matchAll(/sessionStorage\.setItem\("(\w+)"/g)].map((m) => m[1]))].sort(),
+    ["ssGen", "ssOpener", "ssSigningIn", "ssTab"],
+    "what the browser saves: none of these is a key",
+  );
+  const common = readFileSync(
+    new URL("./sprite-studio-assets/ss-common.js", import.meta.url),
+    "utf8",
+  );
+  assert.match(common, /SS_PAGE\?\.linkToken/);
+  assert.match(common, /X-Sprite-Studio-Token/);
   assert.equal(html.includes(TOKEN), false, "the token is never baked into the HTML");
   // The 2D-only fact lives in the help doc (_art-studio.md), not as page chrome.
   assert.doesNotMatch(html, /ss-foot|does not do 3D/i);
@@ -236,10 +248,10 @@ test("the dark design layer is linked last, before the page script", () => {
   assert.ok(html.indexOf("assets/sprite-studio-dark.css") < html.indexOf("<script"));
 });
 
-test("the bootstrap strips the token fragment but keeps the query the picker routes on", () => {
+test("the bootstrap strips the code but keeps the rest of the query, which the picker routes on", () => {
   assert.match(
     renderShell({ route: "studio" }),
-    /history\.replaceState\(null, "", location\.pathname \+ location\.search\)/,
+    /q\.delete\("code"\); const s = q\.toString\(\); history\.replaceState\(null, "", location\.pathname \+ \(s \? "\?" \+ s : ""\) \+ \(location\.hash \?\? ""\)\)/,
   );
 });
 

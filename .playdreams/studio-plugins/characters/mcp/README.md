@@ -34,3 +34,10 @@ Call `char_face_info` with `id` and workspace `rev`. The result includes `sha` a
 
 - `char_face_pose` accepts `load` with a listed `key`, or `mix` with `key`, `second`, `amount` from 0 to 1 and optional `additive`. Mixing returns weights and head angles without saving. For `save`, provide a manual `pose` following schemas/face-pose.json and its `image` as a JPEG data URL under 20,000 characters.
 - `char_face_clip` accepts `save` with a `clip` containing name, dur (1 to 10 whole seconds), keys (time, head, weights), visemes (time, name) and blinks (seconds). Use ascending times on the 0.01 s grid and the same weight names throughout. Record webcam takes in the studio. To bake any listed take, use `export` with its `key`. The returned path is relative to the character directory. The immutable GLB in face/exports preserves body clips. Check `headOffsetOmitted` for skipped head rotation and `omittedChannels` for missing blink, viseme and capture weights. A playback value of "eye-atlas" means the head node carries a baked lid track in extras.eyeAtlas. A runtime driver must apply the masks and compose any root extras.headOffset track after the body pose. No game files change.
+
+## Game look
+
+These two tools appear only in a project with a studio extension.
+
+- `char_extensions` with `id` returns each extension's fields, its saved and resolved values, any problem, and `previous`. To save, call `char_draft` with kind "extension" and a payload of `extension`, `previous` and `values`. Send `previous` back unchanged: a stale save is refused.
+- `char_extension_preview` with `id` and `extension` draws one still picture in Unity or Godot, with optional unsaved `values`. It changes no game file. Pass `model.warning` on to the user: the game still uses an older model.

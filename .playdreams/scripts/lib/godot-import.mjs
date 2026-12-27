@@ -6,7 +6,8 @@
 // then fails with "Could not find type X", which reads like a code bug and is not one.
 //
 // What changed from the five hand-rolled copies (I275, I022, I243, I317, I332):
-//   * OWN TIMEOUT. The pass has its own budget (DEFAULT_IMPORT_TIMEOUT_MS, 600 s). It used to borrow
+//   * OWN TIMEOUT. The pass has its own budget (lib/time-limits.mjs: it may run while it shows signs of
+//     life, and a big project needs far more than 10 minutes). It used to borrow
 //     the run's budget, so a 50 s capture budget killed a cold 3-minute import and the run that
 //     followed failed on an unregistered class instead of on anything real.
 //   * COMPLETENESS IS CHECKED, NOT ASSUMED. A non-zero exit, a timeout, a still-absent `.godot/`,
@@ -16,12 +17,15 @@
 //     (FBX) or an asset can fail to import, so a missing sidecar is not proof the pass broke.
 //   * STALENESS IS DECIDABLE. importCacheStatus() says whether a warmup is needed at all, so a
 //     runner (run-capture) can skip a multi-minute pass on a warm project.
-// The child is supervised by smoke-child (tree kill on Windows, process group on POSIX).
+// The child is supervised by long-run (what it started is ended with it).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { spawnSmokeChild, superviseChild, tailLines } from "./smoke-child.mjs";
+import { findBrokenSidecars, repairSidecars } from "./import-sidecar.mjs";
+import { longRun } from "./long-run.mjs";
+import { spawnSmokeChild, tailLines } from "./smoke-child.mjs";
+import { timeLimits } from "./time-limits.mjs";
 
-export const DEFAULT_IMPORT_TIMEOUT_MS = 600000;
+export const DEFAULT_IMPORT_TIMEOUT_MS = timeLimits().totalMs;
 export const CLASS_CACHE_REL = path.join(".godot", "global_script_class_cache.cfg");
 // `class_name X` at line start, optionally behind annotations (`@tool class_name X`).
 const CLASS_NAME_RE = /^(?:@\w+\s+)*class_name\s+([A-Za-z_]\w*)/gm;
@@ -169,12 +173,19 @@ export function unexpectedImports(before, after, expect = []) {
   );
 }
 
+// The art tools re-render a preset correctly; an install without them only loses the bad line.
+async function repairFound(projectDir, found) {
+  const presets = await import("../jen-import-presets.mjs").catch(() => null);
+  const fixed = repairSidecars(projectDir, { found, render: presets?.renderFor });
+  console.error(`[import] repaired ${fixed.length} broken .import sidecar(s): ${fixed.join(", ")}`);
+}
+
 // Run the headless import pass and decide whether it completed. Never throws. Result:
 //   { ok:true,  status:"complete", exitCode:0, declared, elapsedMs, timeoutMs, unimported?, warnings? }
 //   { ok:false, status:"godot_missing" | "timeout" | "incomplete" | "cache_unreadable",
 //     verdict:"unverifiable", reason, tail? }
 // `statusFn` (default importCacheStatus) is injectable so the completeness check is testable alone.
-export function runGodotImport({
+export async function runGodotImport({
   godotBin,
   projectDir,
   spawnFn = spawnSmokeChild,
@@ -190,72 +201,66 @@ export function runGodotImport({
     timeoutMs,
     ...extra,
   });
+  // A sidecar an older harness broke would hang the pass until its timeout: fix those first.
+  const found = findBrokenSidecars(projectDir);
+  if (found.length) await repairFound(projectDir, found);
   let child;
   try {
     child = spawnFn(godotBin, importArgs(projectDir));
   } catch (e) {
-    return Promise.resolve(bad("godot_missing", `the import pass could not start: ${e}`));
+    return bad("godot_missing", `the import pass could not start: ${e}`);
   }
-  return superviseChild(child, {
-    timeoutMs,
-    onClose: (code, out) => {
-      const tail = tailLines(out);
-      if (code !== 0)
-        return bad(
-          "incomplete",
-          `the import pass exited ${code} — the project is not fully imported`,
-          {
-            exitCode: code,
-            tail,
-          },
-        );
-      const st = statusFn(projectDir);
-      if (st.godotDir === false)
-        return bad(
-          "incomplete",
-          "the import pass exited 0 but wrote no .godot/ — nothing was imported",
-          {
-            exitCode: 0,
-            tail,
-          },
-        );
-      if (st.cacheUnreadable)
-        return bad("cache_unreadable", `the import pass exited 0 but ${st.cacheUnreadable}`, {
-          exitCode: 0,
-          tail,
-        });
-      if (st.missing?.length)
-        return bad(
-          "incomplete",
-          `the import pass exited 0 but ${st.missing.length} class_name(s) are still absent from ${CLASS_CACHE_REL}: ${st.missing.join(", ")}`,
-          { exitCode: 0, missing: st.missing, tail },
-        );
-      return {
-        ok: true,
-        status: "complete",
-        exitCode: 0,
-        declared: st.declared ?? 0,
-        elapsedMs: Date.now() - started,
-        timeoutMs,
-        ...(st.unimported?.length
-          ? {
-              unimported: st.unimported,
-              warnings: [
-                `${st.unimported.length} asset(s) still have no .import sidecar (importer disabled or the asset failed to import?): ${st.unimported.slice(0, 5).join(", ")}`,
-              ],
-            }
-          : {}),
-      };
-    },
-  }).then((r) => {
-    if (r.ok === true || r.verdict === "unverifiable") return r;
-    if (r.status === "timeout")
-      return bad("timeout", `the import pass did not finish within ${timeoutMs} ms (killed)`, {
-        elapsedMs: r.elapsedMs,
-        tail: r.tail,
-      });
-    return bad("godot_missing", `the import pass could not start: ${r.stderr ?? r.status}`);
+  const run = await longRun(child, {
+    limits: { ...timeLimits(), totalMs: timeoutMs },
+    what: "the import",
+    say: (line) => console.error(`[import] ${line}`),
   });
+  const tail = tailLines(run.output);
+  if (run.unfinished) return bad("timeout", run.reason, { elapsedMs: Date.now() - started, tail });
+  if (run.error) return bad("godot_missing", `the import pass could not start: ${run.error}`);
+  const { code } = run;
+  if (code !== 0)
+    return bad("incomplete", `the import pass exited ${code} — the project is not fully imported`, {
+      exitCode: code,
+      tail,
+    });
+  const st = statusFn(projectDir);
+  if (st.godotDir === false)
+    return bad(
+      "incomplete",
+      "the import pass exited 0 but wrote no .godot/ — nothing was imported",
+      {
+        exitCode: 0,
+        tail,
+      },
+    );
+  if (st.cacheUnreadable)
+    return bad("cache_unreadable", `the import pass exited 0 but ${st.cacheUnreadable}`, {
+      exitCode: 0,
+      tail,
+    });
+  if (st.missing?.length)
+    return bad(
+      "incomplete",
+      `the import pass exited 0 but ${st.missing.length} class_name(s) are still absent from ${CLASS_CACHE_REL}: ${st.missing.join(", ")}`,
+      { exitCode: 0, missing: st.missing, tail },
+    );
+  return {
+    ok: true,
+    status: "complete",
+    exitCode: 0,
+    declared: st.declared ?? 0,
+    elapsedMs: Date.now() - started,
+    timeoutMs,
+    ...(st.unimported?.length
+      ? {
+          unimported: st.unimported,
+          warnings: [
+            `${st.unimported.length} asset(s) still have no .import sidecar (importer disabled or the asset failed to import?): ${st.unimported.slice(0, 5).join(", ")}`,
+          ],
+        }
+      : {}),
+  };
 }
 
 // The status a RUNNER reports when its warmup failed: a box with no Godot stays godot_missing;

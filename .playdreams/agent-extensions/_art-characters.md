@@ -47,8 +47,24 @@ is refused `MANIFEST_MOVED`; any other change is refused `PLAN_CHANGED`. The man
 the approval ID.
 
 The manifest is schema version 2. It carries sockets, loadouts (`free`, `carry`, `reserved`), a
-default loadout, items with licences, springs and face clips. Publish gathers the saved drafts. No
+default loadout, items with licences, springs, face clips and the character's saved Game look values. Publish gathers the saved drafts. No
 eye-atlas store exists yet.
+
+## The game's own settings (Game look)
+
+A look that belongs to the game, such as wet fur or a cloak in the wind, is a studio extension: the
+`studio-extension` skill. You decide the look: which settings the user gets, their names, ranges and
+defaults, and whether the picture is right. Engineering writes the effect in the game's code. The
+defaults must show the character without the effect. Never ask for a change in the studio's own files.
+`node .playdreams/scripts/studio-extension.mjs list` shows what the game has.
+
+## A picture from the game's engine
+
+`char_extension_preview` (Unity and Godot) draws one still of the game's own prefab or scene with an
+extension's saved or given values, and returns `pngPath`. The character must be published once. Unity:
+the editor must be open on this project. Godot: Windows only, and the game must be imported; only the
+user can click **Import in Godot**. When `model.warning` is set, pass it on: the game still uses an
+older model. Never edit the prefab or scene for it.
 
 ## Engine wiring
 

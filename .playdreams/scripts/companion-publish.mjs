@@ -17,6 +17,7 @@ import {
 } from "./lib/companion-publish-async.mjs";
 import { spawnSyncCmd } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { hasInlineMap, inlineMapMessage, isMapFile, leftOutLine } from "./lib/source-maps.mjs";
 import { COMPANION_DIR } from "./paths.mjs";
 
 // Publishes the built Companion site + every asset its authored sources
@@ -176,10 +177,16 @@ function isOpaqueBundleRef(relPath) {
 // Every absolute file path to publish for one project: the companion dir's own
 // generated output (*.html, assets/**, diagrams/**), every asset the authored
 // sources reference that actually exists on disk, whole-directory-mirrored
-// opaque bundles, and the Latest Build export dir when it's live. Never
-// throws; a missing referenced file is silently skipped (authors sometimes
-// reference art not yet produced).
-export function collectPublishFiles(root, companionDir = join(root, COMPANION_DIR)) {
+// opaque bundles, and the Latest Build export dir when it's live. A missing
+// referenced file is silently skipped (authors sometimes reference art not yet
+// produced). Source maps are left out, whatever made the copy, and `log` names each
+// one; a file from outside the companion dir (its pages may quote one) that holds its
+// own map THROWS, so the caller uploads nothing.
+export function collectPublishFiles(
+  root,
+  companionDir = join(root, COMPANION_DIR),
+  log = console.error,
+) {
   const files = new Set();
 
   if (existsSync(companionDir)) {
@@ -209,7 +216,14 @@ export function collectPublishFiles(root, companionDir = join(root, COMPANION_DI
     for (const f of listFilesRecursive(buildDir)) files.add(f);
   }
 
-  return [...files];
+  const send = [...files].filter((f) => {
+    if (!isMapFile(f)) return true;
+    log(`[companion-publish] ${leftOutLine(relative(root, f))}`);
+    return false;
+  });
+  const inline = send.find((f) => !f.startsWith(resolve(companionDir) + sep) && hasInlineMap(f));
+  if (inline) throw new Error(inlineMapMessage(inline));
+  return send;
 }
 
 // abs file -> its R2 key: "<subdomain>/<path-relative-to-root>" (forward

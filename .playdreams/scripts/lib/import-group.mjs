@@ -9,10 +9,13 @@ import nodePath from "node:path";
 // a named or default import needs that export, and an `export *` the names cannot be read from
 // fails closed (held).
 
+// The hold of a file whose new version drops a name a kept file imports (lib/moving-groups.mjs).
+export const KEPT_IMPORTER = "kept-importer";
 const JS_RE = /\.m?js$/i;
 const STRIP_COMMENTS_RE = /\/\*[\s\S]*?\*\/|(^|[^:"'`\\])\/\/[^\n]*/g;
 
-const stripComments = (src) => String(src ?? "").replace(STRIP_COMMENTS_RE, (_, pre = "") => pre);
+export const stripComments = (src) =>
+  String(src ?? "").replace(STRIP_COMMENTS_RE, (_, pre = "") => pre);
 
 const isRelative = (spec) => spec.startsWith("./") || spec.startsWith("../");
 
@@ -105,6 +108,20 @@ function missingFrom(depText, wants) {
 }
 
 /**
+ * The relative imports of `rel` (its text `source`), one row per imported file:
+ * [{ dep, missingIn(depText) -> the names that text does not provide }].
+ */
+export function importGaps(rel, source) {
+  if (!JS_RE.test(rel) || source == null) return [];
+  const byDep = new Map();
+  for (const imp of relativeImports(source)) {
+    const dep = resolveImport(rel, imp.spec);
+    byDep.set(dep, [...(byDep.get(dep) ?? []), imp.names]);
+  }
+  return [...byDep].map(([dep, wants]) => ({ dep, missingIn: (text) => missingFrom(text, wants) }));
+}
+
+/**
  * proposals: Map rel -> the NEW text a write would land. current(rel): the text that file keeps when
  * not written (null = absent). heldBack: rels kept at the project's version. Returns
  * Map rel -> { dependsOn: string[], missing: string[] } of proposals to hold back too (to a fixpoint:
@@ -145,10 +162,13 @@ export function holdIncompatible({ proposals, current, heldBack }) {
 
 /** One report line per held importer. */
 export function heldGroupLines(held, prefix = "[update]") {
-  return [...held].map(
-    ([file, h]) =>
-      `${prefix} HELD BACK with its dependency: ${file} — its new version needs ${h.missing.join(", ")}, ` +
-      `but ${h.dependsOn.join(", ")} stays at your version. The new version is saved as ${file}.harness-new; ` +
-      "resolve the dependency first, then adopt both together.",
+  return [...held].map(([file, h]) =>
+    h.rule === KEPT_IMPORTER
+      ? `${prefix} HELD BACK for your edit: ${file} — its new version no longer has ${h.missing.join(", ")}, ` +
+        `which your ${h.dependsOn.join(", ")} imports. The new version is saved as ${file}.harness-new; ` +
+        "change your file first, then adopt it."
+      : `${prefix} HELD BACK with its dependency: ${file} — its new version needs ${h.missing.join(", ")}, ` +
+        `but ${h.dependsOn.join(", ")} stays at your version. The new version is saved as ${file}.harness-new; ` +
+        "resolve the dependency first, then adopt both together.",
   );
 }

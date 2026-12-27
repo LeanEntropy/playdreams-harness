@@ -51,6 +51,10 @@ export const PAID_HOSTS = [
   ["bfl", ["bfl.ai", "bfl.ml"]],
   ["stability", ["api.stability.ai"]],
   ["dashscope", ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"]],
+  ["tripo", ["api.tripo3d.ai"]],
+  ["meshy", ["api.meshy.ai"]],
+  // Suno: its own sites, and the reseller API that is what scripts actually call.
+  ["suno", ["suno.ai", "suno.com", "sunoapi.org"]],
 ].map(([provider, hosts]) => ({ provider, res: hosts.map(HOST) }));
 
 // Provider SDK imports — script content only (a shell command does not import).
@@ -79,6 +83,7 @@ const MODEL_RES = [
   /\bdall-e-\d\b/i,
   /\bimagen-[\w.-]+/i,
   /\bveo-[\w.-]+/i,
+  /\bgemini-omni-[\w.-]+/i,
   /\bwan-?\d[\w./-]*/i,
   /\beleven_[a-z0-9_]+/i,
   /\bgemini-[\w.-]*image[\w.-]*/i,
@@ -184,8 +189,8 @@ export function detectBypass(command, { cwd = process.cwd(), fsLike = nodeFs } =
 }
 
 // The studio's own paths around its approval card (plan "One engine"): running the generator CLI
-// directly (it skips the studio collection and caps), and an art-gen command carrying its own
-// --approve-usd (a caller approving its own spend). The studio spawns the CLI as a child process,
+// directly (it skips the studio collection), calling the generator from `node -e`, and an art-gen
+// command carrying its own --approve-usd (a caller approving its own spend). The studio spawns the CLI as a child process,
 // which no shell hook sees, so this never blocks the studio itself.
 const scriptOf = (tokens, at) => {
   if (SCRIPT_EXT.test(tokens[at])) return baseName(tokens[at]);
@@ -194,7 +199,19 @@ const scriptOf = (tokens, at) => {
   return s ? baseName(s) : null;
 };
 
-/** The studio bypasses one shell command makes: ["direct-cli" | "self-approval"], deduped. */
+// A HINT, NOT THE ENFORCEMENT: the spending cap is checked inside the generator itself
+// (generator-spend.mjs), whatever imports it. This only answers the common honest shortcut early,
+// with the command to use instead: a line that starts with `node -e` and calls a paid function of
+// jen-generate(-cli).mjs. Every other form is left to the generator, on purpose: a cleverer parser
+// here would only add false blocks.
+const NODE_EVAL =
+  /^\s*(?:cd\s+\S+\s*&&\s*)?(?:&\s*)?(?:\w+=\S*\s+)*node(?:\.exe)?\s+(?:--[\w-]+(?:=\S+)?\s+)*(?:-e|-p|-pe|--eval|--print)[\s=]/;
+const GENERATOR = /[^\s"'`]*jen-generate(?:-cli)?\.mjs/g;
+const PAID_CALL = /\b(?:generate|runBatch|probeBackend)\s*\(/;
+const inlineSpend = (cmd) =>
+  NODE_EVAL.test(cmd) && cmd.search(GENERATOR) >= 0 && PAID_CALL.test(cmd.replace(GENERATOR, ""));
+
+/** The studio bypasses one shell command makes: "direct-cli" | "self-approval" | "inline-import". */
 export function detectStudioBypass(command) {
   if (typeof command !== "string" || command.length === 0) return [];
   const hits = new Set();
@@ -207,6 +224,7 @@ export function detectStudioBypass(command) {
     if (script === "art-gen.mjs" && tokens.some((t) => /^--approve-usd(?:=|$)/i.test(t)))
       hits.add("self-approval");
   }
+  if (inlineSpend(command)) hits.add("inline-import");
   return [...hits];
 }
 

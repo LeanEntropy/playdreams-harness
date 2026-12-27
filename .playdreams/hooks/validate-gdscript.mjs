@@ -61,7 +61,7 @@ function defaultLog(action, data, root) {
   }
 }
 
-function readTargets(fs, root) {
+export function readTargets(fs, root) {
   try {
     const state = JSON.parse(
       fs.readFileSync(join(root, ".playdreams", "var", "state", "scope-state.json"), "utf8"),
@@ -107,10 +107,6 @@ function warnReason(warnings) {
   ].join("\n");
 }
 
-/**
- * Evaluate a .gd write. `before` is the old text (null when there is none), `after` the result,
- * `path` the target. Logs one event and returns the dispatcher decision.
- */
 // The security findings an acknowledgement hides: raw findings (acks ignored) the normal run lacks.
 function securitySuppressed(code, opts, normal) {
   const shown = new Set(normal.map(key));
@@ -120,7 +116,12 @@ function securitySuppressed(code, opts, normal) {
 }
 const key = (f) => `${f.ruleId}@${f.line}`;
 
-function evaluate({ before, after, path, autoloads, rules, targets, log, extraAdvice = [] }) {
+/**
+ * The findings `after` has and `before` (the old text, null when there is none) had not:
+ * `{ introduced, waived }`, `waived` the security rules an added acknowledgement hides. Used here at
+ * write time and by changed-scripts-check.mjs at turn end.
+ */
+export function compareGdscript({ before, after, path, autoloads, rules, targets }) {
   const opts = { rules, path, targets, autoloads };
   const afterFindings = checkGdscript(after, opts).findings;
   const afterSuppressed = securitySuppressed(after, opts, afterFindings);
@@ -140,13 +141,18 @@ function evaluate({ before, after, path, autoloads, rules, targets, log, extraAd
     const beforeSuppressed = securitySuppressed(before, opts, beforeFindings);
     newlyWaived = isNew(new Set(beforeSuppressed.map(key)), map);
   }
-  const introduced = afterFindings.filter(changed);
-  const errors = introduced.filter((f) => f.severity === "error");
-  const warnings = introduced.filter((f) => f.severity !== "error");
-  const rulesHit = introduced.map(eventRuleId);
   // An added `# validate-allow:` on a security rule is allowed by design, but recorded (owner
   // decision 1 keeps the escape; the waiver must show up in telemetry).
   const waived = [...new Set(afterSuppressed.filter(newlyWaived).map((f) => f.ruleId))];
+  return { introduced: afterFindings.filter(changed), waived };
+}
+
+/** Evaluate a .gd write to `path`. Logs one event and returns the dispatcher decision. */
+function evaluate({ path, log, extraAdvice = [], ...texts }) {
+  const { introduced, waived } = compareGdscript({ path, ...texts });
+  const errors = introduced.filter((f) => f.severity === "error");
+  const warnings = introduced.filter((f) => f.severity !== "error");
+  const rulesHit = introduced.map(eventRuleId);
   const waivedField = waived.length ? { waived } : {};
   if (errors.length > 0) {
     log("block", { rules: rulesHit, ...waivedField, file: posix(path) });

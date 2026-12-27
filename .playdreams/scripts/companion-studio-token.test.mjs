@@ -64,7 +64,11 @@ test("a Companion from worktree B keeps the Studio host's token; links still aut
     await waitFor(() => /\[companion\] art studio/.test(out), 20000, "companion's studio line");
     assert.equal(readFileSync(tokenFile, "utf8").trim(), token, "the host's token is untouched");
     assert.equal((await ping(h.port, token)).status, 200, "an authenticated request still works");
-    assert.match(out, new RegExp(`art studio http://127\\.0\\.0\\.1:${h.port}/art-studio#t=`));
+    assert.match(
+      out,
+      /art studio: running; open it with node \.playdreams\/scripts\/studio\.mjs open/,
+    );
+    assert.equal(out.includes(token), false, "no key is printed");
     const port = Number(/open {2}http:\/\/127\.0\.0\.1:(\d+)\//.exec(out)?.[1]);
     assert.ok(port > 0, out);
     // The Companion's own private space is claimed and closed: no store file, no API answer.

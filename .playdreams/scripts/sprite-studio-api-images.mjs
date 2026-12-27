@@ -42,6 +42,7 @@ import {
 import { costReport, spendCaps } from "./sprite-studio-budget.mjs";
 import { ID_RE, StoreError } from "./sprite-studio-ids.mjs";
 import { generateImage, readArtDirection, readImageJob } from "./sprite-studio-images.mjs";
+import { runPaid } from "./sprite-studio-paid-work.mjs";
 import { resolveOriginalSize } from "./sprite-studio-size-fit.mjs";
 
 const DEFAULTS = { costReport, estimateBatchUsd, generateImage, listBackends, readImageJob };
@@ -188,6 +189,7 @@ async function generateRoute(req, res, ctx, d) {
   // The key is read before the body: a submission with no replay-safe identity must be refused
   // without the process having read, parsed or acted on anything it carries.
   if (!requireApprovals(res, ctx)) return true;
+  ctx.paidWork?.open(); // a closing host refuses before it asks for an approval
   const clientKey = requireIdempotencyKey(req.headers);
   const { body, fit } = resolveOriginalSize(await readJsonBody(req), ctx);
   const b = parseGenerateBody(body);
@@ -209,23 +211,26 @@ async function generateRoute(req, res, ctx, d) {
   const art = artDirection(ctx.repoRoot);
   // `b` carries `fromImageId` (validated in parseGenerateBody), which the spread threads into
   // generateImage's opts and on to planFor — so a chained request reaches the provider chained.
-  const out = await d.generateImage(
-    ctx.root,
-    {
-      ...b, // carries characterId and fromImageId, now inside opts rather than positional
-      artDirectionPath: art.path,
-      artDirectionFingerprint: art.fingerprint,
-      idempotencyKey,
-      requestDigest: digest,
-      operationId: `op_${randomUUID().replace(/-/g, "")}`,
-      runStartedAt: ctx.runStartedAt,
-      caps: ctx.caps ?? spendCaps(ctx.repoRoot ?? ".", process.env),
-      approved: true, // approvedKey answered only after the artist's approval
-      cfg: ctx.cfg,
-      now: ctx.now,
-    },
-    { runCli: ctx.runCli, repoRoot: ctx.repoRoot, now: ctx.now },
-  );
+  const generate = () =>
+    d.generateImage(
+      ctx.root,
+      {
+        ...b, // carries characterId and fromImageId, now inside opts rather than positional
+        artDirectionPath: art.path,
+        artDirectionFingerprint: art.fingerprint,
+        idempotencyKey,
+        requestDigest: digest,
+        operationId: `op_${randomUUID().replace(/-/g, "")}`,
+        runStartedAt: ctx.runStartedAt,
+        caps: ctx.caps ?? spendCaps(ctx.repoRoot ?? ".", process.env),
+        approved: true, // approvedKey answered only after the artist's approval
+        cfg: ctx.cfg,
+        now: ctx.now,
+      },
+      { runCli: ctx.runCli, repoRoot: ctx.repoRoot, now: ctx.now, paid: ctx.paidWork },
+    );
+  const label = `image for ${b.characterId ?? b.subject ?? "the gallery"}`;
+  const out = await runPaid(ctx.paidWork, label, generate);
   sendJson(res, 202, batchEnvelope(out));
   return true;
 }

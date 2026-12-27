@@ -154,6 +154,7 @@ test("aliases show under their canonical key's group; an unknown name is custom"
 // Env names shipped code reads that are not Keys rows: OS, runtime, CI, Claude Code, test seams and
 // maintainer switches. A new user-facing variable must be registered (and grouped) instead.
 const INTERNAL_ENV = {
+  XCODE_SDK_FLOOR: "set by the iOS workflow file itself, for verify-ipa.mjs",
   APPDATA: "OS folder",
   LOCALAPPDATA: "OS folder",
   USERPROFILE: "OS folder",
@@ -218,14 +219,18 @@ const INTERNAL_ENV = {
   HARNESS_GITHOOKS_AUTOSET: "OS-env switch for the dev-checkout git hooks",
   COMPANION_BUILD_URL: "set by the Companion build for its own child",
   CLAUDECODE: "set by Claude Code",
+  PD_UPDATE_TAKEOVER: "set by lib/update-bridge.mjs for the new updater it starts",
   NO_COLOR: "terminal colour convention",
   HARNESS_NOTICE_FORCE: "maintainer test of the notice channel",
   PD_ART_VIA: "art-actor stamp set by the harness for its children",
   PLAYDREAMS_ANCHORS: "ablation switch for the transcript-anchors hook",
   PLAYDREAMS_CHANNEL_FLAG: "set by studio-launch.mjs for its claude child",
   PLAYDREAMS_ISOLATE_USER: "runner switch (also a CLI flag and a config field)",
+  PLAYDREAMS_STUDIO_WAKE: "OS-env switch: 0 = the studio-rewake hook never waits (claude -p runs)",
   PLAYDREAMS_STUDIO_LAUNCH: "set by studio-jen-run.mjs for the dedicated Jen claude child",
   SYSTEMROOT: "Windows system dir (finds powershell.exe for the Jen terminal)",
+  GRADLE_OPTS: "Gradle's own variable, kept while one flag is added (lib/mobile-upgrade.mjs)",
+  PLAYDREAMS_VERSION_CODE: "set by the JS game release command for its Gradle child",
   SPRITE_STUDIO_MAX_CLIP_BYTES: "advanced clip-size override read from the OS env",
 };
 

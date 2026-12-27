@@ -11,7 +11,8 @@
  *
  * THE RULE, as the director states it: a worktree must never be created outside the project
  * directory the session was initiated in. Legal destinations:
- *   1. INSIDE the originating project (the default — it travels with the repo the session opened);
+ *   1. INSIDE the originating project (the default — it travels with the repo the session opened), or,
+ *      from a worktree or a subfolder, in the main checkout's own `.worktrees` folder;
  *   2. OPTIONALLY, under a configured standalone root — the sanctioned home for a deliberately
  *      STANDALONE worktree. Set by the env var PLAYDREAMS_STANDALONE_WORKTREE_ROOT or the
  *      `worktrees.standaloneRoot` key in .playdreams/config.json (env wins). Unset — the shipped
@@ -37,6 +38,7 @@
  */
 
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
+import { mainCheckoutRootFs } from "../scripts/lib/env-worktree.mjs";
 import { readConfig } from "../scripts/lib/game-dir-config.mjs";
 import { normalizeDrivePath } from "../scripts/lib/repo-root.mjs";
 import { lex } from "./stash-scope-gate.mjs";
@@ -200,7 +202,7 @@ export function isInside(child, parent) {
  * A `cd` whose target this gate cannot resolve sets the cwd to null, which makes every later
  * RELATIVE destination fail open — the honest answer when the base is unknown.
  */
-export function firstViolation(cmd, projectRoot, standalone = null) {
+export function firstViolation(cmd, projectRoot, standalone = null, main = projectRoot) {
   let cwd = projectRoot ? normalizeSlashes(projectRoot) : null;
   for (const segment of lex(cmd)) {
     const inv = worktreeAddInvocation(segment);
@@ -212,22 +214,23 @@ export function firstViolation(cmd, projectRoot, standalone = null) {
     const abs = resolveDestination(destinationArg(inv.args), base);
     if (!abs) continue; // undeterminable destination — FAIL OPEN
     if (isInside(abs, projectRoot)) continue; // legal option 1: inside the project
+    if (main && isInside(abs, `${main}/.worktrees`)) continue; // the main checkout's own folder for them
     if (standalone && isInside(abs, standalone)) continue; // legal option 2: configured standalone home
     return abs;
   }
   return null;
 }
 
-function denyReason(dest, projectRoot, standalone) {
+function denyReason(dest, projectRoot, standalone, main) {
   const homes = standalone
     ? [
         "  There are exactly TWO legal destinations:",
-        `      1. inside the project        -> git worktree add ${projectRoot}/.worktrees/<name>`,
+        `      1. inside the project        -> git worktree add ${main}/.worktrees/<name>`,
         `      2. deliberately standalone   -> git worktree add ${standalone}/<name>`,
       ]
     : [
         "  The legal destination is inside the project:",
-        `      git worktree add ${projectRoot}/.worktrees/<name>`,
+        `      git worktree add ${main}/.worktrees/<name>`,
         `  (A standalone home can be configured via ${STANDALONE_ENV} or worktrees.standaloneRoot.)`,
       ];
   return [
@@ -259,8 +262,14 @@ export function decide(payload, { root = null, standalone } = {}) {
     standalone === undefined
       ? standaloneRoot({ config: readConfig(projectRoot) })
       : standaloneRoot({ env: {}, config: { worktrees: { standaloneRoot: standalone } } });
-  const dest = firstViolation(cmd, projectRoot, home);
-  return dest ? { block: true, reason: denyReason(dest, projectRoot, home) } : { block: false };
+  // A session in a worktree or a subfolder: the main checkout, from Git's files (silent when unreadable).
+  const main = normalizeSlashes(
+    mainCheckoutRootFs(projectRoot, undefined, () => {}) ?? projectRoot,
+  );
+  const dest = firstViolation(cmd, projectRoot, home, main);
+  return dest
+    ? { block: true, reason: denyReason(dest, projectRoot, home, main) }
+    : { block: false };
 }
 
 if (isEntrypoint(import.meta.url)) {

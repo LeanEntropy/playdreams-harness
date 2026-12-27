@@ -2,18 +2,19 @@
 // The art profile across re-installs, on REAL temp dirs: an update keeps the profile and its file
 // set, a re-install without flags keeps it, and `install-into.mjs --engine godot` over an art install
 // is a supported promotion to a normal full install (installProfile removed, art-only files gone).
+// The source is cut down; install-profile-art.test.mjs pins the file set of the full art install.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { hashContent } from "./install-into.mjs";
-import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
+import { installEnv, preparedProject, smallSource } from "./lib/prepared-project-testkit.mjs";
+import { fixedGitDir, makeTempDir } from "./lib/test-tmp.mjs";
 import { signedTestSource } from "./lib/update-release-testkit.mjs";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = join(HERE, "..", "..");
+process.env.GIT_DIR = fixedGitDir(); // the installer asks for this checkout's commit
+const SRC = smallSource();
 const INSTALL = join(SRC, ".playdreams/scripts/install-into.mjs");
 
 const run = (args, cwd = SRC) =>
@@ -22,7 +23,7 @@ const run = (args, cwd = SRC) =>
     cwd,
     encoding: "utf8",
     stdio: "pipe",
-    env: spawnEnvForTests(),
+    env: installEnv(),
     timeout: 240_000,
   });
 const walk = (root, d = root) =>
@@ -34,11 +35,7 @@ const walk = (root, d = root) =>
 const shipped = (root) => walk(root).filter((f) => !f.startsWith(".playdreams/var/"));
 const cfg = (root) => JSON.parse(readFileSync(join(root, ".playdreams/config.json"), "utf8"));
 const read = (root, rel) => readFileSync(join(root, rel), "utf8");
-function artInstall() {
-  const t = makeTempDir("art-promote-");
-  run([INSTALL, t, "--profile", "art"]);
-  return t;
-}
+const artInstall = () => preparedProject(SRC, "--profile", "art").copy("art-promote-");
 
 test("update-harness keeps the art profile, its file set and its settings", () => {
   const t = artInstall();

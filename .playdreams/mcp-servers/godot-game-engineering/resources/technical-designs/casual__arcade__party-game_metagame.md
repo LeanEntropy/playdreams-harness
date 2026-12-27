@@ -204,7 +204,6 @@ class_name CelebrationManagerClass
 signal celebration_started(celebration_type: String)
 signal celebration_ended()
 
-var screen_shake_node: Node2D = null
 var confetti_scene: PackedScene = preload("res://scenes/effects/Confetti.tscn")
 
 func play_minigame_win(winner_position: Vector2) -> void:
@@ -244,20 +243,10 @@ func _spawn_confetti(position: Vector2, count: int) -> void:
         confetti.position = position + Vector2(randf_range(-50, 50), randf_range(-50, 50))
         get_tree().root.add_child(confetti)
 
+## `intensity` in pixels: 5 for a normal hit, 14 for a big one. ScreenShake is the script of the
+## `screen-shake` recipe: get_system_recipe("screen-shake").
 func _screen_shake(intensity: float, duration: float) -> void:
-    if screen_shake_node == null:
-        return
-    var original_pos: Vector2 = screen_shake_node.position
-    var shake_timer: float = 0.0
-    while shake_timer < duration:
-        var offset: Vector2 = Vector2(
-            randf_range(-intensity, intensity),
-            randf_range(-intensity, intensity)
-        )
-        screen_shake_node.position = original_pos + offset
-        shake_timer += get_process_delta_time()
-        await get_tree().process_frame
-    screen_shake_node.position = original_pos
+    ScreenShake.play(get_viewport().get_camera_2d(), intensity, duration)
 ```
 
 ---

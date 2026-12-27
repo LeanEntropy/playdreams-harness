@@ -107,7 +107,10 @@ export function scriptPropertyBindings(gdText, propertyNames) {
   const out = new Map();
   for (const prop of propertyNames) {
     // An assignment, not a declaration: `x.prop = …` or bare `prop = …`, never `var prop …`.
-    const re = new RegExp(`(?:^|[^\\w.])(?:[A-Za-z_]\\w*\\s*\\.\\s*)?${prop}\\s*=\\s*([^\\n]+)`, "g");
+    const re = new RegExp(
+      `(?:^|[^\\w.])(?:[A-Za-z_]\\w*\\s*\\.\\s*)?${prop}\\s*=\\s*([^\\n]+)`,
+      "g",
+    );
     const sites = [];
     const paths = new Set();
     for (const m of text.matchAll(re)) {
@@ -215,7 +218,8 @@ export function bindProject(projectRoot, { read = readFileSync } = {}) {
         if (prev && prev.boundBy !== "script") continue;
         if (prev) {
           // Assigned from more than one script: union the files, keep the first site named.
-          for (const p of info.paths) if (!prev.resourcePaths.includes(p)) prev.resourcePaths.push(p);
+          for (const p of info.paths)
+            if (!prev.resourcePaths.includes(p)) prev.resourcePaths.push(p);
           prev.alsoIn.push(relative(projectRoot, gd));
           prev.resolvable = prev.resolvable || info.resolvable;
           continue;

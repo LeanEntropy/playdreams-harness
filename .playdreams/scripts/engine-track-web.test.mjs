@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { installFresh, SOURCE, walk } from "./engine-track-fixture.mjs";
+import { installDifferences } from "./lib/prepared-project-testkit.mjs";
 import { hookFileOf } from "./settings-hooks-merge.mjs";
 
 const track = JSON.parse(
@@ -23,6 +24,8 @@ const KEPT_HOOKS = new Set([
   // studio-session records the process's permission mode at SessionStart. Neither can deny.
   "studio-rewake.mjs",
   "studio-session.mjs",
+  // Puts the files back after an update that was cut off. Says nothing otherwise, and can't deny.
+  "update-recover.mjs",
 ]);
 // Hooks a web project may wire on Stop: only an asyncRewake wake, never a turn-end gate.
 const ASYNC_STOP_HOOKS = new Set(["studio-rewake.mjs"]);
@@ -38,6 +41,21 @@ before(() => {
   target = installFresh("web");
 });
 after(() => fs.rmSync(target, { recursive: true, force: true }));
+
+test("a web install holds exactly the shipped files, without the other engines' ones", async () => {
+  // The other tests here cover the commands (the track's list) and what the track writes itself.
+  const withheld = [
+    ...[".claude/commands/", "autoloads/", ".playdreams/code-templates/"],
+    ...[".playdreams/engines/godot/", ".playdreams/engines/unity/"],
+    ".playdreams/mcp-servers/godot-game-engineering/",
+  ];
+  const made = [...[".claude/", ".mcp.json", "AGENTS.md", "CLAUDE.md", ".playdreams/config.json"]];
+  assert.deepEqual(await installDifferences(target, { withheld, made }), {
+    missing: [],
+    extra: [],
+    wrong: [],
+  });
+});
 
 test("web settings wire only the kept hook families, one entry point per event", () => {
   const s = JSON.parse(read(".claude/settings.json"));
@@ -64,6 +82,7 @@ test("web settings wire only the kept hook families, one entry point per event",
     "session-memory.mjs",
     "studio-rewake.mjs",
     "studio-session.mjs",
+    "update-recover.mjs",
   ]);
   for (const h of sessionStart)
     if (hookFileOf(h.command) === "studio-rewake.mjs")
@@ -114,7 +133,7 @@ test("web projects only the track's skills and agents, and no contexts", () => {
   assert.deepEqual(names(".claude/skills").sort(), [...track.skills].sort());
   assert.deepEqual(names(".claude/agents").sort(), track.agents.map((a) => `${a}.md`).sort());
   assert.deepEqual(names(".claude/contexts"), []);
-  assert.match(read(".claude/agents/jen.md"), /gpt-image-1\.5/);
+  assert.match(read(".claude/agents/jen.md"), /art-gen\.mjs generate --model gpt-image-2\.5-flare/);
   assert.doesNotMatch(read(".claude/agents/jen.md"), /art-direction\.json/);
 });
 

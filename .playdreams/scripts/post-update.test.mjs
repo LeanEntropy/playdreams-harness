@@ -7,8 +7,11 @@ import { hashContent } from "./install-into.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { POST_STEPS } from "./lib/update-post-steps.mjs";
 import { postStepsPending, runInstalledPostSteps, STAMP_REL } from "./post-update.mjs";
+import { checkDrift, prune } from "./projection-build.mjs";
 
 const VERSION_REL = ".playdreams/harness-version.json";
+// The runner's own last step, after POST_STEPS.
+const REPROJECT = [".playdreams/scripts/projection-build.mjs", "--prune"];
 
 function project({ version = { version: "2.0.0", commit: "c2" }, stamp } = {}) {
   const root = makeTempDir("post-update-");
@@ -74,7 +77,7 @@ test("--force reruns past a matching stamp; a stale or failed stamp reruns witho
     const { calls, run } = recorder();
     const res = await runInstalledPostSteps({ root, run, force });
     assert.equal(res.ran, true, JSON.stringify(stamp));
-    assert.equal(calls.length, POST_STEPS.length);
+    assert.equal(calls.length, POST_STEPS.length + 1);
   }
 });
 
@@ -85,7 +88,7 @@ test("each step runs as node <step> in the root, marked PD_POST_STEPS_CHILD=1, a
   assert.deepEqual(res, { ran: true, ok: true });
   assert.deepEqual(
     calls.map((c) => [c.cmd, ...c.args]),
-    POST_STEPS.map((a) => ["node", ...a]),
+    [...POST_STEPS, REPROJECT].map((a) => ["node", ...a]),
   );
   for (const c of calls) {
     assert.equal(c.opts.cwd, root);
@@ -112,12 +115,70 @@ test("a failing step: every step still runs, one line names the commands, stamp 
     },
     warn: (l) => warned.push(l),
   });
-  assert.deepEqual(res, { ran: true, ok: false });
-  assert.equal(calls.length, POST_STEPS.length);
+  assert.deepEqual(res, { ran: true, ok: false, failed: [POST_STEPS[0][0]] });
+  assert.equal(calls.length, POST_STEPS.length + 1);
   assert.equal(warned.length, 1);
   assert.ok(warned[0].includes(`node ${POST_STEPS[0].join(" ")}`), warned[0]);
   assert.equal(readStamp(root).ok, false);
   assert.equal(postStepsPending(root).pending, true);
+});
+
+// The updater reprojects before its merges land, so a merged canonical skill was not live.
+test("after the steps .claude/ is regenerated: a skill they changed is live and drift-free", async () => {
+  const { root, put } = project();
+  const skill = ".playdreams/skills/plan/SKILL.md";
+  put(skill, "old\n");
+  prune(root);
+  const res = await runInstalledPostSteps({
+    root,
+    run: (_cmd, args) => {
+      if (args[0] === POST_STEPS[0][0]) put(skill, "merged\n");
+      if (args[0] === REPROJECT[0]) prune(root);
+    },
+  });
+  assert.equal(res.ok, true);
+  assert.match(readFileSync(join(root, ".claude/skills/plan/SKILL.md"), "utf8"), /merged/);
+  assert.deepEqual(checkDrift(root), []);
+});
+
+test("an art-only install regenerates .claude/ too", async () => {
+  const { root, put } = project();
+  put(".playdreams/config.json", { installProfile: "art" });
+  const { calls, run } = recorder();
+  await runInstalledPostSteps({ root, run });
+  assert.deepEqual(
+    calls.map((c) => c.args),
+    [[...POST_STEPS[0]], [...REPROJECT]],
+  );
+});
+
+test("a failed regeneration is a failed step: named in the line, stamp ok:false", async () => {
+  const { root } = project();
+  const warned = [];
+  const res = await runInstalledPostSteps({
+    root,
+    run: (_cmd, args) => {
+      if (args[0] === REPROJECT[0]) throw new Error("boom");
+    },
+    warn: (l) => warned.push(l),
+  });
+  assert.deepEqual(res, { ran: true, ok: false, failed: [REPROJECT[0]] });
+  assert.ok(warned[0].includes(`node ${REPROJECT.join(" ")}`), warned[0]);
+  assert.equal(readStamp(root).ok, false);
+});
+
+test("same commit, stamp older than the last update: pending (a repeat after a rollback)", () => {
+  const pending = (at, updatedAt) => {
+    const version = { version: "2.0.0", commit: "c2", updatedAt };
+    return postStepsPending(project({ version, stamp: { commit: "c2", ok: true, at } }).root)
+      .pending;
+  };
+  const [early, late] = ["2026-12-01T10:00:00.000Z", "2026-12-02T10:00:00.000Z"];
+  assert.equal(pending(early, late), true);
+  assert.equal(pending(late, early), false);
+  assert.equal(pending(early, early), false);
+  assert.equal(pending(early, undefined), false, "a missing date decides nothing");
+  assert.equal(pending(undefined, late), false, "a missing date decides nothing");
 });
 
 test("touched records only the paths the steps created or changed", async () => {
@@ -173,6 +234,14 @@ test("postStepsPending: absent version is never pending; a missing or stale stam
   );
 });
 
+test("postStepsPending: fresh only when previousVersion is exactly null", () => {
+  const fresh = (extra) =>
+    postStepsPending(project({ version: { version: "2.0.0", commit: "c2", ...extra } }).root).fresh;
+  assert.equal(fresh({ previousVersion: null }), true);
+  assert.equal(fresh({ previousVersion: "1.0.0" }), undefined);
+  assert.equal(fresh({}), undefined, "an older file without the key is not a first install");
+});
+
 test("CLI --status reports, and the CLI exits 0 even when a step fails", () => {
   const { root } = project();
   const cli = join(import.meta.dirname, "post-update.mjs");
@@ -201,4 +270,22 @@ test("the post steps merge an installed persona's absent model role into config.
   await runInstalledPostSteps({ root, run: recorder().run });
   const models = JSON.parse(readFileSync(join(root, ".playdreams/config.json"), "utf8")).models;
   assert.deepEqual(models, { "game-designer": "sonnet", "growth-lead": "opus" });
+});
+
+test("an edited copy of the old paste file gets one line that names its new home and the old way", async () => {
+  const REL = ".playdreams/agent-extensions/_dev-story-harness-wrapper.md";
+  const said = async (body, config) => {
+    const { root, put } = project();
+    put(REL, body);
+    put(".playdreams/stock-hashes.json", { [REL]: [hashContent("stock\n")] });
+    if (config) put(".playdreams/config.json", config);
+    const lines = [];
+    await runInstalledPostSteps({ root, run: () => {}, warn: (l) => lines.push(l) });
+    return lines;
+  };
+  assert.deepEqual(await said("stock\n"), []);
+  const [line, ...more] = await said("stock\nmy rule\n");
+  assert.deepEqual(more, []);
+  assert.match(line, /workers\/pd-implementer\.md.*"implementerBrief": \{ "paste": true \}/);
+  assert.deepEqual(await said("stock\nmy rule\n", { implementerBrief: { paste: true } }), []);
 });

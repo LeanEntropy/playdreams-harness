@@ -1,0 +1,6 @@
+Built from '6000.7/respin/6000.7.0f1-b7846be941b4' branch; Version is '6000.7.0f1 (ea2b73bb28cf) revision 15346547'; Using compiler version '195136248'; Build Type 'Release'
+Initialize engine version: 6000.7.0f1 (ea2b73bb28cf)
+Begin MonoManager ReloadAssembly
+*** Tundra build success (0.37 seconds), 1 items updated, 232 evaluated
+Begin MonoManager ReloadAssembly
+-build is expected to be used along with -activeBuildProfile argument.

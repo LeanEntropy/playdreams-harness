@@ -24,10 +24,10 @@ import { WAN_MODEL_ID } from "./video-providers/wan-modes.mjs";
 const SUBMIT_URL = `${WAN_BASE}/models/${WAN_MODEL_ID}`;
 const statusUrl = (id) => `${WAN_BASE}/requests/${id}/status`;
 
-test("registered beside Veo, found by model id, priced at $0.13 for 5 s / 480p", () => {
+test("registered beside Omni, found by model id, priced at $0.13 for 5 s / 480p", () => {
   assert.equal(getProvider("runcomfy"), wan);
   assert.equal(providerForModel(WAN_MODEL_ID), wan);
-  assert.ok(providerForModel("veo-3.1-fast-generate-preview"));
+  assert.ok(providerForModel("gemini-omni-1.2-flash"));
   assert.deepEqual(
     listProviders().map((i) => i.providerId),
     ["runcomfy", "dashscope", "google"],
@@ -224,5 +224,13 @@ test("cancel is confirmed only when RunComfy then reports the request cancelled"
   const refused = fakeFetch([{ response: () => jsonResponse(400, { detail: "running" }) }]);
   const r = await wan.cancel("req-1", wanCtx(refused));
   assert.equal(r.ok, false);
-  assert.match(r.reason, /queued/);
+  assert.match(r.reason, /refused the cancel \(HTTP 400\)/, "an HTTP error keeps its own reason");
+  const running = fakeFetch([
+    { response: () => jsonResponse(202, { outcome: "not_cancellable" }) },
+    { response: () => jsonResponse(200, { status: "in_progress" }) },
+  ]);
+  assert.deepEqual(await wan.cancel("req-1", wanCtx(running)), {
+    ok: false,
+    reason: "RunComfy can only cancel a video that is still waiting in its queue.",
+  });
 });

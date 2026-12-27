@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs, { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import {
   detectEngine,
@@ -6,6 +8,7 @@ import {
   isSupportedEngine,
   locateGame,
 } from "./engine-detect.mjs";
+import { makeTempDir } from "./lib/test-tmp.mjs";
 
 // Minimal in-memory fs: { "<path>": "<content>" }. Dirs inferred from path prefixes.
 function fakeFs(files) {
@@ -189,3 +192,42 @@ test("findNestedEngineProjects: does not descend into a found project", () => {
     ["g"],
   );
 });
+
+// ── a JS release tree beside the game (release/<id>, js-release-builds.mjs) ──
+
+function releaseTree(root, sourceRel, id) {
+  const put = (rel, body) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), body);
+  };
+  const game = JSON.stringify({ dependencies: { phaser: "^4" } });
+  put(`${sourceRel}/package.json`, game);
+  put(`release/${id}/release.json`, "{}");
+  // The copy a running (or interrupted) build holds is a complete game project.
+  put(`release/${id}/builds/.tmp-1-ab/game/package.json`, game);
+  put(`release/${id}/builds/web-1/site/index.html`, "<!doctype html>");
+  put(
+    `release/${id}/mobile/package.json`,
+    JSON.stringify({ dependencies: { "@capacitor/core": "9.2.0" } }),
+  );
+  put(`release/${id}/mobile/www/index.html`, "<!doctype html>");
+}
+
+for (const [layout, source] of [
+  ["a single game in its own folder", "Game"],
+  ["a prototypes workspace", "prototypes/my-game"],
+])
+  test(`release/ does not change the detected engine or game folder: ${layout}`, () => {
+    const root = makeTempDir("detect-release-");
+    releaseTree(root, source, "my-game");
+    assert.equal(detectEngine(fs, root).engine, "unknown", "the root itself is not a game");
+    assert.deepEqual(
+      findNestedEngineProjects(fs, root).map((p) => p.dir),
+      [source],
+    );
+    const found = locateGame(fs, root);
+    assert.deepEqual(
+      [found.mode, found.gameDir, found.detection.engine],
+      ["subdir", source, "web"],
+    );
+  });

@@ -91,7 +91,9 @@ const unityPyFiles = () =>
     .flatMap((d) => {
       const dir = `${UNITY_SKILLS}/${d.name}/scripts`;
       if (!existsSync(join(REPO, dir))) return [];
-      return readdirSync(join(REPO, dir)).filter((f) => f.endsWith(".py")).map((f) => `${dir}/${f}`);
+      return readdirSync(join(REPO, dir))
+        .filter((f) => f.endsWith(".py"))
+        .map((f) => `${dir}/${f}`);
     });
 
 test(`${UT_ENV} exists and defines no DEFAULT_VERSION`, () => {
@@ -105,5 +107,8 @@ test("the Unity skills ship toolkit scripts to scan", () => {
 
 for (const rel of unityPyFiles())
   test(`${rel} uses no ut_env.DEFAULT_VERSION`, () => {
-    assert.ok(!/ut_env\.DEFAULT_VERSION/.test(read(rel)), "a pinned default editor version is used");
+    assert.ok(
+      !/ut_env\.DEFAULT_VERSION/.test(read(rel)),
+      "a pinned default editor version is used",
+    );
   });

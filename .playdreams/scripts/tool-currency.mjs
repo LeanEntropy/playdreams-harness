@@ -89,7 +89,7 @@ export function statusText(snap) {
   rows.push(...extraStatusRows(snap.health ?? [], snap.items, pad));
   const extra = snap.godotMinor
     ? [
-        `godot-minor: Godot ${snap.godotMinor.recommended} is available (project on ${snap.godotMinor.installed}) — /upgrade-engine`,
+        `godot-minor: Godot ${snap.godotMinor.recommended} is available (${snap.godotMinor.on}); the game moves only with /upgrade-engine`,
       ]
     : [];
   return [head, ...rows, ...extra].join("\n");

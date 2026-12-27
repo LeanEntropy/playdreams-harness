@@ -44,10 +44,13 @@ export function renderSpriteRecords(sprites = []) {
   return `<h2 class="sv-list-head">Sprites in the project</h2><div class="tiles sprite-records">${sprites.map(recordTile).join("")}</div>`;
 }
 
+/** The clip tiles alone (the toolbar repaints them as its filters change). */
+export const renderTakeTiles = (takes) => takes.map((t) => (t.error ? brokenTile(t) : clipTile(t))).join("");
+
+// The upload row, then the toolbar host and count (sprites-list.js fills them), then the clips.
 export function renderTakeList(takes) {
   if (takes.length === 0) return `${pageHead("Sprites", "No clips yet.")}${renderUploadForm()}`;
-  const tiles = takes.map((t) => (t.error ? brokenTile(t) : clipTile(t))).join("");
-  return `${pageHead("Sprites", "Pick a clip, then pick its frames.")}${renderUploadForm()}<div class="tiles">${tiles}</div>`;
+  return `${pageHead("Sprites", "Pick a clip, then pick its frames.")}${renderUploadForm()}<div id="sp-filter-host"></div><div class="g-total" id="sp-total"></div><div class="tiles" id="sp-tiles">${renderTakeTiles(takes)}</div>`;
 }
 
 export function renderError(err) {

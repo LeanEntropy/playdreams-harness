@@ -29,7 +29,7 @@
  * Block contract: the deny JSON alone on stdout, exit 0 (see hook-io.mjs). Never throws.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
 import { inHarnessRepo } from "../scripts/paths.mjs";
@@ -98,8 +98,9 @@ export function decide(payload, root = process.cwd()) {
   if (tool !== "Bash" && tool !== "PowerShell") return { block: false };
   const cmd = payload?.tool_input?.command;
   if (typeof cmd !== "string" || !cmd.includes("test")) return { block: false }; // cheap reject
-  // Harness repo only. Everywhere else this hook is inert — it ships, and ships doing nothing.
-  if (!inHarnessRepo(root)) return { block: false };
+  // Harness repo only. Everywhere else this hook is inert — it ships, and ships doing nothing. A clone
+  // of the public repo has no runner, so `npm test` is the right command there.
+  if (!inHarnessRepo(root) || !existsSync(join(root, RUNNER))) return { block: false };
   const globs = suiteGlobs(root);
   for (const segment of lex(cmd)) {
     if (suiteInvocation(segment, globs)) return { block: true, reason: DENY };

@@ -19,9 +19,11 @@ import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { resolveInstalled } from "./lib/local-pkg.mjs";
 import { toolHealth } from "./lib/tool-health.mjs";
 import { neededTools } from "./lib/tool-install-pick.mjs";
+import { windowsTemplate } from "./lib/windows-preset.mjs";
 import { mcpEnvSection, readMcpJson } from "./mcp-env-doctor.mjs";
 import { hostedTokenLines } from "./mcp-headers.mjs";
 import { pdGdkProbeLines } from "./migrations/pd-gdk.mjs";
+import { readJsonSafe, SCOPE_STATE } from "./paths.mjs";
 import { TOOLS } from "./tool-registry.mjs";
 
 // Toolchain preflight: what can this box actually build? Pure, injectable, exit-0
@@ -164,6 +166,12 @@ export function detectCapabilities({
     gutAddon: existsFn(join(projectDir, "addons", "gut", "gut_cmdln.gd")),
     exportTemplates: hasWebTemplate(tmplDir, godotVersion, existsFn),
     exportTemplatesDir: tmplDir,
+    windowsTemplate: windowsTemplate({
+      mode: "debug",
+      templatesDir: tmplDir,
+      version: godotVersion,
+      existsFn,
+    }).ok,
     androidSdk: !!sdk,
     androidJdk: !!jdk,
     androidApksigner: !!findApksigner(sdk, existsFn),
@@ -397,13 +405,15 @@ export {
 } from "./lib/editor-bridge-port.mjs";
 
 // Targets buildable HERE (independent of what the project declares). Any export
-// needs godot + templates; android also needs the SDK; iOS needs a mac toolchain.
+// needs godot + templates; android also needs the SDK; iOS needs a mac toolchain. Windows needs only
+// its own template (a project's preset may name a custom one: export-smoke.mjs looks at that).
 export function buildableTargets(caps) {
   const canExport = caps.godot && caps.exportTemplates;
   const out = [];
   if (canExport) out.push("web");
   if (canExport && caps.androidSdk) out.push("android");
   if (canExport && caps.iosToolchain) out.push("ios");
+  if (caps.godot && caps.windowsTemplate) out.push("windows");
   return out;
 }
 
@@ -479,6 +489,13 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   console.log(
     `[preflight] buildable targets here: ${buildable.length ? buildable.join(", ") : "(none — install Godot export templates; set GODOT_BIN/GODOT_EXPORT_TEMPLATES)"}`,
   );
+  // Only for a project that declares Windows: which template file is missing, by name and version.
+  if (readJsonSafe(join(process.cwd(), SCOPE_STATE))?.targets?.includes?.("windows"))
+    for (const mode of ["debug", "release"]) {
+      const { exportTemplatesDir: templatesDir, godotVersion: version } = caps;
+      const t = windowsTemplate({ mode, templatesDir, version });
+      console.log(`[preflight] windows ${mode} template: ${t.ok ? "ready" : t.reason}`);
+    }
   const blockers = androidSigningBlockers(caps);
   console.log(
     `[preflight] android SIGNED apk: ${blockers.length ? "blocked — missing " + blockers.join(", ") : "ready"}`,

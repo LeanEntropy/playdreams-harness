@@ -131,3 +131,25 @@ export const tool = (name, extra = {}) => ({
   inputSchema: { type: "object", properties: {} },
   ...extra,
 });
+
+/** Wait for a spawned server to exit, with a limit of its own and an error that says so. */
+export function exitOf(child) {
+  let err = "";
+  child.stderr.on("data", (c) => {
+    err += c;
+  });
+  const closed = new Promise((resolve) => child.on("close", resolve));
+  return {
+    stderr: () => err,
+    async after(ms) {
+      let timer;
+      const late = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          child.kill("SIGKILL");
+          reject(new Error(`the server was still running ${ms} ms after its input closed: ${err}`));
+        }, ms);
+      });
+      return Promise.race([closed, late]).finally(() => clearTimeout(timer));
+    },
+  };
+}

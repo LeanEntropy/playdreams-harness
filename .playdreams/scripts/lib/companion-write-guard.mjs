@@ -28,6 +28,18 @@ export function isLoopbackHost(hostHeader) {
   );
 }
 
+// null when a request may be answered at all, else a short reason. Without this a DNS-rebinding page
+// (its own hostname, pointed at 127.0.0.1) reads every served file. `hosts` are this project's own
+// public names, which companion-router forwards unchanged; only the Host header counts, because a
+// page can set X-Companion-Subdomain and its like but never Host.
+export function hostRefusal(headers, hosts = []) {
+  const name = String(headers.host ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+  return isLoopbackHost(headers.host) || hosts.includes(name) ? null : "host is not this server";
+}
+
 const single = (v) => (typeof v === "string" ? v : undefined);
 
 // null when the write may proceed, else a short reason (never echoes the token).

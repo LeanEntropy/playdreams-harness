@@ -1,6 +1,6 @@
 ﻿import { wireRotateGizmo } from "./rotate-wiring.js";
 
-export async function rigPane(root,c,apiFetch,draft,onMap) {
+export async function rigPane(root,c,apiFetch,draft,onMap,edits) {
   function add(parent,tag,text) {
     const el = document.createElement(tag);
     el.textContent = text ?? "";
@@ -82,6 +82,7 @@ export async function rigPane(root,c,apiFetch,draft,onMap) {
       review=add(box,"details");
     }
     function refresh(dirty) {
+      edits.set("rig-map","Rig map",dirty);
       const assigned=picks.map(p=>p.value).filter(Boolean);
       if (review) {
         const groups=removalPreview(tree,new Set([...allowed,...assigned.map(Number)]));

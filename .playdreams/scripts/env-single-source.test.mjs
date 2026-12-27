@@ -110,6 +110,7 @@ const LIB_FED_BY_CALLER = {
     "device-perf",
   ],
   ".playdreams/scripts/companion-dns.mjs": ["companion-serve"],
+  ".playdreams/scripts/lib/capacitor-checks.mjs": ["capacitor-doctor"],
   ".playdreams/scripts/lib/companion-publish-async.mjs": ["companion-publish", "companion-serve"],
   ".playdreams/scripts/lib/build-verify-run.mjs": ["build-verify", "export-android", "export-ios"],
   ".playdreams/scripts/lib/feature-burst.mjs": ["feature-checks", "feature-reference"],
@@ -124,7 +125,9 @@ const LIB_FED_BY_CALLER = {
   ".playdreams/scripts/lib/metrics-ga4.mjs": ["metrics-pull"],
   ".playdreams/scripts/lib/metrics-play.mjs": ["metrics-pull"],
   ".playdreams/scripts/lib/preflight-ios-core.mjs": ["preflight-ios"],
+  ".playdreams/scripts/lib/release-args.mjs": ["store-deploy"],
   ".playdreams/scripts/lib/release-commands.mjs": ["store-deploy"],
+  ".playdreams/scripts/lib/release-plan.mjs": ["store-deploy"],
   ".playdreams/scripts/lib/release-upload.mjs": ["store-deploy"],
   ".playdreams/scripts/store-notes-only.mjs": ["store-deploy"],
   ".playdreams/scripts/sprite-studio-budget.mjs": [

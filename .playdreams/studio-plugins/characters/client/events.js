@@ -1,4 +1,4 @@
-export function eventEditor(panel,select,clips,player,apiFetch,params) {
+export function eventEditor(panel,select,clips,player,apiFetch,params,edits) {
   const host=document.createElement("div"),cache=new Map();
   panel.append(host);
   select.addEventListener("change",()=>{
@@ -10,13 +10,13 @@ export function eventEditor(panel,select,clips,player,apiFetch,params) {
       cache.set(index,box);
       const url="plugin/characters/events?"+params+"&clip="+index;
       box.textContent="Loading events...";
-      apiFetch(url).then(data=>edit(box,url,data,clips[index].duration))
+      apiFetch(url).then(data=>edit(box,url,data,clips[index].duration,"events:"+index))
         .catch(()=>{box.textContent="Events unavailable.";});
     }
     host.append(cache.get(index));
   });
 
-  function edit(box,url,{generation,record,previous},duration) {
+  function edit(box,url,{generation,record,previous},duration,key) {
     box.innerHTML=`<legend>Event markers</legend>
       <label>Marker <input data-action="char_draft" value="footL" required list="cs-markers"
         pattern="footL|footR|splash|paddleIn|paddleOut|blink|sfx:[A-Za-z0-9_.\\-]{1,48}"></label>
@@ -29,6 +29,7 @@ export function eventEditor(panel,select,clips,player,apiFetch,params) {
     function changed() {
       status.textContent="Unsaved changes";
       save.disabled=false;
+      edits.set(key,"Event markers",true);
     }
     function render() {
       list.replaceChildren();
@@ -68,6 +69,7 @@ export function eventEditor(panel,select,clips,player,apiFetch,params) {
         render();
         save.disabled=true;
         status.textContent="Events saved";
+        edits.set(key,"Event markers",false);
       } catch { status.textContent="Save failed. Check the edit target or reload to see newer events."; }
       finally { box.disabled=false; }
     };

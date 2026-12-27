@@ -12,6 +12,8 @@ import { keyFilePath } from "../lib/pd-key-file.mjs";
 import { ensureTrial } from "../lib/pd-key-trial.mjs";
 import { loadStudioPlugins } from "../lib/studio-plugins.mjs";
 import { wakeReport } from "../lib/studio-wake-doctor.mjs";
+import { unsettledPaidJobs, withPaidJobs } from "../sprite-studio-paid-report.mjs";
+import { storeRoot } from "../sprite-studio-paths.mjs";
 import { toolsFor } from "./action-registry.mjs";
 import { isGitRoot } from "./action-target.mjs";
 import { createChannelBridge } from "./channel.mjs";
@@ -19,7 +21,7 @@ import { projectFacts, withProjectFacts } from "./char-tools-gate.mjs";
 import { withListenerStatus } from "./chat-listen.mjs";
 import { chatTools, withChatConfirm } from "./chat-tools.mjs";
 import { civchartsTools } from "./civcharts-tools.mjs";
-import { projectRoot, readConfig, watchConfig } from "./config.mjs";
+import { engineOf, projectRoot, readConfig, watchConfig } from "./config.mjs";
 import { gdkFallbacks } from "./gdk-fallback.mjs";
 import { createGodotBridge } from "./godot-bridge.mjs";
 import { createHostedForwarder, pdKeyGetter } from "./hosted-forward.mjs";
@@ -32,6 +34,7 @@ import { openViaCli } from "./studio-cli-fallback.mjs";
 import { createStudioRuntime } from "./studio-runtime.mjs";
 import { createRegistry, groupEnabled } from "./tool-registry.mjs";
 
+const EXIT_WAIT_MS = 5000;
 export const SERVER_INFO = { name: "playdreams", version: "0.1.0" };
 export const CAPABILITIES = {
   tools: { listChanged: true },
@@ -67,7 +70,8 @@ export async function startServer({
 } = {}) {
   const restoreConsole = guard ? guardConsole(errorOutput) : () => {};
   // The project facts (character data, the Sketchfab key) decide the char_ tools; re-read with config.
-  const configOf = (config) => withProjectFacts(config, projectFacts(root, { osEnv: env }));
+  const configOf = (config) =>
+    withProjectFacts(config, projectFacts(root, { osEnv: env, engine: engineOf(config) }));
   const registry = createRegistry({
     config: configOf(readConfig(root)),
     redact: knownValues.redact,
@@ -92,6 +96,7 @@ export async function startServer({
         ...studioOpts,
       })
     : null;
+  const studioStore = () => storeRoot(root);
   for (const t of pdTools({
     getConfig: () => registry.config(),
     getClient,
@@ -100,6 +105,7 @@ export async function startServer({
     getTrash: () => listTrash(root),
     getOverCapRefs: () => overCapRefs(root),
     getWake: () => wakeReport(root),
+    getPaidJobs: () => (runtime ? unsettledPaidJobs(studioStore()) : null),
     getJen: runtime ? () => jenBlock(root, { runtime }) : undefined,
     env,
   }))
@@ -155,7 +161,7 @@ export async function startServer({
   const syncHosted = (config) => {
     for (const g of hostedFwd?.groups() ?? []) if (groupEnabled(g, config)) hostedFwd.ensure(g);
   };
-  const callTool = withJenStatus(
+  const withStudio = withJenStatus(
     withListenerStatus(
       withChatConfirm((n, a, c) => registry.call(n, a, c), runtime),
       runtime ? root : null,
@@ -163,6 +169,7 @@ export async function startServer({
     runtime ? root : null,
     runtime,
   );
+  const callTool = runtime ? withPaidJobs(withStudio, studioStore) : withStudio;
   for (const t of extraTools) registry.register(t);
 
   front = createFront({
@@ -207,8 +214,7 @@ export async function startServer({
     restoreConsole();
   };
   const done = front.done.then(async () => {
-    await hostedFwd?.stop();
-    await runtime?.stop();
+    await Promise.all([hostedFwd?.stop(), runtime?.stop()]);
     stop();
   });
   return { front, registry, studio: runtime, stop: () => front.close(), done };
@@ -236,7 +242,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     knownValues.invalidate();
     return refresher.refresh();
   };
-  await startServer({
+  const server = await startServer({
     root,
     input: process.stdin,
     output: process.stdout,
@@ -245,4 +251,17 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     hosted: probe ? false : {},
     knownValues,
   });
+  // The process ends by itself once everything stopped. Whatever is still open after the input closed
+  // and the running calls finished must not keep it: the timer holds nothing open, it only ends that.
+  // A paid call another session runs through this studio is waited for first (at most PAID_WAIT_MS),
+  // and the studio then gets its own EXIT_WAIT_MS to end.
+  const lastResort = (waited = false) =>
+    setTimeout(() => {
+      const waiting = server.studio?.draining() ?? false;
+      if (waiting || waited) return lastResort(waiting);
+      const open = process.getActiveResourcesInfo().join(", ");
+      process.stderr.write(`[playdreams] still open after the input closed: ${open}; exiting\n`);
+      process.exit(0);
+    }, EXIT_WAIT_MS).unref();
+  server.front.done.then(() => lastResort());
 }

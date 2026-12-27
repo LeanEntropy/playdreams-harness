@@ -24,7 +24,8 @@ test("review 14.1: a nested shell's cd does not re-anchor the outer tree copy", 
     "pwsh -Command 'cd /tmp'; cp -r /x/.playdreams .",
   ])
     assert.equal(shell(cwd, c).block, true, c);
-  assert.equal(shell(cwd, "bash -c 'cd /tmp && cp -a snap/. .'").block, false);
+  // Not /tmp: on POSIX the temp project sits under it, so that copy could reach the project.
+  assert.equal(shell(cwd, "bash -c 'cd /opt/elsewhere && cp -a snap/. .'").block, false);
 });
 
 test("review 14.2: a nonrecursive xcopy of a directory still merges into its destination", () => {

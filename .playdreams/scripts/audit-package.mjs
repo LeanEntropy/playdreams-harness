@@ -335,7 +335,7 @@ function parseCliArgs(argv) {
   return { aab, project, json, record };
 }
 
-function main(argv) {
+async function main(argv) {
   const REPO_ROOT = repoRootFrom(import.meta.url);
   loadEnvOrExit(REPO_ROOT);
   const { aab, project, json, record } = parseCliArgs(argv);
@@ -354,6 +354,10 @@ function main(argv) {
     const forbiddenRoots = readForbiddenRoots(REPO_ROOT);
     process.exit(runUnityAuditCli({ aab, json, record, forbiddenRoots }));
   }
+  // So is a JS game's Android project (capacitor-release-io.mjs).
+  const capacitor = await import("./capacitor-release-io.mjs");
+  if (capacitor.isCapacitorProject(project))
+    process.exit(await capacitor.runCapacitorCli("audit", { aab, project, json, record }));
   // A MISSING PROJECT IS UNVERIFIABLE, NEVER THE REPO ROOT. Deriving the required set from a tree
   // with no `project.godot` made `missing.length === 0` trivially true and recorded `ok:true` on the
   // REAL artifact hash — which (newest-match-wins) SUPERSEDED a genuine FAIL. `0 of 0` is not a
@@ -441,4 +445,8 @@ function main(argv) {
 }
 
 const entry = process.argv[1];
-if (entry && import.meta.url === pathToFileURL(entry).href) main(process.argv.slice(2));
+if (entry && import.meta.url === pathToFileURL(entry).href)
+  main(process.argv.slice(2)).catch((e) => {
+    console.error(`[audit-package] ${e?.stack ? e.stack : e}`);
+    process.exit(1);
+  });

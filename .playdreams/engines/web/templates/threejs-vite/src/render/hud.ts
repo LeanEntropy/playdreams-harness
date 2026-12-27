@@ -1,7 +1,7 @@
-// DOM-overlay HUD: score, countdown, a hint line, the win/lose banner, and a
-// full-screen impact flash. A DOM overlay (rather than in-canvas text) is simpler
-// for a 3D scene and trivially testable/inspectable. Safe-area insets are handled
-// entirely in CSS (env(safe-area-inset-*)), so this file never computes geometry.
+// DOM-overlay HUD: score, countdown, a hint line and the win/lose banner. A DOM overlay
+// (rather than in-canvas text) is simpler for a 3D scene and trivially testable/inspectable.
+// Safe-area insets are handled entirely in CSS (env(safe-area-inset-*)), so this file never
+// computes geometry.
 
 import { TUNING } from "../config/tuning";
 import type { Mode, SimState } from "../game/types";
@@ -19,7 +19,6 @@ export class Hud {
   private readonly score = el("hud-score");
   private readonly timer = el("hud-timer");
   private readonly banner = el("hud-banner");
-  private readonly flash = el("flash");
   private lastMode: Mode = "playing";
 
   update(state: SimState): void {
@@ -45,15 +44,5 @@ export class Hud {
     this.banner.textContent = text;
     this.banner.style.color = color;
     this.banner.hidden = false;
-  }
-
-  /** Brief full-screen colour wash for impacts / win / lose (view-only juice). */
-  flashScreen(color: string): void {
-    this.flash.style.background = color;
-    this.flash.style.opacity = "1";
-    // Next frame, transition it back out (CSS handles the fade).
-    requestAnimationFrame(() => {
-      this.flash.style.opacity = "0";
-    });
   }
 }

@@ -3,8 +3,8 @@
 // GROW: every test function and every assertion recorded at the red must still be there, and no
 // skip/pending marker may appear that was not there. Anything else is a weakened test, refused.
 //
-// SYNTAX-AWARE for JavaScript/TypeScript (node:test, jest, vitest) and GDScript (GUT) through
-// lib/test-lexer.mjs: comments are not code (a test wrapped in /* */ or `#` is gone), strings are not
+// SYNTAX-AWARE for JavaScript/TypeScript (node:test, jest, vitest), GDScript (GUT) and C# (NUnit and
+// the Unity Test Framework) through lib/test-lexer.mjs: comments are not code (a test wrapped in /* */ or `#` is gone), strings are not
 // code (an "assert" inside a string is no assertion), and an assertion is its WHOLE call expression —
 // `assert.equal(\n  total,\n  5\n)` is recorded as `assert.equal(total,5)`, so changing its expected
 // argument on another line is caught. Formatting (whitespace, trailing commas) never counts.
@@ -16,6 +16,7 @@
 // What it does NOT catch alone: an assertion kept verbatim but made unreachable. The runner evidence
 // (lib/test-runners.mjs) closes that half: every red-recorded case must run and pass at green.
 import { langOf, lex } from "./test-lexer.mjs";
+import { ASSERT_START_CS, csTests } from "./test-lexer-cs.mjs";
 
 export const SNAPSHOT_VERSION = 2;
 
@@ -24,6 +25,7 @@ const TEST_FN_RE = {
   js: /\b(?:test|it)\s*\(\s*(["'`])((?:(?!\1).)+)\1/,
 };
 const ASSERT_START_RE = {
+  cs: ASSERT_START_CS,
   gd: /\b(assert\w*)\s*\(/g,
   js: /\b(assert\w*(?:\s*\.\s*\w+)*|expect)\s*\(/g,
 };
@@ -75,32 +77,52 @@ function normalize(code, inStr, from, to) {
 
 const lineAt = (text, offset) => text.slice(0, offset).split("\n").length;
 
-/**
- * { v, lang, tests: string[], asserts: string[], skips: number, unparsed: string|null } for one file.
- * `fileOrLang` is the file path (its extension picks the language) or "js" / "gd".
- */
-export function snapshotText(text, fileOrLang) {
-  const lang = fileOrLang === "js" || fileOrLang === "gd" ? fileOrLang : langOf(fileOrLang);
-  const empty = { v: SNAPSHOT_VERSION, lang, tests: [], asserts: [], skips: 0 };
-  if (!lang)
-    return {
-      ...empty,
-      unparsed: `unsupported test language (${fileOrLang ?? "?"}): JS/TS or GDScript only`,
-    };
-  const lx = lex(text, lang);
-  if (lx.error) return { ...empty, unparsed: lx.error };
-  const codeLines = lx.code.split("\n");
+// JS and GDScript declare a test on one line.
+function lineTests(lx, lang) {
   const maskedLines = lx.masked.split("\n");
   const tests = [];
   let skips = 0;
-  codeLines.forEach((line, i) => {
+  lx.code.split("\n").forEach((line, i) => {
     const m = TEST_FN_RE[lang].exec(line);
     // the keyword must be code, not string content (masked keeps code characters only)
     if (m && maskedLines[i].slice(m.index, m.index + 2) === line.slice(m.index, m.index + 2))
       tests.push(m[2] ?? m[1]);
     if (SKIP_RE.test(maskedLines[i])) skips++;
   });
-  const asserts = [];
+  return { tests, asserts: [], skips, error: null };
+}
+
+// C#: each parameter set is a test of its own, and an ExpectedResult is an assertion.
+function attributeTests(lx) {
+  const { tests, skips, error } = csTests(lx.masked);
+  const named = tests.map((t) => ({ ...t, text: normalize(lx.code, lx.inStr, t.from, t.to - 1) }));
+  return {
+    tests: named.map((t) => (/^TestCase/.test(t.attr) ? `${t.method} [${t.text}]` : t.method)),
+    asserts: named
+      .filter((t) => /\bExpectedResult\s*=/.test(lx.masked.slice(t.from, t.to)))
+      .map((t) => `${t.method} [${t.text}]`),
+    skips,
+    error,
+  };
+}
+
+/**
+ * { v, lang, tests: string[], asserts: string[], skips: number, unparsed: string|null } for one file.
+ * `fileOrLang` is the file path (its extension picks the language) or "js" / "gd" / "cs".
+ */
+export function snapshotText(text, fileOrLang) {
+  const lang = Object.hasOwn(ASSERT_START_RE, fileOrLang ?? "") ? fileOrLang : langOf(fileOrLang);
+  const empty = { v: SNAPSHOT_VERSION, lang, tests: [], asserts: [], skips: 0 };
+  if (!lang)
+    return {
+      ...empty,
+      unparsed: `unsupported test language (${fileOrLang ?? "?"}): JS/TS, GDScript or C# only`,
+    };
+  const lx = lex(text, lang);
+  if (lx.error) return { ...empty, unparsed: lx.error };
+  const found = lang === "cs" ? attributeTests(lx) : lineTests(lx, lang);
+  if (found.error) return { ...empty, unparsed: found.error };
+  const { tests, asserts, skips } = found;
   for (const m of lx.masked.matchAll(ASSERT_START_RE[lang])) {
     const open = m.index + m[0].length - 1;
     let end = closeParen(lx.masked, open);

@@ -66,6 +66,43 @@ test("scrub holds last key, replay starts at zero and rest releases action", () 
   }
 });
 
+test("with Loop off a clip stops on its last pose, once, and Play starts it again",()=>{
+  const {player,action,samples}=setup();
+  player.setLoop(false);
+  player.tick(1.5);
+  player.tick(1.5);
+  assert.deepEqual(samples.at(-1),[2,2,false]);
+  assert.equal(action.time,2,"the last pose, not the first");
+  const count=samples.length;
+  player.tick(1);
+  assert.equal(samples.length,count);
+  player.toggle();
+  assert.deepEqual(samples.at(-1),[0,2,true]);
+  player.select(0);
+  player.tick(3);
+  assert.deepEqual(samples.at(-1),[2,2,false],"kept for the next clip");
+  player.setLoop(true);
+  player.toggle();
+  player.tick(3);
+  assert.deepEqual(samples.at(-1),[1,2,true]);
+});
+
+test("with Loop off springs settle on the last pose, and a preview still repeats",()=>{
+  const {player,action,samples}=setup(),steps=[];
+  player.setLoop(false);
+  player.setSpring({restore(){},init(){ steps.length=0; },advance(dt,wrapped){ steps.push([action.time,!!wrapped]); }});
+  for(let i=0;i<50;i++) player.tick(.05);
+  assert.equal(steps.length,240);
+  assert(Math.abs(steps.at(-1)[0]-2)<1e-9);
+  assert(steps.every(([,wrapped])=>!wrapped));
+  assert.deepEqual(samples.at(-1),[2,2,false]);
+  player.preview({duration:1,sample(){},stop(){}});
+  player.tick(1.25);
+  assert.deepEqual(samples.at(-1),[.25,1,true]);
+  player.preview(null);
+  assert.deepEqual(samples.at(-1),[2,2,false]);
+});
+
 test("spring steps follow clip time across wraps, pause, seek and removal",()=>{
   function simulate(frames) {
     const {player,action}=setup(),steps=[];

@@ -32,6 +32,9 @@ const PATH = "[A-Za-z0-9_\\-.]+(?:/[A-Za-z0-9_\\-.]+)*";
 // Scratch work under a `wip/` directory is never indexed: memory files get committed, and a project
 // whose layout check forbids tracked files naming wip/ paths could not commit them otherwise.
 export const WIP_PATH = /(?:^|[/\\]|:\/\/)wip[/\\]/i;
+const WIP_IN_TEXT = /(?:[^\s"'`()<>,;=:]|:(?=[/\\]))*(?<![A-Za-z0-9_.-])wip[/\\][^\s"'`()<>,;]*/gi;
+/** The same for a text that goes into such a note: a path under wip/ becomes "(scratch file)". */
+export const withoutWipPaths = (text) => String(text).replace(WIP_IN_TEXT, "(scratch file)");
 
 // Ordered: the first category to claim an id keeps it, so a harness script is not also listed as
 // a bare file path. Each entry is one or more global regexes; `group` picks a capture, `map`

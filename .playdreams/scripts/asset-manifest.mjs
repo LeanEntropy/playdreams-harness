@@ -21,6 +21,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { listAabEntries, readAabEntriesBytes } from "./audit-package-io.mjs";
+import { isNewerPack } from "./lib/newer-pack.mjs";
 import { entryBytes, findPck, openPck, overlayByPath, patchSemantics } from "./pck-parse.mjs";
 
 const md5hex = (buf) => createHash("md5").update(buf).digest("hex");
@@ -295,6 +296,6 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     process.exit(0);
   } catch (e) {
     console.error(`[asset-manifest] UNREADABLE: ${String(e?.message ?? e)}`);
-    process.exit(1);
+    process.exit(isNewerPack(e) ? 2 : 1);
   }
 }

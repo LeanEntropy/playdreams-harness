@@ -37,11 +37,20 @@ export function modelBlock(ledger) {
   return b && typeof b === "object" && !Array.isArray(b) ? b : {};
 }
 
-/** One model's cap as the config sets it, before env: a valid entry, else the $3 default. */
+// A model that took the place of a retired one is held to that one's cap too until it has its own.
+const TOOK_OVER_FROM = new Map([["gemini-omni-1.2-flash", "veo-3.1-fast-generate-preview"]]);
+
+/**
+ * One model's cap as the config sets it, before env: a valid entry, else the $3 default, or less
+ * when the model it replaced has a lower cap.
+ */
 export function configModelLimit(ledger, id) {
   const b = modelBlock(ledger);
-  const v = Object.hasOwn(b, id) ? usd(b[id]) : undefined;
-  return v ?? DEFAULT_MODEL_MONTHLY_USD;
+  const own = (m) => (Object.hasOwn(b, m) ? usd(b[m]) : undefined);
+  return (
+    own(id) ??
+    Math.min(DEFAULT_MODEL_MONTHLY_USD, own(TOOK_OVER_FROM.get(id)) ?? DEFAULT_MODEL_MONTHLY_USD)
+  );
 }
 
 /** Every model id the blocks name, so an entry removed (back to the default) is compared too. */
@@ -58,7 +67,12 @@ export function modelCaps(ledger, env = {}, ownerUsd = undefined) {
   const e = usd(env?.[MODEL_BUDGET_ENV]);
   const tight = (v) => (ownerUsd !== undefined ? ownerUsd : e === undefined ? v : Math.min(v, e));
   const byModel = {};
-  for (const id of modelIdsOf(ledger)) byModel[id] = tight(configModelLimit(ledger, id));
+  // Named only when the retired model's cap is in the config; else the default says it all.
+  const heirs = [...TOOK_OVER_FROM.keys()].filter((id) =>
+    Object.hasOwn(modelBlock(ledger), TOOK_OVER_FROM.get(id)),
+  );
+  for (const id of [...modelIdsOf(ledger), ...heirs])
+    byModel[id] = tight(configModelLimit(ledger, id));
   return { defaultUsd: tight(DEFAULT_MODEL_MONTHLY_USD), byModel };
 }
 export const modelCapOf = (caps, id) => caps?.byModel?.[id] ?? caps?.defaultUsd;

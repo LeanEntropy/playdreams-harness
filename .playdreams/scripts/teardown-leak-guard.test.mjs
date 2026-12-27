@@ -175,11 +175,14 @@ test("staged and untracked copies are found, gitignored, recorded; release block
     assert.equal(readFileSync(join(root, ".gitignore"), "utf8"), gi, "idempotent");
     assert.equal(readLeakState(root).open.length, 2);
     const line = leakBannerLine(root);
-    assert.ok(line.includes("allowed for testing, will block any production/release build"), line);
+    assert.ok(
+      line.includes("allowed for testing and in builds, refused at any store upload"),
+      line,
+    );
     assert.ok(line.includes('git rm --cached -- "Game/art/shadow.png"'), line);
     const rel = exportLeakCheck(root, { release: true });
     assert.equal(rel.block, true);
-    assert.match(rel.message, /RELEASE REFUSED/);
+    assert.match(rel.message, /UPLOAD REFUSED/);
     assert.equal(exportLeakCheck(root).block, false);
   } finally {
     rmSync(root, { recursive: true, force: true });

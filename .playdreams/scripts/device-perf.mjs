@@ -142,7 +142,7 @@ export function parseMeminfo(text) {
 // (desired-present, actual-present, frame-ready). Rows carrying the platform's "pending" sentinel
 // (INT64_MAX) or a zero are dropped. Present INTERVALS give an fps read that owes nothing to the
 // engine's own frame counter.
-const PENDING = 9223372036854775807;
+const PENDING = 2 ** 63; // INT64_MAX as a double, the value Number() gives for the printed sentinel
 export function parseSurfaceFlingerLatency(text) {
   const rows = String(text ?? "")
     .split(/\r?\n/)

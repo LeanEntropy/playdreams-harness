@@ -59,7 +59,11 @@ test("200 seeded ledgers conserve shares and agree on unresolved exposure", () =
       const shares = reservationShares(event);
       assert.equal(shares.length, items.length);
       close(sum(shares), usd, `ledger ${run} ${op} shares`);
-      if (!event.itemUsd) assert.deepEqual(shares, items.map(() => usd / items.length));
+      if (!event.itemUsd)
+        assert.deepEqual(
+          shares,
+          items.map(() => usd / items.length),
+        );
 
       items.forEach((item, i) => {
         const share = event.itemUsd ? prices[i] : usd / items.length;
@@ -91,7 +95,10 @@ test("both caps scale relative prices to the reservation total", () => {
   const event = { ...mixed, itemUsd: [1, 3] };
   assert.deepEqual(reservationShares(event), [2.5, 7.5]);
   assert.deepEqual(spendByModel([event]), { m1: 2.5, m2: 7.5 });
-  assert.deepEqual(replayLedger([event]).unresolved.map((r) => r.usd), [2.5, 7.5]);
+  assert.deepEqual(
+    replayLedger([event]).unresolved.map((r) => r.usd),
+    [2.5, 7.5],
+  );
 });
 
 const stamp = "2026-12-16T15:00:00.000Z";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ const SUITE_SCRIPT = 'node --test ".playdreams/**/*.test.mjs" "harness-dev/scrip
 function harnessRoot(testScript = SUITE_SCRIPT) {
   const root = makeTempDir("suite-route-");
   mkdirSync(join(root, "harness-dev", "scripts"), { recursive: true });
+  writeFileSync(join(root, "harness-dev", "scripts", "test-run.mjs"), "");
   mkdirSync(join(root, ".playdreams", "personas"), { recursive: true }); // the source-repo marker
   writeFileSync(
     join(root, "package.json"),
@@ -87,6 +88,12 @@ test("it is inert outside the harness repo, and for tools other than Bash/PowerS
     false,
   );
   assert.equal(decide({ tool_name: "Bash", tool_input: {} }, harnessRoot()).block, false);
+});
+
+test("a clone of the public repo has no runner, so npm test runs there", () => {
+  const root = harnessRoot();
+  rmSync(join(root, "harness-dev"), { recursive: true });
+  assert.equal(decide(bash("npm test"), root).block, false);
 });
 
 test("PowerShell spellings are gated too", () => {

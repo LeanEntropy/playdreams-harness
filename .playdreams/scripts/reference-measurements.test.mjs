@@ -11,8 +11,8 @@ import {
   completenessRatioProblems,
   ENFORCING_SCHEMA,
   ENUMERATING_KINDS,
-  evidenceFrames,
   EXIT,
+  evidenceFrames,
   ID_RE,
   INSTRUMENT_FIELDS,
   INSTRUMENT_UNBOUNDED,
@@ -20,12 +20,12 @@ import {
   KINDS,
   loadMeasurements,
   measurementsVerdict,
-  reachLine,
-  recordProblems,
-  referencedIds,
   RETRACTION_STATUSES,
   RETROACTIVE_RULES,
   RULE_REACH,
+  reachLine,
+  recordProblems,
+  referencedIds,
   ruleState,
   SCHEMA_VERSION,
   TEMPLATE,
@@ -92,7 +92,11 @@ test("the fixed record PASSES", () => {
       base(),
       base({ id: "M-002", kind: "layout", aspect: "20:9", resolution: "1080x2400" }),
       base({ id: "M-003", kind: "structure", startAnchored: true, progressReadout: "Matches 0" }),
-      base({ id: "M-004", selector: "emptiest board", selectorValidity: "HUD band lit at normal brightness; no full-screen overlay" }),
+      base({
+        id: "M-004",
+        selector: "emptiest board",
+        selectorValidity: "HUD band lit at normal brightness; no full-screen overlay",
+      }),
     ],
   };
   const v = measurementsVerdict(good);
@@ -103,12 +107,16 @@ test("the fixed record PASSES", () => {
 });
 
 test("a structure claim may be stamped remainderOnly instead of anchored", () => {
-  const v = measurementsVerdict({ measurements: [base({ kind: "structure", remainderOnly: true })] });
+  const v = measurementsVerdict({
+    measurements: [base({ kind: "structure", remainderOnly: true })],
+  });
   assert.deepEqual(v.problems, []);
 });
 
 test("startAnchored must cite the readout it read", () => {
-  const v = measurementsVerdict({ measurements: [base({ kind: "structure", startAnchored: true })] });
+  const v = measurementsVerdict({
+    measurements: [base({ kind: "structure", startAnchored: true })],
+  });
   assert.match(joined(v), /must cite the progress readout/);
 });
 
@@ -150,11 +158,16 @@ test("a timing claim with no region and no edges is untestable, not passing", ()
 
 test("eventEdges must name BOTH edges — a half-declared interval is not an interval", () => {
   for (const edges of [{ start: "a" }, { end: "b" }, { start: "", end: "b" }, {}])
-    assert.match(joined(measurementsVerdict({ measurements: [timing({ eventEdges: edges })] })), /must declare eventEdges/);
+    assert.match(
+      joined(measurementsVerdict({ measurements: [timing({ eventEdges: edges })] })),
+      /must declare eventEdges/,
+    );
 });
 
 test("an unlabelled rectangle is refused on ANY kind — it cannot be checked against anything", () => {
-  const v = measurementsVerdict({ measurements: [base({ sourceRegion: { x: 1, y: 2, w: 3, h: 4 } })] });
+  const v = measurementsVerdict({
+    measurements: [base({ sourceRegion: { x: 1, y: 2, w: 3, h: 4 } })],
+  });
   assert.match(joined(v), /sourceRegion must name what is IN it/);
 });
 
@@ -187,8 +200,13 @@ test("duplicate ids are refused — an id must name one measurement", () => {
 test("id shape and kind are both constrained", () => {
   assert.ok(ID_RE.test("M-014"));
   assert.ok(!ID_RE.test("M-1"));
-  assert.match(recordProblems({ ...base(), id: "measurement-1" }, 0).join(""), /id must match M-000/);
-  assert.match(recordProblems({ ...base(), kind: "vibes" }, 0).join(""), new RegExp(KINDS.join(" \| ")));
+  assert.match(
+    recordProblems({ ...base(), id: "measurement-1" }, 0).join(""),
+    /id must match M-000/,
+  );
+  assert.ok(KINDS.length > 1);
+  const said = recordProblems({ ...base(), kind: "vibes" }, 0).join("");
+  assert.ok(said.includes(KINDS.join(" | ")), `names every kind: ${said}`);
 });
 
 test("the citation contract demands all four parts", () => {
@@ -201,7 +219,10 @@ test("the citation contract demands all four parts", () => {
 });
 
 test("referencedIds and unknownIds read ids out of prose", () => {
-  assert.deepEqual(referencedIds("the tray holds 4 [observed M-001] per M-001 and M-014"), ["M-001", "M-014"]);
+  assert.deepEqual(referencedIds("the tray holds 4 [observed M-001] per M-001 and M-014"), [
+    "M-001",
+    "M-014",
+  ]);
   assert.deepEqual(unknownIds("cites M-001 and M-999", ["M-001"]), ["M-999"]);
   assert.deepEqual(referencedIds(null), []);
 });
@@ -248,9 +269,17 @@ test("SCHEMA: the environment override moves in BOTH directions", () => {
   const prev = process.env.PLAYDREAMS_TEMPORAL_ENFORCEMENT;
   try {
     process.env.PLAYDREAMS_TEMPORAL_ENFORCEMENT = "off";
-    assert.equal(ruleState({ schemaVersion: 2 }, "temporal"), "off", "an override can force a rule DOWN");
+    assert.equal(
+      ruleState({ schemaVersion: 2 }, "temporal"),
+      "off",
+      "an override can force a rule DOWN",
+    );
     process.env.PLAYDREAMS_TEMPORAL_ENFORCEMENT = "on";
-    assert.equal(ruleState({ schemaVersion: 1 }, "temporal"), "on", "and UP, to test a migration before committing to it");
+    assert.equal(
+      ruleState({ schemaVersion: 1 }, "temporal"),
+      "on",
+      "and UP, to test a migration before committing to it",
+    );
   } finally {
     if (prev === undefined) delete process.env.PLAYDREAMS_TEMPORAL_ENFORCEMENT;
     else process.env.PLAYDREAMS_TEMPORAL_ENFORCEMENT = prev;
@@ -261,7 +290,10 @@ test("AUDIT: a v1 ledger REPORTS the temporal finding and refuses nothing", () =
   // The migration path, and the reason it is not a retro-block: the rule runs, the hit is reported
   // with its denominator, and the ledger still validates. Fixing the record and bumping the version
   // is what turns the report into a refusal.
-  const doc = { schemaVersion: 1, measurements: [base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" })] };
+  const doc = {
+    schemaVersion: 1,
+    measurements: [base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" })],
+  };
   const v = measurementsVerdict(doc);
   assert.equal(v.ok, true, `a v1 ledger must not be retro-blocked: ${v.problems.join(" · ")}`);
   assert.match(v.audits.join("\n"), /must declare `temporalProperty`/);
@@ -284,7 +316,10 @@ test("EMPTY 1+2: an ABSENT ledger and a MALFORMED one are distinguishable states
   const bad = loadMeasurements(broken);
   assert.equal(bad.state, "malformed");
   assert.equal(bad.doc, null);
-  assert.ok(bad.error, "a malformed ledger carries the parse error, because the remedy is to fix the file");
+  assert.ok(
+    bad.error,
+    "a malformed ledger carries the parse error, because the remedy is to fix the file",
+  );
 });
 
 test("EMPTY 1+2+3: the CLI exits absent / 1 / 1, and the two failures do not read alike", () => {
@@ -293,20 +328,36 @@ test("EMPTY 1+2+3: the CLI exits absent / 1 / 1, and the two failures do not rea
   const empty = join(dir, "empty.json");
   writeFileSync(broken, "{ this is not json");
   writeFileSync(empty, JSON.stringify({ schemaVersion: 2, measurements: [] }));
-  const run = (f) => spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true, encoding: "utf8" });
+  const run = (f) =>
+    spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+      windowsHide: true,
+      encoding: "utf8",
+    });
 
   const absent = run(join(dir, "nope.json"));
   assert.equal(absent.status, EXIT.absent, "an unmeasured project is not failed and not passed");
-  assert.notEqual(EXIT.absent, EXIT.unverifiable, "and it does not share a code with 'the ledger is here and has findings'");
+  assert.notEqual(
+    EXIT.absent,
+    EXIT.unverifiable,
+    "and it does not share a code with 'the ledger is here and has findings'",
+  );
   assert.match(absent.stderr, /this project has recorded no footage-derived measurement/);
   assert.match(absent.stderr, /it is NOT a pass/);
-  assert.match(absent.stderr, /if a caller DECLARED this ledger/, "the caller is told whose failure this is");
+  assert.match(
+    absent.stderr,
+    /if a caller DECLARED this ledger/,
+    "the caller is told whose failure this is",
+  );
 
   const malformed = run(broken);
   assert.equal(malformed.status, EXIT.fail);
   assert.match(malformed.stderr, /is not readable JSON/);
   assert.match(malformed.stderr, /the remedy is to fix the file rather than to take measurements/);
-  assert.doesNotMatch(malformed.stderr, /recorded no footage-derived measurement/, "the two states must not share a message");
+  assert.doesNotMatch(
+    malformed.stderr,
+    /recorded no footage-derived measurement/,
+    "the two states must not share a message",
+  );
 
   const none = run(empty);
   assert.equal(none.status, EXIT.fail);
@@ -319,7 +370,12 @@ test("EMPTY 4: a rule that reached NOTHING says NOT EXERCISED and does not block
   // its own subject — but a check that examined nothing must not report the same colour as one that
   // passed, and the reach on the line is what makes that legible.
   const measurements = Array.from({ length: 40 }, (_, i) => ({
-    ...base({ id: `M-${String(100 + i).padStart(3, "0")}`, kind: "layout", aspect: "20:9", resolution: "1080x2400" }),
+    ...base({
+      id: `M-${String(100 + i).padStart(3, "0")}`,
+      kind: "layout",
+      aspect: "20:9",
+      resolution: "1080x2400",
+    }),
   }));
   const v = measurementsVerdict({ schemaVersion: 2, measurements });
   assert.equal(v.ok, true, v.problems.join(" · "));
@@ -327,7 +383,11 @@ test("EMPTY 4: a rule that reached NOTHING says NOT EXERCISED and does not block
   assert.equal(v.reach.temporal.of, 40);
   assert.equal(v.reach.retraction.reached, 0);
   assert.equal(v.reach.bound.reached, 0);
-  assert.equal(v.reach.ratio.reached, 40, "every record carries a `what`, so the ratio rule reaches all of them");
+  assert.equal(
+    v.reach.ratio.reached,
+    40,
+    "every record carries a `what`, so the ratio rule reaches all of them",
+  );
   const line = reachLine(v);
   assert.match(line, /temporal 0 of 40 \(NOT EXERCISED\)/);
   assert.match(line, /retraction 0 of 40 \(NOT EXERCISED\)/);
@@ -342,10 +402,20 @@ test("EMPTY 4: the reach line reaches the CLI banner on a passing run", () => {
     f,
     JSON.stringify({
       schemaVersion: 2,
-      measurements: Array.from({ length: 40 }, (_, i) => base({ id: `M-${String(100 + i).padStart(3, "0")}`, kind: "layout", aspect: "20:9", resolution: "1080x2400" })),
+      measurements: Array.from({ length: 40 }, (_, i) =>
+        base({
+          id: `M-${String(100 + i).padStart(3, "0")}`,
+          kind: "layout",
+          aspect: "20:9",
+          resolution: "1080x2400",
+        }),
+      ),
     }),
   );
-  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.equal(r.status, EXIT.pass, r.stderr);
   assert.match(r.stdout, /rule reach: /);
   assert.match(r.stdout, /temporal 0 of 40 \(NOT EXERCISED\)/);
@@ -356,7 +426,12 @@ test("EMPTY 4: the reach line reaches the CLI banner on a passing run", () => {
 // built inline, where the next edit can quietly relax it. A check that has not been seen FIRING on
 // bad.json and PASSING on good.json is a check nobody has evidence about.
 const temporalFixture = (name) =>
-  JSON.parse(readFileSync(new URL(`./__fixtures__/temporal-enumeration/${name}.json`, import.meta.url), "utf8"));
+  JSON.parse(
+    readFileSync(
+      new URL(`./__fixtures__/temporal-enumeration/${name}.json`, import.meta.url),
+      "utf8",
+    ),
+  );
 const TEMPORAL_BAD = temporalFixture("bad");
 const TEMPORAL_GOOD = temporalFixture("good");
 const SPANS_GOOD = temporalFixture("spans-good");
@@ -421,9 +496,16 @@ test("TEMPORAL T7: the completeness ratio reaches a record that declared NOTHING
   // and its notes carry the exact sentence that made the flat verdict look rigorous.
   const m = tRec(TEMPORAL_BAD, "M-946");
   assert.equal(m.temporalProperty, undefined);
-  assert.deepEqual(temporalProblems(m, "(M-946)"), [], "no declaration, so no temporal rule applies");
+  assert.deepEqual(
+    temporalProblems(m, "(M-946)"),
+    [],
+    "no declaration, so no temporal rule applies",
+  );
   const p = completenessRatioProblems(m, "(M-946)").join("\n");
-  assert.match(p, /states a completeness ratio \("64 of 64"\) without declaring `enumeration\.population`/);
+  assert.match(
+    p,
+    /states a completeness ratio \("64 of 64"\) without declaring `enumeration\.population`/,
+  );
   assert.match(p, /accounts for 100% of what it can see whether the stack is one rank deep or six/);
 });
 
@@ -431,7 +513,11 @@ test("TEMPORAL T8: a structure claim that names no temporal property is refused 
   // A checklist silent on a question cannot even produce an `unknown` for it. M-947 is impeccable
   // under the OLD rule, which is exactly the point.
   const m = tRec(TEMPORAL_BAD, "M-947");
-  assert.equal(m.startAnchored, true, "start-anchored with its progress readout cited — the old rule passes it");
+  assert.equal(
+    m.startAnchored,
+    true,
+    "start-anchored with its progress readout cited — the old rule passes it",
+  );
   const p = temporalProblems(m, "(M-947)").join("\n");
   assert.match(p, /must declare `temporalProperty`/);
   assert.match(p, /A level is a temporal object, not a spatial snapshot/);
@@ -454,7 +540,10 @@ test("TEMPORAL T10: an OPEN enumeration cannot be carried at high confidence", (
 test("TEMPORAL: a missing enumeration does not suppress the checks that would have read it", () => {
   // The worst record must not get the thinnest error report: an early return on the missing object
   // would hide every check that would have read it.
-  const p = temporalProblems({ ...tRec(TEMPORAL_BAD, "M-947"), temporalProperty: "depth" }, "(x)").join("\n");
+  const p = temporalProblems(
+    { ...tRec(TEMPORAL_BAD, "M-947"), temporalProperty: "depth" },
+    "(x)",
+  ).join("\n");
   for (const expected of [
     /requires an `enumeration`/,
     /it is not evidence/,
@@ -485,7 +574,11 @@ test("TEMPORAL: the scope is narrow — a layout constant, a colour and a UI box
   // would deserve to be. Only `structure` is temporal by kind; everything else is opt-in.
   assert.deepEqual(TEMPORAL_KINDS, ["structure"]);
   for (const kind of ["layout", "colour", "timing", "count", "ui-element"])
-    assert.deepEqual(temporalProblems({ ...base(), kind }, "(x)"), [], `${kind} must not be forced into an enumeration`);
+    assert.deepEqual(
+      temporalProblems({ ...base(), kind }, "(x)"),
+      [],
+      `${kind} must not be forced into an enumeration`,
+    );
 });
 
 test("CEILING: a termination rule written as `timing` is out of temporal reach and the banner says so", () => {
@@ -499,11 +592,27 @@ test("CEILING: a termination rule written as `timing` is out of temporal reach a
     what: "what ends the level: the last plank clears the deck",
     value: 1,
   });
-  assert.ok(!RULE_REACH.temporal(termination), "a termination rule written as `timing` is OUT of temporal reach");
-  assert.deepEqual(temporalProblems(termination, "(x)"), [], "and nothing in the temporal rule can see it");
+  assert.ok(
+    !RULE_REACH.temporal(termination),
+    "a termination rule written as `timing` is OUT of temporal reach",
+  );
+  assert.deepEqual(
+    temporalProblems(termination, "(x)"),
+    [],
+    "and nothing in the temporal rule can see it",
+  );
   const v = measurementsVerdict({
     schemaVersion: 2,
-    measurements: [termination, base({ id: "M-061", kind: "structure", temporalProperty: "resource-budget", startAnchored: true, progressReadout: "Balls 22" })],
+    measurements: [
+      termination,
+      base({
+        id: "M-061",
+        kind: "structure",
+        temporalProperty: "resource-budget",
+        startAnchored: true,
+        progressReadout: "Balls 22",
+      }),
+    ],
   });
   assert.equal(v.reach.temporal.reached, 1, "one of the two records is in scope");
   assert.equal(v.reach.temporal.of, 2);
@@ -521,7 +630,10 @@ test("evidenceFrames is the UNION of every place a record cites a frame", () => 
     },
     behavioural: { sampleFrames: ["clip-01__native29p6__f_00400.png"] },
   };
-  assert.deepEqual([...evidenceFrames(m)].sort((a, b) => a - b), [100, 200, 300, 400]);
+  assert.deepEqual(
+    [...evidenceFrames(m)].sort((a, b) => a - b),
+    [100, 200, 300, 400],
+  );
   assert.equal(evidenceFrames({}).size, 0);
 });
 
@@ -533,13 +645,21 @@ test("TEMPORAL: the whole rule runs end to end through the CLI, on the frozen co
   writeFileSync(bad, JSON.stringify(TEMPORAL_BAD));
   writeFileSync(good, JSON.stringify(TEMPORAL_GOOD));
   writeFileSync(spans, JSON.stringify(SPANS_GOOD));
-  const run = (file) => spawnSync(process.execPath, [SCRIPT, "--file", file, "--spans", spans], { windowsHide: true, encoding: "utf8" });
+  const run = (file) =>
+    spawnSync(process.execPath, [SCRIPT, "--file", file, "--spans", spans], {
+      windowsHide: true,
+      encoding: "utf8",
+    });
   const fired = run(bad);
   assert.equal(fired.status, EXIT.fail, "FIRED on the frozen bad corpus");
   assert.match(fired.stderr, /every rule ENFORCED/);
   assert.match(fired.stderr, /the anchoring rule is INVERTED/);
   const passed = run(good);
-  assert.equal(passed.status, EXIT.pass, `PASSED on the frozen good corpus, else: ${passed.stderr}`);
+  assert.equal(
+    passed.status,
+    EXIT.pass,
+    `PASSED on the frozen good corpus, else: ${passed.stderr}`,
+  );
   assert.match(passed.stdout, /every rule ENFORCED/);
   assert.match(passed.stdout, /spanCited=3/);
 });
@@ -554,10 +674,22 @@ test("TEMPORAL: a spanRef must resolve, and must be the window it names", () => 
       .problems.filter((s) => s.includes("span"))
       .join("\n");
   assert.equal(under(ok), "", "a record whose window sits inside the span it cites raises nothing");
-  assert.match(under({ ...ok, enumeration: { ...ok.enumeration, spanRef: "level-999-clear" } }), /is not in the span registry/);
-  assert.match(under({ ...ok, citation: { ...ok.citation, clip: "clip-06" } }), /frame indices are not comparable across clips/);
   assert.match(
-    under({ ...ok, enumeration: { ...ok.enumeration, frames: [...ok.enumeration.frames, "clip-01__native29p6__f_09999.png"] } }),
+    under({ ...ok, enumeration: { ...ok.enumeration, spanRef: "level-999-clear" } }),
+    /is not in the span registry/,
+  );
+  assert.match(
+    under({ ...ok, citation: { ...ok.citation, clip: "clip-06" } }),
+    /frame indices are not comparable across clips/,
+  );
+  assert.match(
+    under({
+      ...ok,
+      enumeration: {
+        ...ok.enumeration,
+        frames: [...ok.enumeration.frames, "clip-01__native29p6__f_09999.png"],
+      },
+    }),
     /falls outside span "level-860-clear"/,
   );
 });
@@ -572,13 +704,29 @@ const RATIO_LISTS = temporalFixture("ratio-lists");
 test("RATIO: the narrowing guards ship with the rule — a value list is not a completeness ratio", () => {
   const p = (id) => completenessRatioProblems(tRec(RATIO_LISTS, id), `(${id})`);
   // Verbatim from the source record: "widths 67/70/65/65". The `65/65` is two measured widths.
-  assert.deepEqual(p("M-970"), [], "a measured width list must not be read as a completeness claim");
+  assert.deepEqual(
+    p("M-970"),
+    [],
+    "a measured width list must not be read as a completeness claim",
+  );
   // Verbatim from the source record: "flakes 53/52/49.5 px major and 34/34/32 px minor".
   assert.deepEqual(p("M-971"), [], "three per-frame readings are not a ratio either");
   // AND THE NARROWING MUST NOT COST THE CATCH — all three of these are real ratios.
-  assert.match(p("M-972").join("\n"), /states a completeness ratio \("27\/27"\)/, "a two-term slash ratio is still caught");
-  assert.match(p("M-973").join("\n"), /states a completeness ratio \("6 of 6"\)/, "the `of` spelling is untouched");
-  assert.match(p("M-974").join("\n"), /states a completeness ratio \("64 of 64"\)/, "the original defect is still caught");
+  assert.match(
+    p("M-972").join("\n"),
+    /states a completeness ratio \("27\/27"\)/,
+    "a two-term slash ratio is still caught",
+  );
+  assert.match(
+    p("M-973").join("\n"),
+    /states a completeness ratio \("6 of 6"\)/,
+    "the `of` spelling is untouched",
+  );
+  assert.match(
+    p("M-974").join("\n"),
+    /states a completeness ratio \("64 of 64"\)/,
+    "the original defect is still caught",
+  );
 });
 
 test("RATIO: the guards are load-bearing — stripping either one reintroduces the 33% error", () => {
@@ -587,9 +735,21 @@ test("RATIO: the guards are load-bearing — stripping either one reintroduces t
   // a future edit that takes the rule and drops the narrowing is a red suite rather than a review
   // finding. The rule is measured 33% wrong without them.
   const src = readFileSync(SCRIPT, "utf8");
-  assert.match(src, /const SLASH_RUN_BEFORE = \/\\d\\s\*\\\/\\s\*\$\//, "the leading slash-run guard must exist");
-  assert.match(src, /const SLASH_RUN_AFTER = \/\^\\s\*\\\/\\s\*\\d\//, "the trailing slash-run guard must exist");
-  assert.match(src, /if \(g\[1\] !== g\[2\] \|\| Number\(g\[1\]\) <= 1\) continue;/, "the equality-and-magnitude guard must exist");
+  assert.match(
+    src,
+    /const SLASH_RUN_BEFORE = \/\\d\\s\*\\\/\\s\*\$\//,
+    "the leading slash-run guard must exist",
+  );
+  assert.match(
+    src,
+    /const SLASH_RUN_AFTER = \/\^\\s\*\\\/\\s\*\\d\//,
+    "the trailing slash-run guard must exist",
+  );
+  assert.match(
+    src,
+    /if \(g\[1\] !== g\[2\] \|\| Number\(g\[1\]\) <= 1\) continue;/,
+    "the equality-and-magnitude guard must exist",
+  );
   // `1/1` never fires, which is what the magnitude half of that guard buys.
   assert.deepEqual(completenessRatioProblems({ notes: "1 of 1 pass" }, "(x)"), []);
 });
@@ -597,7 +757,10 @@ test("RATIO: the guards are load-bearing — stripping either one reintroduces t
 test("RATIO: naming the population is what clears it — the number never changes", () => {
   const m = tRec(RATIO_LISTS, "M-974");
   assert.deepEqual(
-    completenessRatioProblems({ ...m, enumeration: { population: "visible front-face cells of the 8x8 lattice" } }, "(x)"),
+    completenessRatioProblems(
+      { ...m, enumeration: { population: "visible front-face cells of the 8x8 lattice" } },
+      "(x)",
+    ),
     [],
     "the same 64 stops reading as an exhaustive census once it says what it is complete with respect to",
   );
@@ -639,7 +802,11 @@ test("RETRACTION: it silences the temporal rule and NOTHING else", () => {
   const p = rProblems("M-986");
   assert.match(p, /no evidenceImage/);
   assert.match(p, /sourceRegion must name what is IN it/);
-  assert.doesNotMatch(p, /temporalProperty|revealEvents|enumeration/, "the temporal contract is what it buys, and only that");
+  assert.doesNotMatch(
+    p,
+    /temporalProperty|revealEvents|enumeration/,
+    "the temporal contract is what it buys, and only that",
+  );
 });
 
 test("RETRACTION: the two live shapes pass whole — a superseded defect and an unbacked gap", () => {
@@ -658,14 +825,20 @@ test("RETRACTION: the two live shapes pass whole — a superseded defect and an 
   assert.match(dead.notes, /64 of 64/);
   // ...and with the retraction removed it is refused again, by the inversion and by the ratio.
   const { retraction, ...live } = dead;
-  const p = [...temporalProblems(live, "(x)"), ...completenessRatioProblems(live, "(x)")].join("\n");
+  const p = [...temporalProblems(live, "(x)"), ...completenessRatioProblems(live, "(x)")].join(
+    "\n",
+  );
   assert.match(p, /the anchoring rule is INVERTED/);
   assert.match(p, /states a completeness ratio \("64 of 64"\)/);
 });
 
 test("RETRACTION: withdrawals are counted, so a ledger cannot be emptied quietly", () => {
   const c = measurementsVerdict(RETRACTION).counts;
-  assert.equal(c.retracted, 9, "every record carrying the field is counted, including the one whose status is missing");
+  assert.equal(
+    c.retracted,
+    9,
+    "every record carrying the field is counted, including the one whose status is missing",
+  );
   assert.equal(c.superseded, 5);
   assert.equal(c.unbacked, 3);
   // The headline count is the FIELD, not the status, so a malformed withdrawal cannot slip out of
@@ -686,7 +859,11 @@ test("BOUND: membership is checked in recordProblems, which runs on every kind",
       kind,
     );
   for (const bound of BOUND_KINDS)
-    assert.doesNotMatch(recordProblems({ ...base(), bound }, 0).join("\n"), /`bound` must be one of/, bound);
+    assert.doesNotMatch(
+      recordProblems({ ...base(), bound }, 0).join("\n"),
+      /`bound` must be one of/,
+      bound,
+    );
   // Absent is legal — the field is optional, and a rule that demanded it everywhere would be
   // declaring a hedge on records that have none.
   assert.doesNotMatch(recordProblems(base(), 0).join("\n"), /`bound` must be one of/);
@@ -697,7 +874,12 @@ test("BOUND: membership is checked in recordProblems, which runs on every kind",
 // disk, in the same shape as the temporal one and for the same reason: a check that has not been seen
 // FIRING on bad.json and PASSING on good.json is a check nobody has evidence about.
 const instrumentFixture = (name) =>
-  JSON.parse(readFileSync(new URL(`./__fixtures__/instrument-ceiling/${name}.json`, import.meta.url), "utf8"));
+  JSON.parse(
+    readFileSync(
+      new URL(`./__fixtures__/instrument-ceiling/${name}.json`, import.meta.url),
+      "utf8",
+    ),
+  );
 const INSTRUMENT_BAD = instrumentFixture("bad");
 const INSTRUMENT_GOOD = instrumentFixture("good");
 const iRec = (doc, id) => doc.measurements.find((m) => m.id === id);
@@ -722,21 +904,36 @@ test("INSTRUMENT A: the ceiling reaches a kind the temporal rule cannot, and a w
   // record is a `layout` constant, which no temporal check can see.
   const p = iProblems(INSTRUMENT_BAD, "M-861");
   assert.match(p, /value 240 is at or above the maximum 240/);
-  assert.deepEqual(temporalProblems(iRec(INSTRUMENT_BAD, "M-861"), "(x)"), [], "the temporal rule cannot see this record at all");
+  assert.deepEqual(
+    temporalProblems(iRec(INSTRUMENT_BAD, "M-861"), "(x)"),
+    [],
+    "the temporal rule cannot see this record at all",
+  );
   // ...and the other remedy: re-derive with an instrument whose reach exceeds the answer.
   assert.deepEqual(instrumentProblems(iRec(INSTRUMENT_GOOD, "M-871"), "(x)"), []);
-  assert.equal(iRec(INSTRUMENT_GOOD, "M-871").value, 240, "the number is unchanged; the instrument is what changed");
+  assert.equal(
+    iRec(INSTRUMENT_GOOD, "M-871").value,
+    240,
+    "the number is unchanged; the instrument is what changed",
+  );
 });
 
-test("INSTRUMENT: a reading ABOVE its ceiling is incoherent, and bound:\"lower\" cannot launder it", () => {
+test('INSTRUMENT: a reading ABOVE its ceiling is incoherent, and bound:"lower" cannot launder it', () => {
   // The hedge is declared on this record and it is still refused, because the remedy is different:
   // one of the two numbers is wrong, or the value did not come out of the instrument named.
   const m = iRec(INSTRUMENT_BAD, "M-862");
   assert.equal(m.bound, "lower");
   const p = iProblems(INSTRUMENT_BAD, "M-862");
   assert.match(p, /value 70 EXCEEDS the maximum 64 its own instrument can return/);
-  assert.match(p, /a reading above its ceiling is not a floor, it is a record contradicting itself/);
-  assert.doesNotMatch(p, /at or above/, "the saturation line is the OTHER defect and must not double up on a declared floor");
+  assert.match(
+    p,
+    /a reading above its ceiling is not a floor, it is a record contradicting itself/,
+  );
+  assert.doesNotMatch(
+    p,
+    /at or above/,
+    "the saturation line is the OTHER defect and must not double up on a declared floor",
+  );
 });
 
 test("INSTRUMENT B: a `count` owes a declared instrument — and it is the only kind that does", () => {
@@ -779,7 +976,10 @@ test("INSTRUMENT B: the escape is one line, and it cannot be an empty field", ()
   // never read as "there is nothing here to check".
   assert.equal(iRec(INSTRUMENT_GOOD, "M-872").instrument.maximum, INSTRUMENT_UNBOUNDED);
   assert.deepEqual(instrumentProblems(iRec(INSTRUMENT_GOOD, "M-872"), "(x)"), []);
-  assert.match(iProblems(INSTRUMENT_BAD, "M-864"), /An empty field is a placeholder, not a declaration/);
+  assert.match(
+    iProblems(INSTRUMENT_BAD, "M-864"),
+    /An empty field is a placeholder, not a declaration/,
+  );
 });
 
 test("INSTRUMENT C: the shape cannot be satisfied by the right key names with nothing in them", () => {
@@ -788,8 +988,14 @@ test("INSTRUMENT C: the shape cannot be satisfied by the right key names with no
   assert.match(nulls, /`instrument\.maximum` must be a finite number/);
   // A `why` that restates the number derives nothing, and the maximum is the one value here nobody
   // can check from outside.
-  assert.match(iProblems(INSTRUMENT_BAD, "M-865"), /`instrument\.why` must say where that maximum comes from/);
-  assert.match(iProblems(INSTRUMENT_BAD, "M-866"), /`instrument` must be an object \{of, maximum, why\}/);
+  assert.match(
+    iProblems(INSTRUMENT_BAD, "M-865"),
+    /`instrument\.why` must say where that maximum comes from/,
+  );
+  assert.match(
+    iProblems(INSTRUMENT_BAD, "M-866"),
+    /`instrument` must be an object \{of, maximum, why\}/,
+  );
   // A malformed maximum is reported and then NOT compared — a check that reads past it would report
   // the colour of one that passed.
   assert.doesNotMatch(nulls, /at or above|EXCEEDS/);
@@ -800,9 +1006,15 @@ test("INSTRUMENT: it lives in recordProblems, which runs on every record — not
   // exactly the reach this rule has to exceed: the motivating case was a `count`.
   const saturated = iRec(INSTRUMENT_BAD, "M-860");
   assert.deepEqual(temporalProblems(saturated, "(x)"), [], "the temporal rule cannot see it");
-  assert.match(recordProblems(saturated, 0).join("\n"), /an instrument at saturation reports a LOWER BOUND/);
+  assert.match(
+    recordProblems(saturated, 0).join("\n"),
+    /an instrument at saturation reports a LOWER BOUND/,
+  );
   assert.ok(RULE_REACH.instrument(saturated));
-  assert.ok(RULE_REACH.instrument({ kind: "count", value: 3 }), "a count owes one, so it is in scope even undeclared");
+  assert.ok(
+    RULE_REACH.instrument({ kind: "count", value: 3 }),
+    "a count owes one, so it is in scope even undeclared",
+  );
   assert.ok(!RULE_REACH.instrument({ kind: "colour", value: 3 }));
 });
 
@@ -815,7 +1027,11 @@ test("INSTRUMENT: every record in the frozen BAD corpus is refused, and every on
       `${m.id} was frozen as a defect and is no longer refused: ${m._defect}`,
     );
   for (const m of INSTRUMENT_GOOD.measurements)
-    assert.deepEqual(instrumentProblems(m, `(${m.id})`), [], `${m.id} is a correct record and must pass`);
+    assert.deepEqual(
+      instrumentProblems(m, `(${m.id})`),
+      [],
+      `${m.id} is a correct record and must pass`,
+    );
 });
 
 test("INSTRUMENT: a ledger with no tally and no declared instrument says NOT EXERCISED", () => {
@@ -839,14 +1055,26 @@ test("INSTRUMENT: the whole rule runs end to end through the CLI, on the frozen 
   const good = join(dir, "good.json");
   writeFileSync(bad, JSON.stringify(INSTRUMENT_BAD));
   writeFileSync(good, JSON.stringify(INSTRUMENT_GOOD));
-  const run = (file) => spawnSync(process.execPath, [SCRIPT, "--file", file, "--spans", join(dir, "none.json")], { windowsHide: true, encoding: "utf8" });
+  const run = (file) =>
+    spawnSync(process.execPath, [SCRIPT, "--file", file, "--spans", join(dir, "none.json")], {
+      windowsHide: true,
+      encoding: "utf8",
+    });
   const fired = run(bad);
   assert.equal(fired.status, EXIT.fail, "FIRED on the frozen bad corpus");
   assert.match(fired.stderr, /an instrument at saturation reports a LOWER BOUND/);
   assert.match(fired.stderr, /instrument 7 of 7/);
   const passed = run(good);
-  assert.equal(passed.status, EXIT.pass, `PASSED on the frozen good corpus, else: ${passed.stderr}`);
-  assert.match(passed.stdout, /instrument 4 of 5/, "the timing record is out of reach and the line says so");
+  assert.equal(
+    passed.status,
+    EXIT.pass,
+    `PASSED on the frozen good corpus, else: ${passed.stderr}`,
+  );
+  assert.match(
+    passed.stdout,
+    /instrument 4 of 5/,
+    "the timing record is out of reach and the line says so",
+  );
 });
 
 // ── audit mode is a ramp, not a permanent opt-out ───────────────────────────
@@ -863,17 +1091,30 @@ test("FIRES: a v1 ledger WITH audit findings is UNVERIFIABLE, not a PASS", () =>
     f,
     JSON.stringify({
       schemaVersion: 1,
-      measurements: [base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" })],
+      measurements: [
+        base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" }),
+      ],
     }),
   );
-  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true, encoding: "utf8" });
-  assert.equal(r.status, EXIT.unverifiable, `a v1 ledger with live findings must not exit PASS:\n${r.stdout}${r.stderr}`);
+  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
+  assert.equal(
+    r.status,
+    EXIT.unverifiable,
+    `a v1 ledger with live findings must not exit PASS:\n${r.stdout}${r.stderr}`,
+  );
   assert.match(r.stdout, /measurements: UNVERIFIED/);
   assert.match(r.stdout, /never meant the DOCUMENT passes/);
   assert.match(r.stdout, /the bump is what engages the retroactive rules/);
   // The banner names the CAUSE it actually found, and offers only the remedy that matches it.
   assert.match(r.stdout, /temporal=audit \(schemaVersion 1 < 2\)/);
-  assert.doesNotMatch(r.stdout, /PLAYDREAMS_.*_ENFORCEMENT/, "no override is set here, so none is blamed");
+  assert.doesNotMatch(
+    r.stdout,
+    /PLAYDREAMS_.*_ENFORCEMENT/,
+    "no override is set here, so none is blamed",
+  );
   // The RAMP is intact: nothing was refused, the finding is still reported as a finding.
   assert.match(r.stdout, /must declare `temporalProperty`/);
 });
@@ -883,8 +1124,14 @@ test("PASSES: a v1 ledger with ZERO findings is not penalised for its version", 
   const f = join(dir, "v1-clean.json");
   // A count declares its instrument here for the same reason it does anywhere: this test is about
   // the VERSION not being a penalty, so the record has to be free of findings on its own merits.
-  writeFileSync(f, JSON.stringify({ schemaVersion: 1, measurements: [base({ kind: "count", instrument: TRAY })] }));
-  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true, encoding: "utf8" });
+  writeFileSync(
+    f,
+    JSON.stringify({ schemaVersion: 1, measurements: [base({ kind: "count", instrument: TRAY })] }),
+  );
+  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.equal(r.status, EXIT.pass, `${r.stdout}${r.stderr}`);
   assert.match(r.stdout, /measurements: PASS/);
 });
@@ -896,10 +1143,15 @@ test("a v2 ledger with the SAME record still FAILS — audit mode is the only th
     f,
     JSON.stringify({
       schemaVersion: 2,
-      measurements: [base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" })],
+      measurements: [
+        base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" }),
+      ],
     }),
   );
-  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.equal(r.status, EXIT.fail, "UNVERIFIABLE and FAIL are different states and must stay so");
 });
 
@@ -915,7 +1167,9 @@ const violatingV2 = (dir) => {
     f,
     JSON.stringify({
       schemaVersion: 2,
-      measurements: [base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" })],
+      measurements: [
+        base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" }),
+      ],
     }),
   );
   return f;
@@ -924,13 +1178,26 @@ const violatingV2 = (dir) => {
 test("FIRES: ENFORCEMENT=off on a live violation is NOT a clean PASS — it reports and refuses", () => {
   const dir = makeTempDir("meas-off-");
   const f = violatingV2(dir);
-  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true,
+  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+    windowsHide: true,
     encoding: "utf8",
     env: { ...process.env, PLAYDREAMS_TEMPORAL_ENFORCEMENT: "off" },
   });
-  assert.notEqual(r.status, EXIT.pass, `a rule switched off must not turn a live violation green:\n${r.stdout}${r.stderr}`);
-  assert.equal(r.status, EXIT.unverifiable, "and it is the same state as audit — reported, refused nothing");
-  assert.match(r.stdout, /must declare `temporalProperty`/, "the finding is PRINTED, not discarded");
+  assert.notEqual(
+    r.status,
+    EXIT.pass,
+    `a rule switched off must not turn a live violation green:\n${r.stdout}${r.stderr}`,
+  );
+  assert.equal(
+    r.status,
+    EXIT.unverifiable,
+    "and it is the same state as audit — reported, refused nothing",
+  );
+  assert.match(
+    r.stdout,
+    /must declare `temporalProperty`/,
+    "the finding is PRINTED, not discarded",
+  );
   assert.match(r.stdout, /`off` is an accepted alias of `audit`/);
 });
 
@@ -939,12 +1206,21 @@ test("FIRES: the banner blames the OVERRIDE when the override is the cause, and 
   // false cause on a ledger already at the enforcing version, and a remedy that changes nothing.
   const dir = makeTempDir("meas-off-banner-");
   const f = violatingV2(dir);
-  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true,
+  const r = spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+    windowsHide: true,
     encoding: "utf8",
     env: { ...process.env, PLAYDREAMS_TEMPORAL_ENFORCEMENT: "off" },
   });
-  assert.match(r.stdout, /temporal=off \(PLAYDREAMS_TEMPORAL_ENFORCEMENT\)/, "the true cause, named");
-  assert.match(r.stdout, /unset the PLAYDREAMS_\*_ENFORCEMENT override\(s\)/, "the remedy that would actually engage it");
+  assert.match(
+    r.stdout,
+    /temporal=off \(PLAYDREAMS_TEMPORAL_ENFORCEMENT\)/,
+    "the true cause, named",
+  );
+  assert.match(
+    r.stdout,
+    /unset the PLAYDREAMS_\*_ENFORCEMENT override\(s\)/,
+    "the remedy that would actually engage it",
+  );
   assert.doesNotMatch(r.stdout, /schemaVersion 2 < 2/, "the false cause is gone");
   assert.doesNotMatch(
     r.stdout,
@@ -960,30 +1236,50 @@ test("FIRES: the banner blames the OVERRIDE when the override is the cause, and 
 test("the reach line is printed with the shared marker on PASS, UNVERIFIED and FAIL alike", () => {
   const dir = makeTempDir("meas-reach-");
   const run = (f) =>
-    spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], { windowsHide: true, encoding: "utf8" });
+    spawnSync(process.execPath, [SCRIPT, "--file", f, "--spans", join(dir, "none.json")], {
+      windowsHide: true,
+      encoding: "utf8",
+    });
   const write = (name, doc) => {
     const f = join(dir, name);
     writeFileSync(f, JSON.stringify(doc));
     return f;
   };
-  const pass = run(write("pass.json", { schemaVersion: 2, measurements: [base({ kind: "count", instrument: TRAY })] }));
+  const pass = run(
+    write("pass.json", {
+      schemaVersion: 2,
+      measurements: [base({ kind: "count", instrument: TRAY })],
+    }),
+  );
   const unver = run(
     write("unver.json", {
       schemaVersion: 1,
-      measurements: [base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" })],
+      measurements: [
+        base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" }),
+      ],
     }),
   );
   const fail = run(
     write("fail.json", {
       schemaVersion: 2,
-      measurements: [base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" })],
+      measurements: [
+        base({ kind: "structure", startAnchored: true, progressReadout: "Matches 0" }),
+      ],
     }),
   );
   assert.equal(pass.status, EXIT.pass, `${pass.stdout}${pass.stderr}`);
   assert.equal(unver.status, EXIT.unverifiable, `${unver.stdout}${unver.stderr}`);
   assert.equal(fail.status, EXIT.fail, `${fail.stdout}${fail.stderr}`);
-  for (const [label, r] of [["pass", pass], ["unverified", unver], ["fail", fail]])
-    assert.match(`${r.stdout}${r.stderr}`, new RegExp(`${REACH_MARKER} \\S`), `${label} must carry the marker`);
+  for (const [label, r] of [
+    ["pass", pass],
+    ["unverified", unver],
+    ["fail", fail],
+  ])
+    assert.match(
+      `${r.stdout}${r.stderr}`,
+      new RegExp(`${REACH_MARKER} \\S`),
+      `${label} must carry the marker`,
+    );
 });
 
 // ── the behavioural claim: multi-frame sampling, ENOUGH DISTANCE APART ──────
@@ -998,7 +1294,12 @@ test("the reach line is printed with the shared marker on PASS, UNVERIFIED and F
 // the bottom of this block, where a v1 copy of the same corpus is shown to REPORT everything and
 // refuse nothing.
 const behFixture = (name) =>
-  JSON.parse(readFileSync(new URL(`./__fixtures__/behavioural-sampling/${name}.json`, import.meta.url), "utf8"));
+  JSON.parse(
+    readFileSync(
+      new URL(`./__fixtures__/behavioural-sampling/${name}.json`, import.meta.url),
+      "utf8",
+    ),
+  );
 const BEHAVIOURAL_BAD = behFixture("bad");
 const BEHAVIOURAL_GOOD = behFixture("good");
 const forId = (v, id) => v.problems.filter((s) => s.includes(`(${id})`));
@@ -1047,8 +1348,14 @@ test("BEHAVIOURAL: continuous and instances are different evidence over identica
 // instances of a 1650 ms cycle either.
 test('BEHAVIOURAL: declaring the clustered record "instances" does not rescue it', () => {
   const clustered = BEHAVIOURAL_BAD.measurements.find((m) => m.id === "M-902");
-  const relabelled = { ...clustered, behavioural: { ...clustered.behavioural, samplingModel: "instances" } };
-  assert.match(recordProblems(relabelled, 0).join("\n"), /0\.18 of one period, where 2 are required/);
+  const relabelled = {
+    ...clustered,
+    behavioural: { ...clustered.behavioural, samplingModel: "instances" },
+  };
+  assert.match(
+    recordProblems(relabelled, 0).join("\n"),
+    /0\.18 of one period, where 2 are required/,
+  );
 });
 
 test("BEHAVIOURAL: samplingModel is required and has no default — the choice must be visible", () => {
@@ -1064,10 +1371,22 @@ test("BEHAVIOURAL: samplingModel is required and has no default — the choice m
 // only because ~304 ms of sampling cannot speak about a 1650 ms cadence.
 test("BEHAVIOURAL: a count-based check passes the clustered record, the coverage rule does not", () => {
   const clustered = BEHAVIOURAL_BAD.measurements.find((m) => m.id === "M-902");
-  assert.equal(clustered.behavioural.sampleFrames.length, 10, "ten frames — a count test is satisfied");
+  assert.equal(
+    clustered.behavioural.sampleFrames.length,
+    10,
+    "ten frames — a count test is satisfied",
+  );
   const problems = recordProblems(clustered, 0).join("\n");
-  assert.doesNotMatch(problems, /disagrees with/, "the declared arithmetic is internally consistent");
-  assert.doesNotMatch(problems, /must list its `sampleFrames`/, "and it is emphatically multi-frame");
+  assert.doesNotMatch(
+    problems,
+    /disagrees with/,
+    "the declared arithmetic is internally consistent",
+  );
+  assert.doesNotMatch(
+    problems,
+    /must list its `sampleFrames`/,
+    "and it is emphatically multi-frame",
+  );
   assert.match(problems, /0\.18 of one period, where 2 are required/);
   // And the fps arithmetic refuses it a second, independent way, off a field every record has.
   assert.match(problems, /undetectable at this frame rate by construction/);
@@ -1109,10 +1428,19 @@ const beh = (over = {}) => ({
 });
 
 test('BEHAVIOURAL: timescaleBasis is an enum, and "measured" must say where', () => {
-  assert.match(recordProblems(beh({ timescaleBasis: "eyeballed" }), 0).join("\n"), /must be one of measured \| assumed/);
-  assert.match(recordProblems(beh({ timescaleFrom: undefined }), 0).join("\n"), /"assumed" wearing the better word/);
+  assert.match(
+    recordProblems(beh({ timescaleBasis: "eyeballed" }), 0).join("\n"),
+    /must be one of measured \| assumed/,
+  );
+  assert.match(
+    recordProblems(beh({ timescaleFrom: undefined }), 0).join("\n"),
+    /"assumed" wearing the better word/,
+  );
   // `assumed` owes no pointer — it is honest about having none. It pays in confidence instead.
-  const assumed = { ...beh({ timescaleBasis: "assumed", timescaleFrom: undefined }), confidence: "medium" };
+  const assumed = {
+    ...beh({ timescaleBasis: "assumed", timescaleFrom: undefined }),
+    confidence: "medium",
+  };
   assert.deepEqual(recordProblems(assumed, 0), []);
   assert.match(
     recordProblems({ ...assumed, confidence: "high" }, 0).join("\n"),
@@ -1121,13 +1449,23 @@ test('BEHAVIOURAL: timescaleBasis is an enum, and "measured" must say where', ()
 });
 
 test("BEHAVIOURAL: a timescaleFrom naming a measurement id must name one that EXISTS", () => {
-  const v = measurementsVerdict({ schemaVersion: 2, measurements: [beh({ timescaleFrom: "M-911" })] });
+  const v = measurementsVerdict({
+    schemaVersion: 2,
+    measurements: [beh({ timescaleFrom: "M-911" })],
+  });
   assert.match(v.problems.join("\n"), /cites M-911, which is not in this record/);
-  assert.deepEqual(measurementsVerdict(BEHAVIOURAL_GOOD).problems, [], "and resolves when the record is there");
+  assert.deepEqual(
+    measurementsVerdict(BEHAVIOURAL_GOOD).problems,
+    [],
+    "and resolves when the record is there",
+  );
 });
 
 test("BEHAVIOURAL: a state cannot outlast the cycle containing it, and frames must not repeat", () => {
-  assert.match(recordProblems(beh({ eventTimescaleMs: 5000 }), 0).join("\n"), /exceeds cycleTimescaleMs/);
+  assert.match(
+    recordProblems(beh({ eventTimescaleMs: 5000 }), 0).join("\n"),
+    /exceeds cycleTimescaleMs/,
+  );
   assert.match(
     recordProblems(beh({ sampleFrames: ["f_00100", "f_00100", "f_00300"] }), 0).join("\n"),
     /repeats a frame/,
@@ -1143,13 +1481,19 @@ test("BEHAVIOURAL: the two timescales and the sample window must all be present 
     [{ claim: "  " }, /must state the `claim`/],
   ])
     assert.match(recordProblems(beh(over), 0).join("\n"), re);
-  assert.match(recordProblems({ ...beh(), behavioural: [] }, 0).join("\n"), /`behavioural` must be an object/);
+  assert.match(
+    recordProblems({ ...beh(), behavioural: [] }, 0).join("\n"),
+    /`behavioural` must be an object/,
+  );
 });
 
 test("BEHAVIOURAL: sampling more slowly than the state being distinguished is refused", () => {
   // 220 samples, a wide window, and a 2-second gap between them: adequate by every other measure and
   // blind to a 1.5 s hold.
-  const p = recordProblems(beh({ intervalMs: 2000, spanMs: 438000, eventTimescaleMs: 1500 }), 0).join("\n");
+  const p = recordProblems(
+    beh({ intervalMs: 2000, spanMs: 438000, eventTimescaleMs: 1500 }),
+    0,
+  ).join("\n");
   assert.match(p, /steps over the very thing being claimed about/);
 });
 
@@ -1162,7 +1506,9 @@ test("BEHAVIOURAL: sampling more slowly than the state being distinguished is re
 // concluded no cheap check could have caught it, because the failing quantity had never been
 // extracted. The protocol makes the question askable; it does not detect the defect.
 const shadingFixture = (name) =>
-  JSON.parse(readFileSync(new URL(`./__fixtures__/shading-claims/${name}.json`, import.meta.url), "utf8"));
+  JSON.parse(
+    readFileSync(new URL(`./__fixtures__/shading-claims/${name}.json`, import.meta.url), "utf8"),
+  );
 const SHADING_BAD = shadingFixture("bad");
 const SHADING_GOOD = shadingFixture("good");
 
@@ -1181,7 +1527,11 @@ test("SHADING S2: the clustered-frames shape is refused by the EXISTING behaviou
   // Reuse, not reinvention. Nothing in shadingProblems() counts frames or measures a window; the
   // span-coverage rule does the work, unchanged, on a shading record.
   const clustered = SHADING_BAD.measurements.find((m) => m.id === "M-921");
-  assert.equal(clustered.behavioural.sampleFrames.length, 8, "eight frames — a count test is satisfied");
+  assert.equal(
+    clustered.behavioural.sampleFrames.length,
+    8,
+    "eight frames — a count test is satisfied",
+  );
   const p = recordProblems(clustered, 0).join("\n");
   assert.match(p, /0\.08 of one period, where 2 are required/);
   assert.doesNotMatch(p, /disagrees with/, "its declared arithmetic is internally consistent");
@@ -1205,7 +1555,11 @@ test("SHADING: motion evidence must EXIST and cover the same window of the same 
   assert.match(forId(v, "M-926").join("\n"), /these windows do not overlap at all/);
   // and a pointer at nothing is caught the way a bad `timescaleFrom` is
   const good932 = SHADING_GOOD.measurements.find((m) => m.id === "M-932");
-  const dangling = { ...good932, id: "M-940", shading: { ...good932.shading, motionFrom: "M-999" } };
+  const dangling = {
+    ...good932,
+    id: "M-940",
+    shading: { ...good932.shading, motionFrom: "M-999" },
+  };
   const w = measurementsVerdict({ schemaVersion: 2, measurements: [dangling] });
   assert.match(joined(w), /shading\.motionFrom cites M-999, which is not in this record/);
 });
@@ -1296,7 +1650,11 @@ test("KNOWN UNFIXED: a shading conclusion that never declares the field passes c
     kind: "colour",
     notes: "the faces read as clearly lit and the shading updates in real time as pieces tumble",
   });
-  assert.deepEqual(recordProblems(undeclared, 0), [], "no field declared, so nothing constrains it");
+  assert.deepEqual(
+    recordProblems(undeclared, 0),
+    [],
+    "no field declared, so nothing constrains it",
+  );
 });
 
 // ── THE INFORMED ATTACKS ────────────────────────────────────────────────────
@@ -1345,7 +1703,11 @@ test("INFORMED: the clustered record with plausibly-declared timescales is REFUS
 // which is why it is frozen here instead of left as prose.
 test("KNOWN UNFIXED: the same clustered record with a PROSE timescaleFrom still passes", () => {
   const prose = informed("M-993");
-  assert.deepEqual(prose.behavioural.sampleFrames, informed("M-990").behavioural.sampleFrames, "same ten frames");
+  assert.deepEqual(
+    prose.behavioural.sampleFrames,
+    informed("M-990").behavioural.sampleFrames,
+    "same ten frames",
+  );
   assert.equal(prose.behavioural.eventTimescaleMs, 150);
   assert.equal(prose.behavioural.cycleTimescaleMs, 150);
   assert.deepEqual(
@@ -1451,7 +1813,10 @@ test("INFORMED: the confidence caps compare the meaning, not the spelling", () =
 });
 
 test("INFORMED: a shading ratio that overflows its own levels is refused, not skipped", () => {
-  assert.match(recordProblems(informed("M-984"), 0).join("\n"), /is Infinity — not a finite positive luminance ratio/);
+  assert.match(
+    recordProblems(informed("M-984"), 0).join("\n"),
+    /is Infinity — not a finite positive luminance ratio/,
+  );
 });
 
 // THE DIAGNOSTIC FIX, which is not a defeat but made every defeat harder to see. The short-sample

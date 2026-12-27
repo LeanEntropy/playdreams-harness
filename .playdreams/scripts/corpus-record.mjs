@@ -108,8 +108,7 @@ export function recordProblems({ records, sections, derived = null } = {}) {
     );
   const known = new Set([...declared, ...undeclaredSections(list, declared)]);
   const stray = new Set();
-  for (const item of view)
-    for (const k of Object.keys(item ?? {})) if (!known.has(k)) stray.add(k);
+  for (const item of view) for (const k of Object.keys(item ?? {})) if (!known.has(k)) stray.add(k);
   for (const k of [...stray].sort())
     problems.push(
       `the derived view carries a field "${k}" that appears in no record — either the projection invented it, or the record is not the source of truth the contract assumes`,
@@ -180,7 +179,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     console.log(USAGE);
     process.exit(0);
   }
-  for (const required of ["records", "sections"]) if (!flag(required)) die(`--${required} is required`);
+  for (const required of ["records", "sections"])
+    if (!flag(required)) die(`--${required} is required`);
   const recordsPath = flag("records");
   if (!existsSync(recordsPath)) die(`no records file at ${recordsPath}`);
   const derivedPath = flag("derived");
@@ -197,7 +197,6 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   for (const line of recallLines(recall)) console.log(`  ${line}`);
   for (const p of problems) console.error(`[X] ${p}`);
   const extra = undeclaredSections(readJson(recordsPath), sections);
-  if (extra.length)
-    console.log(`  undeclared sections present in the record: ${extra.join(", ")}`);
+  if (extra.length) console.log(`  undeclared sections present in the record: ${extra.join(", ")}`);
   process.exit(report("corpus-record", v));
 }

@@ -2,10 +2,17 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { auditImage } from "./art-crop-audit.mjs";
 import {
-  DOT_LAYOUTS, DOT_COLOURS, BAMBOO_LAYOUTS, BAMBOO_COLOURS, KANJI, drawGlyph, raster,
+  BAMBOO_COLOURS,
+  BAMBOO_LAYOUTS,
+  DOT_COLOURS,
+  DOT_LAYOUTS,
+  drawGlyph,
+  KANJI,
+  raster,
 } from "./art-face-draw.mjs";
 
-const W = 112, H = 136;
+const W = 112,
+  H = 136;
 const alphaAt = (img, x, y) => img.data[(y * img.width + x) * 4 + 3];
 
 test("EVERY DOTS AND BAMBOO VALUE 1-9 HAS A LAYOUT, and its element count IS the value", () => {

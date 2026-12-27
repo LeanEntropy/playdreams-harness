@@ -118,6 +118,7 @@ const runGit = (args, { cwd, input, signal } = {}) =>
       { cwd, env, signal, encoding: "utf8", maxBuffer: 64 << 20 },
       (e, out) => (e ? reject(e) : resolve(out)),
     );
+    child.stdin.on("error", () => {}); // EPIPE: a git that exits without reading its input
     child.stdin.end(input ?? "");
   });
 const put = (root, rel, buf) => {
@@ -170,6 +171,10 @@ test("gallery dates: committed-before-today files are not Today; new, edited and
   const old = Date.now() - 3 * DAY;
   put(root, "Game/a.png", png(1));
   put(root, "Game/b.png", png(2));
+  // Written moments before the edit below: the git index compares size and whole seconds, so a
+  // same-size edit within one second of the commit would read as committed.
+  const wrote = new Date(Date.now() - 5000);
+  for (const f of ["Game/a.png", "Game/b.png"]) utimesSync(join(root, f), wrote, wrote);
   g(root, ["add", "-A"]);
   g(root, ["commit", "-q", "-m", "c1"], at(old));
   refreshArt(root, { budgetMs: 20000 }); // every file is first SEEN today

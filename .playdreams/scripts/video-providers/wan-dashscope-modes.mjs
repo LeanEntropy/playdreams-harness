@@ -10,9 +10,12 @@
 //     240-8000 px, at most 10 MB; prompt_extend defaults to true; watermark defaults to false.
 //   - wan2.2-i2v-flash also exists (480P/720P); not offered here.
 //   https://www.alibabacloud.com/help/en/model-studio/model-pricing
-//   - wan2.2-i2v-plus 480P: $0.02/s in Singapore, $0.02007/s in Beijing; "Failed requests are not
-//     billed". A 5 s clip is $0.10 / $0.10035, so the reserved bound is the higher, rounded up.
-import { ProviderError as BaseProviderError } from "./veo-modes.mjs";
+//   - wan2.2-i2v-plus 480P: $0.02/s in Singapore, $0.02007/s in Beijing. A 5 s clip is $0.10 /
+//     $0.10035, so the reserved bound is the higher, rounded up.
+//   - Checked again 2026-12-25, section "Wanx-I2V based on first frame", whose tables for Singapore
+//     and Beijing list wan2.2-i2v-plus: "Input is not billed; output is billed based on the seconds
+//     of video successfully generated. [...] failed requests do not incur fees".
+import { ProviderError as BaseProviderError } from "./provider-error.mjs";
 import { MAX_NEGATIVE_CHARS, MAX_PROMPT_CHARS, SOURCE_ASPECT } from "./wan-modes.mjs";
 
 export const DASHSCOPE_WAN_MODEL_ID = "wan2.2-i2v-plus";
@@ -22,7 +25,6 @@ export class ProviderError extends BaseProviderError {
   constructor(code, message, extra = {}) {
     super(code, message, extra);
     this.providerId = DASHSCOPE_PROVIDER_ID;
-    if (extra.preNetwork === true) this.preNetwork = true;
   }
 }
 
@@ -30,6 +32,8 @@ const MODES = [{ durationSec: 5, resolution: "480p", aspectRatio: SOURCE_ASPECT,
 
 export const info = {
   providerId: DASHSCOPE_PROVIDER_ID,
+  canCancel: false, // no cancel is documented
+  jobLifeMs: 48 * 60 * 60_000, // a task is known for 24 h, and its video for 24 h after that
   models: [
     {
       id: DASHSCOPE_WAN_MODEL_ID,
@@ -40,7 +44,7 @@ export const info = {
       modes: MODES,
       conditioning: ["start"],
       supports: { nativeLoop: false, alpha: false, negativePrompt: true, seed: true },
-      // Alibaba: "Failed requests are not billed".
+      // Alibaba, for this model: "failed requests do not incur fees" (above).
       billedOn: "success",
     },
   ],

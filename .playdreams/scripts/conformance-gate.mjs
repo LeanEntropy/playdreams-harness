@@ -130,7 +130,8 @@ export function traceGate(reference, { run = null, scenarios = SCENARIOS, valida
       "the reference trace declares no load-bearing claims — a trace in which nothing blocks is not a contract",
     );
   const expectations = (reference?.actions ?? []).reduce((n, a) => n + (a.expect ?? []).length, 0);
-  if (!expectations) problems.push("the reference trace carries no expectations to compare against");
+  if (!expectations)
+    problems.push("the reference trace carries no expectations to compare against");
   if (run) {
     const asked = [...groupByScenario(reference)]
       .filter(([, items]) => items.length > 0)
@@ -148,7 +149,9 @@ export function traceGate(reference, { run = null, scenarios = SCENARIOS, valida
       );
     const unknown = [...observed].filter((id) => !scenarios.some((s) => s.id === id));
     if (unknown.length)
-      problems.push(`the run reports scenario(s) the golden set does not define: ${unknown.join(", ")}`);
+      problems.push(
+        `the run reports scenario(s) the golden set does not define: ${unknown.join(", ")}`,
+      );
   }
   return {
     ok: problems.length === 0,

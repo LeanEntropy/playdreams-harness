@@ -5,7 +5,10 @@
 // defaults in sprite-studio-schema.mjs), so the knowledge cannot drift from the code.
 //
 // Wan 2.2 on RunComfy: the setup a field project (2026-10) verified with paid
-// clips. Wan 2.2 on Alibaba Cloud: the official Model Studio docs, checked 2026-11-17.
+// clips. Wan 2.2 on Alibaba Cloud: the official Model Studio docs, checked 2026-11-17. Gemini Omni 1.2
+// Flash: Google's docs and one paid 3 s clip ($0.219555), both 2026-12-25.
+import { GEMINI_API_BASE } from "./jen-config.mjs";
+import { OMNI_MODEL_ID } from "./video-providers/omni-modes.mjs";
 import { DASHSCOPE_API_BASE } from "./video-providers/wan-dashscope.mjs";
 import { RUNCOMFY_API_BASE } from "./video-providers/wan-http.mjs";
 
@@ -96,4 +99,33 @@ export const WAN_22 = {
   spend: "pre-submit budget check; a failed submit is never retried (every retry is money)",
 };
 
-export const VIDEO_MODEL_PROFILES = { [WAN_22.family]: WAN_22 };
+export const OMNI_12 = {
+  family: "gemini-omni-1.2",
+  label: "Gemini Omni 1.2 Flash",
+  defaultFor: null,
+  providers: {
+    google: {
+      modelId: OMNI_MODEL_ID,
+      api: "Gemini Interactions API, as a background job: POST /interactions, GET /interactions/{id}",
+      endpoint: GEMINI_API_BASE,
+      keyEnv: "GEMINI_API_KEY",
+      resolutions: { "720p": 0.0695 }, // USD per second of video, without input and thinking
+      offered: "720p only; a clip reserves its video price plus $0.05 for input and thinking",
+      durationsSec: [3, 4, 5, 6, 8, 10],
+      output: "MP4 at 24 fps, 16:9 or 9:16, always with a sound track (dropped by the extraction)",
+      startImage: "PNG, JPEG or WebP; a cutout is laid on magenta and widened to the clip's shape",
+      billing:
+        "a 4xx refusal is not billed; a job accepted and then failed is booked charged (not documented)",
+      retention: "Google keeps the frames, prompt and clip 55 days by default, then deletes them",
+      sources: [
+        "https://aistudio.google.com/docs/omni",
+        "https://aistudio.google.com/docs/pricing",
+        "https://aistudio.google.com/docs/billing",
+      ],
+    },
+  },
+  conditioning: "a start image, and optionally an end image; the same image twice asks for a loop",
+  transparency: "none: every clip is generated on a flat key colour and keyed out afterwards",
+};
+
+export const VIDEO_MODEL_PROFILES = { [WAN_22.family]: WAN_22, [OMNI_12.family]: OMNI_12 };

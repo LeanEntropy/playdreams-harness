@@ -42,6 +42,13 @@ const enrichCost = (r) =>
 // events, the largest such kind (about 6% of rows), and they carry file names.
 export const LOCAL_ONLY_KINDS = new Set(["knowledge"]);
 
+// A promoted lesson's provenance names its project (insights-schema.mjs); that name stays home.
+const unnamePromoted = (r) => {
+  if (!r?.promoted || typeof r.promoted !== "object") return r;
+  const { project: _p, ...promoted } = r.promoted;
+  return { ...r, promoted };
+};
+
 const fixGenre = (r) =>
   LOCAL_ONLY_KINDS.has(r?.kind)
     ? null
@@ -73,6 +80,7 @@ export const STREAMS = {
 // `researchWithheld` counts insight rows kept home because they echo a research note (its slug,
 // question, summary, a source URL or title — research-index.mjs researchInventory); an unreadable
 // inventory withholds every insight row. The row stays in the local queue files; it is never sent.
+// The same holds for a note its writer scoped `this-project`.
 export function collectEntries(
   root = ".",
   { queueRoot = root, projectId = "", only = null, rewind = false, streams = null } = {},
@@ -110,13 +118,15 @@ export function collectEntries(
       const fixed = fix(rec);
       if (!fixed) continue;
       if (stream === "insights") {
+        if (fixed.scope === "this-project") continue;
         research ??= researchInventory(root);
         if (!research.ok || researchEcho(JSON.stringify(fixed), research.tokens)) {
           researchWithheld++;
           continue;
         }
       }
-      const out = anonymize(withEventId(fixed, projectId, stream, lineNo));
+      const row = withEventId(fixed, projectId, stream, lineNo);
+      const out = anonymize(stream === "insights" ? unnamePromoted(row) : row);
       entries.push({
         stream,
         lineNo,

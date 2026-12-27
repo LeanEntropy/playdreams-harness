@@ -21,7 +21,12 @@ import "./lib/script-run.mjs";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { captureAndAnalyze } from "./android-frame-check.mjs";
+import {
+  captureAndAnalyze,
+  DEFAULT_MIN_COLORS,
+  DEFAULT_MIN_EDGE_DENSITY,
+  LOWEST_MIN_EDGE_DENSITY,
+} from "./android-frame-check.mjs";
 import { resolveAndroid } from "./android-toolchain.mjs";
 import { resolveBundletool, runBundletool } from "./bundletool.mjs";
 import { collectOsPerf } from "./device-perf.mjs";
@@ -29,6 +34,8 @@ import { DEFAULT_DEVICE_CLASS, devicePerfVerdict } from "./device-perf-verdict.m
 import { resolveGameRoot } from "./game-dir.mjs";
 import { spawn, spawnSync } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { waitForContent } from "./lib/launch-wait.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { readJsonSafe, repoRoot as repoRootFrom } from "./paths.mjs";
 import { latestMarker, newRunId, PROBE_SCHEMA_VERSION } from "./probe-markers.mjs";
 import { recordDevicePerf, recordLaunchSmoke, sha256File } from "./release-verify-record.mjs";
@@ -63,7 +70,18 @@ export function parseArgs(argv, { gameRoot = "." } = {}) {
     else if (!a.startsWith("--") && !artifact) artifact = path.resolve(a);
   }
   if (!artifact) artifact = path.join(gameRoot, ".export", "android", "release.aab");
-  return { artifact, serial, pkg, bootAvd, frames, waitSec, keep, perf, deviceClass, allowUninstall };
+  return {
+    artifact,
+    serial,
+    pkg,
+    bootAvd,
+    frames,
+    waitSec,
+    keep,
+    perf,
+    deviceClass,
+    allowUninstall,
+  };
 }
 
 // ── pure: device selection (detect-and-prefer, tool-agnostic) ─────────────────
@@ -373,7 +391,11 @@ export function walkVerdict(frames) {
     reason: ok
       ? "final settled frame shows content"
       : last.isBlank
-        ? "final frame is blank/near-uniform"
+        ? "final frame is blank/near-uniform. Look at the last screenshot yourself. If your game is " +
+          "plainly visible in it and simply has little on screen, a person can lower the limit for " +
+          'this app alone in .playdreams/config.json: launchSmoke.minEdgeDensity: { "<app ID>": ' +
+          "<just below its edges score> } (0.015 when not set, 0.006 at the least). An error page " +
+          'such as "Webpage not available" scores about 0.014, so never go lower without looking'
         : "no content frame observed",
   };
 }
@@ -461,14 +483,24 @@ function classifyReady(adb, serials) {
   });
 }
 
-function analyzeThresholds(root) {
-  const cfg = readJsonSafe(path.join(root, ".playdreams", "config.json"), {}) || {};
-  const ls = cfg.launchSmoke || {};
-  const out = {};
-  if (Number.isFinite(ls.minColors)) out.minColors = ls.minColors;
-  if (Number.isFinite(ls.minEdgeDensity)) out.minEdgeDensity = ls.minEdgeDensity;
-  return out;
+/**
+ * Pure: the blank-screen limits for one app. launchSmoke.minEdgeDensity is one number for every app, or
+ * { "<app ID>": number }: an app that is not named keeps the default. Never under the lowest limit.
+ */
+export function smokeLimits(launchSmoke, pkg) {
+  const set = launchSmoke?.minEdgeDensity;
+  const own = set !== null && typeof set === "object";
+  const wanted = own ? (Object.hasOwn(set, pkg) ? set[pkg] : undefined) : set;
+  const edge = Number.isFinite(wanted) ? wanted : DEFAULT_MIN_EDGE_DENSITY;
+  const colors = launchSmoke?.minColors;
+  return {
+    minColors: Number.isFinite(colors) ? colors : DEFAULT_MIN_COLORS,
+    minEdgeDensity: Math.max(edge, LOWEST_MIN_EDGE_DENSITY),
+  };
 }
+
+const readLimits = (root, pkg) =>
+  smokeLimits(readJsonSafe(path.join(root, ".playdreams", "config.json"), {})?.launchSmoke, pkg);
 
 function printSummary(checks) {
   const { pass, failed } = summarize(checks);
@@ -537,8 +569,8 @@ async function main() {
       { detached: true, stdio: "ignore", env: { ...process.env, ANDROID_SDK_ROOT: tools.sdk } },
     );
     child.unref();
-    run(adb, ["wait-for-device"], { timeout: 180000 });
-    const deadline = Date.now() + 180000;
+    run(adb, ["wait-for-device"], { timeout: timeLimits().startMs });
+    const deadline = Date.now() + timeLimits().startMs;
     while (Date.now() < deadline) {
       if (run(adb, ["shell", "getprop", "sys.boot_completed"]).stdout.trim() === "1") break;
       await sleep(3000);
@@ -618,7 +650,9 @@ async function main() {
         javaPath: bt.javaPath,
       }),
     uninstall: () => {
-      console.log("[local-launch-smoke] signature mismatch — uninstalling prior install and retrying");
+      console.log(
+        "[local-launch-smoke] signature mismatch — uninstalling prior install and retrying",
+      );
       A(["uninstall", pkg]);
     },
   });
@@ -689,7 +723,11 @@ async function main() {
   add(probeCheck.name, probeCheck.ok, probeCheck.critical, probeCheck.detail);
 
   // ── 4. WALK the flow, capturing MULTIPLE frames (a non-blank splash hides D4/D5) ──
-  const thresholds = analyzeThresholds(repoRoot);
+  const thresholds = readLimits(repoRoot, pkg);
+  if (thresholds.minEdgeDensity !== DEFAULT_MIN_EDGE_DENSITY)
+    console.log(
+      `[local-launch-smoke] blank-screen limit for ${pkg}: ${thresholds.minEdgeDensity} (normally ${DEFAULT_MIN_EDGE_DENSITY})`,
+    );
   const plan = walkPlan({ frames, waitSec });
   console.log(`[local-launch-smoke] walking ${plan.length} frames over ~${waitSec}s…`);
   const walked = [];
@@ -710,6 +748,19 @@ async function main() {
     // Light generic nudge after the first frame to help advance a tap-to-start / dismiss a splash.
     if (stepInfo.index === 0) A(["shell", "input", "tap", "540", "1200"]);
   }
+
+  // A big game may still be loading: a blank screen is judged only when it stays blank.
+  await waitForContent({
+    walked,
+    alive: () => !!A(["shell", "pidof", pkg]).stdout.trim(),
+    look: () => {
+      const cap = captureAndAnalyze(adb, serial, thresholds);
+      if (cap.ok) lastGoodBuffer = cap.buffer;
+      return cap.ok ? cap.analysis : null;
+    },
+    limitMs: timeLimits().startMs - (Date.now() - launchStartedAtMs),
+    say: (line) => console.log(`[local-launch-smoke] ${line}`),
+  });
 
   const pid = A(["shell", "pidof", pkg]).stdout.trim();
   add(
@@ -848,6 +899,7 @@ async function main() {
       ok: launchSmokeOk,
       blankFrameCheck: verdict.blankFrameCheck,
       framesWalked: verdict.framesWalked,
+      limits: thresholds,
       screenshotHash,
       screenshotPath: shotOk ? shotPath : undefined,
       logcatRef: logcatPath,

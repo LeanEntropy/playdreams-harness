@@ -25,6 +25,10 @@ const UNWIRED_ALLOWLIST = new Map([
     "retired no-op stub: it keeps shipping so the authoritative art-profile settings merge drops " +
       "old Stop wiring to it, and an art install whose settings cannot be rewritten keeps a working hook",
   ],
+  // This walker follows hook -> hook imports only. verify-feature-gate.mjs reaches these two through
+  // scripts/lib/done-proof.mjs; verify-feature-gate.test.mjs fails if either stops running.
+  ["art-verdict-gate.mjs", "a check of the turn-end gate, called from scripts/lib/done-proof.mjs"],
+  ["footage-remedy.mjs", "message text for the turn-end gate, used by scripts/lib/done-proof.mjs"],
 ]);
 
 // Matches both static (`from "./x.mjs"`) and dynamic (`import("./x.mjs")`)
@@ -125,6 +129,7 @@ test("the three dispatchers are wired and route to every consolidated core", () 
       "teardown-leak-gate.mjs",
       "projection-drift-gate.mjs",
       "skill-draft-gate.mjs",
+      "changed-scripts-check.mjs",
     ],
     "session-dispatch.mjs": [
       "session-banner.mjs",

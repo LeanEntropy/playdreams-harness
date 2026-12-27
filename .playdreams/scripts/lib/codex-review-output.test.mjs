@@ -133,11 +133,7 @@ test("a wrong witness path, token, byte count or manifest hash each make the run
   invalid(schemaRun(out({ proof: { manifestHash: "b".repeat(64) } })), /manifestHash mismatch/);
   invalid(schemaRun(out({ proof: { manifestHash: null } })), /manifestHash mismatch/);
   const a = schemaRun(out({ proof: { witnessPath: EXPECTED.witnessPath.replace(/\//g, "\\") } }));
-  assert.equal(
-    a.validity.status,
-    process.platform === "win32" ? "valid" : "invalid",
-    "separators are normalised on Windows",
-  );
+  assert.equal(a.validity.status, "valid", "separators never matter (samePath, below)");
 });
 
 test("an honest CANNOT-READ-LOCALLY is invalid and flagged as a refusal", () => {

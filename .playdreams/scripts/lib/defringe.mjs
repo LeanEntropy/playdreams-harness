@@ -19,6 +19,7 @@
 // petals share its opaque core's pink keeps its hue. Nor UNCORROBORATED cast: despill only acts in
 // a connected region that holds opaque non-key art, so isolated translucent pink art (no core, no
 // art it could be the fringe of) keeps its hue too. A clean cut is a byte-for-byte no-op.
+import { parseHex } from "./hex-rgb.mjs";
 
 export const MAGENTA = { r: 255, g: 0, b: 255 };
 export const DEFAULTS = { band: 2, darkMax: 48, castThreshold: 24, artColors: [] };
@@ -73,10 +74,6 @@ export function edgeBand(rgba, width, height, band) {
 // Art colours as 16-level buckets per channel (4096). A colour is "in range" when its bucket or a
 // neighbouring one (±1 per channel, so roughly ±16..31 per channel) holds art.
 const bucket = (r, g, b) => ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-function hexRgb(hex) {
-  const h = String(hex).replace(/^#/, "");
-  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-}
 
 function artBuckets(rgba, band, artColors) {
   const art = new Uint8Array(4096);
@@ -85,8 +82,8 @@ function artBuckets(rgba, band, artColors) {
     if (rgba[i + 3] === 255 && !band[p]) art[bucket(rgba[i], rgba[i + 1], rgba[i + 2])] = 1;
   }
   for (const c of artColors) {
-    const [r, g, b] = typeof c === "string" ? hexRgb(c) : [c.r, c.g, c.b];
-    art[bucket(r, g, b)] = 1;
+    const rgb = typeof c === "string" ? parseHex(c) : c;
+    if (rgb) art[bucket(rgb.r, rgb.g, rgb.b)] = 1;
   }
   return art;
 }

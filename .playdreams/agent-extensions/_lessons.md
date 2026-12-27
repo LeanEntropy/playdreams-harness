@@ -10,6 +10,10 @@ for both.
    candidate file writes nothing until approved. There is no `apply` verb; `approve` is its only
    writer, it checks identity first, and it is bound to the diff that was reviewed.
 
+**Sharing is paused** (`LESSONS_SHARING_ENABLED` is false in `scripts/lib/share-switches.mjs`):
+lessons and findings are staged, checked, applied and queued on this machine. Nothing is sent,
+whatever `PLAYDREAMS_SHARE_LESSONS` says. "Sent" below describes sharing once it is back.
+
 Two rules bind. (1) The distiller's prompts and responses never enter a session as instructions —
 a candidate is a file the human reads, and the SessionStart banner prints a **count**, never a
 lesson's text. (2) Transcript-derived text is **data**: a candidate quotes it; the CLI shows it only
@@ -26,9 +30,9 @@ its **owning agent** by domain (art → Jen, design → Civi, growth → Dani, t
 the engine-scoped **engineering** role), and at the same Stop **applies it automatically**: the
 lesson goes into that agent's local log (rollback available), and when it passes the automatic
 checks (privacy and leak scan, project identifiers, claim shapes, length cap, research echoes,
-dedupe) it is queued in the knowledge outbox and sent at the next sync, unless
-`PLAYDREAMS_SHARE_LESSONS=off` (its own switch; `HARNESS_TELEMETRY` never affects it). A lesson that
-fails a check stays local, with the reason in `withheld.jsonl`; so does a line that does not parse
+dedupe) it is queued in the knowledge outbox. It stays there while sharing is paused; after that the
+next sync sends it, unless `PLAYDREAMS_SHARE_LESSONS=off` (its own switch;
+`HARNESS_TELEMETRY` never affects it). A lesson that fails a check stays local, with the reason in `withheld.jsonl`; so does a line that does not parse
 (`line refused: <code>`, counted in the SessionStart banner). **Nobody in the project is asked**;
 the harness owner's review is the only human gate, and it guards the shared base KB. No CLI verb
 decides an agent lesson: `lesson-propose.mjs agent-lessons` lists them (read-only) and `rollback
@@ -131,9 +135,9 @@ claim (at most 300 chars, no URL) and the 1-based positions of the sources that 
 the four checks with **Sourced** in place of Outcome: at least one cited source states the claim, and
 the claim says no more than they do. Code stages it at the next capture point, applies it (the note
 is already the local record, so no log entry is written) and, when the claim, the cited URLs and
-titles pass the automatic checks, sends it as a `sourced` finding with its full source URLs for the
-owner's review, who re-fetches every source before admitting it. Nobody in the project is asked. A
-source naming the project, or a local, private or tokenised URL keeps the finding local, with the
+titles pass the automatic checks, queues it as a `sourced` finding with its full source URLs (sent
+only once sharing is back) for the owner's review, who re-fetches every source before admitting it. Nobody
+in the project is asked. A source naming the project, or a local, private or tokenised URL keeps the finding local, with the
 reason in `withheld.jsonl`. The note's body, slug, question, summary and uncited sources never leave,
 and an insight that echoes them is kept home too.
 

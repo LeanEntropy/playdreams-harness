@@ -93,6 +93,7 @@ const GATES = [
   "reconcile-detect.mjs",
   "skill-draft-gate.mjs",
   "teardown-leak-gate.mjs",
+  "changed-scripts-check.mjs",
   "hook-coherence.mjs",
 ];
 function resolvedBy(cwd) {

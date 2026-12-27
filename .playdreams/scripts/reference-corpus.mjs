@@ -74,7 +74,7 @@ export const EXIT = { pass: 0, fail: 1, unverifiable: 2 };
 // A root nobody should build a citation on. Deliberately conservative and PURELY LEXICAL: it names
 // the three shapes this project actually produced — an agent scratchpad, the OS temp tree, and the
 // per-session `.claude/uploads/<session-id>/` directory one source video still lives in.
-export function isVolatileRoot(p, env = process.env) {
+export function isVolatileRoot(p, _env = process.env) {
   const s = String(p ?? "")
     .replace(/\\/g, "/")
     .toLowerCase();

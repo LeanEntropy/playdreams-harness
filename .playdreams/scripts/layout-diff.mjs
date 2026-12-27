@@ -42,7 +42,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EXPECTED_TYPES } from "./footage-causal.mjs";
-import { deriveTolerances } from "./layout-tolerance.mjs";
 import {
   boxDelta,
   centre,
@@ -52,6 +51,7 @@ import {
   mirrorPairCount,
   orderInversions,
 } from "./layout-match.mjs";
+import { deriveTolerances } from "./layout-tolerance.mjs";
 
 export const DIFF_DEFAULTS = { ...MATCH_DEFAULTS, role: "gameplay", yTol: 0.02 };
 

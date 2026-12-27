@@ -3,8 +3,9 @@ import { hash, readJson } from "./node-compat.mjs";
 import { linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { matches } from "./schema.mjs";
-import { selectExporter, exportTarget } from "./exporters/index.mjs";
-import { encodeManifest, tintSnapshot } from "./manifest.mjs";
+import { selectExporter, exportTarget, profileEngine } from "./exporters/index.mjs";
+import { decodeManifest, encodeManifest, tintSnapshot } from "./manifest.mjs";
+import { markImports } from "./godot-imports.mjs";
 import { storeExtras } from "./publish-extras.mjs";
 const schema = readJson("schemas/publish-request.json");
 
@@ -54,7 +55,7 @@ function snapshot(ctx,req,{job,revision,profile}) {
   if (lineage.inputs.repair) throw Error("Repair requires request review");
   if (lineage.revision!==revision) throw Error();
   const extras=(typeof ctx.publishExtras==="function" ? ctx.publishExtras(character,lineage)
-    : storeExtras(ctx,character,lineage)) ?? null;
+    : storeExtras(ctx,character,lineage,profileEngine(target.profile))) ?? null;
   const plan={v:1,action:"char_publish",id:character,job,rev:revision,generation:ctx.generation,
     outfitRev:lineage.inputs.outfitRev,source:lineage.inputs.glb,outputSha256:lineage.outputs.glb,
     profile:target.profile,format:"uncompressed-v1",destination,prevManifestHash:manifestHash(root),
@@ -65,14 +66,37 @@ function snapshot(ctx,req,{job,revision,profile}) {
 // What the approval card lists: how many of each extra travel with the model.
 const count=v=>Array.isArray(v) ? v.length : v && typeof v==="object" ? Object.keys(v).length : 0;
 const included=x=>x===null ? null : {sockets:count(x.sockets),loadouts:count(x.loadouts),items:count(x.items),
-  springs:count(x.springs),faceClips:count(x.faceClips),eyeAtlas:!!x.eyeAtlas};
+  springs:count(x.springs),faceClips:count(x.faceClips),eyeAtlas:!!x.eyeAtlas,
+  ...(count(x.extensions) ? {extensions:Object.entries(x.extensions).map(([id,e])=>e.text ?? id)} : {})};
+
+/** What the page sends back with a click, so the click means exactly the list that was shown. */
+export const planDigest=plan=>digest(pinned(plan));
+
+// Refusals whose text names what the user can change. Everything else stays private.
+const ACTIONABLE=new Set(["MANIFEST_MOVED","PLAN_CHANGED","MANIFEST_TOO_LARGE","VALUES_UNREADABLE"]);
+
+const argsOf=plan=>({character:plan.id,revision:plan.rev,outfitRev:plan.outfitRev,output:plan.outputSha256,
+  format:plan.format,expectedManifest:plan.prevManifestHash,profile:plan.profile});
+
+// The whole manifest is built once before anyone is asked, to refuse one over its size limit. Any
+// other fault stays for publishTint, which builds it again from the approved plan.
+function checkSize(ctx,req,{plan,root,extras}) {
+  if (!extras?.extensions) return;
+  try {
+    tintSnapshot({args:argsOf(plan),glb:ctx.localJobs.dispatch(ctx,req,"job-model",{id:plan.job}),
+      decision:"apr_"+"0".repeat(24),extras},readManifest(root));
+  } catch (e) { if (e.code==="MANIFEST_TOO_LARGE") throw e; }
+}
 
 // The plan the host freezes and shows on the approval card. Reading it registers the reviewed draft.
 export function planPublish(ctx,req,input) {
   try {
     if (!matches(schema,input)) throw Error();
-    return structuredClone(snapshot(ctx,req,structuredClone(input)).plan);
-  } catch {
+    const now=snapshot(ctx,req,structuredClone(input));
+    checkSize(ctx,req,now);
+    return structuredClone(now.plan);
+  } catch (e) {
+    if (e?.code==="MANIFEST_TOO_LARGE" || e?.code==="VALUES_UNREADABLE") throw refuse(e.code,e.message);
     throw Error("Character publish unavailable");
   }
 }
@@ -175,9 +199,9 @@ export async function publishTint(ctx,plan,approval,req) {
     writing.add(root);
     const glb=ctx.localJobs.dispatch(ctx,req,"job-model",{id:plan.job});
     if ("sha256:"+sha(glb)!==plan.outputSha256) throw Error();
-    const args={character:plan.id,revision:plan.rev,outfitRev:plan.outfitRev,output:plan.outputSha256,
-      format:plan.format,expectedManifest:plan.prevManifestHash,profile:plan.profile};
-    const snapshot=tintSnapshot({args,glb,decision:approval,...(now.extras ? {extras:now.extras} : {})},readManifest(root));
+    const args=argsOf(plan);
+    const previous=readManifest(root);
+    const snapshot=tintSnapshot({args,glb,decision:approval,...(now.extras ? {extras:now.extras} : {})},previous);
     const {adapter}=selectExporter(ctx,undefined,args.profile);
     const file=snapshot.manifest.characters[args.character].files.default;
     const manifest=encodeManifest(snapshot.manifest);
@@ -203,10 +227,18 @@ export async function publishTint(ctx,plan,approval,req) {
       if (manifestHash(root)!==plan.prevManifestHash) throw refuse("MANIFEST_MOVED","the destination manifest changed");
       renameSync(tmp,join(root,"manifest.json"));
     });
-    return {status:"published",revision:plan.rev,manifestHash:sha(manifest)};
+    // Godot only: a manifest-only change must also reach the imported scenes (godot-imports.mjs).
+    const unmarked=args.profile!=="godot4" ? [] : markImports(root,snapshot.manifest,
+      previous===null ? null : decodeManifest(previous),{contain:ctx.contain,
+        replace:(path,bytes)=>staged(dirname(path),bytes,tmp=>renameSync(tmp,path))});
+    return {status:"published",revision:plan.rev,manifestHash:sha(manifest),
+      ...(unmarked.length ? {reimportInGodot:unmarked} : {}),
+      ...(args.profile==="godot4" && ctx.oldGodotImporter?.() ? {updateGodotImporter:true} : {}),
+      // Unity reads a manifest only when somebody runs the import (CharacterImporter.cs).
+      ...(args.profile==="unity" ? {importInUnity:plan.destination+"/manifest.json"} : {})};
   } catch (e) {
     const cleanup=wrote.length ? {cleanup:undo(wrote)} : {};
-    if (e?.code==="MANIFEST_MOVED" || e?.code==="PLAN_CHANGED") throw Object.assign(refuse(e.code,e.message),cleanup);
+    if (ACTIONABLE.has(e?.code)) throw Object.assign(refuse(e.code,e.message),cleanup);
     throw Object.assign(Error("Character publish unavailable"),cleanup);
   } finally { if (root) writing.delete(root); }
 }

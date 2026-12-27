@@ -16,6 +16,8 @@ import { spawnSync } from "./lib/env-child.mjs";
 // minimal splash can be tuned without weakening the general gate.
 export const DEFAULT_MIN_COLORS = 48;
 export const DEFAULT_MIN_EDGE_DENSITY = 0.015;
+// No setting goes below this. A smooth gradient has no edges at all, so at 0 it would pass as a game.
+export const LOWEST_MIN_EDGE_DENSITY = 0.006;
 
 // Minimal PNG decoder for what `adb exec-out screencap -p` emits — 8-bit, non-interlaced, colorType
 // 2 (RGB) / 6 (RGBA) / 0 (gray) / 4 (gray+alpha). Returns { width, height, channels, data } of

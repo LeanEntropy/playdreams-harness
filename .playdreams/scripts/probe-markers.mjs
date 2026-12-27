@@ -159,7 +159,8 @@ function payloadProblems(payload, { runId, requireIdentity, window, expect }) {
   if (window) {
     const { startMs, endMs, skewMs = DEFAULT_CLOCK_SKEW_MS } = window;
     const at = Number(payload.launchedAtMs);
-    if (!Number.isFinite(at)) bad.push("payload carries no launchedAtMs to place inside the window");
+    if (!Number.isFinite(at))
+      bad.push("payload carries no launchedAtMs to place inside the window");
     else if (at < startMs - skewMs || at > endMs + skewMs)
       bad.push(
         `payload launchedAtMs ${at} falls outside the launch window ${startMs}..${endMs} (+/-${skewMs}ms clock skew)`,

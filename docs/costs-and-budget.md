@@ -18,15 +18,25 @@ node .playdreams/scripts/model-router.mjs review --authoredBy opus
 | `research`, `doc-update`, `screenshot-review` | sonnet |
 | `validation`, `json-check`, `file-audit` | haiku |
 
+**To change a model,** name it per task type in `.playdreams/config.json`. Updates keep the setting:
+
+```json
+"routing": { "implement": "fable", "research": "haiku" }
+```
+
+Then run `node .playdreams/scripts/projection-build.mjs` to refresh the table in `CLAUDE.md`. A misspelled task type or a damaged section gives a warning, and the default model stays.
+
+- **Use the short names** `opus`, `sonnet`, `haiku` or `fable`. The router accepts any other name you set, but Claude Code may refuse it when it starts the agent.
+- **A model the harness does not know has no rank.** A review by it, or of its work, goes ahead with a warning and is recorded as "rank not checked", never as passed.
 - **Stuck work escalates one step** (`--escalate`: haiku to sonnet, sonnet to opus).
 - **Reviewer floor:** a reviewer is never weaker than the author (haiku < sonnet < opus; opus and fable are peers). A weaker `--prefer` is raised; a review dispatch naming a weaker model is denied by a hook.
 - An unknown task type or tier exits 1; it never returns a guess.
 
 ## Art budget
 
-**Set a budget before you generate.** With no `costLedger` budget key in `.playdreams/config.json`, every paid job is refused with `BUDGET_NOT_SET` (quotes and dry runs still work). Set one on the Art Studio Settings page, or let Claude file a request (`budget.mjs request --perDayUsd <usd>`) and approve it. Once any key is set, the defaults fill the rest:
+**Set a budget before you generate.** With no budget set, every paid job is refused with `BUDGET_NOT_SET` (quotes and dry runs still work). Set one on the Art Studio Settings page, put a limit in your project's `.env` (for example `SPRITE_STUDIO_MAX_USD_PER_DAY=10`), or let Claude file a request (`budget.mjs request --perDayUsd <usd>`) and approve it. Once any limit is set, the defaults fill the rest:
 
-| `costLedger` key | Default | Env var (can only lower it) | Meaning |
+| `costLedger` key | Default | Variable | Meaning |
 |---|---|---|---|
 | `requireApprovalAboveUsd` | $0.50 | `JEN_APPROVAL_ABOVE_USD` | A job quoted above this needs your approval. `null` turns it off. |
 | `perRunUsd` | $5 | `SPRITE_STUDIO_MAX_USD_PER_RUN` | Cap for one run. Always on. |
@@ -34,14 +44,26 @@ node .playdreams/scripts/model-router.mjs review --authoredBy opus
 | `monthlyBudgetUsd` | $10 | `JEN_MONTHLY_BUDGET_USD` | Cap per month. `null` turns it off. |
 | `perModelMonthlyUsd` | $3 per model | `JEN_MODEL_MONTHLY_BUDGET_USD` | Each model's monthly cap, keyed by model id. Always on. |
 
-- **Env vars only lower a limit;** the lower value wins.
+- **In your project's `.env` or `.env.local`, a variable sets the limit,** higher or lower, and wins over `.playdreams/config.json`. **Set anywhere else, such as in the shell, it can only lower a limit.**
+- **Video counts too:** every Google Omni and Wan request is held to the same limits before it is sent.
+  - If the provider refuses the job, the money goes back to your budget.
+  - If the outcome is unknown, the full price stays counted.
+  - A video that fails later counts at its full price for Google and RunComfy. For Alibaba Cloud the money goes back.
+  - A finished Omni video is recorded at its real price when Google reports it, otherwise at the reserved price.
+- **Google's video model is Gemini Omni 1.2 Flash;** Google shut Veo down. A monthly limit you set for Veo also holds for Omni until you set one for Omni. A Veo video that was still being made can't be collected, and its price stays counted. Google's own bill tells whether it was charged.
+- **Google keeps a copy of each video,** with its prompt and pictures, for 55 days by default on the paid tier.
+- **Closing a session can lose a paid request that is in progress,** such as an image, and its price stays counted. Sessions of one project share one Art Studio, so it can also be another session's request. Let running images finish before you close a session.
+- **A job with a saved number is continued** by the next studio session, without paying again. After a crash this can take about 10 minutes.
+- **A lost connection doesn't lose a paid video.** The studio keeps asking for it, also in later sessions, for as long as the provider keeps it. The price counts on the day the video arrives.
+- **A paid job with an unknown outcome is never sent again.** Its price stays counted, and `pd_status` lists it under `unsettledPaidJobs`. The list also shows images of a batch that were never sent: they cost nothing, but they count in your limits. For a job with a job number, `node .playdreams/scripts/sprite-studio-reconcile.mjs` (video) or `sprite-studio-jobs-collect.mjs` (image) asks the provider. Without one, check the provider's bill.
+- **Direct calls to Tripo, Meshy and Suno are refused** for agents, because they skip your limits. Web projects don't have this hook.
 - **Per-model caps:** a job that would take a model past its cap is refused with `BUDGET_EXCEEDED` before anything is spent.
 - **A broken config stops spending:** an unreadable `costLedger` or a value that is not a dollar amount (or an allowed `null`) refuses every paid job until fixed.
 - `node .playdreams/scripts/budget.mjs show` prints each limit, its source, and each model's cap and spend.
 
 ## Paid art generation
 
-All generation goes through `art-gen.mjs`. A quote spends nothing:
+Images are made through `art-gen.mjs`. It uses the budget of the project it is installed in, and refuses to run from another project (`WORKDIR_MISMATCH`). A quote spends nothing:
 
 ```
 node .playdreams/scripts/art-gen.mjs quote    --prompt "a red dragon, idle" --model gpt-image-2.5-flare
@@ -56,14 +78,17 @@ The quote is per job: a batch or layered scene is judged on its total.
 | Above the threshold | Asks once, with an id; nothing spent until you say yes |
 | Over the monthly, run or a model's cap | Refused (`BUDGET_EXCEEDED`) |
 
+- **Failed image calls can count.** A refused request costs $0. After a server error, a timeout or a dropped connection you may have been billed, so the estimate counts against your limits.
 - **Approve where you are:** type `approve spend <id>` in the Claude Code chat, or click Approve on the studio card. Only your own typed message counts; a hook blocks an agent from typing it.
 - **Your own `perDayUsd` is your pre-approval:** a job that keeps today's spend within it runs without an ask, even above $0.50. Set `requireApprovalAboveUsd` too if you still want a per-job ask. Setting `perDayUsd` counts as a raise (it removes asks), so an agent can only request it.
 - **From your own terminal:** add `--approve-usd <quote>` and type the amount back. An agent's `--approve-usd` is refused (`SELF_APPROVAL`).
 - **Approving a job never raises the budget.**
-- **Unpriced spend is your call:** `auto` quality has no price; it needs `--allow-unpriced-spend`, which only you can run, with `--approve-usd`.
-- **Cheaper runs:** `--quality low`, fewer images, or a cheaper model. The default `gpt-image-2.5-flare` is about $0.006 / $0.013 / $0.053 per 1024 image at low / medium / high ($0.094 xhigh, $0.211 max). A five-second Wan clip reserves about $0.10 to $0.13. Full table: `.playdreams/agent-extensions/_art-studio.md`, section 5.
+- **Unpriced spend is your call:** `auto` quality has no price; it needs `--allow-unpriced-spend`, which only you can run, with `--approve-usd`. A model that is not on the harness's list is refused, even with your approval.
+- **Cheaper runs:** `--quality low`, fewer images, or a cheaper model. The default `gpt-image-2.5-flare` is about $0.006 / $0.013 / $0.053 per 1024 image at low / medium / high ($0.094 xhigh, $0.211 max). A five-second Wan clip reserves about $0.10 to $0.13, an Omni clip $0.26 (3 seconds) to $0.75 (10 seconds). Full table: `.playdreams/agent-extensions/_art-studio.md`, section 5.
 
-**The limit of the guard:** hooks block an agent from typing the approval phrase, writing the approval file or running the code that records it. That is a guardrail, not a wall: code running with your file access could still forge the file. Keep `perRunUsd` and `monthlyBudgetUsd` at amounts you are willing to lose; those caps hold regardless.
+**The limit of the guard:** hooks block an agent from typing the approval phrase, writing the approval file or running the code that records it. That is a guardrail, not a wall: code running with your file access could still forge the file. Keep `perRunUsd` and `monthlyBudgetUsd` at amounts you are willing to lose.
+
+**What the caps don't stop:** code that calls a provider directly with your key.
 
 ## Change a limit
 

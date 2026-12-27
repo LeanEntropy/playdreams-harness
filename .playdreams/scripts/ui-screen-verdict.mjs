@@ -154,7 +154,7 @@ export function screenVerdict(entry, ctx) {
 
   // Stage 2 — DECOMPOSITION. NO TABLE IS `unknown`, NEVER "owes nothing".
   const inv = elements[entry.id];
-  if (!inv || !inv.elements.length)
+  if (!inv?.elements.length)
     return concept(id, {
       ...base,
       stage: "decomposition",

@@ -4,10 +4,12 @@
 // wedging the build. Success is proven, not assumed: exit 0 with no android/build is a failure too.
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { spawnSmokeChild, superviseChild } from "./lib/smoke-child.mjs";
+import { longRun } from "./lib/long-run.mjs";
+import { spawnSmokeChild } from "./lib/smoke-child.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 
 export const TEMPLATE_FLAG = "--install-android-build-template";
-export const TEMPLATE_TIMEOUT_MS = 30 * 60 * 1000;
+export const TEMPLATE_TIMEOUT_MS = timeLimits().totalMs;
 export const TEMPLATE_REMEDY =
   "open the project in the Godot editor and run Project > Install Android Build Template… (it writes " +
   "<project>/android/build), then re-run export-android WITHOUT --install-android-build-template";
@@ -33,7 +35,7 @@ export function templateOutcome(result, { installedAfter, timeoutMs }) {
     return {
       ok: false,
       status: "template_install_timeout",
-      reason: `Godot did not finish within ${Math.round(timeoutMs / 1000)}s with ${TEMPLATE_FLAG} (killed — a headless template install can hang in a headless editor). Remedy: ${TEMPLATE_REMEDY}`,
+      reason: `${result.reason ?? `Godot did not finish within ${Math.round(timeoutMs / 1000)}s`} with ${TEMPLATE_FLAG} (killed — a headless template install can hang in a headless editor). Remedy: ${TEMPLATE_REMEDY}`,
     };
   if (result.status === "godot_missing")
     return {
@@ -62,9 +64,16 @@ export async function runTemplateExport({
   existsFn = existsSync,
 }) {
   const child = spawnSmokeChild(cmd, args, { ...spawnOpts, stdio: ["ignore", "pipe", "pipe"] });
-  child.stdout?.on("data", (d) => io.stdout.write(d));
-  child.stderr?.on("data", (d) => io.stderr.write(d));
-  const result = await superviseChild(child, { timeoutMs, onClose: (code) => ({ code }) });
+  const r = await longRun(child, {
+    limits: { ...timeLimits(), totalMs: timeoutMs },
+    onOutput: (d, to) => io[to].write(d),
+    say: (line) => io.stdout.write(`[export-android] ${line}\n`),
+  });
+  const result = r.unfinished
+    ? { status: "timeout", reason: r.reason }
+    : r.error
+      ? { status: "godot_missing", stderr: String(r.error) }
+      : { code: r.code };
   return templateOutcome(result, {
     installedAfter: templateInstalled(project, existsFn),
     timeoutMs,

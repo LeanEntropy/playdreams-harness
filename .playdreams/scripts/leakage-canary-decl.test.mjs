@@ -31,12 +31,20 @@ test("Godot declared names and file stems are harvested; engine vocabulary is st
 test("C# and Unity YAML declarations are harvested; generic C# words are stop-listed", () => {
   const root = makeTempDir("terms-cs-");
   mkdirSync(join(root, "Assets/Prefabs"), { recursive: true });
-  writeFileSync(join(root, "Assets/CanalLockBoard.cs"), "public class CanalLockBoard : MonoBehaviour {\n  [SerializeField] private int _lockSlots;\n  public void RouteBoatToDock(int i) {}\n}\n");
-  writeFileSync(join(root, "Assets/Prefabs/Road.prefab"), "MonoBehaviour:\n  m_Name: CanalSegment\n");
+  writeFileSync(
+    join(root, "Assets/CanalLockBoard.cs"),
+    "public class CanalLockBoard : MonoBehaviour {\n  [SerializeField] private int _lockSlots;\n  public void RouteBoatToDock(int i) {}\n}\n",
+  );
+  writeFileSync(
+    join(root, "Assets/Prefabs/Road.prefab"),
+    "MonoBehaviour:\n  m_Name: CanalSegment\n",
+  );
   const c = candidates(root, { engine: "unity" });
-  for (const k of ["canal lock board", "route boat to dock", "lock slots", "canal segment"]) assert.ok(c.has(k), k);
+  for (const k of ["canal lock board", "route boat to dock", "lock slots", "canal segment"])
+    assert.ok(c.has(k), k);
   assert.equal(c.get("canal lock board").kinds.has("resource-class"), true);
-  for (const w of ["void", "public", "monobehaviour", "gameobject", "serializefield", "awake"]) assert.ok(STOPLIST.has(w), w);
+  for (const w of ["void", "public", "monobehaviour", "gameobject", "serializefield", "awake"])
+    assert.ok(STOPLIST.has(w), w);
   rmSync(root, { recursive: true, force: true });
 });
 

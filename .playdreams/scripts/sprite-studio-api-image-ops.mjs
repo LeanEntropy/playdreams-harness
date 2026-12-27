@@ -1,5 +1,8 @@
 // The Images page's read routes over the store-level image collection:
-//   GET images                  -> { total, offset, items: [summary], facets }  (filtered, paged)
+//   GET images                  -> { total, offset, items: [summary], facets }  (filtered, sorted, paged)
+//     facets: subject tag op approved model text, from / to (local days, tz) — the Gallery's dates —
+//     and sort newest | oldest | path (the Gallery's sorts; path = the display name; absent = the
+//     collection's own order, oldest first, as art-gen's `images` has always listed it).
 //   GET images/<id>             -> { image: summary + record }
 //   GET images/<id>/lineage     -> { imageId, parents: [{ imageId, role }], children: [...] }
 // It answers ONLY those three shapes on GET/HEAD and declines everything else under `images` to
@@ -8,6 +11,7 @@
 // RAW path and declines a path whose raw and parsed forms differ, exactly as the image API does.
 // The token gate (checkRequest) runs before any read. Records in the collection are not validated
 // per item by the store, so each is checked here and a malformed one is dropped, never served.
+import { dayBounds } from "./art-gallery-dates.mjs";
 import { API_PREFIX } from "./sprite-studio-api.mjs";
 import { safeMessage, sendError, sendJson } from "./sprite-studio-api-http.mjs";
 import { checkRequest } from "./sprite-studio-auth.mjs";
@@ -15,7 +19,19 @@ import { listImages, readImage } from "./sprite-studio-collection.mjs";
 import { isImageId, StoreError } from "./sprite-studio-ids.mjs";
 import { MEDIA_PREFIX } from "./sprite-studio-media-resolve.mjs";
 
-export const FACETS = Object.freeze(["subject", "tag", "op", "approved", "model", "text"]);
+export const FACETS = Object.freeze([
+  "subject",
+  "tag",
+  "op",
+  "approved",
+  "model",
+  "text",
+  "from",
+  "to",
+]);
+const EXTRA = ["tz", "sort"]; // the browser zone the days are local to, and the order
+export const SORTS = Object.freeze(["newest", "oldest", "path"]);
+const DAY_RE = /^(\d{4}-\d{2}-\d{2})?$/;
 const APPROVED = ["", "yes", "no"];
 export const MAX_LIMIT = 200;
 const DEFAULT_LIMIT = 60;
@@ -81,7 +97,7 @@ function parseQuery(raw) {
   const q = new URLSearchParams(raw);
   const f = {};
   for (const k of q.keys())
-    if (!FACETS.includes(k) && k !== "offset" && k !== "limit")
+    if (!FACETS.includes(k) && !EXTRA.includes(k) && k !== "offset" && k !== "limit")
       bad(`unknown query field "${k.slice(0, 40)}"`);
   for (const k of FACETS) {
     const v = q.get(k) ?? "";
@@ -89,6 +105,10 @@ function parseQuery(raw) {
     f[k] = v;
   }
   if (!APPROVED.includes(f.approved)) bad("approved must be yes, no or empty");
+  for (const k of ["from", "to"]) if (!DAY_RE.test(f[k])) bad(`${k} must be a day, YYYY-MM-DD`);
+  const sort = q.get("sort") || null; // absent: the collection's own order (oldest first)
+  if (sort !== null && !SORTS.includes(sort)) bad(`sort must be one of ${SORTS.join(", ")}`);
+  const tz = (q.get("tz") ?? "").slice(0, 64);
   const int = (k, min, max, fallback) => {
     const v = q.get(k);
     if (v === null) return fallback;
@@ -98,25 +118,48 @@ function parseQuery(raw) {
   };
   return {
     f,
+    sort,
+    days: dayBounds(f.from, f.to, tz),
     offset: int("offset", 0, 999999, 0),
     limit: int("limit", 1, MAX_LIMIT, DEFAULT_LIMIT),
   };
 }
 
-function matches(s, f) {
+const timeOf = (s) => {
+  const t = Date.parse(s.createdAt ?? "");
+  return Number.isNaN(t) ? null : t;
+};
+
+// Search covers what the Gallery's does (label, path, prompt) in this collection's terms: the
+// display name, id, subject, model, tags and the prompt it was made with. `prompt` is the record's.
+function matches(s, f, days, prompt) {
   if (f.subject && s.subject !== f.subject) return false;
   if (f.tag && !s.tags.includes(f.tag)) return false;
   if (f.op && s.op !== f.op) return false;
   if (f.model && s.model !== f.model) return false;
   if (f.approved && s.approved !== (f.approved === "yes")) return false;
+  if (days.from !== null || days.to !== null) {
+    const t = timeOf(s);
+    if (t === null || (days.from !== null && t < days.from) || (days.to !== null && t >= days.to))
+      return false;
+  }
   if (!f.text) return true;
   const needle = f.text.toLowerCase();
-  return [s.imageId, s.displayName, s.subject, s.model, ...s.tags].some((x) =>
+  return [s.imageId, s.displayName, s.subject, s.model, prompt, ...s.tags].some((x) =>
     String(x ?? "")
       .toLowerCase()
       .includes(needle),
   );
 }
+
+const byName = (a, b) =>
+  String(a.displayName).localeCompare(String(b.displayName)) || a.imageId.localeCompare(b.imageId);
+const tOf = (s) => timeOf(s) ?? Number.NEGATIVE_INFINITY;
+const ORDER = {
+  newest: (a, b) => tOf(b) - tOf(a) || byName(a, b),
+  oldest: (a, b) => tOf(a) - tOf(b) || byName(a, b),
+  path: byName,
+};
 
 function facetCounts(summaries) {
   const out = { subject: {}, tag: {}, op: {}, model: {} };
@@ -134,9 +177,12 @@ function facetCounts(summaries) {
 
 /** The Images page's list for a query string (also art-gen's `images`): one answer, two callers. */
 export function queryImages(root, rawQuery = "") {
-  const { f, offset, limit } = parseQuery(rawQuery);
-  const all = listImages(root).images.filter(usable).map(imageSummary);
-  const hits = all.filter((s) => matches(s, f));
+  const { f, sort, days, offset, limit } = parseQuery(rawQuery);
+  const recs = listImages(root).images.filter(usable);
+  const all = recs.map(imageSummary);
+  const prompt = (i) => recs[i].generation?.prompt;
+  const hits = all.filter((s, i) => matches(s, f, days, prompt(i)));
+  if (sort) hits.sort(ORDER[sort]);
   return {
     total: hits.length,
     offset,

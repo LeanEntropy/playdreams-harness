@@ -105,7 +105,10 @@ test("even an empty model map sets a budget without any individual caps to compa
 
 test("raisedKeys compares against defaults only once a budget exists", () => {
   assert.deepEqual(raisedKeys({}, { perRunUsd: 4 }), ["perRunUsd"], "first budget enables spend");
-  assert.deepEqual(raisedKeys({ monthlyBudgetUsd: 10 }, { monthlyBudgetUsd: 10, perRunUsd: 4 }), []);
+  assert.deepEqual(
+    raisedKeys({ monthlyBudgetUsd: 10 }, { monthlyBudgetUsd: 10, perRunUsd: 4 }),
+    [],
+  );
   assert.deepEqual(raisedKeys({}, { perRunUsd: 6 }), ["perRunUsd"]);
   assert.deepEqual(raisedKeys({ monthlyBudgetUsd: 10 }, { monthlyBudgetUsd: null }), [
     "monthlyBudgetUsd",

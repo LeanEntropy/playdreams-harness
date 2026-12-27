@@ -19,6 +19,8 @@
 // opaque base64 token — passing through untouched. The provider patterns are now the fast path,
 // and `isOpaqueSecret` is the catch-all behind them.
 
+import { KEY_SHAPES } from "./secret-prefixes.mjs";
+
 export const REDACTED = "[REDACTED]";
 
 const b64 = "[A-Za-z0-9+/=_-]";
@@ -45,20 +47,7 @@ export const SECRET_RULES = [
     replace: (_whole, scheme) => `${scheme}${REDACTED}@`,
   },
   // Provider-shaped keys, recognisable on their own.
-  { re: /\bsk-(?:ant-)?[A-Za-z0-9_-]{16,}/g },
-  { re: /\b[sr]k_live_[A-Za-z0-9]{16,}/g },
-  { re: /\bpk_live_[A-Za-z0-9]{16,}/g },
-  { re: /\bAKIA[0-9A-Z]{16}\b/g },
-  { re: /\bASIA[0-9A-Z]{16}\b/g },
-  { re: /\bgh[pousr]_[A-Za-z0-9]{16,}/g },
-  { re: /\bgithub_pat_[A-Za-z0-9_]{20,}/g },
-  { re: /\bglpat-[A-Za-z0-9_-]{16,}/g },
-  { re: /\bnpm_[A-Za-z0-9]{30,}/g },
-  { re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { re: /\bAIza[0-9A-Za-z_-]{30,}/g },
-  { re: /\bya29\.[0-9A-Za-z_-]{20,}/g },
-  // A CivCharts API key (cc_ + a hex or mixed suffix; hex-only runs are otherwise exempt).
-  { re: /\bcc_[A-Za-z0-9_-]{16,}/g },
+  ...KEY_SHAPES.map((shape) => ({ re: new RegExp(`\\b${shape}`, "g") })),
   // A Slack incoming webhook: the URL IS the credential, path included.
   { re: /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_+-]{10,}/g },
   // `Authorization: <any scheme> <token>`. It used to enumerate Bearer and Basic only, so

@@ -15,6 +15,9 @@
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
 
 const { checkDrift } = await import("../scripts/projection-build.mjs");
+// Only warns; an update holds it back beside an edited validate-gdscript.mjs. Missing: left out.
+const absent = (e) => (e?.code === "ERR_MODULE_NOT_FOUND" ? {} : Promise.reject(e));
+const { checkChangedScripts } = await import("./changed-scripts-check.mjs").catch(absent);
 const { runBalancingGate } = await import("./gdd-balancing-gate.mjs");
 const { analysedRoot, checkCoherence, hookRootOf, incoherenceDiagnostic, standDownNote } =
   await import("./hook-coherence.mjs");
@@ -47,14 +50,14 @@ export function dispatch({
   teardownFn = runTeardownLeakGate,
   driftFn = checkDrift,
   skillDraftFn = runSkillDraftGate,
+  scriptsFn = checkChangedScripts,
 } = {}) {
   // A block the loop guard converts into a stand-down: same gate/feature reporting, block:false.
   const decide = (result) =>
     stopHookActive ? { ...result, block: false, stoodDown: true, payload: undefined } : result;
-  // A crashed gate still fails OPEN (it must never trap the session) — but it is RECORDED, so the
-  // caller can say so out loud. Without this, "the gate passed" and "the gate died" are the same
-  // observation: a mixed-version SyntaxError once retired the projection-drift gate for an entire
-  // update cycle and nothing surfaced it. Collected here (pure) and printed by the entrypoint.
+  // A crashed gate still fails OPEN (it must never trap the session) but is RECORDED, and the
+  // entrypoint prints it: a mixed-version SyntaxError once retired the projection-drift gate for a
+  // whole update cycle and nothing surfaced it.
   const crashes = [];
   const note = (gate, err) => crashes.push({ gate, message: err?.message ?? String(err) });
   try {
@@ -76,7 +79,8 @@ export function dispatch({
     };
   let warning; // a PASSING verify gate may carry a warning (e.g. the art gate's dirty baseline)
   try {
-    const r = verifyFn({ cwd, env });
+    // Its once-per-code-version block is not spent on a turn that cannot show it.
+    const r = verifyFn({ cwd, env, stopHookActive });
     warning = r.warning;
     if (r.block)
       return decide({
@@ -143,7 +147,13 @@ export function dispatch({
   } catch (err) {
     note("skill-draft", err);
   }
-  const shown = [warning, notice].filter(Boolean).join("\n");
+  let scripts; // LAST: it records what it said, so it runs only on a turn that shows it
+  try {
+    if (scriptsFn) scripts = scriptsFn({ cwd }).notice;
+  } catch (err) {
+    note("changed-scripts", err);
+  }
+  const shown = [warning, notice, scripts].filter(Boolean).join("\n");
   return { block: false, crashes, ...(shown ? { notice: shown } : {}) };
 }
 

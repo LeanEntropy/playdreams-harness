@@ -16,30 +16,31 @@
 // clip-specific data, and every one of them is a search WINDOW that a measurement
 // then refines, never a reported result.
 import "./lib/script-run.mjs";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
-  CHANNELS,
   affineFit,
   autocorrPeak,
+  CHANNELS,
   columnProfile,
   cropRgb,
   edgeEnergy,
   rowProfile,
-  stackStats,
 } from "./art-decompose.mjs";
-import { invariantMask } from "./art-masks.mjs";
 import {
   alignInstances,
-  decomposePieces,
   meanLuma,
   silhouetteAgainstPlate,
   temporalPlate,
   tintOrSeparateArt,
 } from "./art-entities.mjs";
+import { invariantMask } from "./art-masks.mjs";
+import { probeNoiseFloor, probeStaticVsMoving } from "./art-structure-static-probes.mjs";
 import { decodePng } from "./png-codec.mjs";
+
+export { probeNoiseFloor, probeStaticVsMoving };
 
 export const CAPTURE = { w: 576, h: 1280 };
 
@@ -106,14 +107,18 @@ export function brightRuns(frame, band, { threshold = 150, minRun = 20 } = {}) {
 // ONE slot position, MANY different faces passing through it over the clip. What
 // stays put across them is a shared piece; what moves is a per-instance piece.
 export function probeTile(frames, { window: band = WINDOWS.trayBand } = {}) {
-  const plate = temporalPlate(frames.map((f) => f.frame), band);
+  const plate = temporalPlate(
+    frames.map((f) => f.frame),
+    band,
+  );
   const seeds = [];
   for (const { frame } of frames) {
     for (const run of brightRuns(frame, band, { minRun: 30 })) {
       seeds.push({ frame, x: run.x - 4, y: band.y, w: run.w + 8 });
     }
   }
-  if (seeds.length < 8) return { decidable: false, reason: `only ${seeds.length} tray instances found` };
+  if (seeds.length < 8)
+    return { decidable: false, reason: `only ${seeds.length} tray instances found` };
   // The crop size is the MODE of the observed run widths, not an assumption.
   const widths = seeds.map((s) => s.w).sort((a, b) => a - b);
   const w = widths[widths.length >> 1];
@@ -126,12 +131,15 @@ export function probeTile(frames, { window: band = WINDOWS.trayBand } = {}) {
   const best = aligned.points[0];
   const sil = silhouetteAgainstPlate(
     cropRgb(best.frame, { x: best.x, y: best.y, w, h }),
-    cropRgb({ width: band.w, height: band.h, channels: 3, data: plate }, {
-      x: best.x - band.x,
-      y: best.y - band.y,
-      w,
-      h,
-    }),
+    cropRgb(
+      { width: band.w, height: band.h, channels: 3, data: plate },
+      {
+        x: best.x - band.x,
+        y: best.y - band.y,
+        w,
+        h,
+      },
+    ),
     { w, h, tol: 20 },
   );
   return {
@@ -179,7 +187,10 @@ export function descriptor(crop, w, h, mean, sd, g = 8) {
 // pairing is temporal and content-matched: the same board cell, two moments, the
 // same glyph, different brightness. A pair that fails the content match is thrown
 // away rather than fitted.
-export function probeDimState(candidates, { minDrop = 0.08, minCorrelation = 0.9, minSd = 12, minMean = 0, topPairs = 40 } = {}) {
+export function probeDimState(
+  candidates,
+  { minDrop = 0.08, minCorrelation = 0.9, minSd = 12, minMean = 0, topPairs = 40 } = {},
+) {
   // Normalize each candidate so "same picture" can be tested independently of
   // "same brightness" — that separation IS the experiment.
   const norm = candidates.map((c) => {
@@ -212,12 +223,20 @@ export function probeDimState(candidates, { minDrop = 0.08, minCorrelation = 0.9
     }
   }
   if (!pairs.length) {
-    return { decidable: false, reason: "no content-matched bright/dim pair anywhere in the clip", examined: usable.length };
+    return {
+      decidable: false,
+      reason: "no content-matched bright/dim pair anywhere in the clip",
+      examined: usable.length,
+    };
   }
   pairs.sort((p, q) => q.corr - p.corr);
   const fits = pairs.slice(0, topPairs).map((p) => {
     const all = new Uint8Array(p.bright.crop.length / CHANNELS).fill(1);
-    return { ...tintOrSeparateArt(p.bright.crop, p.dim.crop, all, affineFit), corr: p.corr, drop: p.drop };
+    return {
+      ...tintOrSeparateArt(p.bright.crop, p.dim.crop, all, affineFit),
+      corr: p.corr,
+      drop: p.drop,
+    };
   });
   const decided = fits.filter((f) => f.decidable);
   const tints = decided.filter((f) => f.mechanism === "tint").length;
@@ -237,16 +256,6 @@ export function probeDimState(candidates, { minDrop = 0.08, minCorrelation = 0.9
   };
 }
 
-// PROBE 4 — a static plate vs what moves on top of it. Used for the bottom bar
-// (button art is static; its count badge is not) and for the backdrop.
-export function probeStaticVsMoving(frames, box, { noiseFloor = 0 } = {}) {
-  const crops = frames.map(({ frame }) => cropRgb(frame, box));
-  const stack = stackStats(crops, box.w, box.h);
-  const pieces = decomposePieces(stack, { noiseFloor, minVariantFraction: 0.004 });
-  const plate = temporalPlate(frames.map((f) => f.frame), box);
-  return { box, stack, pieces, plate };
-}
-
 // PROBE 5 — is the backdrop one painted asset or a repeating tile? A tiled
 // surface correlates with itself at a lag well short of the region; a single
 // painted backdrop does not.
@@ -258,20 +267,6 @@ export function probeBackdrop(frame, patch = WINDOWS.backdropPatch) {
     verticalRepeat: autocorrPeak(Array.from(row), { minLag: 16, maxLag: 500 }),
     textureEnergy: edgeEnergy(col),
     gradientRange: Math.max(...row) - Math.min(...row),
-  };
-}
-
-// The measured noise floor of the capture: the spread of a region the game never
-// touches. Everything below it is compression, not art.
-export function probeNoiseFloor(frames, box) {
-  const crops = frames.map(({ frame }) => cropRgb(frame, box));
-  const { spread } = stackStats(crops, box.w, box.h);
-  const sorted = Array.from(spread).sort((a, b) => a - b);
-  return {
-    box,
-    p50: sorted[sorted.length >> 1],
-    p90: sorted[Math.floor(sorted.length * 0.9)],
-    p99: sorted[Math.floor(sorted.length * 0.99)],
   };
 }
 

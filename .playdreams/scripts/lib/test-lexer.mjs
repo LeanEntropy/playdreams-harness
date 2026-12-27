@@ -1,5 +1,5 @@
 // Test-file lexers (plan 8.1 safeguard 3, review fix #4) — PURE. They tell code from comments and
-// strings in JavaScript/TypeScript and GDScript test files, so the integrity audit reads whole
+// strings in JavaScript/TypeScript, GDScript and C# (lib/test-lexer-cs.mjs) test files, so the integrity audit reads whole
 // assertion expressions and never mistakes a commented-out test or a string for code.
 //
 // lex(text, lang) -> { code, masked, inStr, error }
@@ -8,6 +8,8 @@
 //   inStr   1 per offset inside a string body
 //   error   null, or why the file could not be read with confidence (unterminated string/comment).
 //           A caller treats an error as unparseable — flagged, never passed.
+
+import { lexCs } from "./test-lexer-cs.mjs";
 
 const KEYWORDS_BEFORE_REGEX = new Set(
   "return typeof case do else in of new delete void throw instanceof yield await".split(" "),
@@ -179,6 +181,7 @@ export function lexGd(src) {
 }
 
 const LANG_BY_EXT = {
+  cs: "cs",
   gd: "gd",
   js: "js",
   mjs: "js",
@@ -190,12 +193,13 @@ const LANG_BY_EXT = {
   tsx: "js",
 };
 
-/** "gd" | "js" | null (unsupported) for a test file path. */
+/** "gd" | "js" | "cs" | null (unsupported) for a test file path. */
 export function langOf(file) {
   const m = /\.([A-Za-z0-9]+)$/.exec(String(file ?? ""));
   return m ? (LANG_BY_EXT[m[1].toLowerCase()] ?? null) : null;
 }
 
 export function lex(text, lang) {
+  if (lang === "cs") return lexCs(String(text ?? ""));
   return lang === "gd" ? lexGd(String(text ?? "")) : lexJs(String(text ?? ""));
 }

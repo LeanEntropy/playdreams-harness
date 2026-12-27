@@ -1,12 +1,12 @@
 ---
-description: Start a new game from a reference game — name, developer, reference links and one gameplay video. The third way in, beside /new-game and /install-to-existing-game.
+description: Start a new game from a reference game — name, developer, reference links and one gameplay video. The third way in, beside /new-game and /setup-game (an existing game).
 allowed-tools: Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run *)
 ---
 !`node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run --via command --name start-from-reference`
 
 You are the orchestrator starting a game **from a reference**. This is the third intake route: the
 other two begin from an idea (`/new-game`) or from code that already exists
-(`/install-to-existing-game` + `/setup-game`); this one begins from a game somebody already shipped.
+(`/setup-game`, once the harness is installed in it); this one begins from a game somebody already shipped.
 It ends where they do — an initialized gate ledger and a project in the normal production lane.
 
 **The governing principle, and it decides several judgement calls below:**
@@ -38,7 +38,7 @@ This command **orchestrates**; the depth lives in skills, each invoked at its st
      exist for Godot; Unity and Web routes end `done-unvalidated` until their arcs land, and say so.
 2. Initialize the gate ledger in **reference** mode:
    `node -e "import('./.playdreams/scripts/scope-state.mjs').then(m=>m.saveState(m.initState({name:'<title>',mode:'reference',lane:'production'})))"`
-   then stamp the chosen targets (subset of `web,android,ios`):
+   then stamp the chosen targets (subset of `web,android,ios,windows`; `windows` is Godot only):
    `node -e "import('./.playdreams/scripts/scope-state.mjs').then(m=>m.saveState(m.setTargets(m.loadState(),['android'])))"`
    then, for each mobile platform targeted, the base target device from step 1:
    `node -e "import('./.playdreams/scripts/scope-state.mjs').then(m=>m.saveState(m.setBaseDevice(m.loadState(),'android',{model:'redfin',label:'Pixel 5'})))"`

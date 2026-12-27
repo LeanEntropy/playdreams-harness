@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detectContainer, GLOBAL_BAND, inkBoxWithin, makeInk, ratioVerdict } from "./reference-content-ratio.mjs";
+import {
+  detectContainer,
+  GLOBAL_BAND,
+  inkBoxWithin,
+  makeInk,
+  ratioVerdict,
+} from "./reference-content-ratio.mjs";
 
 // A 70x70 warm "disc" on a dark backdrop, with a warm-YELLOW glyph of a chosen size drawn
 // on it — the exact geometry of the defect. The disc is the container and is DETECTED here,
@@ -38,7 +44,15 @@ const GLYPH = { lumaMin: 160, rMin: 150, gMin: 110, bMax: 190, gMinusB: 45 };
 const NAIVE = { lumaMin: 160, rMin: 150, gMin: 110 };
 
 const roles = (over = {}) => ({
-  roles: [{ id: "powerup-shuffle", search: { x: 0, y: 0, w: W, h: H }, containerMask: CONTAINER, ink: GLYPH, ...over }],
+  roles: [
+    {
+      id: "powerup-shuffle",
+      search: { x: 0, y: 0, w: W, h: H },
+      containerMask: CONTAINER,
+      ink: GLYPH,
+      ...over,
+    },
+  ],
 });
 
 test("the container is DETECTED from the capture, not taken from the role", () => {
@@ -55,7 +69,10 @@ test("FIRES: the original defect was ~1.5x in HEIGHT — width-only would have m
   // built for.
   const v = ratioVerdict(frame(38, 63), roles());
   const r = v.results[0];
-  assert.ok(r.width >= GLOBAL_BAND.min && r.width <= GLOBAL_BAND.max, `width ${r.width} is in band`);
+  assert.ok(
+    r.width >= GLOBAL_BAND.min && r.width <= GLOBAL_BAND.max,
+    `width ${r.width} is in band`,
+  );
   assert.equal(v.ok, false);
   assert.equal(r.status, "FAIL");
   assert.match(v.problems.join("\n"), /content\/container height = 0\.9, outside 0\.46-0\.69/);
@@ -108,7 +125,10 @@ test("FIRES: an empty role list is a failure, not a clean run", () => {
 });
 
 test("FIRES: an undetectable container is NOT MEASURED, never passing", () => {
-  const v = ratioVerdict(frame(38, 38), roles({ containerMask: { lumaMin: 254, rMin: 254, gMin: 254 } }));
+  const v = ratioVerdict(
+    frame(38, 38),
+    roles({ containerMask: { lumaMin: 254, rMin: 254, gMin: 254 } }),
+  );
   assert.equal(v.ok, false);
   assert.equal(v.results[0].status, "NOT MEASURED");
   assert.match(v.problems[0], /the container could not be detected/);
@@ -116,7 +136,10 @@ test("FIRES: an undetectable container is NOT MEASURED, never passing", () => {
 
 test("FIRES: a role with no containerMask is refused — a declared box is the defect", () => {
   const v = ratioVerdict(frame(38, 38), roles({ containerMask: undefined }));
-  assert.match(v.problems[0], /the denominator must be DETECTED in this capture, not declared as a rectangle/);
+  assert.match(
+    v.problems[0],
+    /the denominator must be DETECTED in this capture, not declared as a rectangle/,
+  );
 });
 
 test("FIRES: a per-role band with no cited measurement is refused", () => {
@@ -128,17 +151,29 @@ test("FIRES: a per-role band with no cited measurement is refused", () => {
 test("PASSES: a per-role band WITH a citation is honoured on both axes", () => {
   const v = ratioVerdict(
     frame(51, 51),
-    roles({ band: { min: 0.7, max: 0.75 }, citedMeasurement: "M-031: shuffle disc re-measured at 1080p" }),
+    roles({
+      band: { min: 0.7, max: 0.75 },
+      citedMeasurement: "M-031: shuffle disc re-measured at 1080p",
+    }),
   );
   assert.equal(v.ok, true);
   assert.match(v.results[0].bandSource, /per-role \(M-031/);
 });
 
 test("FIRES: a role with no id, no ink mask, or a duplicate id", () => {
-  assert.match(ratioVerdict(frame(38, 38), roles({ ink: undefined })).problems[0], /no ink mask spec/);
-  assert.match(ratioVerdict(frame(38, 38), { roles: [{ containerMask: CONTAINER, ink: GLYPH }] }).problems[0], /no id/);
+  assert.match(
+    ratioVerdict(frame(38, 38), roles({ ink: undefined })).problems[0],
+    /no ink mask spec/,
+  );
+  assert.match(
+    ratioVerdict(frame(38, 38), { roles: [{ containerMask: CONTAINER, ink: GLYPH }] }).problems[0],
+    /no id/,
+  );
   const r = roles().roles[0];
-  assert.match(ratioVerdict(frame(38, 38), { roles: [r, r] }).problems.join(""), /duplicate role id/);
+  assert.match(
+    ratioVerdict(frame(38, 38), { roles: [r, r] }).problems.join(""),
+    /duplicate role id/,
+  );
 });
 
 test("inkBoxWithin stays inside the box it is given", () => {

@@ -20,7 +20,7 @@
     "playdreams-keys.md",
     "art-studio.md"
   ],
-  "skills": ["brainstorm", "web-smoke", "web-capture", "web-validate", "world-taste", "world-taste-threejs"],
+  "skills": ["brainstorm", "web-smoke", "web-capture", "web-validate", "web-release", "web-ui-generation", "studio-extension", "world-taste", "world-taste-threejs"],
   "agents": ["civi", "jen"],
   "contexts": [],
   "dropPlugins": ["superpowers@claude-plugins-official", "figma@claude-plugins-official"]

@@ -137,7 +137,8 @@ function readBuf(path, fsLike) {
   try {
     return fsLike.readFileSync(path);
   } catch (e) {
-    if (e.code === "ENOENT") return Buffer.alloc(0);
+    // ENOTDIR: POSIX says that where Windows says ENOENT (a file sits where the directory belongs).
+    if (e.code === "ENOENT" || e.code === "ENOTDIR") return Buffer.alloc(0);
     throw e;
   }
 }

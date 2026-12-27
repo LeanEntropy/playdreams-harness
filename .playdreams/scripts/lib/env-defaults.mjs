@@ -20,7 +20,7 @@ export const KEY_DEFAULTS = Object.freeze({
     value: "https://dashscope-intl.aliyuncs.com",
     from: "jen-config.mjs",
   }),
-  JEN_DEFAULT_ART_TOOL: Object.freeze({ value: "runcomfy", from: "jen-config.mjs" }),
+  JEN_DEFAULT_ART_TOOL: Object.freeze({ value: "openai", from: "jen-config.mjs" }),
   JEN_GEMINI_MODEL: Object.freeze({ value: "gemini-3-pro-image", from: "jen-config.mjs" }),
   JEN_COMFYUI_URL: Object.freeze({ value: "http://127.0.0.1:8000", from: "jen-config.mjs" }),
   JEN_FLATKEY_COLOR: Object.freeze({ value: "#FF00FF", from: "jen-config.mjs" }),

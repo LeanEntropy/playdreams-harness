@@ -159,6 +159,7 @@ export function recordLaunchSmoke(
     ok = true,
     blankFrameCheck = "pass",
     framesWalked,
+    limits,
     screenshotHash,
     screenshotPath,
     logcatRef,
@@ -170,7 +171,7 @@ export function recordLaunchSmoke(
   opts = {},
 ) {
   const patch = clean({
-    launchSmoke: clean({ ok, blankFrameCheck, framesWalked }),
+    launchSmoke: clean({ ok, blankFrameCheck, framesWalked, limits }),
     deviceEvidence: clean({ screenshotHash, screenshotPath, logcatRef }),
     deviceSerial,
     deviceType,

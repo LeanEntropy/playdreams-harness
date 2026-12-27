@@ -9,7 +9,7 @@ commit.
 
 It is a real game skeleton, not a tech demo: keyboard **and** touch, procedural
 geometry (zero binary assets), game feel (orb collect-pop, emissive pulse, camera
-shake, screen flash), a follow camera, and a clean sim/render split you extend
+shake, a bright flash on the player), a follow camera, and a clean sim/render split you extend
 rather than fight.
 
 ## Quick start
@@ -84,12 +84,21 @@ files go under `public/assets/`.
 **Input:** keyboard + pointer + touch (floating DOM virtual stick, safe-area-aware
 DOM HUD). Works at desktop and 390×844.
 
+## Impact effects
+
+- `rig.shake("small" | "normal" | "big")` shakes the camera and fades out; sizes are in `TUNING.feel`.
+- `arena.flashPlayer()` lights up the player once. Nothing flashes the whole screen, and the blinking
+  after a hit stays at 3 a second.
+- **Reduced motion** (`src/core/motion.ts`): follows the device setting until the player chooses. Key
+  **M** switches it. Call `setReducedMotion(on)` from your settings menu. It stops the shake and the
+  blinking, and halves the size changes.
+
 ## Architecture
 
 ```
 src/
   main.ts              boot: error trap, env, game, test API (+ testMode warmup)
-  styles.css           HUD / virtual-stick / flash overlay + safe-area insets
+  styles.css           HUD / virtual-stick + safe-area insets
   config/tuning.ts     every gameplay constant (single source of truth)
   core/
     rng.ts             seeded mulberry32 RNG — all gameplay randomness
@@ -97,6 +106,7 @@ src/
     env.ts             URL params (testMode, seed)
     errors.ts          global error trap -> getErrors()
     testApi.ts         installs window.__GAME_TEST__
+    motion.ts          the reduced-motion switch
     loop.ts            delta-clamped requestAnimationFrame loop
     renderer.ts        WebGLRenderer + resize-in-render (DPR-capped)
   game/
@@ -106,14 +116,15 @@ src/
   systems/
     input.ts           keyboard + touch + injected -> one InputIntent
     virtualStick.ts    floating DOM touch stick
-    cameraRig.ts       third-person follow camera + decaying shake
+    cameraRig.ts       third-person follow camera + a shake that fades out
   render/
     theme.ts           colour tokens (scene ints + HUD CSS)
     dispose.ts         GPU-resource disposal (geometry/material/texture)
     scene.ts           builds the 3D scene, mirrors sim, orb/pulse juice
-    hud.ts             DOM HUD: score / timer / banner / flash (safe-area aware)
+    hud.ts             DOM HUD: score / timer / banner (safe-area aware)
 tests/
   smoke.spec.ts        Playwright: desktop-chromium + mobile-chromium
+  feel.spec.ts         the effects: sizes, back to rest, reduced motion, no screen flash
 ```
 
 The golden rule: **the sim is the source of truth; the 3D scene is a read-only

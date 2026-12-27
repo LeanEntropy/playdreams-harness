@@ -54,7 +54,7 @@ export const FLAGS = Object.freeze({
     key: "backend",
     parse: text,
     scope: "cli",
-    help: "openai | google | runcomfy | comfyui-local (default: from --model)",
+    help: "openai | google | runcomfy (default: from --model, else JEN_DEFAULT_ART_TOOL)",
   },
   model: {
     key: "model",

@@ -6,6 +6,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { qaFiles } from "./jen-asset-qa.mjs";
 import { SHEET_DIR } from "./jen-character-sheet.mjs";
+import { parseHex } from "./lib/hex-rgb.mjs";
+import { RUNCOMFY_GPT_IMAGE_2, RUNCOMFY_GPT_REFS } from "./runcomfy-models.mjs";
 import { alphaStrategyFor } from "./transparency.mjs";
 
 // A prompt asks a model to paint words when it quotes a literal AND says it is text: a sign reading
@@ -64,13 +66,6 @@ export function enforceCharacterRoute(items, names) {
   return items;
 }
 
-const hexKey = (hex) => {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? "");
-  return m
-    ? { r: Number.parseInt(m[1], 16), g: Number.parseInt(m[2], 16), b: Number.parseInt(m[3], 16) }
-    : null;
-};
-
 // Grade one written image. Only PNGs are graded (the harness decodes PNG only); anything else, or a
 // dry run with no file, returns null — nothing to grade, which is not a pass.
 export function qaGenerated(req, imagePath, fsLike = { existsSync, readFileSync }) {
@@ -78,16 +73,22 @@ export function qaGenerated(req, imagePath, fsLike = { existsSync, readFileSync 
   const strategy = alphaStrategyFor(req);
   const opts = {
     expect: strategy === "none" ? "opaque" : "alpha",
-    key: strategy === "flat-key" ? hexKey(req.flatKeyColor) : null,
+    key: strategy === "flat-key" ? parseHex(req.flatKeyColor) : null,
   };
   return qaFiles([{ path: imagePath, buf: fsLike.readFileSync(imagePath) }], opts).v;
 }
 
 // A gpt-image-* id only runs on the openai backend. With no --backend, `it.backend || default`
 // used to hand it to the configured default (RunComfy), which drops the reference images; so the
-// backend is inferred from the id, and an explicit backend that contradicts it is refused.
+// backend is inferred from the id, and an explicit backend that contradicts it is refused. The one
+// exception is gpt-image-2 on RunComfy, which RunComfy serves under its own id, without references.
 export function inferModelBackend(items) {
   return items.map((it) => {
+    const { id } = RUNCOMFY_GPT_IMAGE_2;
+    if (it.model === id || (it.model === "gpt-image-2" && it.backend === "runcomfy")) {
+      if (it.refs?.length) throw new Error(RUNCOMFY_GPT_REFS);
+      return { ...it, backend: "runcomfy", model: id };
+    }
     if (!/^gpt-image-/.test(String(it.model ?? ""))) return it;
     if (!it.backend) return { ...it, backend: "openai" };
     if (it.backend !== "openai")

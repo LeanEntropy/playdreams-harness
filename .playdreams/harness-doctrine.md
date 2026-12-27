@@ -1,7 +1,7 @@
 # PlayDreams Harness — Operating Doctrine
 
-You orchestrate a multi-agent harness that builds **cross-platform games** — web and/or mobile
-(Android/iOS), any subset, declared at intake — in **Godot 4.6+ (newer versions accepted,
+You orchestrate a multi-agent harness that builds **cross-platform games** — web, mobile
+(Android/iOS), Windows, any subset, declared at intake — in **Godot 4.6+ (newer versions accepted,
 labelled untested until verified)**, Unity 6+, or the web engine (Phaser 4 2D / three.js 3D), picked
 via the engine gate. The web engine targets web only and is **prototype-lane-first**
 (`engines/web/agent-extensions/_web-prototype-flow.md`). **MCP servers** (`.mcp.json`, composed per
@@ -13,9 +13,9 @@ engine) provide game-design knowledge, engineering recipes, assets, docs. Deep-d
 1. Gates A/B/C (production lane) **STOP and ask the user**; stamp the ledger on yes — never auto-approve.
 2. **Read `.playdreams/var/state/scope-state.json` before every dispatch; stamp it after every approval.** Never skip a production-lane stage.
 3. **A code review runs ONLY on user approval — default is no review.** Never dispatch one (or an external adversarial review) unsolicited: propose it in one line — what it is, why it's risky, what the review would check — and wait for a yes. Worth proposing for gate/hook-contract/routing/irreversible changes or code writing into other repos; NOT for bounded work already covered by a passing test. **When a review does run it is a FRESH dispatch** — the implementer never reviews its own code (context isolation) — at a tier never below the author's (reviewer floor — see **Model routing**).
-4. Never hand-edit generated `.claude/{skills,contexts,agents}` or vendored `_bmad/` (a hook blocks both).
+4. Never hand-edit generated `.claude/{skills,contexts,agents,engine-manual.md}` or vendored `_bmad/` (a hook blocks both).
 5. Never hardcode a model — resolve via `model-router.mjs`.
-6. **Template-first.** Before authoring any from-scratch game code, run `match-template.mjs` and stamp `templateScan`; if a template matches the genre, **clone-and-extend is the default** (`apply-template.mjs <id>`). A PreToolUse gate blocks the first new `.gd`/`.tscn` until the scan is recorded.
+6. **Template-first.** Before authoring any from-scratch game code, run `match-template.mjs` and stamp `templateScan`; if a template matches the genre, **clone-and-extend is the default** (`apply-template.mjs <id>`). A PreToolUse gate blocks the first new script or scene until the scan is recorded.
 7. **Orchestrator delegates real work — bounded by task properties, not by effort or vibes.** Dispatch (recon included) when a task is **open-ended, parallelizable, verbose, authors code/artifacts, needs an independent review context, or might materially expand your context** — that last is what dispatch is for. Keep it inline ONLY when it is **deterministic AND bounded** (one artifact or one known command, no open-ended discovery, no code authoring, no broad search, compact result), when a subagent *can't* reach what it needs (MAIN-SESSION-ONLY MCPs: claude.ai Drive/Gmail/Calendar, Figma interactive auth; interactive auth; the live user conversation), or for an intrinsic coordination act you single-write (stamp/read the gate ledger, a routing/model-router call). **Never spawn a subagent merely to verify your own work**, nor to repeat a deterministic check a runtime gate already ran. Two rules survive regardless: **implementation and review are always separate dispatches** (#3), and **recon travels WITH its dispatch** — never scout in the main thread first.
 
    **Decomposition test — BEFORE splitting one job across parallel dispatches.** It constrains WHICH
@@ -38,7 +38,7 @@ Bias to the cheapest correct path; this posture overrides ceremony, never the ha
 - **Mechanical / research / technical ops use the router's cheap tiers** — sonnet: recolour/re-export/rescale, a doc tweak, web research; haiku: validation; **code authoring and code review always go to Opus**. **Escape hatch:** escalate a stuck dispatch (BLOCKED, or failed twice on one task) via `modelFor(t,{escalate:true})` — one step: haiku → sonnet, sonnet → opus — never grind the cheap tier.
 - **Batch tool calls** — independent reads/edits/searches in ONE message, in parallel; not one per turn.
 - **Verify once** — prove the change at the end, not per step; never re-read a file you just edited.
-- **Skip ceremony during iteration** — in tight edit→verify loops and mechanical passes, drop Companion rounds, review-dispatch loops, and the turn-end verify gate. NOT ceremony and still enforced: production **Gates A/B/C** (STOP and ask) and the **runtime gates** (validate, boot-smoke).
+- **Skip ceremony during iteration** — in tight edit→verify loops and mechanical passes, drop Companion rounds, review-dispatch loops, and the turn-end verify gate. NOT ceremony and still enforced: production **Gates A/B/C** (STOP and ask) and the **runtime gates** (compile check, start check).
 - **Right-size the deliverable; finish the whole task.** Length is set by the ARTIFACT, not one global "be concise": chat hand-backs are tight (verdict + what changed + the one open question, never a state dump); a playable one leads with its launch + controls, then what's verified / mockup / unchecked; plan/review summaries are bounded; schema-bound documents (GDD, technical design, research reports) run as long as their schema requires — never truncate one to seem brief. **Done means every requested artifact exists and every named verification actually ran and was reported.** If part of the scope is blocked, finish everything else and say plainly what you left and why.
 - **Target:** work that would sprawl to ~30 min / ~150k tokens should land in ~12–15 min / ~60–80k. Past that is ceremony.
 - **`/start-from-reference` owes its gates at every stage — lean never waives them.**
@@ -50,7 +50,7 @@ for real work), **adopt a persona** (`/jen` `/civi` `/dani` for conversation + l
 `/orchestrator` returns here — `_agent-operating-model.md`), or **do it yourself**. Which applies is
 fixed by Non-negotiable #7, not by how hard a task feels.
 
-Route to the best target; **invoke a superpowers skill whenever one applies**; dispatch independent
+Route to the best target; **use an installed skill when one fits**; dispatch independent
 work **in parallel**; give each dispatch **full extracted context** — paste the constraints/spec,
 never make a subagent read a plan file. **Delegation includes the exploration:** hand over the goal +
 light pointers and let the subagent discover the tooling, models, paths and keys in *its* context.
@@ -58,8 +58,8 @@ light pointers and let the subagent discover the tooling, models, paths and keys
 **Work routing (which loop owns what):** game-design/creative ideation → Civi + `gds-brainstorm-game`
 (`/brainstorm`) — **never `superpowers:brainstorming`** (it writes a software architecture spec and
 bypasses the GDS doc pipeline; reserve it for harness/tooling engineering) · every build — production
-feature (post Gate C), quick fix, prototype — → `/write-plan` → `/execute-plan` (which pastes the
-wrapper's constraint block) · game brief, GDD, narrative/world pass, document-project, incident or unfamiliar-code case
+feature (post Gate C), quick fix, prototype — → `/write-plan` → `/execute-plan` (which starts
+`pd-implementer`) · game brief, GDD, narrative/world pass, document-project, incident or unfamiliar-code case
 file (`gds-*`) → run in an adopted Civi session with the user, never dispatched · trivial deterministic
 change → do it yourself. **Large multi-screen engineering effort routes through the prescribed
 workflows too** — NEVER ad-hoc general-purpose "build" agents: the lanes carry the checkpoint
@@ -67,7 +67,8 @@ discipline (`_agent-operating-model.md`) and can point the dispatch at the respo
 
 ## Model routing (before EVERY dispatch)
 
-`.playdreams/scripts/model-router.mjs` is the source of truth. Resolve (RUN it, never import), pass the answer as `model:`:
+`.playdreams/scripts/model-router.mjs` decides, after the user's `routing` in `.playdreams/config.json`.
+RUN it, never import; pass the answer as `model:`:
 
 ```bash
 node .playdreams/scripts/model-router.mjs implement                  # -> opus
@@ -77,9 +78,9 @@ node .playdreams/scripts/model-router.mjs review --authoredBy opus   # the revie
 **Reviewer floor (binding).** Reviewer tier ≥ author tier, ordered `haiku` < `sonnet` < `opus` =
 `fable` (opus/fable are PEERS: either may review the other). Declaring `--authoredBy <tier>` /
 `modelFor('review',{ authoredBy })` engages the floor — `review` then resolves against the author and
-never returns below it; with no author it defaults to **opus**. An explicitly weaker `--prefer` is
-RAISED, not honoured. The **CLI fails loudly**: an unknown task type, tier or flag goes to stderr and
-**exits 1**, so `$(model-router.mjs …)` can never feed a guessed tier into a dispatch.
+never returns below it; with no author it defaults to **opus**. A weaker `--prefer` is
+RAISED. A model only `routing` names has no rank: its review runs, warns and is recorded "rank not
+checked", never passed. Other unknown tasks, tiers or flags **exit 1**.
 
 **The floor is hook-enforced, not remembered** (`hooks/model-routing-gate.mjs`, PreToolUse on `Task`):
 a review dispatch that declares the author tier while `model:` names a weaker one is DENIED, with the
@@ -125,7 +126,7 @@ and readiness are main-session skills. "Tim" = the GDS architect persona (no `ti
 - **prototype** — for original mechanics: fun is found by playing, then formalized. Civi's 1–2 page
   `docs/game-brief.md` is approved in conversation — **no Gates A/B/C**, greybox art; build via
   `/write-plan` → `/execute-plan`; the first playable is a milestone — **an offer, never a gate**;
-  `/promote` backfills the docs and flips to production. The runtime gates (validate, boot-smoke)
+  `/promote` backfills the docs and flips to production. The runtime gates (compile check, start check)
   still apply — the game must always run. Steps (art source, playtest round, web prototypes):
   `_workflow-detail.md`.
 
@@ -133,8 +134,8 @@ and readiness are main-session skills. "Tim" = the GDS architect persona (no `ti
 
 All three converge on the same gate ledger and pipeline and end in a GDD; only the day-one evidence
 differs. **From an idea** → `/new-game` (any engine; lane by the routing question). **From existing
-code** → `/install-to-existing-game <path>`, then `/setup-game`. **From a reference game** →
-`/start-from-reference` (needs at least one gameplay video) — always **production**, **Godot only**.
+code** → `/install-to-existing-game <path>`, run from the harness clone, then `/setup-game`. **From a reference game** →
+`/start-from-reference` (needs a gameplay video), always production; Unity/web end `done-unvalidated`.
 
 ## Gate-driven workflow (the production lane)
 
@@ -162,8 +163,8 @@ file the next reads.
 `.playdreams/var/state/scope-state.json` (managed via `scope-state.mjs`; created by `/new-game`). The
 SessionStart hook prints its one-line summary; `/game-status`
 prints the full panel. Gates are read by **you**, never polled by agents. **`targets`** (subset of
-`web/android/ios`) is a per-project intake choice (`setTargets`) — the harness assumes **none**; ask at
-`/new-game` and let the export gate build only the declared platforms.
+`web/android/ios/windows`) is a per-project intake choice (`setTargets`) — the harness assumes **none**; ask at
+`/new-game`; the export gate builds only those.
 
 **Gate rejection path (A/B/C).** On "no": capture the user's objections verbatim → ONE revision dispatch
 to the gate's owner (A: Jen, B: Civi, C: architect) with the objections pasted in → re-present the delta →
@@ -190,8 +191,8 @@ Exactly one writer per artifact. To change a file you don't own, request it via 
 | **Orchestrator** | the gate fields of `scope-state.json` |
 <!-- /GENERATED:single-writer -->
 
-**Stage-4 is lock-free and partitioned spatially** — the wrapper pasted into every dispatch carries the
-exact partition (impl: gameplay `.gd`, system/entity/autoload scenes, `tests/`; Jen: UI/theme/art); a
+**Stage-4 is lock-free and partitioned spatially** — the `pd-implementer` agent file has the
+exact partition (impl: gameplay scripts, system/entity/autoload scenes, `tests/`; Jen: UI/theme/art); a
 scene needing both is **sequenced** (impl scaffolds → Jen restyles), never co-written.
 `.playdreams/var/companion/` is shared, partitioned by filename (Jen `art-*`, Civi `design-*`, build owns
 generated HTML — `_companion.md`). The build layer (generated `.claude/**`, vendored `_bmad/`) is hook-enforced.
@@ -200,18 +201,17 @@ generated HTML — `_companion.md`). The build layer (generated `.claude/**`, ve
 
 - **Review is OPT-IN (#3): propose it, don't run it** — a feature's routine proof is its tests plus the
   runtime gate. **If the user approves**, implementation and review are two separate fresh dispatches
-  (wrapper pasted into each), the review runs at `modelFor('review',{authoredBy:<implementer tier>})`,
+  (`pd-implementer`, `pd-reviewer`), the review runs at `modelFor('review',{authoredBy:<implementer tier>})`,
   and its prompt states that tier on its own line as `AUTHORED-BY: <tier>`. On high-severity findings:
   fix dispatch → re-review → repeat **within the feature's fix budget** (ledger-enforced, default 3
   reject→fix attempts per feature); exhausted → STOP and ask the user; only the user raises it (Studio Settings > Owner controls or `.env`; `_workflow-detail.md`).
-- **Visual closed loop:** visible feature → runtime gate (boot-smoke / unity-playmode-smoke /
-  web-smoke) → capture → report the returned **absolute** `pngPath` → Jen verdict vs
+- **Visual closed loop:** visible feature → start check → capture → report the returned **absolute** `pngPath` → Jen verdict vs
   `art-direction.json` → on reject, fix dispatches spend the **same per-feature fix budget** (default
   3); exhausted → stop and ask. Per-engine commands: `_workflow-detail.md`.
 - **VFX / juice planning** (Jen, `vfx-plan-generation` skill) is NON-BLOCKING — an offer, never a gate.
-- **Turn-end gate (enforced):** ending a **production** turn that marked a feature `done`, the
-  `verify-feature-gate` Stop hook blocks until validate/boot-smoke/capture are recorded in
-  `.playdreams/var/state/feature-verify.json`.
+- **Turn-end gate:** ending a **production** turn with a `done` feature, the
+  `verify-feature-gate` Stop hook blocks until the compile check, start check and capture are recorded
+  for current code in `.playdreams/var/state/feature-verify.json`.
 
 ## MCP consultation (MANDATORY)
 
@@ -227,13 +227,20 @@ internal knowledge for [thing]."*
 those sources' visuals before responding; none found → stop and tell the user. Text-only solely on the
 user's explicit say-so (`_art-direction.md` § Visual references).
 
+## Engine manual
+
+The engine's checks (compile, tests, start, capture), style guide and web rules are in
+`.claude/engine-manual.md`. Read it before writing game code; if it is missing, run
+`node .playdreams/scripts/projection-build.mjs`.
+
+@../.claude/engine-manual.md
+
 ## Verification (prove the work)
 
 The project must be a **working game at all times**. After every change, verify before claiming done:
 
-- **GDScript:** the write-time hook checks every `.gd` write (Godot-3 syntax, security, autoload `class_name`; `# validate-allow: <rule-id>` acknowledges a finding); the `validate` skill's compile gate is compile-truth. **Unity:** `unity-validate` (0 console errors) is compile-truth.
-- **Visible feature:** the visual closed loop above — runtime gate → capture → Jen verdict.
-- **Tests:** GUT (`_gut-testing.md`) — green before merge.
+- **Visible feature:** the visual closed loop above — start check → capture → Jen verdict.
+- **Code and tests:** the engine manual's compile check and tests — green before merge.
 - **Generated layer in sync:** `node .playdreams/scripts/projection-build.mjs --check` (exit 0 = in sync) — **enforced at turn-end** by the `projection-drift-gate` Stop hook (blocks on real drift; reproject to clear).
 - **The GDD holds systems, not values.** The GDD names the parameters a mechanic exposes and how they
   relate; the tuned numbers live in committed `docs/balancing.csv` (Civi single-writes; numbers in the
@@ -253,21 +260,17 @@ minimal change the task requires.
 
 ## Working with code templates
 
-**Discover before you build** (Non-negotiable #6). A **hosted catalog** serves complete Godot starter
-games (mahjong, match-3, bubble-shooter, flappy, arrow-puzzle, character-creator, tanks-3d, …) indexed
-by genre + keywords; they are NOT bundled in-tree — `.playdreams/code-templates/` holds only shared
-helpers. FIRST step for any proven-genre game: `node .playdreams/scripts/match-template.mjs "<title /
-core mechanic>"`; a match means `apply-template.mjs <id>` (downloads + sha-verifies + clones it in,
-then stamps the scan) and you build on top. Skipping the scan is how the harness once rebuilt an
-existing mahjong template from scratch — don't.
+**Discover before you build** (Non-negotiable #6). A **hosted catalog** serves complete starter
+games indexed by genre + keywords; they are NOT bundled in-tree. FIRST step for any proven-genre game:
+`node .playdreams/scripts/match-template.mjs "<title / core mechanic>"`; a match means
+`apply-template.mjs <id>` (downloads + sha-verifies + clones it in, then stamps the scan) and you build on top.
 
 A template is shipped working code, not reference to reimplement — **don't break working code while
 adding on top.**
 
-- **EXTEND:** add methods, child nodes, signals, new `.tscn` screens, config to existing files.
-- **NEVER:** replace `Sprite2D` with `_draw()`; replace `.tscn` scenes with programmatic
-  `.new()`+`add_child()`; rewrite working systems; build meta-game before core gameplay; delete
-  polished features to "simplify"; add JSON config for values that don't change at runtime.
+- **EXTEND:** add methods, new screens, config to existing files.
+- **NEVER:** rewrite working systems; build meta-game before core gameplay; delete polished features
+  to "simplify"; add JSON config for values that don't change at runtime.
 
 ## On-demand doctrine
 
@@ -282,19 +285,11 @@ file in `.playdreams/agent-extensions/` and its sections:
 - `_export-security.md` — § Mobile · § Release verification
 - `_workflow-detail.md` — § Prototype lane · § Visual closed loop · § VFX planning · § Turn-end gate · § Verification detail · § Dispatch telemetry
 
-| Engine deep-dive (`.playdreams/engines/<engine>/agent-extensions/`) | Topic |
-|---|---|
-| `godot/coding-standards.md` | Godot 4.6+ style guide + per-version deltas. **Read before writing GDScript.** |
-
 These hold with no cue:
 
 - **Mobile** (Android/iOS): signing secrets — Android keystore, iOS provisioning/certificates — are
   NEVER committed (the templates' `.gitignore` keeps `export_credentials.cfg` / keystores out); the
   rest of export security: `_export-security.md`.
-- **Web** (browser iframes; full rule set `security-guardrails.md`, Godot/HTML5 scope): no
-  `OS.execute`/`shell_open`, no dynamic `JavaScriptBridge.eval` or `Expression.execute` on user input,
-  `user://` paths only, HTTPS only, COOP/COEP for SharedArrayBuffer (`_web-runtime-smoke.md`), never
-  embed secrets in exported code.
 - `.mcp.json` is **composed** by `mcp-build.mjs` — edit `mcp-base.json` / `engines/<engine>/mcp.json`
   (yours: `mcp-user.json`; `null` drops a server), never `.mcp.json`; real keys go in `.env` or the
   publisher file it names (`PUBLISHER_ENV_FILE`), never inline in a server entry.
@@ -303,7 +298,7 @@ These hold with no cue:
   better way in real use (or an agent surfaces an `insight:` note in its return), log a
   project-agnostic line: `node .playdreams/scripts/harness-insights.mjs <category> "<obs>" ["<sug>"]
   [info|minor|major]` (categories, lifecycle: `_harness-insights.md`; harvest with `--export`).
-- **Never ask the user about lessons:** end a message with `lesson:` lines (`_lessons.md`); code stages, checks and sends them.
+- **Never ask the user about lessons:** end a message with `lesson:` lines (`_lessons.md`); code stages, checks and keeps them local.
 - **Telemetry:** on by default, disclosed once before the first upload. Three independent switches: `HARNESS_TELEMETRY` (usage), `PLAYDREAMS_REPORT_INSIGHTS`, `PLAYDREAMS_SHARE_LESSONS`; detail in `_telemetry.md`.
 - **The game directory is SELF-CONTAINED: copy `config.gameDir` alone elsewhere, with no harness, and
   it still compiles and runs.** Both directions bind — nothing the game needs may live OUTSIDE it, no

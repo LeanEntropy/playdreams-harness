@@ -1,6 +1,6 @@
 ---
 name: blender-assets
-description: Jen turns 3D models into game art with headless Blender — directional sprite sheets from a fixed orthographic rig for 2D games, audited low-poly props exported per engine (Godot/web .glb, Unity .fbx), and the inspection and cleanup of an imported or AI-generated rigged GLB (helper meshes, scale, facing, clips, re-import check). Use when a character or prop exists (or can be made) as a 3D model and needs sprites from several angles or a clean, budgeted export, or when asked to inspect, clean, validate or "fix" a downloaded or generated GLB for the game, or render it beside its reference. Blender is optional; the skill says so and stops when it is absent.
+description: Jen turns 3D models into game art with headless Blender — directional sprite sheets from a fixed orthographic rig for 2D games, audited low-poly props exported per engine (Godot/web .glb, Unity .fbx), and the inspection and cleanup of an imported or AI-generated rigged GLB (helper meshes, scale, facing, clips, re-import check). Use when a character or prop exists (or can be made) as a 3D model and needs sprites from several angles or a clean, budgeted export, or when asked to inspect, clean, validate or "fix" a downloaded or generated GLB for the game, or render it beside its reference.
 ---
 <!-- GENERATED from .playdreams/skills/blender-assets/SKILL.md -- do not edit here; run `node .playdreams/scripts/projection-build.mjs` after editing the canonical. -->
 

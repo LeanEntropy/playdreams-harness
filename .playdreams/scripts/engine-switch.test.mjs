@@ -1,4 +1,4 @@
-// END TO END, real temp dirs, a signed copy of this checkout (never the network): a web project switched
+// END TO END, real temp dirs, a signed cut-down copy of this checkout (never the network): a web project switched
 // to Godot by ONE command receives the Godot engine files, loses the web-only stock files, keeps (and
 // names) the ones it changed, gets the stock settings/CLAUDE.md/commands/.mcp.json back, and keeps
 // its game region. Then back to web for symmetry. Runs the target's OWN shipped engine-switch.mjs.
@@ -7,11 +7,12 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { installFresh, SOURCE } from "./engine-track-fixture.mjs";
+import { installFresh } from "./engine-track-fixture.mjs";
 import { hashContent } from "./install-into.mjs";
 import { readBridgeAdapters, resolveBridge, withEditorBridge } from "./lib/editor-bridge.mjs";
 import { TRACK_CLAUDE_MARKER } from "./lib/engine-track.mjs";
 import { noVersionLine } from "./lib/engine-version.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { spawnEnvForTests } from "./lib/test-tmp.mjs";
 import { signedTestSource } from "./lib/update-release-testkit.mjs";
 import { applyEnvRequirements, composeMcp } from "./mcp-build.mjs";
@@ -23,6 +24,11 @@ const WEB_MINE = ".playdreams/engines/web/agent-extensions/_phaser-engineering.m
 const SHARED_SEED = ".env.example";
 const GODOT_EXT = ".playdreams/engines/godot/agent-extensions/coding-standards.md";
 const GODOT_SERVER = ".playdreams/mcp-servers/godot-game-engineering/dist/dispatch.mjs";
+const GODOT_SKILL = ".playdreams/engines/godot/skills/boot-smoke/SKILL.md";
+const SOURCE = smallSource(
+  ".playdreams/scripts/engine-switch.mjs",
+  ...[WEB_STOCK, WEB_MINE, GODOT_EXT, GODOT_SERVER, GODOT_SKILL],
+);
 const GAME_LINE = "Starfall — a falling-block puzzle (switch test).";
 
 let target;
@@ -30,8 +36,8 @@ const P = (rel) => path.join(target, rel);
 const read = (rel) => fs.readFileSync(P(rel), "utf8");
 const has = (rel) => fs.existsSync(P(rel));
 const src = (rel) => fs.readFileSync(path.join(SOURCE, rel), "utf8");
-// Every switch composes the unified layout (the only one), with the engine's default editor bridge
-// (no `editorBridge` setting). The switch runs with FIGMA_PAT emptied, so a requiresEnv server
+// Every switch composes the unified layout (the only one), with no editor bridge: the project was
+// installed fresh, and the shipped config says `editorBridge: "none"`. The switch runs with FIGMA_PAT emptied, so a requiresEnv server
 // (framelink-figma) is left out whatever the OS env holds.
 const mcpFor = (engine) => {
   const adapters = readBridgeAdapters(SOURCE);
@@ -41,7 +47,7 @@ const mcpFor = (engine) => {
       JSON.parse(src(`.playdreams/engines/${engine}/mcp.json`)),
     ),
     adapters,
-    resolveBridge({ engine }, adapters).adapter,
+    resolveBridge({ engine, editorBridge: "none" }, adapters).adapter,
   );
   return applyEnvRequirements(composed, () => false).config;
 };
@@ -79,7 +85,7 @@ const runSwitch = (engine) => {
 let toGodot;
 let sharedBefore;
 before(() => {
-  target = installFresh("web");
+  target = installFresh("web", SOURCE);
   fs.appendFileSync(P(WEB_MINE), "\n<!-- my own Phaser notes -->\n");
   fs.appendFileSync(P(SHARED_SEED), "MY_OWN_KEY=1\n");
   sharedBefore = read(SHARED_SEED);

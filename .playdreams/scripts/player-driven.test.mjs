@@ -447,3 +447,11 @@ test("CLI: --help prints usage via the CLI module (proves the entry guard delega
   assert.equal(r.status, 0);
   assert.match(r.stdout, /usage: player-driven\.mjs/);
 });
+
+test("a colour code in a string hides no activation after it; a real comment still does", () => {
+  const verdict = (line) => auditScript(`extends Node\nfunc _ready():\n\t${line}\n`).verdict;
+  const start = 'add_child(load("res://tests/conformance_driver.gd").new())';
+  assert.equal(verdict(start), "unguarded", "the activation itself is known");
+  assert.equal(verdict(`var c = "#ff0000"; ${start}`), "unguarded");
+  assert.equal(verdict(`var c = "#ff0000" # ${start}`), "inert");
+});

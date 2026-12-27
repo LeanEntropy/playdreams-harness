@@ -92,16 +92,6 @@ body {
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 }
 
-/* Full-screen impact flash. Starts transparent; the HUD sets opacity to 1 and it
-   fades back via this transition. */
-#flash {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 320ms ease-out;
-}
-
 /* Floating virtual stick (touch only; positioned at the touch point in JS). */
 .stick-base {
   position: absolute;

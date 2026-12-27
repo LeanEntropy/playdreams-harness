@@ -40,7 +40,10 @@ export function coupling(transitions, components, thr) {
   const deps = transitions.filter((t) => t.after < t.before);
   const arrs = transitions.filter((t) => t.after > t.before);
   const idle = transitions.filter((t) => t.after === t.before);
-  const share = (set, id) => (set.length ? Number((set.filter((t) => changed(t, id, thr)).length / set.length).toFixed(3)) : null);
+  const share = (set, id) =>
+    set.length
+      ? Number((set.filter((t) => changed(t, id, thr)).length / set.length).toFixed(3))
+      : null;
   return components.map((c) => ({
     id: c.id,
     type: c.type,

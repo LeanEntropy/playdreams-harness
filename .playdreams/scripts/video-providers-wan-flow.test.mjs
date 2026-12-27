@@ -1,5 +1,5 @@
 // Wan 2.2 through the REAL take lifecycle and generate route, over an injected recorded transport —
-// no live call, $0. Proves the money path books Wan like Veo (reserve $0.13 -> charged $0.13), a
+// no live call, $0. Proves the money path books Wan like Omni (reserve $0.13 -> charged $0.13), a
 // local timeout and a provider failure keep the reservation, the route conditions on the subject's
 // primary reference and refuses a missing key / reference before reserving, cancel and reconcile
 // find the take's own provider, and the RunComfy token appears in no output, record or ledger.
@@ -72,7 +72,7 @@ function allText(dir) {
 
 async function submittedTake(prefix, script) {
   const root = store(prefix);
-  reserveOne(root, { worstCaseUsd: 0.13 });
+  reserveOne(root, { worstCaseUsd: 0.13, provider: "runcomfy", request: OPTS.request });
   const fetch = fakeFetch([SUBMIT, ...script]);
   const d = { ...deps(wan), ctx: wanCtx(fetch) };
   const sub = await submitTake(root, IDS, OPTS, d);
@@ -97,14 +97,14 @@ test("a finished Wan take books exactly the $0.13 it reserved", async () => {
   assert.ok(!allText(root).includes(SECRET));
 });
 
-test("a local timeout cancels best-effort and keeps the reservation unknown", async () => {
+test("an overdue Wan take is asked about, never cancelled by itself, and keeps its reservation", async () => {
   const { root, d, fetch } = await submittedTake("wan-timeout-", [
-    { response: () => jsonResponse(400, { detail: `running; token ${SECRET}` }) },
+    { response: () => jsonResponse(200, { status: "in_progress" }) },
   ]);
   const later = { ...d, now: () => Date.parse(ISO()) + 16 * 60_000 };
   const out = await advanceTake(root, IDS, later);
   assert.equal(out.jobState, "timed-out-unknown");
-  assert.match(fetch.calls.at(-1).url, /\/requests\/req-9\/cancel$/);
+  assert.match(fetch.calls.at(-1).url, /\/requests\/req-9\/status$/);
   assert.equal(readTakeJob(root, IDS).billingStatus, "unknown");
   assert.equal(replayLedger(readEvents(root)).unknownUsd, 0.13);
 });
@@ -128,7 +128,7 @@ test("a provider failure is booked charged at the reserved $0.13, never zeroed",
 
 test("a missing token is refused pre-network and the reservation released", async () => {
   const root = store("wan-nokey-");
-  reserveOne(root, { worstCaseUsd: 0.13 });
+  reserveOne(root, { worstCaseUsd: 0.13, provider: "runcomfy", request: OPTS.request });
   const fetch = fakeFetch([]);
   const out = await submitTake(root, IDS, OPTS, {
     ...deps(wan),

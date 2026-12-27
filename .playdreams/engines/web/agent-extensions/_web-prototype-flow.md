@@ -19,7 +19,7 @@ applies it at install, update, `/select-engine web` and projection time):
 - **MCP:** `pd-game-design-knowledge`, `pd-asset-bank` (CC0 asset packs for placeholder art; both
   hosted, need the PlayDreams key — `pd-key.mjs status`) and `context7`.
 - **Agents:** Civi (design) and Jen (art on request: an asset-bank pack, web CC0, or the fast
-  gpt-image-1.5 low path).
+  low-quality gpt-image-2.5-flare path).
 - **Skills:** `brainstorm`, `web-validate`, `web-smoke`, `web-capture` — run when asked; and
   for a three.js world only (Jen): `world-taste` (20 numbered looks, a slop list for judging
   captures) and `world-taste-threejs` (scene recipes, starter kit, browser check). Never for Phaser/2D.
@@ -35,9 +35,12 @@ applies it at install, update, `/select-engine web` and projection time):
 2. `node .playdreams/scripts/web-dev-server.mjs start --dir <abs prototype dir>` and iterate (HMR).
 3. Checks when you want them: `web-validate`, `web-smoke`, `web-capture`.
 4. Park or kill: `prototype-registry.mjs status --id <slug> --set parked|dead`. Ship to production:
-   `/promote` (rebuild pack, `_web-promotion.md`). A shareable link: build it
-   (`env-run.mjs --web`, below) and upload `prototypes/<slug>/dist/` to any static host; the harness
-   has no deploy command (`docs/publishing.md`).
+   `/promote` (rebuild pack, `_web-promotion.md`). **Shareable link (on request):**
+   `node .playdreams/scripts/web-release.mjs init --id <slug>` once, then `build --id <slug>`, and
+   `verify --id <slug>` just before the upload. The user uploads the folder it prints to any static
+   host; there is no deploy command (`docs/publishing.md`). Never upload `prototypes/<slug>/dist/`:
+   it holds source maps, which show the source code. An Android app or a signed file for Google Play: the
+   `web-release` skill.
 
 Each prototype is self-contained (copy `prototypes/<id>/` anywhere and `npm install && npm run build`
 works) — plain guidance; `node .playdreams/scripts/game-dir-doctor.mjs --prove --game prototypes/<id>`
@@ -45,7 +48,7 @@ checks it on request.
 
 **Secrets never reach the client** — built into the runners, no hook: the dev server, smoke and capture
 children get no secrets; client-prefixed keys (`VITE_`, …) are pre-checked against secret
-names and values; `dist/` is scanned after each build. A build you run by hand is not checked — run
+names and values; `dist/` and whatever else a build wrote is scanned. A build you run by hand is not checked — run
 it as `node .playdreams/scripts/env-run.mjs --web --root <prototype dir> -- npm run build`. Details:
 `_env-config.md` § 4.
 

@@ -26,8 +26,14 @@ export async function serveProjectRoute(req, res, cfg, { method, rest, rawPath, 
     data.status >= 400 &&
     data.status < 500
   )
-    // A plugin's own client error (e.g. an unknown filter): its status, code and message only.
-    sendJson(res, data.status, { ok: false, code: String(data.code), error: String(data.error) });
+    // A plugin's own client error (e.g. an unknown filter): its status, code and message only, with
+    // the technical detail when that is a text.
+    sendJson(res, data.status, {
+      ok: false,
+      code: String(data.code),
+      error: String(data.error),
+      ...(typeof data.detail === "string" && { detail: data.detail }),
+    });
   else if (Buffer.isBuffer(data)) {
     res.writeHead(200, {
       ...SECURITY_HEADERS,

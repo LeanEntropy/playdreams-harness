@@ -145,8 +145,8 @@ config/features=PackedStringArray("<engineVersion>", "GL Compatibility")
   `engine.engineVersion` (or the existing `project.godot`), **never hardcode a literal**. On a fresh
   project with no declaration, use the ACTIVE binary's major.minor
   (`node .playdreams/scripts/engine-version.mjs`); with no binary, STOP and ask the user which
-  version they will use, or suggest installing the latest Godot release. The SessionStart engine reconciler
-  keeps this token in sync with the active `GODOT_BIN`, so never "correct" it back to a fixed number.
+  version they will use, or suggest installing the latest Godot release. Never
+  change the token of an existing game: only `/upgrade-engine` does, when the user chose it.
 - **If editing:** Read first, preserve all existing content
 - **If creating:** Copy from a working template, never generate from scratch
 

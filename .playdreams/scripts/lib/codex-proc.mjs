@@ -12,15 +12,27 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "./env-child.mjs";
 import { sleepSync } from "./memory-lock.mjs";
 
+/** Linux: has the process exited and only awaits its parent's wait() (state Z, or X)? */
+function isZombie(pid) {
+  if (process.platform !== "linux") return false;
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return /^[ZX]/.test(stat.slice(stat.lastIndexOf(")") + 2));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Is the pid alive? `kill(pid, 0)` signals nothing and works on Windows too. EPERM means the process
- * exists but is not ours — still alive.
+ * exists but is not ours — still alive. A zombie answers kill(0) but has exited: not alive, or a
+ * killed run reads as running for as long as its parent (or a container's init) does not reap it.
  */
 export function isAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
-    return true;
+    return !isZombie(pid);
   } catch (err) {
     return err?.code === "EPERM";
   }

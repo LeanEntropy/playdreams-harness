@@ -7,6 +7,7 @@ import { applyTree } from "./apply-tree.mjs";
 import { persistConfig, readConfig, resolveGameRoot, setGameDir } from "./game-dir.mjs";
 import { placementSettled } from "./game-dir-doctor.mjs";
 import { ensureSeedAutoloads } from "./install-into.mjs";
+import { alignTemplateClone } from "./lib/engine-mismatch.mjs";
 import { activeEngineVersion } from "./lib/engine-version.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { fixLine } from "./lib/pd-key-reasons.mjs";
@@ -271,6 +272,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       );
     if (!dryRun) {
       // The clone is where project.godot first appears, after install ran without one.
+      if (engine === "godot" && copied.includes("project.godot"))
+        alignTemplateClone({ root: ".", version: projectEngineVersion });
       for (const name of ensureSeedAutoloads({ root: ".", gameDir: destRoot }))
         console.log(`registered the ${name} autoload in project.godot`);
       const s = loadState();

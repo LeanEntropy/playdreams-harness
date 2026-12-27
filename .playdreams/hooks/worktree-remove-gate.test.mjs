@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { dispatch, loadGroups } from "./pretool-dispatch.mjs";
-import { decide, forcedRemoveTarget } from "./worktree-remove-gate.mjs";
+import { decide, forcedRemoveTarget, mainCheckout } from "./worktree-remove-gate.mjs";
 
 const ROOT = "C:/projects/game";
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -97,10 +97,11 @@ test("the protected tree comes from git and the project dir, not from a drifted 
 test("pretool-dispatch routes Bash and PowerShell through the gate", async () => {
   await loadGroups(["shell"]);
   for (const tool of ["Bash", "PowerShell"]) {
-    // The real repo (real git): its own nested worktree path, whatever CLAUDE_PROJECT_DIR says.
+    // The real repo (real git): a path nested in its MAIN checkout, whatever CLAUDE_PROJECT_DIR says.
+    // The suite may itself run in a linked worktree (the push gate does), which is not that tree.
     const d = dispatch({
       tool_name: tool,
-      cwd: REPO,
+      cwd: mainCheckout(REPO) ?? REPO,
       tool_input: { command: "git worktree remove --force .worktrees/feat" },
     });
     assert.equal(d.block, true, tool);

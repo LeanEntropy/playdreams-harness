@@ -11,7 +11,7 @@
 // normal case on Windows (`C:\Program Files\...`) — is passed verbatim.
 import "./lib/script-run.mjs";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import { pathToFileURL } from "node:url";
 import { execFileSync } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
@@ -28,11 +28,11 @@ export function candidatePaths(platform = process.platform, env = process.env) {
     const pd = env.ProgramData || "C:\\ProgramData";
     const la = env.LOCALAPPDATA || "";
     const up = env.USERPROFILE || "";
-    out.push(join(pf, "ffmpeg", "bin", "ffmpeg.exe"));
+    out.push(win32.join(pf, "ffmpeg", "bin", "ffmpeg.exe"));
     out.push("C:\\ffmpeg\\bin\\ffmpeg.exe");
-    out.push(join(pd, "chocolatey", "bin", "ffmpeg.exe"));
-    if (la) out.push(join(la, "Microsoft", "WinGet", "Links", "ffmpeg.exe"));
-    if (up) out.push(join(up, "scoop", "shims", "ffmpeg.exe"));
+    out.push(win32.join(pd, "chocolatey", "bin", "ffmpeg.exe"));
+    if (la) out.push(win32.join(la, "Microsoft", "WinGet", "Links", "ffmpeg.exe"));
+    if (up) out.push(win32.join(up, "scoop", "shims", "ffmpeg.exe"));
   } else {
     out.push(
       "/opt/homebrew/bin/ffmpeg",

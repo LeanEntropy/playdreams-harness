@@ -74,7 +74,6 @@ test("publisher file supplies the token -> source publisher, header produced", (
   // env-path-policy's own suite; this pathCtx isolates THIS test to the resolution order.
   const pathCtx = { platform: process.platform, home: "/nonexistent-home", osEnv: {} };
   // The server URL Claude Code hands the helper: the PD key is served only for a canonical one.
-  const AT = { CLAUDE_CODE_MCP_SERVER_URL: `${PD_GDK_ORIGIN}/mcp` };
   const resolver = (o) => resolveEnv({ ...o, pathCtx });
   const t = tokenSource(TPL, { root, osEnv: {}, resolver });
   assert.equal(t.error, null);

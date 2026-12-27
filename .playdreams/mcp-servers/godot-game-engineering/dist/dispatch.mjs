@@ -2795,6 +2795,12 @@ import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // ../../scripts/lib/gdscript-rules.mjs
 import { dirname as dirname2, join as join5 } from "node:path";
+
+// ../../scripts/lib/gdscript-comments.mjs
+var STRING_OR_COMMENT = /"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|#.*/g;
+var stripGdComments = (code) => code.replace(STRING_OR_COMMENT, (m) => m.startsWith("#") ? "" : m);
+
+// ../../scripts/lib/gdscript-rules.mjs
 var RULES_REL = join5(
   ".playdreams",
   "mcp-servers/godot-game-engineering/resources",
@@ -2852,7 +2858,7 @@ function collectAcks(code) {
 function checkGdscript(code, { rules, path: path8, targets, autoloads, ignoreAcks = false } = {}) {
   const list = Array.isArray(rules) ? rules : Array.isArray(rules?.rules) ? rules.rules : [];
   const src = typeof code === "string" ? code : "";
-  const lines = src.replace(/#.*/g, "").split("\n");
+  const lines = stripGdComments(src).split("\n");
   const constNames = /* @__PURE__ */ new Set();
   for (const line of lines) {
     const m = CONST_STRING_RE.exec(line);

@@ -9,7 +9,7 @@ globs: [".playdreams/var/reference/**", ".playdreams/var/state/scope-state.json"
 # Reference-Game Intake
 
 The **third way to start a game**, beside `/new-game` (from scratch) and
-`/install-to-existing-game` + `/setup-game` (an existing project). It answers one question and
+`/setup-game` (an existing project). It answers one question and
 refuses to pretend it answered any other: **what can we actually know about this game from a name,
 a developer, some links and one video — and what can we not?**
 

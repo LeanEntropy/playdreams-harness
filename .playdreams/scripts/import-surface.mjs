@@ -16,7 +16,7 @@
 // through a package boundary) is invisible to it, and only LOCAL relative specifiers are in
 // its population. Bare and package specifiers are out of scope, not silently passed.
 import "./lib/script-run.mjs";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { nonEmpty, report, verdict } from "./verdict.mjs";
@@ -76,8 +76,7 @@ function lineOf(source, index) {
  */
 export function dynamicImportSites(source) {
   const clean = stripComments(source);
-  const re =
-    /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
+  const re = /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
   const out = [];
   for (const m of clean.matchAll(re)) {
     const names = m[1]
@@ -105,8 +104,7 @@ export function exportedNames(file, seen = new Set()) {
   for (const m of src.matchAll(/export\s+(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/g))
     names.add(m[1]);
   for (const m of src.matchAll(/export\s+class\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
-  for (const m of src.matchAll(/export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g))
-    names.add(m[1]);
+  for (const m of src.matchAll(/export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
   for (const m of src.matchAll(/export\s*\{([^}]*)\}/g))
     for (const part of m[1].split(",")) {
       const bits = part.trim().split(/\s+as\s+/);

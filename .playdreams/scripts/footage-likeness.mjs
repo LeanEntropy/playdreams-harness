@@ -146,7 +146,10 @@ export function coResidentDistances(states) {
 export function alikeGroups(desc, thr) {
   // Largest set of mutually-alike items present, by transitive grouping.
   const parent = desc.map((_, i) => i);
-  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const find = (i) => {
+    if (parent[i] !== i) parent[i] = find(parent[i]);
+    return parent[i];
+  };
   for (let i = 0; i < desc.length; i++)
     for (let j = i + 1; j < desc.length; j++)
       if (descDistance(desc[i], desc[j]) <= thr) parent[find(i)] = find(j);

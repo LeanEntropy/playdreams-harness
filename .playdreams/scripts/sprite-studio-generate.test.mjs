@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { makeTempDir } from "./lib/test-tmp.mjs";
+import { ROOMY } from "./lib/generator-spend-testkit.mjs";
+import { makeTempDir, writeTestBudget } from "./lib/test-tmp.mjs";
 import { addAction } from "./sprite-studio-actions.mjs";
 import { generateTakes } from "./sprite-studio-generate.mjs";
 import { readEvents } from "./sprite-studio-ledger.mjs";
@@ -16,10 +17,12 @@ import { createCharacter, initStore } from "./sprite-studio-store-core.mjs";
 const ISO = () => "2026-09-15T10:00:00.000Z";
 const RUN_STARTED = "2026-09-15T00:00:00.000Z";
 const PRICE = 0.8;
-const MODEL = "veo-3.1-fast-generate-preview";
+const MODEL = "gemini-omni-1.2-flash";
 
 function store(prefix) {
-  const root = join(makeTempDir(prefix), STORE_REL);
+  const repo = makeTempDir(prefix);
+  writeTestBudget(repo, ROOMY); // generateTakes applies the project's own limits
+  const root = join(repo, STORE_REL);
   initStore(root, { exec: () => ({ status: 0 }) });
   createCharacter(root, { id: "goblin", displayName: "Goblin", kind: "character" }, { now: ISO });
   addAction(root, "goblin", { actionId: "walk", label: "Walk", kind: "loop", now: ISO });

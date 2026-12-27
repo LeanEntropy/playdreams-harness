@@ -177,6 +177,13 @@ body.sprite-studio .gt-hint {
   color: var(--dim);
   font-size: 11px;
 }
+body.sprite-studio .gt-term .gt-cancel {
+  justify-self: start;
+  align-self: flex-start;
+}
+body.sprite-studio .gen-take:not(.gt-term) .gt-note {
+  grid-column: 1 / -1;
+}
 /* A failed cancel REQUEST (403/500/network) — surfaced on the row, not swallowed. */
 body.sprite-studio .gt-cancel-error {
   color: var(--bad);

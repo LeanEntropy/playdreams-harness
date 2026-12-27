@@ -1,5 +1,5 @@
 // Shared fixtures for the Wan 2.2 (RunComfy) adapter tests. No live call is ever made: every ctx
-// carries an INJECTED fetch (veo-net-fixtures' recorded-script transport), and the start frame is a
+// carries an INJECTED fetch (omni-net-fixtures' recorded-script transport), and the start frame is a
 // real file in a temp dir so the adapter has bytes to encode.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { appendMagentaSuffix } from "../video-providers/prompt-suffix.mjs";
 import { WAN_MODEL_ID } from "../video-providers/wan-modes.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
-export { fakeFetch, jsonResponse } from "./veo-net-fixtures.mjs";
+export { fakeFetch, jsonResponse } from "./omni-net-fixtures.mjs";
 
 export const WAN_BASE = "https://model-api.runcomfy.net/v1";
 // A distinctive token: every leak assertion searches for it verbatim.

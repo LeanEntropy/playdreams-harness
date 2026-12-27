@@ -165,6 +165,8 @@ export const PRICING = {
   // https://www.runcomfy.com/models/blackforestlabs/flux-2-dev/edit ($0.026).
   "blackforestlabs/flux-2/dev/text-to-image": { perImageUsd: 0.013 },
   "blackforestlabs/flux-2/dev/edit": { perImageUsd: 0.026 },
+  // GPT-Image-2 through RunComfy at 1k, per quality (its API page, checked 2026-12-22).
+  "openai/gpt-image-2/text-to-image": { perQualityUsd: { low: 0.02, medium: 0.059, high: 0.27 } },
 };
 
 // The full config object, from defaults + the user-tunable JEN_* / engine vars in `.env`.
@@ -172,7 +174,7 @@ export function buildConfig(env = process.env) {
   return {
     version: 2,
     generation: {
-      backend: str(env, "JEN_DEFAULT_ART_TOOL", str(env, "JEN_BACKEND", "runcomfy")),
+      backend: str(env, "JEN_DEFAULT_ART_TOOL", str(env, "JEN_BACKEND", "openai")),
       // The shared, env-resolved flat key. Per-backend entries may override it; families with no
       // entry (flux/runcomfy, sdxl) resolve HERE — never to the raw constant, or JEN_FLATKEY_COLOR
       // would paint one color while jen-remove-bg stripped another.

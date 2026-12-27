@@ -7,6 +7,24 @@ import { answerHello } from "./studio-host-proof.mjs";
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/** Bind to loopback on `preferredPort`, or on any free port when it is taken → the port. */
+export function listen(server, preferredPort) {
+  return new Promise((resolve, reject) => {
+    const attempt = (port, fallback) => {
+      server.once("error", (e) => {
+        if (e.code === "EADDRINUSE" && fallback) attempt(0, false);
+        else reject(e);
+      });
+      server.listen(port, "127.0.0.1", () => {
+        server.removeAllListeners("error");
+        server.on("error", () => {});
+        resolve(server.address().port);
+      });
+    };
+    attempt(preferredPort || 0, Boolean(preferredPort));
+  });
+}
+
 /**
  * mountStudioRoutes(server, { ctx, hostLinkId, groups, fence, onSuperseded, scan }). `groups` are
  * route handlers ({ handle(req, res) -> handled? }) asked in order; `scan()` is the running

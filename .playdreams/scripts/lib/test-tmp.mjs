@@ -68,6 +68,17 @@ export function spawnEnvForTests(env = process.env) {
 }
 
 /**
+ * A GIT_DIR that answers `git rev-parse HEAD` with one fixed commit. For tests that install from this
+ * checkout: the installer writes down its commit, and with the real one no two commits test the same.
+ */
+export function fixedGitDir() {
+  const dir = makeTempDir("fixed-git-");
+  for (const d of ["objects", "refs"]) mkdirSync(join(dir, d));
+  writeFileSync(join(dir, "HEAD"), `${"5".repeat(40)}\n`);
+  return dir;
+}
+
+/**
  * `env` for a spawned child that must see NO installed Godot (spawnEnvForTests applied): PATH is
  * `dir` plus node's own directory (so a child can still spawn `node`), the Unity Hub roots point at
  * `dir`, and GODOT_BIN / GODOT_EDITOR_PATH / UNITY_EDITOR are unset.

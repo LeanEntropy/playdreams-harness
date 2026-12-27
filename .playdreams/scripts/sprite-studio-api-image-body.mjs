@@ -9,6 +9,7 @@
 // registries. Adding a model in one place makes it postable here with no second edit.
 
 import { createHash } from "node:crypto";
+import { refuseLocal } from "./image-backend-choice.mjs";
 import { canonicalModelId } from "./image-model-profiles.mjs";
 import { ASSET_TYPES } from "./prompt-recipes.mjs";
 import { onlyFields, requireObject, requireString } from "./sprite-studio-api-http.mjs";
@@ -148,6 +149,7 @@ const BACKEND_IDS = [...new Set(IMAGE_MODELS.map((m) => m.backend))];
  * that justified checking the backend/model pairing, so it gets the same treatment.
  */
 function parseRequestShape(body, { withCount = true } = {}) {
+  refuseLocal(body);
   const backend = optionalEnum(body, "backend", BACKEND_IDS, DEFAULT_BACKEND);
   const model = resolveModel(backend, body);
   const tiers = model.qualities?.length ? model.qualities : ["auto"];

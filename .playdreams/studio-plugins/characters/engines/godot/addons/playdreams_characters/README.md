@@ -22,6 +22,21 @@ A schemaVersion 2 manifest can also set these metas. Each one is set only when t
 
 A v1 manifest imports the same way it always has.
 
+The importer also puts back small body movements. Godot's own import removes position keys that are small
+in the rig's unit, and under an armature scaled by 100 that is up to several centimetres of a walk or a
+crouch. Clips that end in `-loop` or `-cycle` are found under the shorter name Godot gives them. If a movement can't be matched, for example
+because retargeting removed it, a warning in Godot names the clip and the bone. A model imported before
+this version keeps the loss: update the addon with
+`characters-engine.mjs install`, then select the GLB and click **Reimport**.
+
+## Publishing again
+
+The metas are read from `manifest.json` at import time. Publishing from the studio marks each changed
+model's `.import` file (key `playdreams_manifest` in `_subresources`), so Godot reimports it when the
+editor gets focus or on the next `--import`. Commit the `.import` file with the manifest. A game
+published by an older harness catches up on its next publish. To update it without publishing, select
+the GLB and click **Reimport**.
+
 ## Head offset
 
 Wire the head offset with `head_offset.gd`:
@@ -78,6 +93,33 @@ skeleton and returns it. Each spring is one setting. Each collider is a child
 - a bone is missing;
 - a chain is not one parent line;
 - a field has the wrong type.
+
+## Game look settings
+
+Settings that were saved in the studio for the game's own effects are read from the manifest while the
+game runs. They are not on the imported scene:
+
+```gdscript
+var look := PlayDreamsCharacterExtensions.values("fox", "local-wet-coat", "res://characters")
+material.set_shader_parameter("wetness", look.get("wetness", 0.0))
+```
+
+A publish that changed only these settings does not reimport the model.
+`values` returns an empty Dictionary when nothing was published. For an exported game, add `*.json` to
+**Filters to export non-resource files** in the export preset. Without it the exported game has no
+`manifest.json`, so carried items and these settings are missing.
+
+## Pictures in the studio
+
+For pictures in the studio, a node of the preview scene has these two functions:
+
+```gdscript
+func playdreams_extension_id() -> StringName:
+	return &"local-wet-coat"
+
+func playdreams_apply(values: Dictionary, seconds: float) -> void:
+	material.set_shader_parameter("wetness", values.get("wetness", 0.0))
+```
 
 ## Unit mapping
 

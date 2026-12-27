@@ -50,6 +50,7 @@ async function loadTab(url) {
   globalThis.sessionStorage = {
     getItem: (k) => store.get(k) ?? null,
     setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
   };
   globalThis.location = {
     origin,
@@ -96,8 +97,9 @@ test("studio_open's Gallery tab redeems its code and every gallery request carri
     assert.equal(new URL(s.opened[0]).pathname, "/art-studio/gallery");
     const tab = await loadTab(s.opened[0]);
     assert.equal(tab.location.search, "", "the code is stripped from the address bar");
-    const token = tab.store.get("ssToken");
-    assert.match(token ?? "", /^[0-9a-f]{64}$/, "the exchange stored the link token");
+    const token = globalThis.SS_PAGE.linkToken;
+    assert.match(token ?? "", /^[0-9a-f]{64}$/, "the exchange gave the link token");
+    assert.ok(![...tab.store.values()].includes(token), "and stored it nowhere");
     // The gallery's first two requests (gallery.js reload + loadPage).
     const facets = await tab.page.apiFetch("gallery/facets");
     assert.ok(facets.facets, JSON.stringify(facets));
@@ -173,7 +175,7 @@ test("an old /sprite-studio link redirects to /art-studio, keeps its code, and t
     assert.equal(to.search, fresh.search, "the query (the one-time code) survives the redirect");
     // The redirected tab redeems the code and its new-prefix fetches carry the token.
     const tab = await loadTab(to.href);
-    const token = tab.store.get("ssToken");
+    const token = globalThis.SS_PAGE.linkToken;
     assert.match(token ?? "", /^[0-9a-f]{64}$/);
     assert.ok((await tab.page.apiFetch("gallery/facets")).facets);
     // An old page's in-flight fetch to the old API prefix is aliased, gated by the same token.

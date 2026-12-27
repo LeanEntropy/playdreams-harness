@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { openSync, closeSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { decideBand, parseArgs, readBand, run, runPlate } from "./art-plate-run.mjs";
 import { diagnoseHoles } from "./art-plate.mjs";
+import { decideBand, parseArgs, readBand, run, runPlate } from "./art-plate-run.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { decodePng } from "./png-codec.mjs";
 

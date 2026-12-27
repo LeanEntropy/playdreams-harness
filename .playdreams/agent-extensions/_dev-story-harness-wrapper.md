@@ -1,5 +1,11 @@
 # Implementation / review dispatch wrapper
 
+**No longer pasted by default.** `/execute-plan` starts `pd-implementer` and `pd-reviewer`, whose agent files
+hold these rules in short form. This file is used only with `implementerBrief.paste: true` in
+`.playdreams/config.json`. Did you add your own rules here? Move them to
+`.playdreams/workers/pd-implementer.md` or `pd-reviewer.md` and run
+`node .playdreams/scripts/projection-build.mjs`.
+
 `gds-game-architecture` and `gds-check-implementation-readiness` are NOT dispatched: they are
 main-session skills run with the user (`mainSessionOnly: true`; the skill gate denies them in a
 subagent).
@@ -98,6 +104,8 @@ carry `AUTHORED-BY:` and an explicit `model:`, and its findings land in `.playdr
 - **Blocked by a guard? Stop and report — never script around it.** A refusal from a harness hook is
   the answer, not an obstacle: do not retry the write through another tool, an interpreter one-liner,
   a copy, or a renamed path. Hand back what you finished plus the refusal text and what you need.
+- **A game effect with settings in the Characters studio** (fur, wetness, cloth in the wind): the
+  `studio-extension` skill. Never edit the studio's own files for it.
 - **Engine branch (check `config.json` engine; Godot default)** — on Unity: code is C# (GDScript
   validator doesn't fire; follow `engines/unity/agent-extensions/coding-standards.md`); validate with the
   `unity-validate` skill (0 console errors is the gate); for a **visible feature** run the
@@ -109,7 +117,7 @@ carry `AUTHORED-BY:` and an explicit `model:`, and its findings land in `.playdr
   advisory Phaser-3-API scan — 0 typecheck/lint errors is the gate); for a **visible feature** run the
   runtime gate (`web-smoke`: `node .playdreams/scripts/run-web-smoke.mjs --dir <abs>`) **before** capture; capture via
   `web-capture` (`node .playdreams/scripts/run-web-capture.mjs --dir <abs> --label <l>`) (report the returned
-  **absolute** `pngPath` for Jen); deep-dive at `engines/web/agent-extensions/_phaser-engineering.md`;
+  **absolute** `pngPath` for Jen); a build to publish or an Android app is the `web-release` skill; deep-dive at `engines/web/agent-extensions/_phaser-engineering.md`;
   vendored official Phaser skills (reference only, never routed live) at
   `engines/web/agent-extensions/phaser-skills/`.
 - **Live-iterate (after every meaningful change — not "done" until it runs):** (1) **console/runtime

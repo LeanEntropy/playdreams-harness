@@ -2,7 +2,7 @@
 // tolerates the dirt the update itself made, and the CLI finds the upstream cache on its own.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -278,4 +278,45 @@ test("CLI: upstream defaults to the recorded local source, so the upstream route
     },
   );
   assert.match(stdout, /ADOPT\s+\.playdreams\/scripts\/a\.mjs .*base: upstream-cache/);
+});
+
+// .claude/ is generated from the canonical layer: a merge run by hand has to refresh it, or the
+// turn-end drift gate blocks the next turn. One project, one hand merge after another.
+test("CLI: every merge run by hand on a skill refreshes .claude/, so the drift check passes", () => {
+  const SKILL = ".playdreams/skills/plan/SKILL.md";
+  const root = makeTempDir("rs-live-");
+  for (const dir of ["scripts", "hooks"])
+    cpSync(join(HERE, "..", dir), join(root, ".playdreams", dir), {
+      recursive: true,
+      filter: (p) => !p.endsWith(".test.mjs"),
+    });
+  put(root, ".playdreams/template-manifest.json", JSON.stringify({ templateVersion: "2" }));
+  put(root, ".playdreams/harness-version.json", JSON.stringify({ version: "2" }));
+  put(root, SKILL, "one\n");
+  const files = { [SKILL]: hashContent("one\n") };
+  writeBaseRecord(root, { version: "2", commit: null, files, blobs: new Map() });
+  const script = (name, ...args) =>
+    execFileSync(process.execPath, [join(root, S, name), ...args], {
+      windowsHide: true,
+      cwd: root,
+      encoding: "utf8",
+      env: spawnEnvForTests(),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  const live = (re) => {
+    assert.match(readFileSync(join(root, ".claude/skills/plan/SKILL.md"), "utf8"), re);
+    script("projection-build.mjs", "--check"); // throws on drift
+  };
+  script("projection-build.mjs", "--prune");
+  live(/one/);
+  put(root, `${SKILL}.harness-new`, "two\n");
+  script("resolve-sidecars.mjs", "--apply-safe", "--force");
+  live(/two/);
+  put(root, `${SKILL}.harness-new`, "three\n");
+  put(root, SKILL, "three and mine\n");
+  script("resolve-sidecars.mjs", "--mark-resolved", SKILL);
+  live(/three and mine/);
+  put(root, `${SKILL}.harness-new`, "four\n");
+  script("update-harness.mjs", "--adopt", SKILL);
+  live(/four/);
 });

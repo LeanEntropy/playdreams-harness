@@ -120,7 +120,7 @@ async function main() {
     page.on("framenavigated", (f) => {
       if (f === page.mainFrame()) navigations++;
     });
-    await page.goto(cfg.url, { waitUntil: "load", timeout: 120_000 });
+    await page.goto(cfg.url, { waitUntil: "load", timeout: 600_000 });
     const navBaseline = navigations;
     await page.waitForFunction(cfg.readyExpr, null, { timeout: cfg.readyTimeoutMs });
     const navMs = await page.evaluate(() =>

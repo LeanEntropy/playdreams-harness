@@ -18,8 +18,15 @@
 // Track class scopes strictness the same way the rest of the harness does: a gate that blocks
 // internal playtesting gets disabled, so the full I4 set is required for `production`.
 import path from "node:path";
+import { uploadStop } from "./lib/build-secrets.mjs";
 import { EXPORT_SMOKE, featureBuildFor, featureVerifyVerdict } from "./lib/build-verify-store.mjs";
+import { builtBefore, platformOfFile } from "./lib/built-before.mjs";
+import { isJsGameRecord, JS_UPLOAD_REFUSAL } from "./lib/js-upload-rule.mjs";
+import { ALLOWED, allowedPack } from "./lib/newer-pack.mjs";
+import { exceptionCovers, exceptionId, oldExceptionNote } from "./lib/release-exception.mjs";
 import { harnessRoot } from "./lib/repo-root.mjs";
+import { notBuildableHere, smokeOfTarget } from "./lib/smoke-target.mjs";
+import { openOverrides, overrideLabel, overrideSubject } from "./lib/verify-override.mjs";
 import { FEATURE_VERIFY, readJsonSafe, repoRoot, resolveRead, SCOPE_STATE } from "./paths.mjs";
 import { contractMismatches, readContract as readFrozenContract } from "./release-contract.mjs";
 import { GATE_RECORD_SCHEMA } from "./release-verify-core.mjs";
@@ -54,7 +61,7 @@ const no = (reason, hint) => ({ ok: false, reason, ...(hint ? { hint } : {}) });
 const unavailable = (reason) => ({
   ok: false,
   status: "unverifiable",
-  reason: `unverifiable — ${reason}. The user can approve a release override with a recorded reason.`,
+  reason: `unverifiable — ${reason}. The user can approve a release override that names this check, with a recorded reason: the refused upload shows the line to type.`,
 });
 
 // ── Tier 3: two evidence SOURCES, two SEPARATE ledger slots ──────────────────
@@ -183,6 +190,9 @@ export function matrixCoversBaseDevice(devices, baseDevice) {
 }
 
 const POLICY_ROOT = repoRoot(import.meta.url);
+// Without a root the evaluator reads no project at all. Every caller that decides a release gives one; a
+// test that forgets it must not be judged by the targets and builds of the project it runs in.
+const NO_PROJECT = path.join(POLICY_ROOT, ".playdreams/no-project");
 
 // Read the declared base device straight from the gate ledger. Deliberately fs-light (a JSON read
 // through paths.mjs, already a transitive dependency) rather than an import of scope-state.mjs, so
@@ -392,6 +402,50 @@ export const REQUIREMENTS = [
           ),
   },
   {
+    // A JS game's internal hand-off too: its audit is what says that no secret is inside, that the
+    // upload key signed it, and that it holds the game that was built. Godot and Unity are unchanged.
+    id: "jsPackageAudit",
+    label: "package audit of a JS game",
+    stages: SHIP_STAGES,
+    tracks: ["internal"],
+    applies: (ctx) => ctx.jsGame,
+    check: ({ packageAudit: a }) =>
+      a?.ok === true && projectDerived(a, 0) > 0
+        ? ok()
+        : no(
+            a?.ok === false
+              ? `the package audit of this app failed: ${(a.missing ?? []).join("; ") || "no detail recorded"}`
+              : "the package audit was never made for this very file, or it compared nothing with the game",
+            "make the app again: node .playdreams/scripts/mobile-release.mjs release --id <id>",
+          ),
+  },
+  {
+    // The user's yes to a build with a password or key inside does not cover sending it out.
+    id: "secretsInApp",
+    label: "no password or key inside the app",
+    stages: SHIP_STAGES,
+    tracks: TRACK_CLASSES,
+    applies: (ctx) => ctx.secretsInApp?.length > 0,
+    check: (_, ctx) => {
+      const stop = uploadStop(ctx.root, ctx.platform, ctx.secretsInApp);
+      return stop ? no(stop) : ok();
+    },
+  },
+  {
+    // Decision D3: the owner uploads a JS game in the Play Console. The web track has no hook that
+    // guards the typed approval, so no harness command may send one. `bundle` and `validate` work.
+    id: "jsOwnerUpload",
+    label: "a JS game is uploaded by its owner",
+    stages: ["upload", "promote"],
+    tracks: TRACK_CLASSES,
+    applies: (ctx) => ctx.jsGame,
+    check: () =>
+      no(
+        JS_UPLOAD_REFUSAL,
+        "node .playdreams/scripts/store-deploy.mjs bundle prepares the folder for it",
+      ),
+  },
+  {
     id: "placeholderGate",
     label: "artifact-bound placeholder/provenance gate",
     stages: STAGES,
@@ -399,6 +453,18 @@ export const REQUIREMENTS = [
     check: (r, ctx) => {
       const p = r?.placeholderGate;
       if (!p) return no("placeholder/provenance gate never recorded for this artifact");
+      const allowed = p.binding === "unreadable" && allowedPack(r);
+      if (allowed) {
+        ctx.warnings.push(`packed art ${ALLOWED}: "${allowed.reason}"`);
+        return { ok: true, via: "override", status: "unverifiable" };
+      }
+      if (p.binding === "unreadable")
+        return {
+          ...no(
+            "unverifiable — packed art not checked: the pack format is newer than this harness reads",
+          ),
+          status: "unverifiable",
+        };
       if (p.ok !== true) return no(`placeholder gate did not pass: ${p.binding ?? "?"} binding`);
       if (p.binding !== "artifact")
         return no(
@@ -417,14 +483,19 @@ export const REQUIREMENTS = [
     label: "Tier 1 launch + render smoke",
     stages: SHIP_STAGES,
     tracks: TRACK_CLASSES,
-    // Tier 1 retains its existing scoped override even when local smoke failed.
+    // The user may except even a failed smoke, but only by its own id (lib/release-exception.mjs).
     overridable: true,
-    check: (r, ctx) =>
-      r?.launchSmoke?.ok === true &&
-      r?.launchSmoke?.blankFrameCheck === "pass" &&
-      ctx.corroborate(r?.deviceEvidence?.screenshotPath, r?.deviceEvidence?.screenshotHash)
+    failureOverridable: true,
+    check: (r, ctx) => {
+      const s = r?.launchSmoke;
+      const why = "Tier 1 launch smoke not satisfied";
+      if (s && (s.ok !== true || s.blankFrameCheck !== "pass"))
+        return no(`${why}: it ran and FAILED`);
+      const { screenshotPath, screenshotHash } = r?.deviceEvidence ?? {};
+      return s && ctx.corroborate(screenshotPath, screenshotHash)
         ? ok()
-        : no("Tier 1 launch smoke not satisfied (or its screenshot evidence is absent/hash-wrong)"),
+        : unavailable(`${why} (it never ran, or its screenshot evidence is absent/hash-wrong)`);
+    },
   },
   {
     id: "humanAck",
@@ -538,22 +609,42 @@ export const REQUIREMENTS = [
     },
   },
   {
-    // Godot's project-level debug exports cover the declared target set. Legacy projects
-    // without targets or a smoke run have no such requirement.
+    // Godot's debug exports, one per declared target. Only the target of the artifact counts: an
+    // Android app never waits for the iOS build. Legacy projects without targets or a smoke run
+    // have no such requirement. A failed run refuses; a missing one only when the project never built
+    // or released this platform before (lib/built-before.mjs).
     id: "exportSmoke",
     label: "export smoke for declared targets",
     stages: STAGES,
     tracks: TRACK_CLASSES,
     overridable: true,
     applies: (ctx) => ctx.exportSmoke != null || ctx.targets != null,
-    check: (_, { exportSmoke: smoke, targets }) => {
+    check: (r, ctx) => {
+      const { exportSmoke, targets: declared, platform } = ctx;
+      const one = smokeOfTarget({ smoke: exportSmoke, targets: declared, platform });
+      if (one?.none) return ok();
+      const smoke = one ? one.smoke : exportSmoke; // never another platform's result
+      const targets = one ? [platform] : declared;
       const v = smoke?.verdict ?? smoke;
       if (v?.status === "fail" || v?.failed?.length)
         return no(v.detail || v.reason || "export smoke failed");
+      if (v?.status !== "pass" && builtBefore(ctx.root, platform, r))
+        return { ok: true, via: "built-before" };
+      if (notBuildableHere(v)) {
+        ctx.warnings.push(`no test build: ${v.reason}. This computer cannot make it`);
+        return ok();
+      }
       if (v?.status === "unverifiable")
         return unavailable(v.reason || v.detail || "incomplete export");
-      if (v?.status !== "pass" || !Number.isInteger(v.checked) || v.checked < 1 || v.checked !== v.of)
-        return unavailable("run export-smoke.mjs for all declared targets");
+      if (
+        v?.status !== "pass" ||
+        !Number.isInteger(v.checked) ||
+        v.checked < 1 ||
+        v.checked !== v.of
+      )
+        return unavailable(
+          `there is no test build of ${platform ?? "this app"} yet: run export-smoke.mjs, or build it with its export command`,
+        );
       if (
         targets &&
         (!Array.isArray(targets) ||
@@ -561,7 +652,9 @@ export const REQUIREMENTS = [
           targets.length !== v.of ||
           !targets.every((t) => smoke.declared.includes(t)))
       )
-        return unavailable("export-smoke.mjs did not cover the current declared targets");
+        return builtBefore(ctx.root, platform, r)
+          ? { ok: true, via: "built-before" }
+          : unavailable("export-smoke.mjs did not cover the current declared targets");
       return ok();
     },
   },
@@ -574,6 +667,9 @@ export const REQUIREMENTS = [
     tracks: TRACK_CLASSES,
     overridable: true,
     check: (r, ctx) => {
+      // Features the owner closed without full proof: said, never a block of its own.
+      for (const o of ctx.unverified)
+        ctx.warnings.push(`${overrideSubject(o)} is ${overrideLabel(o)}`);
       const fb = ctx.engine === "unity" ? {} : ctx.featureBuild(r);
       const v = featureVerifyVerdict(fb.record, {
         hasContracts: fb.hasContracts,
@@ -623,12 +719,18 @@ export const REQUIREMENTS = [
   },
 ];
 
+const PLATFORM_OF = { aab: "android", apk: "android", ipa: "ios" };
+
 // ── the evaluator ────────────────────────────────────────────────────────────
+
+const isFailed = (res) => res.status !== "unverifiable";
+// Can an exception cover this row in the state it is in?
+const excepts = (q, res) => q.overridable && (q.failureOverridable || !isFailed(res));
 
 // `record` is the latest ledger entry for the artifact. `corroborate(path, hash)` is the evidence
 // primitive (true only when the file exists AND hashes to the recorded value) — injected so the
 // gate stays testable and so this module needs no fs of its own. `overrideOk` is the caller's
-// already-validated override verdict. Export and feature overrides cover only missing evidence.
+// already-validated override verdict. Which rows it covers: lib/release-exception.mjs.
 export function evaluateReleasePolicy({
   record,
   track,
@@ -647,23 +749,32 @@ export function evaluateReleasePolicy({
     throw new Error(`evaluateReleasePolicy: unknown track class "${cls}"`);
   // `contract: undefined` means "read the frozen one"; `contract: null` means "there is none" and is
   // honoured as such, so a test can prove the no-contract block without touching disk.
-  const frozen = contract === undefined ? readFrozenContract(root) : contract;
+  const project = root ?? NO_PROJECT;
+  const frozen = contract === undefined ? readFrozenContract(project) : contract;
   // Same convention as `contract`, for the same reason: `undefined` means "read what the project
   // declared" (so every existing consumer picks the comparison up without changing a line), `null`
   // means "there is none" and is honoured as such, so a test can prove the no-declaration path
   // without touching disk.
   const declaredDevice =
-    baseDevice === undefined ? readBaseDevice(BASE_DEVICE_PLATFORM, root) : baseDevice;
-  const project = root ?? POLICY_ROOT;
+    baseDevice === undefined ? readBaseDevice(BASE_DEVICE_PLATFORM, project) : baseDevice;
   const scope = readJsonSafe(resolveRead(path.join(project, SCOPE_STATE)));
   const engine = record?.engine ?? scope?.engine?.engine ?? "godot";
   const godot = engine === "godot";
+  const jsGame = isJsGameRecord(record);
   const ctx = {
     engine,
+    jsGame,
+    root: project,
+    secretsInApp: record?.secretsInApp,
     feature: scope?.feature,
+    unverified: openOverrides(scope),
     toolchain: godot ? readJsonSafe(path.join(project, FEATURE_VERIFY))?.toolchain : null,
     targets: godot ? scope?.targets : null,
-    exportSmoke: godot ? record?.exportSmoke ?? readJsonSafe(path.join(project, EXPORT_SMOKE)) : null,
+    platform:
+      record?.platform ?? PLATFORM_OF[record?.artifactKind] ?? platformOfFile(record?.artifactPath),
+    exportSmoke: godot
+      ? (record?.exportSmoke ?? readJsonSafe(path.join(project, EXPORT_SMOKE)))
+      : null,
     trackClass: cls,
     stage,
     contract: frozen,
@@ -676,7 +787,7 @@ export function evaluateReleasePolicy({
     featureBuild:
       typeof featureBuild === "function"
         ? featureBuild
-        : (r) => featureBuildFor(harnessRoot(root ?? POLICY_ROOT), r?.artifactHash),
+        : (r) => featureBuildFor(harnessRoot(project), r?.artifactHash),
   };
 
   const applicable = REQUIREMENTS.filter(
@@ -684,26 +795,29 @@ export function evaluateReleasePolicy({
   );
   const satisfied = [];
   const missing = [];
-  // Direct callers supply an already-validated verdict. A ledger override must
-  // also carry the user's reason before it can cover the two new outcomes.
+  // `overrideOk` says that the exception is valid for this build; its ids say what it covers. All but the
+  // launch smoke also need the user's reason.
   const reason = record?.override?.reason;
-  const reasoned = !record?.override || (typeof reason === "string" && reason.trim());
+  const reasoned = typeof reason === "string" && reason.trim();
   for (const q of applicable) {
-    if (q.id === "launchSmoke" && q.overridable && overrideOk) {
-      satisfied.push({ id: q.id, via: "override" });
-      continue;
-    }
     let res;
     try {
       res = q.check(record ?? null, ctx);
     } catch (e) {
       res = no(`${q.label} check errored: ${String(e?.message ?? e)}`);
     }
-    if (res.ok) satisfied.push({ id: q.id });
-    else if (q.overridable && overrideOk && reasoned && res.status === "unverifiable")
-      satisfied.push({ id: q.id, via: "override", status: res.status });
+    if (res.ok)
+      satisfied.push({ id: q.id, ...(res.via ? { via: res.via, status: res.status } : {}) });
+    else if (
+      overrideOk &&
+      excepts(q, res) &&
+      (reasoned || q.id === "launchSmoke") &&
+      exceptionCovers(record?.override, q.id, { failed: isFailed(res) })
+    )
+      satisfied.push({ id: q.id, via: "override", ...(res.status ? { status: res.status } : {}) });
     else
       missing.push({
+        ...(excepts(q, res) ? { exceptionId: exceptionId(q.id, isFailed(res)) } : {}),
         id: q.id,
         label: q.label,
         reason: res.reason,
@@ -711,6 +825,7 @@ export function evaluateReleasePolicy({
         ...(res.status ? { status: res.status } : {}),
       });
   }
+  const old = oldExceptionNote(record?.override, missing);
   // A production evaluation with no frozen contract blocks even before the individual rows say so,
   // and says why in one line rather than four.
   if (cls === "production" && !frozen && SHIP_STAGES.includes(stage))
@@ -737,7 +852,7 @@ export function evaluateReleasePolicy({
     // line too, because a warning no consumer prints is a warning nobody receives.
     warnings: ctx.warnings,
     reason: missing.length
-      ? `release policy BLOCKED (${stage}, ${cls}): ${missing.map((m) => `${m.id} — ${m.reason}`).join(" | ")}`
+      ? `release policy BLOCKED (${stage}, ${cls}): ${missing.map((m) => `${m.id} — ${m.reason}`).join(" | ")}${old ? ` | ${old}` : ""}`
       : `release policy satisfied (${stage}, ${cls}): ${applicable.map((q) => q.id).join(", ")}${ctx.tier3Source ? ` [Tier 3 satisfied (${ctx.tier3Source})${ctx.tier3Attestation ?? ""}]` : ""}${ctx.warnings.map((w) => ` [WARNING: ${w}]`).join("")}`,
   };
 }

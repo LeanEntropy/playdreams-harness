@@ -108,10 +108,30 @@ test("parseArgs reads flags and rejects a flag with no value", () => {
 
 test("formatReport prints the verdict and the refusal reason for every rule", () => {
   const text = formatReport({
-    calibration: { settledStates: 10, transitions: 9, episodes: 1, likenessThreshold: 20, likenessSeparation: 0.7 },
+    calibration: {
+      settledStates: 10,
+      transitions: 9,
+      episodes: 1,
+      likenessThreshold: 20,
+      likenessSeparation: 0.7,
+    },
     rules: [
-      { id: "a", statement: "items leave in pairs", verdict: "supported", confirm: 30, contradict: 0, confidence: 0.9 },
-      { id: "b", statement: "overflow ends the round", verdict: "undecidable", confirm: 0, contradict: 0, reason: "never observed" },
+      {
+        id: "a",
+        statement: "items leave in pairs",
+        verdict: "supported",
+        confirm: 30,
+        contradict: 0,
+        confidence: 0.9,
+      },
+      {
+        id: "b",
+        statement: "overflow ends the round",
+        verdict: "undecidable",
+        confirm: 0,
+        contradict: 0,
+        reason: "never observed",
+      },
     ],
     cadence: [{ id: "c", verdict: "no steady beat" }],
   });

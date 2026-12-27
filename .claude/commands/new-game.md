@@ -21,7 +21,7 @@ your recommended answer, and settle from the repo what you can before asking
      `production` lane (default; when unsure, production).
    - **If the answer is "build this specific shipped game" and the user has a name, a developer and a
      gameplay video** — that is the third intake route, not this one. Hand off to
-     `/start-from-reference` (Godot only, always the production lane): it turns the reference into a
+     `/start-from-reference` (always the production lane; Unity and web builds end `done-unvalidated`): it turns the reference into a
      validated intake report — store identity, user-validated footage spans, and a capability matrix
      that makes every unknown blocking — before any design work starts. Don't reproduce that pass here.
 
@@ -56,7 +56,7 @@ your recommended answer, and settle from the repo what you can before asking
       its matching criterion.
 3. Initialize the gate ledger: run
    `node -e "import('./.playdreams/scripts/scope-state.mjs').then(m=>m.saveState(m.initState({name:'<title>',mode:'<scratch|import|pack>',lane:'<prototype|production>'})))"`
-   then stamp the chosen targets (subset of `web,android,ios`):
+   then stamp the chosen targets (subset of `web,android,ios,windows`; `windows` is Godot only):
    `node -e "import('./.playdreams/scripts/scope-state.mjs').then(m=>m.saveState(m.setTargets(m.loadState(),['web'])))"`
    then, for **each mobile platform targeted**, the base target device from step 1:
    `node -e "import('./.playdreams/scripts/scope-state.mjs').then(m=>m.saveState(m.setBaseDevice(m.loadState(),'android',{model:'redfin',label:'Pixel 5'})))"`

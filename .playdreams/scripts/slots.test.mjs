@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  indexClaims,
-  promote,
   ACCEPTS,
   ASSET_KINDS,
+  indexClaims,
+  promote,
   SLOT_STATES,
   satisfiesStructuralRequirement,
   slotReport,
@@ -135,7 +135,6 @@ test("duplicate slot ids are rejected", () => {
   assert.match(errors.join(" "), /duplicate slot id/);
 });
 
-
 // ── composition: the fields the art stage added ──
 
 test("a measured-reference slot must say what it ACCEPTS and what kind of asset it is", () => {
@@ -144,11 +143,19 @@ test("a measured-reference slot must say what it ACCEPTS and what kind of asset 
   assert.match(errs, /requires accepts/);
   assert.match(errs, /requires assetKind/);
   // A provisional slot is not claiming replaceability, so it is not held to it.
-  assert.deepEqual(validateSlot({ ...bare, state: "provisional-template", measuredFrom: [] }).errors, []);
+  assert.deepEqual(
+    validateSlot({ ...bare, state: "provisional-template", measuredFrom: [] }).errors,
+    [],
+  );
 });
 
 test("a symbol drawn as TEXT is a legal slot, and is visibly NOT an image slot", () => {
-  const textSlot = { ...measured, id: "tile-face-symbol", piece: "tile-face-symbol", accepts: "text" };
+  const textSlot = {
+    ...measured,
+    id: "tile-face-symbol",
+    piece: "tile-face-symbol",
+    accepts: "text",
+  };
   assert.equal(validateSlot(textSlot, { claimIndex }).ok, true, "declaring it is legal");
   const report = slotReport({ slots: [measured, textSlot] });
   assert.equal(report.imageSlots, 1);
@@ -157,24 +164,48 @@ test("a symbol drawn as TEXT is a legal slot, and is visibly NOT an image slot",
 
 test("a nine-slice slot without slice insets is rejected, and insets elsewhere are too", () => {
   const sliced = { ...measured, id: "popup-frame", assetKind: "nine-slice" };
-  assert.match(validateSlot(sliced, { claimIndex }).errors.join(" "), /requires integer sliceInsets/);
+  assert.match(
+    validateSlot(sliced, { claimIndex }).errors.join(" "),
+    /requires integer sliceInsets/,
+  );
   const ok = { ...sliced, sliceInsets: { left: 24, top: 24, right: 24, bottom: 24 } };
   assert.deepEqual(validateSlot(ok, { claimIndex }).errors, []);
   const stray = { ...measured, sliceInsets: { left: 1, top: 1, right: 1, bottom: 1 } };
-  assert.match(validateSlot(stray, { claimIndex }).errors.join(" "), /sliceInsets are declared but assetKind/);
+  assert.match(
+    validateSlot(stray, { claimIndex }).errors.join(" "),
+    /sliceInsets are declared but assetKind/,
+  );
 });
 
 test("enums are rejected loudly rather than defaulted", () => {
-  assert.match(validateSlot({ ...measured, accepts: "maybe" }, { claimIndex }).errors.join(" "), /accepts must be one of/);
-  assert.match(validateSlot({ ...measured, assetKind: "blob" }, { claimIndex }).errors.join(" "), /assetKind must be one of/);
-  assert.match(validateSlot({ ...measured, layer: 1.5 }, { claimIndex }).errors.join(" "), /layer must be an integer/);
-  assert.match(validateSlot({ ...measured, variantCount: 0 }, { claimIndex }).errors.join(" "), /variantCount must be a positive integer/);
+  assert.match(
+    validateSlot({ ...measured, accepts: "maybe" }, { claimIndex }).errors.join(" "),
+    /accepts must be one of/,
+  );
+  assert.match(
+    validateSlot({ ...measured, assetKind: "blob" }, { claimIndex }).errors.join(" "),
+    /assetKind must be one of/,
+  );
+  assert.match(
+    validateSlot({ ...measured, layer: 1.5 }, { claimIndex }).errors.join(" "),
+    /layer must be an integer/,
+  );
+  assert.match(
+    validateSlot({ ...measured, variantCount: 0 }, { claimIndex }).errors.join(" "),
+    /variantCount must be a positive integer/,
+  );
   assert.deepEqual(ACCEPTS, ["image", "text", "code-drawn"]);
   assert.ok(ASSET_KINDS.includes("nine-slice"));
 });
 
 test("slotReport counts DROPPABLE ASSETS, not just slots", () => {
-  const symbols = { ...measured, id: "tile-face-symbol", piece: "tile-face-symbol", accepts: "image", variantCount: 42 };
+  const symbols = {
+    ...measured,
+    id: "tile-face-symbol",
+    piece: "tile-face-symbol",
+    accepts: "image",
+    variantCount: 42,
+  };
   const report = slotReport({ slots: [measured, symbols] });
   assert.equal(report.imageSlots, 2);
   assert.equal(report.droppableAssets, 43, "one body plus forty-two symbols");

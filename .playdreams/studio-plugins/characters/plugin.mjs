@@ -13,14 +13,16 @@ import { draftState } from "./server/outfit.mjs";
 import { regions } from "./server/regions.mjs";
 import { lineage, sourceImage } from "./server/sources.mjs";
 import { definition, handler } from "./mcp/lineage.mjs";
+import { previewAction, previewTool } from "./mcp/extension-preview.mjs";
 import { reads, unknownFilter } from "./mcp/library.mjs";
 import { bindJobs, jobActions } from "./mcp/jobs.mjs";
 export { startLocalJobs, publishAction } from "./mcp/jobs.mjs";
 export { planPublish, publishTint } from "./server/publish.mjs";
-export const actions = [importDraft,...faceActions,...requestActions,...jobActions,definition,draft,...reads.map(r=>r.definition)];
+export const actions = [importDraft,...faceActions,...requestActions,...jobActions,definition,draft,previewAction,...reads.map(r=>r.definition)];
 import { revisionBytes } from "./server/library.mjs";
 import { settings, settingsPatch, exportPreview } from "./server/exporters/index.mjs";
 import { assertHost } from "./server/host-contract.mjs";
+import { bindExtensions } from "./server/extension-routes.mjs";
 
 /** @param {import("./server/host-contract.mjs").Host} ctx */
 export function register(ctx) {
@@ -31,10 +33,12 @@ export function register(ctx) {
     bindFace(ctx);
     ctx.mcp.bind(importDraft.name,args=>requestImport(ctx,args));
     ctx.mcp.bind(draft.name,args=>saveDraft(ctx,args));
+    ctx.mcp.bind(previewAction.name,args=>previewTool(ctx,args));
     ctx.mcp.bind(definition.name,args=>handler(ctx,args));
     for (const read of reads) ctx.mcp.bind(read.definition.name,args=>read.run(ctx,args,false));
     return;
   }
+  bindExtensions(ctx,authenticate);
   ctx.routes.get("vision",(req,query)=>{
     authenticate(req);
     return visionAsset(ctx.paths.jobs,query.get("asset")).catch(()=>null);
@@ -179,7 +183,7 @@ export function register(ctx) {
     if (Object.keys(args).length!==query.size) return null;
     const unknown = unknownFilter(read,Object.keys(args));
     if (unknown) return unknown;
-    return read.run(ctx,args,true).then(data=>read.route==="validate" && ctx.generation ?
+    return read.run(ctx,args,true).then(data=>["validate","extension-values"].includes(read.route) && ctx.generation ?
       {...data,generation:ctx.generation} : data).catch(()=>null);
   });
   if (!ctx.tickets || !ctx.routes.post) return;

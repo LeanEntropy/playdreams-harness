@@ -1,9 +1,533 @@
 # What's New
 
 Release notes for the PlayDreams harness: what changed **for you** and why it matters. Newest
-first. The raw per-commit record is [`CHANGELOG.md`](CHANGELOG.md).
+first.
 
 ---
+
+## v1.223.2 — 2026-12-27
+
+**Updating a project from the public repo no longer asks about a file you never changed, and the guides
+are shorter.** You need to do nothing.
+
+### Changed
+- **Shorter guides and release notes,** corrected for everything since 1.211.0. They now say that every
+  engine ships to web, Android and iOS.
+- **Contributing with Claude Code.** In a clone of the public harness repo, Claude can now change the
+  harness's scripts and hooks and run `npm test`. In your game they stay protected.
+  [How to contribute](CONTRIBUTING.md).
+
+### Fixed
+- **No needless question when you update from 1.211.0 or older.** The update asked about its own
+  `update-harness.mjs`, although you had not changed it.
+
+## v1.223.1 — 2026-12-27
+
+**Nothing changes for your game.** Only the tests we run before a release were completed.
+
+## v1.223.0 — 2026-12-26
+
+**Big games are no longer cut off, and a live game stays approved.**
+
+### Added
+- **Release without a check that could not be made.** The refused upload shows a line such as
+  `approve release rel_...`. Type it in the chat. It covers that build, store and track for 24 hours; the
+  upload still needs its own yes. For Unity it works on the internal track only.
+- **Try an answer before you decide.** When an update has a question, Claude can test the answers on a copy.
+
+### Changed
+- **Big games are no longer cut off** while they build, import, start or run their tests.
+- **A real build counts as the test build.** You don't build a platform twice.
+
+### Fixed
+- **A game you already built or released counts as approved,** each platform on its own.
+- **A crash of Godot while closing no longer fails a finished build.**
+- **Analytics keys that belong in the app stop no build** (GameAnalytics, Adjust, Singular, devtodev,
+  Facebook).
+- **The guards judge what a command does, not the words in it.** Searching for a guarded name works.
+  Commands that change something, such as `sdiff -o`, no longer pass as "only reading".
+- **Old harness tests no longer fail in your project.** An update removes those you never changed. One you
+  changed that no longer fits gets the ending `.old`.
+- **Messages after an update reach you again.**
+- **Harness memory notes can be committed** in projects whose commit check refuses `wip/` paths.
+
+---
+
+## v1.222.1 — 2026-12-26
+
+**Findings no longer stop your builds, and an update is one command.** Only a password or key inside the
+game stops a build, until you decide.
+
+### Do this
+- **To update:** commit your open files, type `/update-playdreams-harness`, and restart Claude Code when it
+  is done. The first messages still come from your old version.
+- **Did you approve an exception for a release before?** Approve it again if you still need it. An
+  exception now names the checks it covers.
+- **Do you build for iPhone with GitHub Actions?** The update may show a small edit for your workflow file.
+  Make it yourself. Without it, that workflow still stops when a check finds something.
+- **Did an earlier version move your Godot game to a newer version?** Look at `config/features` in
+  `project.godot`. Your Git history shows the old value.
+
+### Added
+- **One update command.** Claude tries the update on a copy, settles what is no real conflict, checks that
+  every part loads and then writes everything at once. [More about updates](docs/updating-and-removing.md).
+  - **Real conflicts are one set of questions:** keep yours, take the new one, or combine them.
+    **"Take the new one" removes your changes in every file the question names.**
+  - **It repairs itself.** If the update is cut off, your old version comes back.
+  - **Undo.** Say "undo the harness update". A file you changed since then stays, and is named.
+  - **A `.claude/settings.json` with comments stays as it is.** The update names the entries to add by hand.
+- **A password or key inside your game stops the build until you decide.** Anybody who has the app could
+  read it. The message says where it is, never its value. Keys that belong in an app, such as Firebase's,
+  are fine. [More about this](docs/publishing.md#what-can-stop-a-build).
+- **Set your Godot program without editing `.env`:** ask Claude, or run
+  `node .playdreams/scripts/set-godot-bin.mjs "<path>"`.
+
+### Changed
+- **Findings are warnings, on every platform and engine.** Missing icons, open approvals, failed checks,
+  debug settings or another engine version no longer stop a build. A Windows `.zip` or a signed Android
+  file is kept when a check fails. This replaces stricter rules in the older notes below. A store upload
+  still refuses serious findings. Real iOS and Unity builds were not run.
+- **Android and iOS no longer wait for each other.**
+- **An exception for a release covers only the checks it names.**
+- **JS games: the first release tells you the version code.** You no longer type it.
+- **Better script checks.** Code after a `#` inside a GDScript string is now checked, so you may see new
+  findings.
+
+### Fixed
+- **Your game's Godot version no longer changes by itself.** When the versions differ, Claude tells you
+  once and you choose: stay, or move with `/upgrade-engine`. `/upgrade-engine --fix-record` corrects a wrong
+  record without a test run.
+- **`/upgrade-engine` lists failing tests by name,** so you can accept one you already know.
+- **Android test builds work when your upload key is set up.** They use only the debug key.
+- **A Godot game without an icon passes its test build,** with a warning.
+- **No more false "asset pack 'build'" error** for Android release builds with Godot 4.8.
+- **On Windows, the signature of an Android test build is really checked.** Before, the check never ran.
+- **Fewer harmless commands are blocked,** and a refusal names the part it refused.
+- **CivCharts keys are removed from everything the harness sends,** and found inside a build.
+
+## v1.222.0 — 2026-12-25
+
+**Hits, jumps and wins in your game can feel better.** New JS game apps run in full screen.
+
+### Do this after you update
+- **Does your Godot game use an effect recipe,** such as screen shake, squash or the hit flash? It keeps its
+  old script. Ask Claude to replace it with the new recipe.
+  - `vfx-manager` and `juice-animation-catalog` now also need the script of the `screen-shake` recipe.
+  - A camera script of your own that extends `screen_shake.gd` must extend `Camera2D` instead. Old
+    `camera.shake()` calls keep working.
+- **Do you have scripts that start `claude -p`?** Set `PLAYDREAMS_STUDIO_WAKE=0` for them. Otherwise a
+  finished run can stay open for up to 8 hours while the Art Studio is open.
+
+### Added
+- **A guide to game feel:** hit freeze, shake, squash, springs, sparks and flashes, with starting values.
+  Jen uses it when she plans effects. The Unity parts were not run in Unity.
+- **The Phaser starter has these effects built in.** Prototypes you already have are not changed.
+- **Reduced motion in both web starters.** It follows the device setting; key M switches it.
+- **JS games run in full screen on the phone.** You can switch it off. An app you made earlier stays as it
+  is ([how to change it](docs/publishing.md#try-it-on-your-phone)). Tried on emulators with Android 14 and
+  17, not on a real phone.
+- **One command runs a feature's tests and records the result:** `test-first.mjs run`.
+
+### Changed
+- **Safer flashes.** The effect examples and web starters no longer flash the whole screen, and a character
+  blinks 3 times a second after a hit.
+- **Calmer starting values in the Godot recipes:** a sound's pitch changes by 5% instead of 20%, and a late
+  jump counts for 100 ms instead of 75.
+- **Store builds of Godot and Unity:** a debug or http setting that can't be read as "off" is now reported.
+- **Agents leave the harness's own scripts and test records alone.** To change `.playdreams/scripts` or
+  `.playdreams/hooks` yourself, use your editor or the `!` prefix.
+
+### Fixed
+- **Godot effects:** the camera returns to its centre, springs run at the same speed on every screen, and
+  the white hit flash is visible.
+- **An APK next to your AAB no longer blocks the upload plan.** If the APK is newer and from another commit,
+  the plan asks you to build the AAB again.
+- **Fewer false alarms** for everyday commands such as `rm *.png`, `find` and `xargs`.
+- **A finished video is no longer imported twice** when two sessions work on one project.
+- **A batch of images goes on** when another session already collected one of them. An image with an unknown
+  outcome still counts against your budget.
+- **An effect plan can name web as its engine.**
+
+## v1.221.0 — 2026-12-25
+
+**Your game can have its own effect, such as a wet coat, with sliders in the Characters studio.**
+
+### Do this after you update
+- **Is the Companion open?** Restart it, so that it protects the new list of secret files.
+- **Did you add your own rules to `_dev-story-harness-wrapper.md`?** `/execute-plan` no longer pastes that
+  file. Move them to `.playdreams/workers/pd-implementer.md` (writes code) or `pd-reviewer.md` (reviews it),
+  then run `node .playdreams/scripts/projection-build.mjs`.
+
+### Added
+- **Your own effect in the Characters studio.** Ask Claude, or run
+  `node .playdreams/scripts/studio-extension.mjs new wet-coat` in a three.js or Unity game. You get a first
+  version to build on. For Godot, [set it up by hand](docs/art-studio-characters.md#add-your-own-setting).
+- **Check that it works:** `studio-extension.mjs check local-wet-coat --live`. Not tested in an open Unity
+  editor.
+- **An update preview names the studio extensions that need changes.**
+- **Only install extensions you trust:** they are code in your game.
+
+### Changed
+- **Shorter instructions for the agents that build and review (Godot and Unity).** To go back, set
+  `"implementerBrief": { "paste": true }` in `.playdreams/config.json`. A later version will remove this
+  way back.
+- **More secret files are protected,** such as `credentials.json`, `client_secret*.json`, `.netrc` and
+  copies like `.env~`. `.claude/settings.local.json` stays readable, so don't keep keys in it.
+- **A secret file can't slip into a commit, a GitHub text or an upload** by the ordinary ways.
+- **Agents can't copy, move, unpack or download files over the harness's own scripts,** or write the record
+  of your release checks by hand. If you want a refused command anyway, run it with the `!` prefix.
+
+### Fixed
+- **Fewer false alarms from the guards** for GitHub commands, amended commits and process searches.
+- **A session inside a worktree can create another one beside it.**
+
+## v1.220.0 — 2026-12-25
+
+**Cleaning up finished worktrees no longer loses new files.**
+
+### Added
+- **Web games: UI screens from design files.** The `web-ui-generation` skill turns small design files into
+  HTML screens over your game. A complete pause screen is included.
+
+### Changed
+- **Updates check the downloaded files faster.**
+
+### Fixed
+- **A finished worktree with a file you had not committed now stays,** and the reason is shown.
+- **Links are safe when a worktree is removed on Windows.** Nothing is deleted through a linked
+  `node_modules`.
+- **Blender tools leave no `__pycache__`** folders in the harness.
+
+## v1.219.1 — 2026-12-25
+
+**The fastlane lanes for Godot and Unity work on a computer without a UTF-8 language setting.**
+
+### Do this after you update
+- **Does fastlane warn about your locale?** Move your `fastlane/Fastfile` away, run
+  `store-deploy.mjs init --store play` (or `--store apple`) and copy your own changes into the new one.
+  `init` writes the lanes of one store. If you use both, bring the other store's lanes back by hand.
+
+### Changed
+- **Uploads refuse a track name with a colon.**
+
+### Fixed
+- **A lane no longer refuses an external TestFlight build with a wrong reason** on such a computer.
+- **The advice to run `init` again names the store.** Without `--store`, the command stops.
+
+## v1.219.0 — 2026-12-25
+
+**Uploading to a store works again for Godot and Unity, and Google videos are made with Gemini Omni.**
+Every upload and promotion had stopped with the error "must be a sha256 hex digest".
+
+### Do this after you update
+- **Do you use the lanes in `fastlane/Fastfile`?** The older file is refused for uploads of an app. Move it
+  away, run `store-deploy.mjs init --store play` (or `--store apple`) and copy your own changes into the new
+  one. `init` writes the lanes of one store. If you use both, bring the other store's lanes back by hand and
+  upload with `store-deploy.mjs upload`, which needs no Fastfile.
+- **Do you have a Supplyfile, a Deliverfile or fastlane variables?** `upload` no longer uses them. Give those
+  choices as options.
+- **Keep the exact file you uploaded until it is promoted.** A promotion checks that file.
+- **Did you edit your Fastfile and upload to Apple from Windows?** Back up
+  `.appstoreconnect/private_keys` in your home folder first: fastlane can delete it. `upload` and the new
+  lanes protect it.
+
+### Changed
+- **Google videos are made with Gemini Omni 1.2 Flash.** Google shut Veo down on October 22, 2026. Omni
+  makes 3 to 10 seconds at 720p. A clip reserves $0.26 to $0.75, then your budget records the real price. Wan
+  2.2 stays the default and is cheaper. We tested one real clip: 3 seconds for $0.22.
+- **Your monthly limit for Veo also holds for Omni** until you set one for Omni.
+- **A paid video no longer gets lost** when you close the session, lose the connection or can't open the
+  file. The studio keeps asking for it, also in later sessions.
+- **A video that arrives late doesn't replace the take you chose meanwhile.** It is saved and Claude tells
+  you.
+- **The Generate window follows a slow video to its end.** RunComfy jobs can be cancelled while they wait.
+- **You can redo an old Veo video with Omni.** Claude shows the model and price first.
+
+### Fixed
+- **The fastlane lanes run the same checks as `upload`.** Before, a build that no check had seen could go
+  out.
+- **Only the file you approved is sent,** never a newer build or one that merely lies in the folder.
+- **The approval names what is really sent:** the account, and "everyone on the track" when a Google Play
+  upload has no `--rollout`. It also says when a build isn't checked.
+- **A mistyped option no longer sends a release.** `--rolout 0.1` used to go to everyone on the track.
+  `store-deploy.mjs` now refuses options it doesn't know.
+- **`--testflight` can no longer submit your game for App Store review.** It is refused together with
+  `--submit`, and without a file.
+- **`upload` and the lanes sign in with the account the approval names.** For Apple that is the App Store
+  Connect key from the Keys page.
+- **The approval for your own Fastfile names the fastlane settings that can change what is sent.**
+- **A promotion takes the build from the last track the harness recorded,** else internal. `--from-track`
+  names another. If the harness can't tell which build is in the store, it stops and says what to do.
+- **An iPhone app can be sent from Windows or Linux.** The harness says what is missing before you approve.
+  We never tested a real upload this way, so a Mac or GitHub is still recommended.
+- **A refused upload says why.**
+
+### Good to know
+- **Older video jobs may now be collected.** Their price counts on the day they arrive.
+- **A Veo video that was still being made is lost.** Its price stays counted in your limits.
+- **Google keeps a copy of each video** with its prompt and pictures, for 55 days by default.
+
+---
+
+## v1.218.0 — 2026-12-25
+
+**Build Godot games for Windows, and test and build Unity games without opening the editor.**
+
+### Do this after you update
+- **Do you want Windows builds of your Godot game?** Install Godot's export templates for your exact
+  version, then ask Claude to add Windows as a target.
+- **Do you want Unity builds from the command line?** Add a build profile in Unity: File > Build Profiles.
+
+### Added
+- **Windows builds for Godot.** `export-windows.mjs --add-preset` adds the preset, and `--release` makes a
+  `.zip` for players. On Windows, the harness also starts the game for a few seconds. Play it yourself too.
+  The game is not signed, so Windows shows a warning. [Steps](docs/publishing.md#windows-godot).
+- **Unity tests with the editor closed.** `unity-test.mjs` runs your EditMode and PlayMode tests.
+- **Unity builds for Android and Windows.** `unity-build.mjs` works in a copy, so your project stays
+  unchanged. It can't sign for Google Play yet, and it doesn't build for iOS or the web.
+- **You can allow one Godot build that is too new to check.** The message shows the command. Only you can
+  run it.
+
+### Changed
+- **Updates check the installed scripts faster.**
+
+### Fixed
+- **Releases made with Godot 4.7 or later** were refused by the art check, even with approved art.
+- **Android bundles from Unity 6's default settings** failed the package check, although they were fine.
+- **An update without a PlayDreams key** changed `migrations.json` every time.
+
+---
+
+## v1.217.0 — 2026-12-24
+
+**Your Phaser or three.js game can become an Android app.** iOS goes through Capacitor too, on a Mac or a
+service such as GitHub Actions.
+
+### Do this after you update
+- **Do you use fastlane with this harness?** Make a new `fastlane/Fastfile` as described under v1.219.0.
+- **Did you set `launchSmoke.minEdgeDensity` below 0.006?** That is now refused. Raise it to 0.006 or more.
+
+### Added
+- **A test app on your phone.** `mobile-release.mjs debug --install` builds, checks and starts it over USB.
+  It never uninstalls anything, so saved games stay.
+- **Live changes on the phone:** `mobile-release.mjs run --live`.
+- **A signed file for Google Play.** `mobile-release.mjs release` signs with your own upload key and checks
+  the finished file. Once you publish, you can't go back to lower version codes.
+- **Capacitor 8 to 9 in one command:** `mobile-release.mjs upgrade --to 9`. Players with Android 7 get no
+  more updates after it.
+- **[A guide](docs/publishing.md#phaser-and-threejs-games) and a `web-release` skill,** so you can just ask
+  Claude. You need Node 24, Java 21 and the Android SDK. `capacitor-doctor.mjs` says what is missing.
+
+### Changed
+- **You upload Phaser and three.js games yourself** in the Play Console. The harness prepares the folder.
+- **The upload folder holds only the app that was checked (every engine).** Files you put there are moved to
+  a `-kept-` folder. A folder you choose with `--out` must hold nothing else.
+- **The blank-screen limit of the launch test can be set for one app.**
+- **A failed Google video counts at its full price** in your limits.
+
+### Good to know
+- **Closing a session can lose a paid request that is in progress,** and its price stays counted. Let
+  running images finish first, also those of other sessions. [Details](docs/costs-and-budget.md).
+- **These Android apps are not tested on a real phone or in Google Play yet.** Start with the internal test
+  track.
+
+### Fixed
+- **The harness no longer sends a paid request again by itself.** A job with an unknown outcome stays counted
+  in your limits, and `pd_status` lists it.
+- **Another session continues a video or image job whose number was saved,** without paying again.
+- **The web dev server really stops on Windows.**
+- **The Art Studio's background server stops when your session ends.**
+- **Google Play promotions and listing pushes** no longer pick up app files that lie in the folder.
+
+---
+
+## v1.216.0 — 2026-12-24
+
+**A feature can't be marked done without proof, and you choose which model does each kind of work.**
+
+### Do this after you update
+- **Did you edit `model-router.mjs`?** The update moves your model choices to `routing` in
+  `.playdreams/config.json`. Check that section once. Your old file is in `.playdreams/var/update-backup/`.
+  Going back to 1.215.1 or older? Restore it, because those versions ignore `routing`.
+
+### Added
+- **Choose the model for each kind of task** under `routing` in `.playdreams/config.json`, then run
+  `node .playdreams/scripts/projection-build.mjs`. [Details](docs/costs-and-budget.md).
+- **Broken Godot scripts are named at the end of the turn.** It's a warning, and it needs Git.
+
+### Changed
+- **Marking a feature done asks for the proof first (production projects):** a smoke run, tests and a
+  capture that are newer than the code. Only you can close a feature without it; it then shows as "done, not
+  verified". [How to](docs/troubleshooting.md).
+- **Godot and Unity projects load only their own engine's rules.** To change them, edit
+  `.playdreams/engines/<engine>/doctrine.md`.
+- **`/write-plan` no longer needs the superpowers plugin.**
+- **Commands that can't work in your project are no longer listed.** [To list them
+  all](docs/updating-and-removing.md).
+
+### Good to know
+- **A model the harness doesn't know has no rank.** Its reviews are recorded as "rank not checked".
+- **Without Godot on the computer, a Godot feature can still be marked done.** The command says that it
+  couldn't verify it.
+
+### Fixed
+- **A child agent gets its whole brief.** Notes from memory are left out first when the text is too long.
+
+## v1.215.1 — 2026-12-24
+
+**Small fixes to the safety guards, mostly for Linux.**
+
+### Fixed
+- **Linux: `tar cz . > /dev/stderr` is refused when the folder holds a `.env`.** It could print the file.
+- **`git commit -F /tmp/message.txt` is no longer refused** when the message names a protected file.
+
+---
+
+## v1.215.0 — 2026-12-24
+
+**Paid video is held to your spending limits, and Jen can make images again in web projects.**
+
+### Do this after you update
+- **Web project? Set a spending budget** before you ask Jen for images: Spend limits on the Art Studio
+  Settings page, or a line in `.env` such as `SPRITE_STUDIO_MAX_USD_PER_DAY=1`. Without one she stops with
+  `BUDGET_NOT_SET`.
+- **A web build is refused because of an old folder?** An older `dist/` with a key in it stops every build
+  until you delete it. If you ever uploaded it, replace the key.
+- **Uploaded a prototype's own `dist/` before?** Its source maps show your source code. Build the shareable
+  version with `web-release.mjs` and replace the upload:
+  [Publishing](docs/publishing.md#web-release-phaser-and-threejs).
+- **Published a web playtest online? Delete the old `.map` files from your storage bucket.** They hold your
+  source code, and publishing again doesn't delete them.
+  [Steps](docs/publishing.md#web-playtests-in-the-companion).
+
+### Added
+- **A note when a copy or zip on this computer takes your `.env` along.**
+
+### Changed
+- **Sending a folder with a `.env` in it off this computer is refused.** Leave the file out
+  (`--exclude .env`), or run the command yourself with the `!` prefix.
+- **A command too long or too nested to check is refused.** Ask the agent to split it.
+- **Agents can't call Tripo, Meshy or Suno directly** in Godot and Unity projects. Those calls went around
+  your spending limits.
+- **Refusals say what was refused, why, and what you can do.**
+
+### Good to know
+- **The secret guard stops accidents, not every way to read a file.**
+  [What it doesn't see](docs/troubleshooting.md#hooks-blocking-you).
+
+### Fixed
+- **Paid video counts against your limits.** Each request is checked against your run, daily, monthly and
+  per-model limits before it is sent.
+- **Jen's images in web projects** use `gpt-image-2.5-flare`, at under a cent an image.
+- **Every web build the harness runs gets the full secret scan.** [Engine setup](docs/engine-setup.md).
+- **Your source code stays out of shared links and web playtests.** If a source map is inside a script,
+  nothing is published.
+- **The Companion refuses `.env` files, signing keys and `.git`.** Restart an open Companion.
+- **The Godot capture window stays hidden on Windows,** and tall screenshots come out at the right size.
+- **Fewer false alarms from the guards.**
+
+## v1.214.0 — 2026-12-24
+
+**"Done" now means the current code was checked, and updates keep the files you edited.**
+
+### Changed
+- **"Done" follows your code (Godot and Unity, production projects).** If you change code after a feature is
+  done, the turn stops once and names the checks to run again. End the turn again to accept the change
+  without them.
+- **A safety check that fails now blocks that action** instead of letting it through (Claude Code 2.1.295 or
+  later). If `node` or a hook file is missing, everything the agent tries is blocked: restore it, or change
+  `"onFailure": "block"` to `"continue"` in `.claude/settings.json`. Don't delete the line; updates add it
+  back ([Troubleshooting](docs/troubleshooting.md#hooks-blocking-you)).
+- **New Godot projects start without the GoPeak editor bridge.** [How to add
+  it](docs/recommended-mcps.md).
+- **The telemetry notice is corrected**, so you see it once more. It says which text is sent, and that
+  uploads made with a PlayDreams key are linked to your account.
+
+### Fixed
+- **Updates keep every file you edited.** Game data you tuned is kept, merged, or gets the new version beside
+  it. Any other harness file you edited is copied to `.playdreams/var/update-backup/` before it is replaced.
+- **"Already up to date" lists every `.harness-new` file** you haven't resolved.
+- **Updating works after a Git rollback.**
+- **Merged skills and agents work right after an update.**
+- **Hooks that hang stop after 30 seconds** instead of hours.
+- **A finished Unity feature can end its turn,** and a Unity test result needs real test counts.
+- **Helper agents that start at the same time get their own instructions.**
+- **Your project's name is removed from text the harness sends**, and notes marked "this project only" are
+  no longer uploaded.
+
+## v1.213.0 — 2026-12-24
+
+**The 3D Character Studio shows your game's own effects, has a better stage, and signs in more safely.**
+
+### Do this after you update
+- **Restart every open Art Studio** in all your projects, and close old studio tabs. Only a new studio keeps
+  its session key away from other programs.
+- **Godot game with characters from the studio?** Ask Claude to **update the PlayDreams import script in
+  your Godot game and reimport the characters**. By hand: run
+  `node .playdreams/scripts/characters-engine.mjs install`, then select each character's `.glb` file in
+  Godot, open the **Import** tab and click **Reimport**.
+- **`JEN_DEFAULT_ART_TOOL` in your `.env`?** It is obeyed now. With `runcomfy`, images run and bill on
+  RunComfy. Remove the line to use OpenAI. `comfyui-local` no longer works: choose `openai`, `google` or
+  `runcomfy`.
+- **Screens exported from Figma before v1.212.0?** Read each screen again before you export. The first export
+  asks whether to keep or replace your old file.
+- **Godot hangs on import?** Run `node .playdreams/scripts/jen-import-presets.mjs --repair <game folder>`
+  from the project folder.
+
+### Added
+- **Your game's own look in the 3D Character Studio.** Add settings for your own effects. A three.js game
+  shows them live. In Unity, and in Godot on Windows, **Refresh** draws the character.
+  [How to set it up](docs/art-studio-characters.md#game-look-and-studio-extensions).
+- **A better stage:** front, side and back views, spin, zoom, a list of all clips, stepping by frame, and
+  **Save image**.
+- **Compare a draft with the current model** with **Workspace** and **Draft**.
+
+### Good to know
+- **Only install studio extensions you trust.** An extension is code. In Chrome it can still leak a little
+  data through an empty connection.
+- **A previewed Godot game runs its own code.** It can read your files and use the network. Preview only games
+  you trust.
+- **`mobile-release.mjs init` sets up Android.** Capacitor 9 needs Node 24; use `--capacitor 8` on Node 22.
+
+### Changed
+- **The studio asks before it drops unsaved character edits.** Reloading the browser still doesn't ask.
+- **Studio sign-in is stricter.** After you restart the browser, open the studio again with `/art-studio`.
+  Old links and bookmarks don't sign you in.
+- **The Companion no longer prints a studio link.** It says how to open the studio.
+
+### Fixed
+- **Characters in Godot games keep their small body movements.** Older versions could lose them on import.
+  Games you already have need the reimport above.
+- **Sound events land on the clip you see.**
+- **The guides match the product again.**
+
+## v1.212.0 — 2026-12-23
+
+**Your own changes to the studio survive an update, and the spending cap covers every paid image request.**
+
+### Added
+- **Web release for JavaScript games.** `web-release.mjs` turns your game into a static folder for any host:
+  `init`, `build`, `verify`, and `smoke`, which plays it in a browser. It works on a copy.
+- **Phone app setup with Capacitor 9 or 8.** `capacitor-doctor.mjs` says whether this computer is ready, and
+  `mobile-release.mjs init` creates the app project. It doesn't build the app yet.
+- **Search, filters, dates and sort for Images and Sprites** in the Art Studio.
+
+### Changed
+- **New Figma exporters for Godot and Unity.** Layouts, text and shapes become native parts of the scene.
+  What an engine can't draw becomes a picture or is reported. A file you edited by hand is not overwritten.
+- **The spending cap covers every paid image request,** however it was started. `auto` quality has no known
+  price, so it runs only at a price you approve. An unknown model is refused.
+- **`JEN_DEFAULT_ART_TOOL` applies everywhere,** and `gpt-image-2` works through RunComfy again. Local
+  ComfyUI is refused.
+
+### Fixed
+- **Updates no longer overwrite studio files you edited** (`.playdreams/studio-plugins/`).
+- **New sockets, loadouts and face clips reach a Godot game** when the model is unchanged.
+- **Import settings that made Godot hang** are no longer written.
+  `node .playdreams/scripts/jen-import-presets.mjs --repair <game folder>` fixes older ones.
+- **Image prompts:** grouped palettes and short colors such as `#F0F` work, and ordinary phrases are no
+  longer cut.
+- **On Linux, a cancelled Codex review is seen as finished right away.**
 
 ## v1.211.0 — 2026-12-22
 

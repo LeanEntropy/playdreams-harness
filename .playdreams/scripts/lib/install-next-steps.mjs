@@ -81,7 +81,11 @@ export function startCommandFor(engine, { track = readTrack(nodeFs, HARNESS_ROOT
 // default editor bridge comes from its adapter data (lib/editor-bridge.mjs), never a name here.
 const BRIDGES = installedAdapters()
   .filter((a) => a.default === true)
-  .map((a) => [a.label ?? a.id, a.summary ?? "connects Claude to a running editor", [a.engine]]);
+  .map((a) => [
+    a.label ?? a.id,
+    `${a.summary ?? "connects Claude to a running editor"} (off until you set "editorBridge": "${a.id}" in .playdreams/config.json and run mcp-build.mjs)`,
+    [a.engine],
+  ]);
 const EXTERNAL_TOOLS = [
   ["context7", "looks up current documentation for code libraries", ["godot", "unity", "web"]],
   ["Figma bridge", "reads your Figma designs (needs a Figma token in .env)", ["godot", "unity"]],

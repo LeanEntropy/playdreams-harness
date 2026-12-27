@@ -8,8 +8,8 @@
 > the pixels.**
 >
 > **The primary fixes are now CODE, not process discipline** — `export-android.mjs --release`
-> auto-runs Tier 0 + Tier 0.5 and fails the build on violation; the store-upload gate
-> (`store-deploy.mjs`) fails **closed** without a passing, hash-bound Tier 1 record. This doc is
+> auto-runs Tier 0 + Tier 0.5 and warns about what they find; the store-upload gate
+> (`store-deploy.mjs`) fails **closed** on those findings and without a passing, hash-bound Tier 1 record. This doc is
 > the "why" behind those gates, plus the tiers that stay human/doc-driven (farm runbook, safe-area,
 > IAP). Complements `_android-export.md` (how to *build* the AAB) and `_store-deployment.md` (how
 > to *upload* it).
@@ -24,8 +24,8 @@ crashed on boot, then had dead IAP, then rendered a totally blank screen. Every 
 tests *something adjacent to* the real thing — the editor scene, the signature, the crash-or-not —
 **none of them renders the packaged build and looks at it.**
 
-The harness now builds a **verification pyramid** where the lower tiers (0, 0.5) are hard gates
-enforced automatically at export, and the upper tiers (1, 1.5, 2, 3) actually launch the artifact
+The harness now builds a **verification pyramid** where the lower tiers (0, 0.5) run
+automatically at export (they warn and never stop a build), and the upper tiers (1, 1.5, 2, 3) actually launch the artifact
 and inspect the rendered frame, gating the store upload itself (§7). Treat everything below Tier 1
 as a cheap early filter, not proof the game *runs*.
 
@@ -153,17 +153,18 @@ Never treat a forced-capture screenshot as evidence "the game works on device."
 ## 4. The verification pyramid — what's enforced vs what's a runbook
 
 Run bottom-up; each tier is cheaper and catches a different class. **Fix everything the lower tiers
-find before spending a higher tier** (§6). Tiers 0 and 0.5 are **hard code gates** at export; Tier 1
+find before spending a higher tier** (§6). Tiers 0 and 0.5 run at export and **warn**; the upload refuses on them. Tier 1
 is a script you run whose record the store-upload gate (§7) **requires**; Tiers 1.5–3 are
 real-device signals, mostly document-driven.
 
-### Tier 0 — static manifest gate (instant, free, deterministic) — **ENFORCED**
+### Tier 0 — static manifest gate (instant, free, deterministic) — **ENFORCED at the upload**
 `.playdreams/scripts/verify-manifest.mjs` — auto-runs at the end of every `--release` AAB export
-(`export-android.mjs --release`) and **fails the build** on violation. Decodes the AAB base manifest
+(`export-android.mjs --release`); a violation is a warning there and **refuses the upload**. Decodes the AAB base manifest
 via `bundletool dump manifest` (NOT `aapt badging` — see 1.1) and asserts: a launchable entry point
 (`<activity>` or `<activity-alias>` with `MAIN`+`LAUNCHER`, catches 1.1); required permissions
 (`INTERNET`; `com.android.vending.BILLING` when an IAP plugin is enabled); release hygiene
-(`android:debuggable` not true); `versionCode` > 0; plus hygiene checks (arm64-v8a/ABI-split
+(`android:debuggable` and `android:usesCleartextTraffic` absent or a written-out `false`: a reference such
+as `@bool/x` is refused, since it can mean true; a network security file may decide about http instead); `versionCode` > 0; plus hygiene checks (arm64-v8a/ABI-split
 presence, min/target/compileSdk sanity, 16 KB native-lib page-size compatibility, package-name
 match); and the **game category** — `<application android:appCategory="game">` (decoded as `"0"`).
 Android 16 (targetSdk 36+) ignores `screenOrientation`, `resizeableActivity` and min/max aspect ratio
@@ -176,11 +177,11 @@ it from the preset's `package/app_category` (default `2` = Game). `bundletool` i
 `.playdreams/tools/bundletool.jar`. Skippable per-build with `--no-verify-manifest`, but **the skip
 only unblocks the local export** — it never satisfies the store gate's `manifestGate.ok` (§7). Can
 also be run standalone: `node .playdreams/scripts/verify-manifest.mjs <aab> [--project <dir>]`.
-**This gate would have blocked the launcher-less build outright.**
+**This gate would have kept the launcher-less build out of the store.**
 
-### Tier 0.5 — packaged-contents audit — **ENFORCED**
+### Tier 0.5 — packaged-contents audit — **ENFORCED at the upload**
 `.playdreams/scripts/audit-package.mjs` — also runs automatically inside `export-android.mjs
---release`, right after Tier 0, and **fails the export** on any missing item. *Why it's load-bearing,
+--release`, right after Tier 0, and **warns** about any missing item; the upload then refuses. *Why it's load-bearing,
 not a nice-to-have:* Tier 1's non-blank render check does **not** catch a dead-but-non-crashing
 autoload/GDExtension — a build can render fine while IAP/analytics is silently dead (exactly 1.3).
 It decodes the release AAB's real file listing and asserts every `[autoload]` script path, every
@@ -197,8 +198,8 @@ roots in the harness `.playdreams/config.json`:
 { "release": { "forbiddenPackagePaths": ["dev"] } }
 ```
 
-Each declared root is then proven ABSENT from the built artifact's entries, and a violation blocks the
-export exactly like a missing autoload. Undeclared roots that look dev-only (`dev`, `tools`,
+Each declared root is then proven ABSENT from the built artifact's entries, and a violation refuses the
+upload exactly like a missing autoload. Undeclared roots that look dev-only (`dev`, `tools`,
 `devtools`, `tests`, `addons/gut`) surface as non-blocking warnings naming the setting.
 
 **Two structure rules this encodes, both learned the hard way:**
@@ -493,7 +494,9 @@ manual/browser-assisted store path) both consult it and **fail closed**:
   `"ok": true` with no corresponding screenshot/logcat file is rejected; the verifier re-derives the
   artifact's sha256 + manifest digest from the file on disk at upload time and cross-checks them.
 - **Track rules:** `internal` requires Tier 0 (always, never override-substitutable) **+** Tier 1
-  (`launchSmoke.ok`) or a scoped, expiring, human-approved override. `closed | open | production`
+  (`launchSmoke.ok`) or a scoped, expiring, human-approved override whose `requirements` name it:
+  `"launchSmoke"` when the smoke was never made, `"launchSmoke:failed"` when it ran and failed. An override
+  covers only the ids it names, and one without ids covers nothing. `closed | open | production`
   additionally and always require **Tier 3** — satisfied from EITHER `humanVerifiedOnDevice` or
   `testLabVerifiedOnDevice` (§4), each hash-matched to a real screenshot, never
   override-substitutable, and never satisfiable from the wrong slot. The result names the accepted
@@ -553,7 +556,7 @@ project (one with `ProjectSettings/ProjectVersion.txt`) now **grades** the AAB f
   `engine: "unity"`.
 - **Interim override (owner decision, internal only).** A Unity build has no Unity-proven Tier 1 launch
   smoke yet. Until it does, the `approvedBy` override — scoped to the artifact hash, `versionCode`,
-  store and track, unexpired — substitutes for the Tier 1 smoke on the **internal** track only. On a
+  store and track, unexpired, `requirements: ["launchSmoke"]` — substitutes for the Tier 1 smoke on the **internal** track only. On a
   Unity record it is **rejected on every other track**, `acknowledgedRisk` or not, and the block
   reason says so. It never substitutes for Tier 0, Tier 0.5 or Tier 3.
 

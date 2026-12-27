@@ -1,9 +1,10 @@
 import { workerFailure } from "./jobs.js";
 import * as T from "three";
 import { restChoices,parentChoices } from "./rig.js";
+import { pickClip } from "./clips.js";
 import { centreline,strandInterior } from "./centreline.js";
 
-export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,scene,camera,canvas,draw,controls}) {
+export function chainEditor({root,api,params,bar,review,showBone,edits,signal,mesh,scene,camera,canvas,draw,controls}) {
   if (!mesh.isSkinnedMesh || !mesh.geometry.index) return;
   const box=document.createElement("details");
   box.className="cs-strand";
@@ -51,7 +52,10 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
     input.type="number";
     input.step=".001";
     input.onchange=()=>{
-      if (Number.isFinite(input.valueAsNumber)) handles[+joint.value].position[axis.toLowerCase()]=input.valueAsNumber;
+      if (Number.isFinite(input.valueAsNumber)) {
+        handles[+joint.value].position[axis.toLowerCase()]=input.valueAsNumber;
+        edited(true);
+      }
       refresh();
     };
     box.querySelector("section").append(input);
@@ -60,8 +64,17 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
   let version=0,handles=[],group,gizmo,line,meta,digest,hint,busy=false;
   const post=(route,body,binary=false)=>api("plugin/characters/"+route,{method:"POST",body,generation:meta.generation,binary});
   const request=body=>post("requests?"+params,body);
+  const fitName=()=>mode.value==="rest"?"Show endpoints":mode.value==="chain"?"Fit strand":"Place bone";
+  // Moved endpoints lock the fields that would reset them.
+  function edited(on) {
+    edits.set("bones","Bone endpoints",on);
+    for (const field of [mode,pick,base,count]) field.disabled=on;
+    parent.disabled=on && mode.value!=="chain";
+    fit.textContent=on?"Discard edits and fit again":fitName();
+  }
   function reset() {
     version++;
+    edited(false);
     panel.hidden=save.hidden=true;
     if (gizmo) {
       scene.remove(gizmo.getHelper());
@@ -133,7 +146,7 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
     prefix.value=chain?"Strand":add?"Anchor":"";
     fit.hidden=!chain && !add && !rest;
     fit.disabled=rest?!editable.size:chain && !pick.value;
-    fit.textContent=rest?"Show endpoints":chain?"Fit strand":"Place bone";
+    fit.textContent=fitName();
     save.hidden=!fit.hidden;
     save.disabled=!meta.jobsEnabled || !meta.rigEnabled;
     if (isWeight()) {
@@ -185,8 +198,21 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
       configure();
     } catch { if (serial===version) status.textContent="Could not load selections."; }
   };
+  // Endpoints are placed at rest, so going to Rest pose keeps them.
   bar.addEventListener("change",e=>{
-    if (e.target===bar.querySelector("select") && box.open) { box.open=false; reset(); }
+    const select=e.target,index=select.selectedIndex;
+    if (select!==bar.querySelector("select") || index<=0 || !box.open) return;
+    const shut=()=>{ box.open=false; reset(); };
+    if (!edits.has("bones")) return shut();
+    pickClip(select,0);
+    edits.leave(()=>{ shut(); pickClip(select,index); },"play "+select.options[index].text,["bones"]);
+  },{signal});
+  // Test pose shares one open slot with this editor, so opening it closes this one.
+  root.addEventListener("click",e=>{
+    const summary=e.target.closest("summary"),target=summary?.parentElement;
+    if (!edits.has("bones") || (target!==box && !(box.name && target?.name===box.name))) return;
+    e.preventDefault();
+    edits.leave(()=>{ target.open=!target.open; },target===box?"close the editor":"open "+summary.textContent,["bones"]);
   },{signal});
   fit.onclick=async()=>{
     reset();
@@ -198,7 +224,7 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
       if (serial!==version || !box.open) return;
       if (!single && item.state!=="open") throw Error();
       const clip=bar.querySelector("select");
-      if (clip) { clip.selectedIndex=0; clip.onchange(); }
+      if (clip) pickClip(clip,0);
       mesh.updateWorldMatrix(true,false);
       let points,indices,summary;
       if (single) {
@@ -263,7 +289,7 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
         gizmo.setSize(.45);
         scene.add(gizmo.getHelper());
         gizmo.addEventListener("dragging-changed",e=>controls.enabled=!e.value);
-        gizmo.addEventListener("objectChange",refresh);
+        gizmo.addEventListener("objectChange",()=>{ edited(true); refresh(); });
         gizmo.addEventListener("change",draw);
         joint.onchange();
       } catch { status.textContent+=" / Gizmo unavailable. Use XYZ."; }
@@ -288,7 +314,7 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
         job.baseRev!==params.get("rev") || job.params.model!==params.get("sha")) throw Error();
     return job;
   }
-  async function open(key,expected) {
+  async function open(key,expected,own) {
     const {character,lineage,rig,stats}=await post("job-review",key);
     if (!rig || character!==params.get("id") || lineage.parent!==params.get("rev") ||
         lineage.inputs.glb!=="sha256:"+params.get("sha") || lineage.job!==key.id ||
@@ -298,7 +324,8 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
     if (signal.aborted) return;
     forget(key.id);
     try { localStorage.setItem(storageKey,key.id); } catch {}
-    review({reviewBone:isWeight()?bones[+parent.value].name:undefined,bytes,lineage,rig,stats,view:{eye:camera.position.clone(),target:controls.target.clone()},
+    if (own) edited(false); // these endpoints are in the draft
+    review({reviewBone:isWeight()?bones[+parent.value].name:undefined,bytes,lineage,rig,stats,
       saveSpring:settings=>post("job-spring",{...key,settings}),preview:()=>post("job-preview",key)});
   }
   let last;
@@ -339,12 +366,26 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
         resume.onclick=async()=>{
           resume.disabled=true;
           try { await open(key,job.revision); }
-          catch { resume.textContent="Retry rig review"; resume.disabled=false; }
+          catch { resume.textContent="Retry rig review"; }
+          resume.disabled=false;
         };
       } catch { resume.textContent="Retry rig status"; resume.onclick=check; }
       resume.disabled=false;
     };
     check();
+  }
+  // Other unsaved edits kept this page open. The same draft stays one click away.
+  function offer(key,revision) {
+    status.textContent="Rig draft ready.";
+    resume=document.createElement("button");
+    resume.textContent="Review rig draft";
+    box.before(resume);
+    resume.onclick=async()=>{
+      resume.disabled=true;
+      try { await open(key,revision); }
+      catch { status.textContent="Draft unavailable. Try again."; }
+      resume.disabled=false;
+    };
   }
   save.onclick=async()=>{
     const op=mode.value,from=bones[+parent.value].name,name=prefix.value;
@@ -389,7 +430,8 @@ export function chainEditor({root,api,params,bar,review,showBone,signal,mesh,sce
         status.textContent=message;
         return;
       }
-      await open(key,job.revision);
+      await open(key,job.revision,true);
+      if (!signal.aborted) offer(key,job.revision);
     } catch { status.textContent=isWeight()?"Weight edit failed. Check the selection and job status.":
       op==="remove"?"Removal failed. Check for children, animation and joint references.":
       op==="rest"?"Rest edit failed. Keep endpoints over 1 mm apart and try a smaller pivot shift.":

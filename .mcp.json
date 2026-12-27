@@ -16,21 +16,6 @@
       "args": [
         ".playdreams/scripts/playdreams-mcp/server.mjs"
       ]
-    },
-    "gopeak": {
-      "type": "stdio",
-      "command": "node",
-      "args": [
-        ".playdreams/scripts/mcp-env-launch.mjs",
-        "--pkg",
-        "gopeak:gopeak",
-        "--map",
-        "GODOT_PATH=GODOT_BIN"
-      ],
-      "env": {
-        "GOPEAK_TOOL_PROFILE": "compact"
-      },
-      "description": "OPTIONAL Godot editor bridge (GoPeak): runtime inspection and tuning, input injection, LSP/DAP, screenshots. Never a gate. Run `node .playdreams/scripts/tool-currency.mjs install` once and set GODOT_BIN in the project .env. Setup, port and launch: .playdreams/engines/godot/agent-extensions/_godot-mcp-preflight.md."
     }
   }
 }

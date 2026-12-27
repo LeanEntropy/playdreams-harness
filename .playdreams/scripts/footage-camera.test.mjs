@@ -313,7 +313,11 @@ test("classifySpanAtWidth WRAPS classifySpan — the combination rule itself is 
   const wrapped = classifySpanAtWidth(frames, { width: CLASSIFY_REFERENCE_WIDTH });
   const bare = classifySpan(frames, scaledDefaults(CLASSIFY_REFERENCE_WIDTH));
   const { provenance, ...rest } = wrapped;
-  assert.deepEqual(rest, bare, "a verdict that moved with the wrapper would be a different classifier");
+  assert.deepEqual(
+    rest,
+    bare,
+    "a verdict that moved with the wrapper would be a different classifier",
+  );
 });
 
 // ── the decode path: bounded memory ─────────────────────────────────────────

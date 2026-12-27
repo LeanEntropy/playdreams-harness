@@ -67,22 +67,18 @@ export function sanitizeTscnString(text) {
 }
 
 /**
- * Escape a string for a C# double-quoted string literal (same escape set as
- * .tscn). Used by the Figma->Unity emitter so Figma text/names/colors cannot
- * break out of the generated C#.
+ * Escape a string for a C# double-quoted string literal, so Figma text, names and colors cannot
+ * break out of the generated C#. Beyond quotes and backslashes, C# also ends a literal at U+0085,
+ * U+2028 and U+2029 (Figma's soft line break), so those and control characters become \\uXXXX.
  * @param {string} text Raw input
  * @returns {string} Escaped string
  */
 export function sanitizeCsharpString(text) {
-  if (!text) {
-    return "";
-  }
-  return String(text)
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, "\\n")
-    .replace(/\r/g, "\\r")
-    .replace(/\t/g, "\\t");
+  return sanitizeTscnString(text).replace(
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are the point
+    /[\u0000-\u001f\u007f\u0085\u2028\u2029]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 }
 
 /**
@@ -137,15 +133,16 @@ export function hexToGodotColor(hexColor) {
  * @returns {string} "#RRGGBB" or "#RRGGBBAA"
  */
 export function figmaColorToHex(color) {
-  const r = Math.trunc((color.r ?? 0) * 255);
-  const g = Math.trunc((color.g ?? 0) * 255);
-  const b = Math.trunc((color.b ?? 0) * 255);
+  // Figma stores colors as floats just below n/255, so truncating would darken them by one step.
+  const r = Math.round((color.r ?? 0) * 255);
+  const g = Math.round((color.g ?? 0) * 255);
+  const b = Math.round((color.b ?? 0) * 255);
   const a = color.a ?? 1.0;
   const h2 = (n) => n.toString(16).padStart(2, "0");
   if (a >= 0.99) {
     return `#${h2(r)}${h2(g)}${h2(b)}`;
   }
-  return `#${h2(r)}${h2(g)}${h2(b)}${h2(Math.trunc(a * 255))}`;
+  return `#${h2(r)}${h2(g)}${h2(b)}${h2(Math.round(a * 255))}`;
 }
 
 /** Anchor preset constants matching Godot's internal values. */

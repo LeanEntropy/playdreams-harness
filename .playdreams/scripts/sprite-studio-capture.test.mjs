@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeRepo, STORE_DEPS } from "./lib/sprite-studio-take-fixture.mjs";
 import { BROWSER_HINT, capture, pageUrl } from "./sprite-studio-capture.mjs";
-import { cdpChromeArgs, parseDevToolsActivePort } from "./sprite-studio-cdp.mjs";
+import { cdpChromeArgs } from "./sprite-studio-cdp.mjs";
 import { SCENARIOS } from "./sprite-studio-scenarios.mjs";
 
-test("chrome starts headless on an ephemeral DevTools port with its own profile", () => {
+test("chrome starts headless with its own profile, and no DevTools port that others could use", () => {
   const args = cdpChromeArgs({
     browser: { path: "c", kind: "chrome" },
     userDataDir: "/p",
@@ -14,11 +14,15 @@ test("chrome starts headless on an ephemeral DevTools port with its own profile"
   });
   for (const a of [
     "--headless=new",
-    "--remote-debugging-port=0",
+    "--remote-debugging-pipe",
     "--user-data-dir=/p",
     "--window-size=800,600",
   ])
     assert.ok(args.includes(a), a);
+  assert.equal(
+    args.some((a) => a.includes("debugging-port")),
+    false,
+  );
   const shell = cdpChromeArgs({
     browser: { path: "c", kind: "chrome-headless-shell" },
     userDataDir: "/p",
@@ -28,24 +32,10 @@ test("chrome starts headless on an ephemeral DevTools port with its own profile"
   assert.equal(shell.includes("--headless=new"), false);
 });
 
-test("DevToolsActivePort is parsed strictly", () => {
-  assert.deepEqual(parseDevToolsActivePort("41234\n/devtools/browser/abc\n"), {
-    port: 41234,
-    path: "/devtools/browser/abc",
-  });
-  for (const bad of [
-    "",
-    "x\n/devtools/browser/a",
-    "70000\n/devtools/browser/a",
-    "1234\n/elsewhere",
-  ])
-    assert.equal(parseDevToolsActivePort(bad), null, bad);
-});
-
-test("the page url carries the token in the fragment only", () => {
+test("the page url has no token in it", () => {
   assert.equal(
-    pageUrl(5, "/art-studio?take=a/b/t-001", "tk"),
-    "http://127.0.0.1:5/art-studio?take=a/b/t-001#t=tk",
+    pageUrl(5, "/art-studio?take=a/b/t-001"),
+    "http://127.0.0.1:5/art-studio?take=a/b/t-001",
   );
 });
 

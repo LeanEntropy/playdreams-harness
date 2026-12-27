@@ -7,6 +7,7 @@
 
 import * as THREE from "three";
 import { TUNING } from "../config/tuning";
+import { reducedMotion } from "../core/motion";
 import type { SimState } from "../game/types";
 import { disposeObject3D } from "./dispose";
 import { THEME } from "./theme";
@@ -15,6 +16,8 @@ const HALF_W = TUNING.design.width / 2;
 const HALF_D = TUNING.design.depth / 2;
 const PLAYER_Y = TUNING.player.capsuleLength / 2 + TUNING.player.capsuleRadius;
 const POP_SECONDS = 0.24;
+const FLASH_SECONDS = 0.09;
+const BLINKS_PER_SECOND = 3; // more than 3 flashes in a second is unsafe
 
 interface OrbView {
   mesh: THREE.Mesh;
@@ -32,6 +35,7 @@ export class ArenaView {
   private hazard!: THREE.Mesh;
   private orbs: OrbView[] = [];
   private playerPulse = 0;
+  private playerFlash = 0;
   private elapsed = 0;
 
   constructor() {
@@ -150,6 +154,7 @@ export class ArenaView {
     });
 
     this.playerPulse = 0;
+    this.playerFlash = 0;
     this.sync(state, 0);
   }
 
@@ -165,10 +170,16 @@ export class ArenaView {
     if (this.playerPulse > 0) {
       this.playerPulse = Math.max(0, this.playerPulse - dt * 3);
     }
-    this.playerMat.emissiveIntensity = 0.35 + this.playerPulse * 1.4;
-    this.player.scale.setScalar(1 + this.playerPulse * 0.25);
-    // Blink while invulnerable after a hit — a legible "I got hurt" read.
-    this.player.visible = p.hitCooldown <= 0 || Math.sin(this.elapsed * 34) > -0.3;
+    const calm = reducedMotion(); // then a hit shows as a steady paler colour, no blinking
+    const hurt = p.hitCooldown > 0;
+    this.playerMat.emissiveIntensity =
+      0.35 + this.playerPulse * 1.4 + (this.playerFlash > 0 ? 2.5 : 0) + (hurt && calm ? 0.5 : 0);
+    this.playerFlash = Math.max(0, this.playerFlash - dt);
+    this.player.scale.setScalar(1 + this.playerPulse * (calm ? 0.12 : 0.25));
+    // Blink while invulnerable after a hit — a legible "I got hurt" read. It starts visible,
+    // so the flash of the hit is part of the first blink.
+    const sinceHit = TUNING.hazard.hitCooldown - p.hitCooldown;
+    this.player.visible = !hurt || calm || (sinceHit * BLINKS_PER_SECOND) % 1 < 0.6;
 
     this.hazard.position.set(
       state.hazard.x - HALF_W,
@@ -218,6 +229,11 @@ export class ArenaView {
   /** Fired from a drained `pickup` event: a brief emissive/scale pop on the player. */
   pulsePlayer(): void {
     this.playerPulse = 1;
+  }
+
+  /** Fired from a hit or the end of a round: the player lights up once. Never the whole screen. */
+  flashPlayer(): void {
+    this.playerFlash = FLASH_SECONDS;
   }
 
   dispose(): void {

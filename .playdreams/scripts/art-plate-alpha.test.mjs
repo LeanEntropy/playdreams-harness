@@ -12,8 +12,8 @@ import {
   KEPT_CLASS,
   LEVEL_TO_CLASS,
   promoteCorroborated,
-  regionKindForPixel,
   REGION_KINDS,
+  regionKindForPixel,
 } from "./art-plate-alpha.mjs";
 
 const maskOf = (levels) => {
@@ -47,10 +47,22 @@ test("classesFromMask throws when the mask is shorter than the pixel count", () 
 
 test("applyCorroboratedAlpha keeps corroborated pixels opaque and zeroes the rest", () => {
   const rgba = Buffer.from([
-    10, 20, 30, 255, // corroborated
-    40, 50, 60, 255, // a-only
-    70, 80, 90, 255, // b-only
-    1, 2, 3, 255, // conflict
+    10,
+    20,
+    30,
+    255, // corroborated
+    40,
+    50,
+    60,
+    255, // a-only
+    70,
+    80,
+    90,
+    255, // b-only
+    1,
+    2,
+    3,
+    255, // conflict
   ]);
   const classes = Uint8Array.from([0, 1, 2, 3]);
   const { data, opaque } = applyCorroboratedAlpha(rgba, classes);

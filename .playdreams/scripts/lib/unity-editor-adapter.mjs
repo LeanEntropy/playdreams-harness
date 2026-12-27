@@ -14,6 +14,7 @@
 // NOT. Anything unreadable is a failure → rollback.
 import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
+import { timeLimits } from "./time-limits.mjs";
 
 export const FRESH_COMPILE = [
   'System.Type.GetType("UnityEditor.LogEntries, UnityEditor").GetMethod("Clear", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, null);',
@@ -40,7 +41,7 @@ export function defaultEditor(root, deps = {}) {
     },
     async waitForReady(gameDir) {
       const c = await wrap(root, "client.mjs");
-      return c.waitForReady({ unityProjectPath: gameDir, timeoutMs: 180_000 });
+      return c.waitForReady({ unityProjectPath: gameDir, timeoutMs: timeLimits(root).startMs });
     },
     async resolve(gameDir) {
       const c = await wrap(root, "client.mjs");
@@ -88,7 +89,10 @@ export function defaultEditor(root, deps = {}) {
         if (f?.kind !== "success")
           return { ok: false, reason: `${fresh.tool}: ${f?.reason ?? "recompile request failed"}` };
         await c.call(refresh.tool, refresh.args, opts);
-        const ready = await c.waitForReady({ unityProjectPath: gameDir, timeoutMs: 180_000 });
+        const ready = await c.waitForReady({
+          unityProjectPath: gameDir,
+          timeoutMs: timeLimits(root).startMs,
+        });
         if (ready?.ok !== true)
           return {
             ok: false,

@@ -1,23 +1,30 @@
 import "./lib/help-gate.mjs";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { androidSpawnOpts } from "./android-toolchain.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
 import { EXPORT_SMOKE } from "./lib/build-verify-store.mjs";
-import { spawn } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { resolveGodotBin } from "./lib/godot-bin.mjs";
+import { godotExport } from "./lib/godot-export-run.mjs";
+import { godotSecrets } from "./lib/godot-secrets.mjs";
 import { withPipelineEvent } from "./lib/pipeline-event.mjs";
-import { SCOPE_STATE } from "./paths.mjs";
+import { spawnSmokeChild } from "./lib/smoke-child.mjs";
+import { savedRows, smokeRows } from "./lib/smoke-target.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
+import { windowsDebugSmoke } from "./lib/windows-build.mjs";
+import { resolveWindowsPreset, windowsTemplate } from "./lib/windows-preset.mjs";
+import { readJsonSafe, SCOPE_STATE } from "./paths.mjs";
 import { buildableTargets, detectCapabilities } from "./preflight.mjs";
 import { writeJsonAtomic } from "./sprite-studio-fs.mjs";
 import { exportLeakCheck } from "./teardown-leak-guard.mjs";
 import { report, unverifiable, verdict } from "./verdict.mjs";
 
-// Target-aware + capability-aware export gate: builds only the platforms the
-// project DECLARED (scope-state.targets) that are also BUILDABLE on this box,
-// and skips the rest with a logged reason. Pure fns (exportArgs/scanExportErrors/
-// exportVerdict/planTargets) are unit-tested; runExport mirrors run-smoke.mjs.
+// Builds only the platforms the project DECLARED (scope-state.targets) that this computer can BUILD,
+// and skips the rest with a logged reason.
+// Windows also gets an emptied folder, a check of the files written and a short start
+// (lib/windows-build.mjs). Every build here is a debug build; players get export-windows.mjs --release.
 
 const PRESET_OF = { web: "Web", android: "Android", ios: "iOS" };
 const OUT_OF = {
@@ -26,9 +33,10 @@ const OUT_OF = {
   ios: ".export/ios/dbg.ipa",
 };
 
-// Lines that mean the export itself failed (vs harmless logging).
+// Lines that mean the export itself failed (vs harmless logging). Without an icon Godot uses its own.
+const NO_ICON = /No project icon specified/;
 const EXPORT_ERR_RE =
-  /(^ERROR:|No export template|Can't load export template|export templates? (not|missing)|Could not open template)/i;
+  /(^ERROR:(?! No project icon specified)|No export template|Can't load export template|export templates? (not|missing)|Could not open template)/i;
 export function scanExportErrors(output) {
   return String(output)
     .split(/\r?\n/)
@@ -36,8 +44,9 @@ export function scanExportErrors(output) {
     .filter((l) => l && EXPORT_ERR_RE.test(l));
 }
 
-export function exportArgs(projectDir, preset, outPath) {
-  return ["--headless", "--path", projectDir, "--export-debug", preset, outPath];
+export function exportArgs(projectDir, preset, outPath, release = false) {
+  const mode = release ? "--export-release" : "--export-debug";
+  return ["--headless", "--path", projectDir, mode, preset, outPath];
 }
 
 export function exportVerdict({ exitCode, output, artifactExists }) {
@@ -85,7 +94,9 @@ export function exportSmokeVerdict({ declared, results = [] }) {
   const detail = [
     failed.length && `failed: ${failed.join(", ")}`,
     skipped.length && `skipped here: ${skipped.join(", ")}`,
-  ].filter(Boolean).join(" — ");
+  ]
+    .filter(Boolean)
+    .join(" — ");
   if (skipped.length) {
     const reasons = skipped.map((t) => {
       const why = results.find((r) => r.target === t)?.reason;
@@ -97,67 +108,87 @@ export function exportSmokeVerdict({ declared, results = [] }) {
   return verdict({ ...counts, status: failed.length ? "fail" : "pass", detail });
 }
 
-export function runExport({
+/**
+ * One export with Godot. `ok` is null when the run says nothing about the game: it was not finished, or
+ * Godot could not start. Every result that is not ok has a `reason`.
+ */
+export async function runExport({
   godotBin,
   projectDir,
   preset,
   outPath,
-  timeoutMs = 180000,
-  spawnFn = spawn,
+  release = false,
+  spawnOpts,
+  limits,
+  spawnFn = spawnSmokeChild,
   existsFn = existsSync,
   mkdirFn = mkdirSync,
+  say = (line) => console.error(`[export] ${line}`),
 }) {
-  return new Promise((resolve) => {
-    // Godot's --export-debug requires the output folder to already exist — it
-    // won't create it and fails with "Target folder does not exist" otherwise.
-    const outAbs = path.isAbsolute(outPath) ? outPath : path.join(projectDir, outPath);
-    try {
-      mkdirFn(path.dirname(outAbs), { recursive: true });
-    } catch {
-      /* best effort */
-    }
-    let child;
-    try {
-      child = spawnFn(godotBin, exportArgs(projectDir, preset, outPath));
-    } catch (e) {
-      resolve({ status: "godot_missing", ok: false, stderr: String(e) });
-      return;
-    }
-    let out = "";
-    let settled = false;
-    const finish = (r) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try {
-        child.kill();
-      } catch {
-        /* gone */
-      }
-      resolve(r);
-    };
-    const timer = setTimeout(
-      () => finish({ status: "timeout", ok: false, output: out }),
-      timeoutMs,
-    );
-    child.on("error", (e) => finish({ status: "godot_missing", ok: false, stderr: String(e) }));
-    child.stdout?.on("data", (d) => {
-      out += d.toString();
-    });
-    child.stderr?.on("data", (d) => {
-      out += d.toString();
-    });
-    child.on("close", (code) => {
-      const artifactExists = existsFn(outAbs);
-      const v = exportVerdict({ exitCode: code ?? 1, output: out, artifactExists });
-      const templatesMissing = v.errors.some((l) => /export template|template/i.test(l));
-      finish({
-        status: templatesMissing && !v.ok ? "templates_missing" : "ran",
-        output: out,
-        ...v,
-      });
-    });
+  // Godot's --export-debug requires the output folder to already exist — it
+  // won't create it and fails with "Target folder does not exist" otherwise.
+  const outAbs = path.isAbsolute(outPath) ? outPath : path.join(projectDir, outPath);
+  try {
+    mkdirFn(path.dirname(outAbs), { recursive: true });
+  } catch {
+    /* best effort */
+  }
+  const args = exportArgs(projectDir, preset, outPath, release);
+  const start = () => spawnFn(godotBin, args, spawnOpts);
+  const what = `the ${preset} build`;
+  const r = await godotExport({ start, out: outAbs, what, limits, say });
+  const { output } = r;
+  if (r.unfinished)
+    return { status: "timeout", unfinished: true, ok: null, output, reason: r.reason };
+  if (r.error) {
+    const stderr = String(r.error);
+    const reason = `Godot could not be started (${stderr})`;
+    return { status: "godot_missing", ok: null, stderr, output, reason };
+  }
+  const v = exportVerdict({ exitCode: r.code ?? 1, output, artifactExists: existsFn(outAbs) });
+  if (r.note) say(r.note);
+  const templatesMissing = v.errors.some((l) => /export template|template/i.test(l));
+  const ended = r.signal
+    ? `Godot was ended by ${r.signal}`
+    : `Godot ended with exit code ${r.code}`;
+  const reason =
+    v.errors[0] ?? r.note ?? (v.exitCode ? ended : "Godot reported success but wrote no app");
+  return {
+    status: templatesMissing && !v.ok ? "templates_missing" : "ran",
+    output,
+    ...v,
+    ...(r.note ? { note: r.note } : {}),
+    ...(v.ok ? {} : { reason }),
+  };
+}
+
+/**
+ * Can this computer make the project's Windows debug build? { ok, preset } or { ok: false, reason }.
+ * `setup` marks a mistake in the project (no usable preset): a failure, not a skip.
+ */
+export function windowsReadiness({ projectDir, caps, godotBin }) {
+  if (!godotBin) return { ok: false, reason: "not-buildable-here: Godot was not found" };
+  const file = path.join(projectDir, "export_presets.cfg");
+  const r = resolveWindowsPreset(existsSync(file) ? readFileSync(file, "utf8") : "");
+  if (!r.ok) return { ok: false, setup: true, reason: r.reason };
+  const t = windowsTemplate({
+    mode: "debug",
+    preset: r.preset,
+    templatesDir: caps.exportTemplatesDir,
+    version: caps.godotVersion,
+    projectDir,
   });
+  return t.ok
+    ? { ok: true, preset: r.preset }
+    : { ok: false, reason: `not-buildable-here: ${t.reason}` };
+}
+
+async function smokeWindows({ godotBin, projectDir, win, root, limits }) {
+  if (win.setup) return { ok: false, status: "no_preset", reason: win.reason };
+  const { preset } = win;
+  const startOpts = { root };
+  const exportFn = (o) => runExport({ ...o, limits });
+  return windowsDebugSmoke({ godotBin, projectDir, preset, exportFn, startOpts });
 }
 
 // CLI: node export-smoke.mjs [harnessRoot]  — reads the project's declared targets
@@ -172,7 +203,6 @@ async function main() {
   const leak = exportLeakCheck(harnessRoot); // a smoke build is a test build: warn, never block
   if (leak) console.error(`[export-smoke] WARNING: ${leak.message}`);
   const godotBin = resolveGodotBin();
-  const { readFileSync } = await import("node:fs");
   const stateRaw = (() => {
     try {
       return JSON.parse(readFileSync(path.join(harnessRoot, SCOPE_STATE), "utf8"));
@@ -182,10 +212,17 @@ async function main() {
   })();
   const declared = stateRaw && "targets" in stateRaw ? stateRaw.targets : null;
   const caps = detectCapabilities({ projectDir, env: { ...process.env, GODOT_BIN: godotBin } });
-  const buildable = godotBin ? buildableTargets(caps) : [];
-  const save = (v) => {
+  // Windows depends on the project's own preset, so it is looked at only when the project declares it.
+  const win = declared?.includes("windows")
+    ? windowsReadiness({ projectDir, caps, godotBin })
+    : null;
+  const buildable = (godotBin ? buildableTargets(caps) : []).filter((t) => t !== "windows");
+  if (win?.ok || win?.setup) buildable.push("windows");
+  const save = (v, results = []) => {
     const file = path.join(harnessRoot, EXPORT_SMOKE);
-    writeJsonAtomic(file, { declared, verdict: v }, path.dirname(file));
+    const before = savedRows(readJsonSafe(file), declared ?? []);
+    const targets = smokeRows(declared ?? [], results, { before });
+    writeJsonAtomic(file, { declared, verdict: v, targets }, path.dirname(file));
   };
   if (declared === null) {
     const v = exportSmokeVerdict({ declared });
@@ -194,10 +231,37 @@ async function main() {
     process.exit(report("export-smoke", v));
   }
   const plan = planTargets({ declared, buildable });
+  const limits = timeLimits(harnessRoot);
   const results = [];
   for (const p of plan) {
     if (!p.build) {
-      results.push({ ...p, skipped: true });
+      results.push({
+        ...p,
+        ...(p.target === "windows" ? { reason: win.reason } : {}),
+        skipped: true,
+      });
+      continue;
+    }
+    // A test build is a build too: a password or key inside waits for the user, for this platform only.
+    const secrets = godotSecrets({
+      root: harnessRoot,
+      project: projectDir,
+      preset: p.target === "windows" ? win.preset?.name : PRESET_OF[p.target],
+      platform: p.target,
+      tag: "export-smoke",
+      exit: () => {},
+    });
+    if (!secrets.before()) {
+      const reason = "stopped: a password or key would be inside";
+      results.push({ ...p, build: false, skipped: true, reason });
+      continue;
+    }
+    if (p.target === "windows") {
+      const row = await smokeWindows({ godotBin, projectDir, win, root: harnessRoot, limits });
+      results.push({ target: p.target, ...row });
+      console.error(
+        `[export-smoke] windows${row.label ? ` (${row.label})` : ""}: ${row.reason ?? "built and started"}`,
+      );
       continue;
     }
     const r = await runExport({
@@ -205,11 +269,20 @@ async function main() {
       projectDir,
       preset: PRESET_OF[p.target],
       outPath: OUT_OF[p.target],
+      limits,
+      spawnOpts: p.target === "android" ? androidSpawnOpts() : {},
     });
+    if (NO_ICON.test(r.output)) console.error("[export-smoke] WARNING: the game has no icon yet");
+    const made = path.resolve(projectDir, OUT_OF[p.target]);
+    if (r.ok && !secrets.after(p.target === "web" ? path.dirname(made) : made)) {
+      r.ok = null; // the build works; the password or key inside is the user's to decide
+      r.reason = "stopped: a password or key is inside";
+    }
+    if (!r.ok) console.error(`[export-smoke] ${p.target}: ${r.reason}`);
     results.push({ target: p.target, ...r });
   }
   const v = exportSmokeVerdict({ declared, results });
-  save(v);
+  save(v, results);
   console.log(
     JSON.stringify({ ok: v.status === "pass", verdict: v, declared, buildable, results }, null, 2),
   );

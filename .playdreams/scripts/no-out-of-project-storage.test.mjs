@@ -51,6 +51,36 @@ const allow = (file, re, reason) => [file, { re, reason }];
 // file -> { re, reason }: every hit in the file must match `re`, and `re` must match a hit.
 export const CODE_ALLOWLIST = new Map([
   allow(
+    "hooks/lib/harness-files.mjs",
+    /inTemp = \(d\) => .*tmpdir\(\)/,
+    "classifier: is this folder a scratch copy of the release? Stores nothing",
+  ),
+  allow(
+    "scripts/lib/guard-later-testkit.mjs",
+    /["'`]\/tmp\b/,
+    "command texts the guard tests judge; none of them is run",
+  ),
+  allow(
+    "scripts/lib/shell-find-targets.mjs",
+    /"\/tmp\/pd-mktemp"/,
+    "classifier: a stand-in name for the folder of `mktemp -d` while the guard reads a command; stores nothing",
+  ),
+  allow(
+    "scripts/lib/only-reads.mjs",
+    /"\/tmp\/pd-mktemp"/,
+    "classifier: a stand-in name for the folder of `mktemp` while the guard reads a command; stores nothing",
+  ),
+  allow(
+    "scripts/lib/bundle-folder.mjs",
+    /\[os\.homedir\(\), "~\/"\]/,
+    "cuts the home folder out of the hand-off texts; stores nothing there",
+  ),
+  allow(
+    "scripts/generator-spend.mjs",
+    /within\(tmpdir\(\)/,
+    "compares paths only, writes nothing there: a test may spend only from a temp project",
+  ),
+  allow(
     "scripts/lib/harness-cache.mjs",
     /homedir\(|tmpdir\(/,
     "owner decision 1: the harness update clone is one machine-wide cache of harness code",

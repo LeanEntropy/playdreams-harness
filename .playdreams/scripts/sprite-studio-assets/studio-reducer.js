@@ -1,7 +1,7 @@
 // The studio page's UI state as pure data (Task 2.2). Plain ES module, no DOM: the page's buttons
 // and the host's SSE `ui` events ({ type: "ui", action, args, tabId }) both go through reduce(),
 // node:test imports it directly, and the host builds the ui tools' schemas from these constants.
-// State: { tab, selection: string[], filters: { gallery: {...}, images: {...}, models: {...} },
+// State: { tab, selection: string[], filters: { gallery, images, models, sprites: {...} },
 // view: { zoom, bg, onion, chat } }.
 import { widthsOf } from "./studio-panes.js";
 
@@ -46,6 +46,19 @@ export const IMAGE_FILTER_FACETS = Object.freeze([
   "approved",
   "model",
   "text",
+  "from",
+  "to",
+]);
+/** The Sprites clip list's facets (the takes' character, action, origin, actor, model, dates). */
+export const SPRITE_FILTER_FACETS = Object.freeze([
+  "character",
+  "action",
+  "origin",
+  "actor",
+  "model",
+  "text",
+  "from",
+  "to",
 ]);
 /** The 3D tab (`models`): the Gallery page with its kind pinned to model, so every facet but kind. */
 export const MODEL_FILTER_FACETS = Object.freeze(FILTER_FACETS.filter((k) => k !== "kind"));
@@ -56,6 +69,7 @@ export const FILTERS_BY_TAB = Object.freeze({
   gallery: FILTER_FACETS,
   images: IMAGE_FILTER_FACETS,
   models: MODEL_FILTER_FACETS,
+  sprites: SPRITE_FILTER_FACETS,
 });
 /** The tabs rendered by the Gallery page: they share its categories (and old location links). */
 const GALLERY_PAGE_TABS = new Set(["gallery", "models"]);

@@ -52,7 +52,10 @@ test("without versions=1 the list is today's: old keys only, no worktree-only it
   // starred / noSource are overlay flags, present only when they apply (art-stars, art-source)
   const overlay = new Set(["starred", "noSource"]);
   for (const it of plain.json.items)
-    assert.deepEqual(Object.keys(it).filter((k) => !overlay.has(k)), OLD_KEYS);
+    assert.deepEqual(
+      Object.keys(it).filter((k) => !overlay.has(k)),
+      OLD_KEYS,
+    );
   const ignored = await call(ctx, "GET", "gallery?inProgress=1");
   assert.equal(ignored.body, plain.body, "inProgress needs versions=1");
 });

@@ -122,6 +122,14 @@
       "readOnlyHint": false
     },
     {
+      "name": "char_extension_preview",
+      "readOnlyHint": false
+    },
+    {
+      "name": "char_extensions",
+      "readOnlyHint": true
+    },
+    {
       "name": "char_face_clip",
       "readOnlyHint": false
     },

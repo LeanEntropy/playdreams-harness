@@ -1,13 +1,12 @@
 // Action registry (plan contract "Action registry"): one entry per studio/art operation. A button
 // posts /api/action/<name> (invoke via "ui"); an MCP tool forwards over its link to
 // /api/link/<id>/action/<name> (invoke via "mcp"). Both reach the same invoke(), which runs in the
-// host worker. Entry: { name, kind: "ui"|"domain", paid, destructive, button?, description,
-// schema, scope, target?, annotations?, offline?, quote?, resolve?, sampleArgs?, validate?,
-// handler(args, deps, meta) }. `scope` / `target` and the per-transport `workdir` /
-// X-PD-Edit-Target resolution: action-target.mjs. The art entries live in actions-art.mjs (paid
-// generation), actions-art-takes.mjs (cancel, approve, reclean) and actions-art-records.mjs.
+// host worker. Entry: { name, kind: "ui"|"domain", paid, destructive, button?, description, schema,
+// scope, target?, annotations?, offline?, quote?, resolve?, sampleArgs?, validate?, handler(args,
+// deps, meta) }. `scope` / `target`, `workdir` and X-PD-Edit-Target: action-target.mjs.
 import { withPlugins } from "../lib/studio-plugins.mjs";
 import { projectActions } from "../project-tabs.mjs";
+import { lostCall } from "../sprite-studio-paid-work.mjs";
 import { MODEL_ONLY } from "./action-model-only.mjs";
 import { applyDefaults, schemaProblems, validateArgs } from "./action-schema.mjs";
 import { callTarget, labelled, scopeProblems, WORKDIR } from "./action-target.mjs";
@@ -249,6 +248,7 @@ export function toolsFor({
       try {
         return await forward(e.name, rest, meta);
       } catch (err) {
+        if (e.paid && err?.sent) return errorResult(lostCall(e.name)); // never pay a second time
         if (OFFLINE.has(err?.code) && local && e.scope === "write")
           return local(e.name, rest, meta).catch((x) =>
             errorResult(`${e.name} failed: ${x?.message ?? String(x)}`),

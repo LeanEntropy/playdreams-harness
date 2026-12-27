@@ -39,7 +39,9 @@ export function stopRequired(root) {
 
 export function stopRegistered(root) {
   try {
-    return hasDispatcher(parseSettingsText(fs.readFileSync(join(root, SETTINGS_REL), "utf8")).value);
+    return hasDispatcher(
+      parseSettingsText(fs.readFileSync(join(root, SETTINGS_REL), "utf8")).value,
+    );
   } catch {
     return false;
   }

@@ -53,3 +53,10 @@ test("lintVerdict reports file-size as advisory (does not break ok)", () => {
   assert.equal(v.ok, true);
   assert.ok(v.violations.some((x) => x.rule === "file-size"));
 });
+
+test("a colour code in a string hides no preload() after it; a real comment still does", () => {
+  const lint = (content) =>
+    lintVerdict([{ path: "scripts/a.gd", content }], { projectDir: ".", existsFn: () => false }).ok;
+  assert.equal(lint('var c = "#ff0000"; var s = preload("res://gone.tscn")'), false);
+  assert.equal(lint('var c = "#ff0000" # preload("res://gone.tscn")'), true);
+});

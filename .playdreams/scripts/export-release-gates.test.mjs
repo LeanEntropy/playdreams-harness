@@ -2,6 +2,7 @@
 // the manifest gate and the package audit act on it — a non-godot-iap billing plugin is required, and
 // a flag-on build (billing plugin disabled, IAP still switched on) blocks in both gates.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -14,6 +15,7 @@ import { verifyUnityManifest } from "./unity-verify-manifest.mjs";
 import { verifyReleaseManifest } from "./verify-manifest.mjs";
 
 const XML = `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.x.y" android:versionCode="4">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <application android:debuggable="false" android:appCategory="game">
     <activity android:name="com.godot.game.GodotApp" android:exported="true">
@@ -149,20 +151,38 @@ test("export and upload honor a scoped user override with a reason for missing e
   writeFileSync(join(root, "export_presets.cfg"), 'package/unique_name="com.x.y"\n');
   assert.equal((await run(root, out, "internal")).pass, true);
   const { artifactHash, versionCode } = lastRecord(root);
-  writeFileSync(join(root, EXPORT_SMOKE), JSON.stringify({
-    declared: ["android"], verdict: { status: "unverifiable", reason: "android skipped" },
-  }));
+  writeFileSync(
+    join(root, EXPORT_SMOKE),
+    JSON.stringify({
+      declared: ["android"],
+      verdict: { status: "unverifiable", reason: "android skipped" },
+    }),
+  );
   mkdirSync(join(root, "docs"));
   writeFileSync(join(root, "docs/features"), "file");
-  const approve = (reason, track = "internal") => recordOverride({
-    artifactHash,
-    override: {
-      artifactHash, versionCode, store: "play", track, approvedBy: "owner",
-      expiresAt: "2999-01-01T00:00:00.000Z", reason,
-    },
-  }, { root });
-  const upload = () => verifyForUpload({ artifactPath: out, store: "play", track: "internal", root });
-  for (const [reason, track] of [[" ", "internal"], ["reviewed", "closed"]]) {
+  const approve = (reason, track = "internal") =>
+    recordOverride(
+      {
+        artifactHash,
+        override: {
+          artifactHash,
+          versionCode,
+          store: "play",
+          track,
+          approvedBy: "owner",
+          requirements: ["exportSmoke", "featureVerify", "launchSmoke"],
+          expiresAt: "2999-01-01T00:00:00.000Z",
+          reason,
+        },
+      },
+      { root },
+    );
+  const upload = () =>
+    verifyForUpload({ artifactPath: out, store: "play", track: "internal", root });
+  for (const [reason, track] of [
+    [" ", "internal"],
+    ["reviewed", "closed"],
+  ]) {
     approve(reason, track);
     assert.equal((await run(root, out, "internal")).pass, false);
     assert.equal(upload().ok, false);
@@ -185,4 +205,39 @@ test("control: no billing plugin anywhere ⇒ both billing checks stay quiet", a
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a release build records the commit it was made from, but only when nothing was uncommitted", async () => {
+  const { root, out } = fixture({ enabled: false, presetFlag: false });
+  await run(root, out);
+  assert.equal(lastRecord(root).commit, undefined, "no git: not known");
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    });
+  const commit = (message) => {
+    git("add", "project.godot", "addons", ".gitignore");
+    git("-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", message);
+    return git("rev-parse", "HEAD").trim();
+  };
+  git("init", "-q");
+  git("config", "commit.gpgsign", "false");
+  writeFileSync(join(root, ".gitignore"), ".playdreams/var/\n");
+  const first = commit("one");
+  const built = async (bytes) => {
+    writeFileSync(out, bytes);
+    await run(root, out);
+    return lastRecord(root).commit;
+  };
+  assert.equal(await built("clean"), first, "the build itself does not count as a change");
+  writeFileSync(join(root, "player.gd"), "extends Node\n");
+  assert.equal(await built("dirty"), undefined);
+  rmSync(join(root, "player.gd"));
+  writeFileSync(join(root, "project.godot"), '[application]\nconfig/name="T2"\n');
+  const second = commit("two");
+  assert.equal(await built("next"), second);
+  assert.equal(await built("clean"), first, "the same bytes keep their first commit");
 });

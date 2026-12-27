@@ -13,7 +13,9 @@ import { hashFile } from "./source-fingerprint.mjs";
 
 // The verifier rows whose PASS rests on a capture the ENGINE's runner did not pin (Task 2.7). Read off
 // the manifest so the set is declared once, on the rows themselves, not restated here.
-const PROVENANCE_SENSITIVE = new Set(MANIFEST.filter((m) => m.provenanceSensitive).map((m) => m.id));
+const PROVENANCE_SENSITIVE = new Set(
+  MANIFEST.filter((m) => m.provenanceSensitive).map((m) => m.id),
+);
 
 // AGENT-MEDIATED PROVENANCE OVERLAY. When the resolved engine's capture path is agent-mediated (Unity:
 // the editor MCP takes the shot and `unity-verify-record.mjs` stamps `provenance.mediated: "agent"` —

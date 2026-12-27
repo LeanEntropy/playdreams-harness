@@ -1,6 +1,8 @@
 // @policy-test
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -13,6 +15,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isEntrypoint } from "./entrypoint.mjs";
+import { makeTempDir } from "./lib/test-tmp.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..", "..");
@@ -78,6 +81,7 @@ const LIBRARY_ONLY = new Set([
   "attempt-verdict-guard.mjs",
   "banner-fit.mjs",
   "budget-guard.mjs",
+  "changed-scripts-check.mjs",
   "codex-exec-analyze.mjs",
   "codex-exec-node.mjs",
   "codex-exec-quote.mjs",
@@ -158,8 +162,29 @@ test("REGRESSION: no hook decides its entrypoint with a naive import.meta.url co
   );
 });
 
+// Puts a project back after a cut-off update, when any other harness file may be the wrong version. So it
+// imports Node built-ins only and compares real paths itself.
+const OWN_GUARD = "update-recover.mjs";
+
+test("the hook with its own guard imports built-ins only and runs through a linked folder", () => {
+  const imports = [...readHook(OWN_GUARD).matchAll(/^import .* from "([^"]+)";/gm)].map(
+    (m) => m[1],
+  );
+  assert.ok(imports.length > 0 && imports.every((i) => i.startsWith("node:")), String(imports));
+  const root = makeTempDir("own-guard-");
+  mkdirSync(join(root, "real/.playdreams/hooks"), { recursive: true });
+  copyFileSync(join(HOOKS_DIR, OWN_GUARD), join(root, "real/.playdreams/hooks", OWN_GUARD));
+  symlinkSync(join(root, "real"), join(root, "link"), "junction");
+  const script = join(root, "link/.playdreams/hooks", OWN_GUARD);
+  const r = spawnSync(process.execPath, [script, "--undo"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.match(r.stdout, /no harness update to undo/);
+});
+
 test("every executable hook guards its entry with isEntrypoint", () => {
-  const executable = hookFiles().filter((f) => !LIBRARY_ONLY.has(f));
+  const executable = hookFiles().filter((f) => !LIBRARY_ONLY.has(f) && f !== OWN_GUARD);
   assert.ok(executable.length > 10, "the hooks dir is enumerable (guard against a vacuous pass)");
   const unguarded = executable.filter((f) => {
     const src = readHook(f);

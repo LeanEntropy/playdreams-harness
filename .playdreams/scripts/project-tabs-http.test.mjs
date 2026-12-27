@@ -33,7 +33,7 @@ async function serve(leaf, reply) {
   return { ok, status: res.status, body: res.body ? JSON.parse(res.body) : null };
 }
 
-test("a plugin's 4xx reply is served as that client error, with only code and message", async () => {
+test("a plugin's 4xx reply is served as that client error, with only code, message and a text as detail", async () => {
   const r = await serve("bad", {
     ok: false,
     status: 400,
@@ -48,6 +48,10 @@ test("a plugin's 4xx reply is served as that client error, with only code and me
     code: "UNKNOWN_FILTER",
     error: "unknown filter 'approved' — use designSignedOff",
   });
+  const old = { ok: false, status: 409, code: "OLD", error: "Ask Claude to update it." };
+  const { body } = await serve("old", { ...old, detail: "node install" });
+  assert.deepEqual(body, { ok: false, code: old.code, error: old.error, detail: "node install" });
+  assert.equal("detail" in (await serve("odd", { ...old, detail: { a: 1 } })).body, false);
 });
 
 test("a falsy reply is still the 403, and a 5xx-looking reply is not passed through", async () => {

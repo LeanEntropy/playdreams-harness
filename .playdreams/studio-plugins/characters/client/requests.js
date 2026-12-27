@@ -2,7 +2,7 @@ import { workerFailure } from "./jobs.js";
 import { compare } from "./compare.js";
 
 export function requestPane(view,generation,replay,colour) {
-  const {panel,api,params,signal}=view;
+  const {panel,api,params,signal,edits}=view;
   const box=document.createElement("details");
   box.innerHTML=`<summary>Request a fix</summary>
     <select data-action="char_request_status" aria-label="Saved selection or request"></select>
@@ -28,11 +28,12 @@ export function requestPane(view,generation,replay,colour) {
     type.add(new Option(key==="detach-split"?"Detach / split":key[0].toUpperCase()+key.slice(1).replace("-"," "),key));
   type.onchange=()=>provider.value=type.value==="retexture"?"jen":type.value==="other"?"manual":"blender";
   const call=body=>api("plugin/characters/requests?"+params,{method:"POST",generation,body});
-  let version=0;
+  const unsent=()=>edits.set("note","Fix request note",!!note.value.trim());
+  note.oninput=unsent;
+  let version=0,shown="";
   async function load(key) {
     const serial=++version;
     show.disabled=submit.disabled=pick.disabled=true;
-    if (key && key!==pick.value) note.value="";
     const report=box.querySelector(".cs-report");
     report.textContent="";
     bake.hidden=diagnose.hidden=true;
@@ -47,6 +48,7 @@ export function requestPane(view,generation,replay,colour) {
       for (const row of cards) pick.add(new Option(row.state+" / "+row.type+" / "+row.id.slice(3,10),row.id));
       for (const row of selections) pick.add(new Option(row.element+" / "+row.id.slice(4,11)+" / "+row.state,row.id));
       if (key) pick.value=key;
+      shown=pick.value;
       if (!pick.value) {info.textContent="Save a selection first.";return;}
       const card=cards.find(c=>c.id===pick.value);
       const selection=card?.selection??pick.value;
@@ -157,6 +159,7 @@ export function requestPane(view,generation,replay,colour) {
           const response=await call(card?{op:"note",request:card.id,note:note.value}:
             {op:"file",selection,type:type.value,provider:provider.value,note:note.value});
           note.value="";
+          unsent();
           await load(response.id);
         } catch {status.textContent="Request refused. Check the selection and reload.";}
         finally {note.disabled=false;pick.disabled=false;}
@@ -164,7 +167,11 @@ export function requestPane(view,generation,replay,colour) {
     } catch {if (serial===version) info.textContent="Could not read requests. Check the checkout.";}
     finally {if (serial===version) pick.disabled=false;}
   }
-  pick.onchange=()=>{note.value="";load(pick.value);};
+  pick.onchange=()=>{
+    const key=pick.value;
+    pick.value=shown;
+    edits.leave(()=>{ pick.value=key; note.value=""; load(key); },"open the other item",["note"]);
+  };
   box.ontoggle=()=>{if (box.open && !pick.length) load();};
   return key=>{if (key || box.open) load(key || pick.value);};
 }

@@ -5,6 +5,7 @@
 
 import { fixBudgetOf } from "./fix-budget.mjs";
 import { classifyVersion, isProjectVerified } from "./lib/engine-version.mjs";
+import { activeOverride, openOverrides, overrideLabel } from "./lib/verify-override.mjs";
 import { STATE_PATH } from "./scope-state.mjs";
 import { referenceIntakeLine, referenceProjectLine } from "./scope-state-reference.mjs";
 
@@ -33,7 +34,10 @@ export function summarizeState(s, { verified = false } = {}) {
     return "[scope] no scope-state.json yet — run /new-game (or /setup-game for an existing project).";
   const g = (k) => shortStatus(s.gates?.[k]?.status ?? "?");
   const fixes = s.feature?.fixAttempts > 0 ? ` fix=${s.feature.fixAttempts}/${fixBudgetOf(s)}` : "";
-  const feat = s.feature?.id ? ` | feature=${s.feature.id}:${s.feature.status ?? "?"}${fixes}` : "";
+  const unproven = activeOverride(s) ? ", not verified" : "";
+  const feat = s.feature?.id
+    ? ` | feature=${s.feature.id}:${s.feature.status ?? "?"}${unproven}${fixes}`
+    : unproven && " | project done, not verified";
   const lane = s.lane ?? "production";
   const gates =
     lane === "prototype"
@@ -150,7 +154,7 @@ export function statusReport(s, { verified = false } = {}) {
       `build verify: not run — ${s.engine.engine} has no harness export path; feature checks are Godot-only`,
     );
   lines.push(
-    `targets: ${"targets" in s ? (s.targets.length ? s.targets.join(", ") : "(none)") : "unset — ask the user (web / android / ios)"}`,
+    `targets: ${"targets" in s ? (s.targets.length ? s.targets.join(", ") : "(none)") : "unset — ask the user (web / android / ios / windows)"}`,
   );
   if (s.templateScan?.status) {
     const t = s.templateScan;
@@ -195,13 +199,17 @@ export function statusReport(s, { verified = false } = {}) {
           : "growth: not modeled",
     );
   }
+  const override = activeOverride(s);
   if (s.feature?.id) {
+    const status = override ? overrideLabel(override) : (s.feature.status ?? "?");
     const fixes =
       s.feature.fixAttempts > 0 ? `, fix ${s.feature.fixAttempts}/${fixBudgetOf(s)}` : "";
     lines.push(
-      `feature: ${s.feature.id} (${s.feature.status ?? "?"}${fixes})${s.feature.title ? ` — ${s.feature.title}` : ""}`,
+      `feature: ${s.feature.id} (${status}${fixes})${s.feature.title ? ` — ${s.feature.title}` : ""}`,
     );
   }
+  for (const o of openOverrides(s))
+    if (o !== override || !o.feature) lines.push(`${o.feature ?? "project"}: ${overrideLabel(o)}`);
   lines.push(`updated: ${s.updatedAt}`);
   lines.push(`next: ${nextAction(s)}`);
   return lines.join("\n");

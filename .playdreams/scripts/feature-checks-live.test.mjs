@@ -1,10 +1,10 @@
 // LIVE Godot proof of Stage 4 on a synthetic fixture project (never a game project). Opt-in: runs only
-// with PD_GODOT_LIVE=1 and GODOT_BIN pointing at an existing Godot 4.6/4.7 binary; otherwise every
-// test SKIPS with the reason. Flow: propose + approve a reference of the approved build, then the
+// with PD_GODOT_LIVE=1 and GODOT_BIN pointing at an existing Godot 4.6/4.7 binary; unasked, every
+// test SKIPS with the reason; asked without an engine, it FAILS. Flow: propose + approve a reference of the approved build, then the
 // scenario and timing checks pass on that build and FAIL when the bloom is sped up or a node
 // reappears. The pure-core equivalents run always (sequence-verdict / feature-reference tests).
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { run as checks } from "./feature-checks.mjs";
@@ -18,16 +18,11 @@ import {
 } from "./lib/feature-checks-fixture.mjs";
 import { readEvents } from "./lib/feature-events-store.mjs";
 import { scenarioRel } from "./lib/feature-scenario.mjs";
+import { liveGodot } from "./lib/godot-live-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { repoRoot } from "./paths.mjs";
 
-const BIN = process.env.GODOT_BIN;
-const skip =
-  process.env.PD_GODOT_LIVE !== "1"
-    ? "set PD_GODOT_LIVE=1 (and GODOT_BIN) to run the live Godot proof"
-    : !BIN || !existsSync(BIN)
-      ? `GODOT_BIN ${BIN ?? "(unset)"} does not exist`
-      : false;
+const { skip } = liveGodot();
 
 const sceneScript = ({ speed = 1, petal = false }) => `extends Node2D
 

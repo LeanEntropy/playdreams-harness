@@ -202,7 +202,8 @@ export function startupScripts({ projectRoot, read, list }) {
     } catch {
       continue;
     }
-    if (RUNTIME_INIT_RE.test(String(text))) targetsByRel.set(f.rel, { file: f.rel, abs: f.abs, via: "runtime-init" });
+    if (RUNTIME_INIT_RE.test(String(text)))
+      targetsByRel.set(f.rel, { file: f.rel, abs: f.abs, via: "runtime-init" });
   }
   return { targets: [...targetsByRel.values()], unsupported };
 }
@@ -217,10 +218,22 @@ export function auditUnityProject({ projectRoot, read, list }) {
     try {
       text = read(t.abs);
     } catch (e) {
-      return { ...t, verdict: "unreadable", reason: String(e?.message ?? e), activations: [], unguarded: [] };
+      return {
+        ...t,
+        verdict: "unreadable",
+        reason: String(e?.message ?? e),
+        activations: [],
+        unguarded: [],
+      };
     }
     if (typeof text !== "string")
-      return { ...t, verdict: "unreadable", reason: "script is not a .cs source", activations: [], unguarded: [] };
+      return {
+        ...t,
+        verdict: "unreadable",
+        reason: "script is not a .cs source",
+        activations: [],
+        unguarded: [],
+      };
     return { ...t, ...auditScriptCs(text) };
   });
   const bad = audited.filter((a) => a.verdict === "unguarded" || a.verdict === "unreadable");

@@ -92,12 +92,11 @@ checklists + the Tier-2 browser procedure + guardrails: `.playdreams/agent-exten
      ```bash
      node .playdreams/scripts/store-deploy.mjs upload --store play --release update --dry-run --project <game>
      node .playdreams/scripts/store-deploy.mjs upload --store play --release update --track internal --rollout 0.1 --project <game>
-     node .playdreams/scripts/store-deploy.mjs upload --store apple --release update --submit --project <game>
+     node .playdreams/scripts/store-deploy.mjs upload --store apple --submit --version-code <build> --project <game>
      ```
      The first real run stops with `approval_required` and the manifest id; the person types
-     `approve release <id>`, then re-run the SAME command. Any change (track, binary, listing,
-     rollout) is a new manifest and needs a new approval. The generated Fastfile lanes enforce the
-     same approval themselves (`store-deploy.mjs lane-approval`); there is no `confirm:yes`.
+     `approve release <id>`, then re-run the SAME command. Any change is a new manifest and needs
+     new approval. The Fastfile lanes run the same checks and approval (`lane-approval`).
      `outcome_unknown` (fastlane failed or crashed mid-push): run
      `store-deploy.mjs reconcile --manifest <id>` (a Play binary is looked up on its track; anything
      else takes `--observed landed|absent` from someone who looked in the console) before any retry.
@@ -119,8 +118,9 @@ destination track, operation, versionCode / app version and rollout — to
 from those fields: change any of them and it is a different manifest. A manifest is never edited;
 a hand-edited one reads as tampered.
 
-**Approval is typed by the person.** Show the person the manifest summary and ask them to type
-exactly `approve release <rel_id>` in this chat. The chat hook mints a one-upload approval (24h, one
+**Approval is typed by the person.** Show them the manifest summary, and any `notice` first ("No
+upload … is recorded": is the named file the build in the store?). Then ask them to type exactly
+`approve release <rel_id>` in this chat. The chat hook mints a one-upload approval (24h, one
 idempotency key) from that prompt. Never type the phrase yourself, through a tool, a nested session
 or a message — the release guard blocks it — and never write under `.playdreams/var/release/`.
 

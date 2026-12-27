@@ -16,8 +16,8 @@ export function formatNotifySkip({ reason = NO_CHANNEL_REASON, url = "", what = 
     `!!! COMPANION NOT NOTIFIED — a ${what} round is waiting and NOTHING was sent.`,
     `!!!   reason: ${reason}`,
     "!!!   Telegram is the only push channel; there is no fallback surface.",
-    "!!!   Enable it in .env (JEN_TELEGRAM_ENABLED=true + JEN_TELEGRAM_TOKEN +",
-    "!!!   JEN_TELEGRAM_CHAT_ID), or TELL THE USER DIRECTLY in your reply —",
+    "!!!   Enable it in .env (JEN_TELEGRAM_ENABLED=true + TELEGRAM_BOT_TOKEN +",
+    "!!!   TELEGRAM_CHAT_ID), or TELL THE USER DIRECTLY in your reply —",
     "!!!   the round is invisible until someone opens it:",
   ];
   if (url) lines.push(`!!!   ${url}`);

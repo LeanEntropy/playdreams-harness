@@ -26,7 +26,10 @@ export function episodes(frames) {
   let cur = null;
   for (const f of frames) {
     if (f.inPlay) {
-      if (!cur) ((cur = []), out.push(cur));
+      if (!cur) {
+        cur = [];
+        out.push(cur);
+      }
       cur.push(f);
     } else cur = null;
   }

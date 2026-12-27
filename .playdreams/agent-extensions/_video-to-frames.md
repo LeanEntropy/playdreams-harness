@@ -2,7 +2,7 @@
 # Video → frames — the sprite-animation production method (Jen)
 
 A **production METHOD inside the GenAI art source**, not a fourth art source. It converts a
-user-supplied AI-generated video clip (Veo / Sora / Kling / ElevenLabs) into a clean, registered,
+user-supplied AI-generated video clip (Omni / Sora / Kling / ElevenLabs) into a clean, registered,
 in-engine **sprite-frame animation**. It surfaces as `assetMapping.<category>.method =
 "video-to-frames"` in `art-direction.json` — sibling to `"procedural-bake"` — and it must **NEVER**
 appear in the three-way art-source ask (asset-bank / web CC0 / GenAI). Same product model as
@@ -19,7 +19,7 @@ Art Studio's video models (picked in the modal; each take is image-to-video from
 
 | Model | Key | Clip | Price | Frames |
 |---|---|---|---|---|
-| Veo 3.1 Fast | `GEMINI_API_KEY` | 4/6/8 s, 720p, 16:9 or 9:16, 24 fps | $0.10/s | start (adapter also takes an end frame) |
+| Gemini Omni 1.2 Flash | `GEMINI_API_KEY` | 3/4/5/6/8/10 s, 720p, 16:9 or 9:16, 24 fps | $0.26 to $0.75 reserved, about $0.07/s real | start, optional end |
 | Wan 2.2 (RunComfy) | `RUNCOMFY_TOKEN` | 5 s, 480p, aspect follows the reference, 30 fps | $0.13/clip | start only |
 
 Wan 2.2 is the cheaper choice for sprite motion and has produced strong loops in field use. A missing
@@ -92,8 +92,8 @@ Say these out loud rather than discovering them in-engine:
   camera) hides the release behind the torso. The object appears from nowhere mid-flight, the
   release frame cannot be picked, and the hand-to-object handoff never reads in-game. Ask for the
   throw with the camera-side arm, or turn the character so the throwing arm faces the camera.
-- **Two-handed weapons: state the arm count before the weapon.** Veo run takes of a two-handed
-  weapon tend to grow a third, pumping arm. Write "two arms, both on the weapon" ahead of the weapon
+- **Two-handed weapons: state the arm count before the weapon.** Run takes made with Google's earlier model Veo
+  tended to grow a third, pumping arm. Write "two arms, both on the weapon" ahead of the weapon
   in the prompt, and grade every frame for a third hand. Prefer a Wan loop pinned at both ends (same
   first and last frame): it came out clean.
 

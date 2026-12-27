@@ -200,7 +200,7 @@ export const SCENARIOS = {
           async () => {
             await ss.until(() => !ss.$("#export-godot").disabled);
             // Another tab writes first: rebuild the sheet at the current revision, behind this page's back.
-            const headers = { "X-Sprite-Studio-Token": sessionStorage.getItem("ssToken") };
+            const headers = { "X-Sprite-Studio-Token": window.SS_PAGE.linkToken };
             const { rev } = await (
               await fetch("/api/art-studio/frames/hero/walk/t-001", { headers })
             ).json();

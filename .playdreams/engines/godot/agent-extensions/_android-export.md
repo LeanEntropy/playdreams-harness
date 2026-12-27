@@ -42,12 +42,12 @@ for the AAB, an `.ipa`, a zip of captures). Setup, scopes and the app manifest:
 read from `.env` (`GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}` — store & key password are
 the same, since Godot's env-var signing uses one). It uses a separate **`Android Release`** export
 preset (`gradle_build/export_format=1`), and verifies the JAR signature with **jarsigner** (apksigner
-can't read a bundle). **After signing succeeds, the export auto-runs two hard gates and FAILS the
-build on violation:** the **Tier 0 manifest gate** (`verify-manifest.mjs` — launcher entry point,
+can't read a bundle). **After signing, the export runs two checks. What they find is a WARNING: the
+AAB is kept, and the store upload refuses it:** the **Tier 0 manifest gate** (`verify-manifest.mjs` — launcher entry point,
 required permissions, release hygiene, versionCode) and the **Tier 0.5 package audit**
 (`audit-package.mjs` — every autoload/`.gdextension`/plugin `.so` is actually present in the
-packaged AAB, not just on disk). A green `--release` exit means **signed + Tier 0/0.5 passed** — it
-is still **not** launch-verified; that's Tier 1 (`local-launch-smoke.mjs`), required by the
+packaged AAB, not just on disk). Exit 0 means **signed**: read the warnings. The AAB
+is **not** launch-verified; that's Tier 1 (`local-launch-smoke.mjs`), required by the
 store-upload gate before any Play upload. Full pyramid + the fail-closed store gate:
 `_android-release-verification.md`. `--no-verify-manifest` skips Tier 0 for local iteration only —
 the skip never satisfies the store gate. The upload key is NOT auto-managed by `android-doctor` —
@@ -70,7 +70,7 @@ version) IS committed; only the keystore/passwords are not.
 **Keep `package/app_category=2` (Game).** It is Godot's default and every starter template sets it;
 Godot then writes `android:appCategory="game"` on both gradle and non-gradle exports — no custom build
 template needed. Without it, Android 16 (targetSdk 36+) ignores the orientation lock on tablets and
-foldables and stretches the game to fill the window. Tier 0 fails a release AAB that lacks it
+foldables and stretches the game to fill the window. Tier 0 reports a release AAB that lacks it
 (`_android-release-verification.md` §4).
 
 **Target SDK 36 for Play.** Play has required `targetSdk` 36 for new apps and updates since
@@ -164,7 +164,10 @@ They are **project** keys (one upload keystore per game): keep them in the proje
 the studio publisher file; in CI they are **repository** secrets. The export child keeps exactly these
 vars; every other secret is scrubbed from it (`_env-config.md`).
 
-**Web presets.** A Godot Web export is not scanned automatically. Before publishing one, run
+**A password or key inside a build** is the one finding that stops it, until the user allows it
+(`_export-security.md`).
+
+**Web presets.** A Godot Web export made in the editor is not scanned. Before publishing one, run
 `node .playdreams/scripts/env-bundle-scan.mjs <export-dir>`: it fails (exit 1) if a resolved secret
 value appears in the output, printing key names and files only.
 
@@ -181,7 +184,7 @@ store API creates an app). Full per-store checklists + the fastlane drive live i
   `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` / `GOOGLE_PLAY_PACKAGE_NAME`; **upload the first AAB** by hand
   (the API needs the package to already have a release).
 - **Automated per release (after that):** `export-android.mjs --release` (signed AAB, Tier 0/0.5
-  gated) → `local-launch-smoke.mjs` (Tier 1 launch+render proof — see `_android-release-verification.md`)
+  checked) → `local-launch-smoke.mjs` (Tier 1 launch+render proof — see `_android-release-verification.md`)
   → `store-deploy.mjs validate` → `bundle` → `upload --track internal --rollout 0.1` (staged, blocked
   fail-closed without the Tier 1 record), promoting internal → production via the same API. Bump
   `version/code` each build.

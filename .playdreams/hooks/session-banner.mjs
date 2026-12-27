@@ -69,7 +69,7 @@ const { readHandoffSection } = await optional("../scripts/handoff-note.mjs");
 // Field-knowledge nominations awaiting the owner — a COUNT and a command, silent at zero.
 const { nominationBannerLine } = await optional("../scripts/field-knowledge.mjs");
 // Reference-teardown: research-only assets in the game — repeated every session while the last scan
-// found one (allowed for testing, blocks any production/release build).
+// found one (allowed for testing and in builds, refused at any store upload).
 const { leakBannerLine } = await optional("../scripts/teardown-config.mjs");
 const { stopRequired, stopRegistered } = await optional("../scripts/lib/stop-required.mjs");
 const liveness = await optional("../scripts/hook-liveness.mjs");

@@ -1,8 +1,11 @@
 import nodePath from "node:path";
+import { COMMON_MANUAL, writeEngineManual } from "./engine-manual.mjs";
 import { heldGroupLines, holdIncompatible } from "./import-group.mjs";
 import { groupHolds, groupLines } from "./install-file-groups.mjs";
+import { holdMovingGroups } from "./moving-groups.mjs";
 import { readRetiredTools, retiredToolLines } from "./retired-tools.mjs";
 import { writeSidecar } from "./sidecar-write.mjs";
+import { backUp, backupLines } from "./update-backup.mjs";
 
 // install()'s writes of stock files are STAGED, then flushed here once every file is classified:
 // a new importer of a file the run kept at the project's version (sidecar'd) is not written when
@@ -11,10 +14,11 @@ import { writeSidecar } from "./sidecar-write.mjs";
 // report.heldWithDependency names the group — never a new importer beside an old incompatible
 // dependency. Everything else is written exactly as install() always wrote it.
 //
-// staged: [{ rel, relN, destRel, dst, data, bucket, after, onHold }]
+// staged: [{ rel, relN, destRel, dst, data, bucket, after, onHold, backup }]
 //   bucket   - the report list the write lands in (copied | refreshed | mergedClean)
 //   after()  - the base-record note the write carries (install()'s noteStock / base.note)
 //   onHold() - the base-record note when the write is held back (the old bytes stay)
+//   backup   - the project's edited bytes this write replaces: copied away first (update-backup.mjs)
 export function flushStagedWrites({
   staged,
   report,
@@ -30,6 +34,8 @@ export function flushStagedWrites({
   keptLocalSources = new Map(),
   // The rels this install ships (a profile's file set); null = every managed file (full profile).
   inScope = null,
+  // The release being installed: names the backup folder.
+  version = null,
   log = console.log,
 }) {
   const norm = (p) => String(p).replaceAll("\\", "/");
@@ -45,6 +51,16 @@ export function flushStagedWrites({
     }
   };
   const held = heldBack.size ? holdIncompatible({ proposals, current, heldBack }) : new Map();
+  holdMovingGroups({
+    groups,
+    held,
+    staged,
+    proposals,
+    current,
+    heldBack,
+    keptLocal: [...keptLocalSources.keys()],
+    merged: staged.filter((s) => s.bucket === "mergedClean").map((s) => s.relN),
+  });
   // A manifest group whose lead stays at the project's version holds its members (U4); a
   // lead-needs-members group holds its lead unless every member is active stock after the run (E9).
   const kept = new Set([...heldBack, ...held.keys()]);
@@ -66,7 +82,9 @@ export function flushStagedWrites({
         register: base.registerPending,
       });
     }
-  for (const s of staged) {
+  // The common manual goes last: it imports the engine manual, built from parts staged with it.
+  const isManual = (s) => s.relN === COMMON_MANUAL;
+  for (const s of [...staged.filter((s) => !isManual(s)), ...staged.filter(isManual)]) {
     const h = held.get(s.relN);
     if (h) {
       // The sidecar holds what would have landed (s.data, maybe a merge); the pending base is
@@ -85,7 +103,16 @@ export function flushStagedWrites({
       report.heldWithDependency.push({ file: s.relN, ...h });
       continue;
     }
+    if (s.backup != null) {
+      const b = backUp({ fsLike, targetRoot, version, rel: s.destRel, data: s.backup, dryRun });
+      if (b.error) {
+        report.backupFailed.push({ file: s.relN, error: b.error });
+        continue; // no copy, no replacement
+      }
+      report.backedUp.push({ file: s.relN, backup: b.at });
+    }
     if (!dryRun) {
+      if (isManual(s)) writeEngineManual({ fsLike, root: targetRoot, log });
       fsLike.mkdirSync(nodePath.dirname(s.dst), { recursive: true });
       fsLike.writeFileSync(s.dst, s.data);
       base.wrote(s.destRel, s.data);
@@ -96,6 +123,7 @@ export function flushStagedWrites({
   const plain = new Map([...held].filter(([, h]) => !h.group));
   for (const line of [...heldGroupLines(plain, "[install]"), ...groupLines(held, "[install]")])
     log(line);
+  for (const line of backupLines(report, { dryRun })) log(line);
   // Customized agent-facing files that still call a retired tool (lib/retired-tools.mjs). Printed
   // here, by the installer the update loads from its source, so the update that retires a tool
   // names them; the project's own update-summary.mjs is the version before this update.

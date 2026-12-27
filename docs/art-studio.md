@@ -9,6 +9,7 @@ It generates 2D art: images, sprite sheets and frame sequences. It does not gene
 - **In Claude Code:** type `/art-studio`. The studio opens in your browser, chat docked on the right, and Jen's own session starts in a new terminal window to answer that chat (answer her permission prompts there). Or tell Claude "start the art studio": it calls the `studio_open` tool and asks whether to start Jen.
 - **Keys page:** `/playdreams-keys` opens the studio on Keys ([Sign-in and keys](sign-in-and-keys.md)).
 - **Without a session:** `node .playdreams/scripts/studio.mjs open [--route gallery|images|models|sprites|settings]`. You can browse; chat waits until a session connects.
+- **A tab stays signed in** when you reload it or move between pages. After a browser restart, open the studio again. If sign-in fails, the page says why. If a tab says that its link was already used and you did not use it, close every session and terminal that runs the studio, then open it again.
 - **One studio per repository,** shared by all git worktrees. A second launch opens the running one.
 - **Jen in her own terminal**, with live chat: [Dedicated Jen session](jen-studio-session.md).
 
@@ -20,6 +21,10 @@ Pages:
 - **Sprites:** characters, animation takes, frame picker.
 - **Characters:** rigged 3D characters.
 - **Settings** (the gear): spend limits, per-model budgets, keys.
+
+**Find things:** Gallery, Images and Sprites have search, filters, From and To dates (with Today, Yesterday and This week) and sort. Or ask Jen: "show the dragon images from this week".
+
+**Full screen:** click the preview of a selected image. The left and right arrow keys show the previous and next image in the grid; Esc closes it.
 
 ## Where art comes from
 
@@ -49,7 +54,7 @@ Results arrive as cards with a **Work on this** button. Each image has its own t
 4. **Approve.** Approved art is frozen at pixel level: only scale and placement are allowed. If a platform cannot show it unchanged, Jen stops and asks.
 5. **Export.** `art_export` writes a sprite sheet for Godot, Unity or Phaser into the game directory. It overwrites engine files, so it asks first.
 
-Models (`--model`): `gpt-image-2.5-flare` (default, real transparency), `gpt-image-2.5-sunburst`, `gpt-image-2.6-flare` and `-sunburst`, `gpt-image-2`, several Gemini image models, FLUX through RunComfy, and `local` (ComfyUI). Sprite video uses Wan 2.2 or Veo. Prices: `.playdreams/agent-extensions/_art-studio.md`.
+Models (`--model`): `gpt-image-2.5-flare` (default, real transparency), `gpt-image-2.5-sunburst`, `gpt-image-2.6-flare` and `-sunburst`, `gpt-image-2`, several Gemini image models, and FLUX through RunComfy. `gpt-image-2` can also run on RunComfy with `--backend runcomfy`. Sprite video uses Wan 2.2 (default) or Gemini Omni 1.2 Flash. Prices: `.playdreams/agent-extensions/_art-studio.md`.
 
 ## Sprite sheets
 
@@ -143,7 +148,7 @@ node .playdreams/scripts/art-gen.mjs image --id i-012
 - Over the threshold with the studio closed, the run stops with `APPROVAL_REQUIRED` (exit 5): approve the card in the studio and retry with `--approval-request <id>`, or run it in your own terminal with `--approve-usd <quote>`.
 - Hand-made or external art: `art-studio.mjs register --file <p> --origin <o>`; also `scan`, `list`, `show <artId|path>`, `verify`.
 
-Jen cannot call the underlying generator directly: a hook denies it and prints the `art-gen` command.
+Jen uses `art-gen` for every image. A hook stops the usual shortcuts and prints the `art-gen` command. If a call gets past it, the generator itself still checks your spending limits before anything is sent.
 
 ## Where things live
 

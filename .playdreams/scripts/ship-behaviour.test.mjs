@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { auditScript, EXCLUDED_ENTRY_FUNCS } from "./player-driven.mjs";
 import { repoRoot } from "./paths.mjs";
+import { auditScript, EXCLUDED_ENTRY_FUNCS } from "./player-driven.mjs";
 
 // ship-BEHAVIOUR — the companion to ship-boundary.test.mjs.
 //
@@ -45,7 +45,9 @@ function walk(dir, out = []) {
 
 // The shipped `.gd` surface, derived from the two registries that decide what reaches a project.
 function shippedGdFiles() {
-  const manifest = JSON.parse(readFileSync(path.join(ROOT, ".playdreams/template-manifest.json"), "utf8"));
+  const manifest = JSON.parse(
+    readFileSync(path.join(ROOT, ".playdreams/template-manifest.json"), "utf8"),
+  );
   const stock = JSON.parse(readFileSync(path.join(ROOT, ".playdreams/stock-hashes.json"), "utf8"));
   const set = new Set();
   for (const f of manifest.managed?.files ?? []) if (f.endsWith(".gd")) set.add(norm(f));
@@ -96,17 +98,17 @@ test("SHIP-BEHAVIOUR: no shipped .gd drives the game on a bare launch", () => {
     offenders.length === 0
       ? ""
       : "A shipped .gd runs a driver on a BARE LAUNCH. Every project the harness produces receives " +
-        "this file, so the player presses Play and watches the game play itself:\n  " +
-        offenders.join("\n  ") +
-        "\n\nA test-only driver is kept out of a player launch by ONE of two mechanisms — there is no " +
-        "third, and an export preset CANNOT carry an autoload:\n" +
-        "  1. ARMING — read OS.get_cmdline_args()/get_cmdline_user_args() and `return` BEFORE any " +
-        "activation, so the node is inert unless a launcher asks for it. Use this when the gate must " +
-        "measure the same artifact the store gets (see godot/device_perf_probe.gd).\n" +
-        "  2. CUSTOM EXPORT FEATURE — add a feature tag (e.g. `pd_autoplay`) to the test preset only " +
-        "and gate on OS.has_feature(...). Baked in at build time, so it also survives Android dropping " +
-        "an intent extra. Use this when the driver must not exist in the artifact at all.\n" +
-        `(SceneTree scripts are exempt by design: ${EXCLUDED_ENTRY_FUNCS.join(", ")} is excluded because ` +
-        "`godot --script <path>` is itself the opt-in — see ENTRY_FUNCS in player-driven.mjs.)",
+          "this file, so the player presses Play and watches the game play itself:\n  " +
+          offenders.join("\n  ") +
+          "\n\nA test-only driver is kept out of a player launch by ONE of two mechanisms — there is no " +
+          "third, and an export preset CANNOT carry an autoload:\n" +
+          "  1. ARMING — read OS.get_cmdline_args()/get_cmdline_user_args() and `return` BEFORE any " +
+          "activation, so the node is inert unless a launcher asks for it. Use this when the gate must " +
+          "measure the same artifact the store gets (see godot/device_perf_probe.gd).\n" +
+          "  2. CUSTOM EXPORT FEATURE — add a feature tag (e.g. `pd_autoplay`) to the test preset only " +
+          "and gate on OS.has_feature(...). Baked in at build time, so it also survives Android dropping " +
+          "an intent extra. Use this when the driver must not exist in the artifact at all.\n" +
+          `(SceneTree scripts are exempt by design: ${EXCLUDED_ENTRY_FUNCS.join(", ")} is excluded because ` +
+          "`godot --script <path>` is itself the opt-in — see ENTRY_FUNCS in player-driven.mjs.)",
   );
 });

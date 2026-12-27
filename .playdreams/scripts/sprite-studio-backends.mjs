@@ -7,7 +7,7 @@ import { estimateCostDetailed, priceKnown, providerFor } from "./cost-ledger.mjs
 import { canonicalModelId, IMAGE_MODEL_PROFILES, profileFor } from "./image-model-profiles.mjs";
 import { DEFAULT_OPENAI_IMAGE_MODEL, OPENAI_IMAGE_MODEL_IDS, PRICING } from "./jen-config.mjs";
 import { REF_CAPABLE_BACKENDS } from "./jen-generate-cli.mjs";
-import { RUNCOMFY_EDIT_MODELS } from "./runcomfy-models.mjs";
+import { RUNCOMFY_EDIT_MODELS, RUNCOMFY_GPT_IMAGE_2 } from "./runcomfy-models.mjs";
 import { StoreError } from "./sprite-studio-ids.mjs";
 import { NATIVE_ALPHA_MODELS, QUALITY_TIERS, qualityTiersFor } from "./transparency.mjs";
 
@@ -104,6 +104,10 @@ const OTHER_MODELS = [
     label: "RunComfy / FLUX",
   }),
   ...RUNCOMFY_EDIT,
+  otherEntry("runcomfy", RUNCOMFY_GPT_IMAGE_2.id, 0, {
+    label: "RunComfy / GPT-Image-2",
+    qualities: RUNCOMFY_GPT_IMAGE_2.qualities,
+  }),
   otherEntry("comfyui-local", "local", 0, { label: "ComfyUI (local)" }),
 ];
 
@@ -144,9 +148,11 @@ export function pricedEntry(m, pricing) {
   return { ...m, sizes, qualities, ...(m.id === DEFAULT_MODEL ? { isDefault: true } : {}) };
 }
 
-/** The catalogue the studio offers: every model with at least one priced size x quality. */
+/** The catalogue the studio offers: every runnable model with at least one priced size x quality. */
 export const pricedModels = (cfg) =>
-  IMAGE_MODELS.map((m) => pricedEntry(m, pricingOf(cfg))).filter(Boolean);
+  IMAGE_MODELS.filter((m) => m.backend !== "comfyui-local") // cannot run yet: image-backend-choice.mjs
+    .map((m) => pricedEntry(m, pricingOf(cfg)))
+    .filter(Boolean);
 
 export function listBackends(cfg) {
   const offered = pricedModels(cfg);

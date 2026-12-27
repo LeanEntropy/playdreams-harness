@@ -249,6 +249,35 @@ test("runBatchCompile passes the batch args without a shell and reads the run's 
   assert.equal(r.status, "fail");
 });
 
+test("a time limit is no failure, unless the log already holds compile errors", () => {
+  const run = (log) =>
+    runBatchCompile({
+      unity: "/opt/Unity",
+      projectPath: PROJ,
+      logFile: "/tmp/u.log",
+      deps: {
+        lock: {
+          platform: "linux",
+          readFile: noFile,
+          isAlive: () => false,
+          listProcesses: () => [],
+        },
+        spawn: () => ({
+          status: null,
+          error: Object.assign(new Error("x"), { code: "ETIMEDOUT" }),
+        }),
+        readLog: () => log,
+        removeLog: () => {},
+        logMtime: () => 2000,
+        now: () => 1000,
+      },
+    });
+  const late = run("Refreshing native plugins\n");
+  assert.equal(late.status, "unverifiable");
+  assert.match(late.reason, /not finished: Unity reached the limit/);
+  assert.equal(run(CS0619).status, "fail");
+});
+
 // Real files: the prior log is deleted before launch, so only this run can supply the evidence.
 function realRun(logFile, { write, removeLog, now } = {}) {
   return runBatchCompile({

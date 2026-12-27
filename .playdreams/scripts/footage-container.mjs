@@ -91,7 +91,13 @@ export function containerExtent(energy, { x0, rightmostItemX, threshold, minRun 
 // The two readings, side by side, and whether they corroborate.
 export function capacityReadings({ observedMax, extent, geometry, x0 }) {
   if (!extent.ok)
-    return { ok: false, observedMax, byWidth: null, agreement: "container not found", reason: extent.reason };
+    return {
+      ok: false,
+      observedMax,
+      byWidth: null,
+      agreement: "container not found",
+      reason: extent.reason,
+    };
   const usable = extent.innerRight - x0 + 1;
   const byWidth = Math.max(1, Math.floor((usable - geometry.itemWidth) / geometry.pitch) + 1);
   const agree = Math.abs(byWidth - observedMax) <= 0;
@@ -113,9 +119,6 @@ export function medianMeanLuma(median) {
   let s = 0;
   const n = median.width * median.height;
   for (let i = 0; i < n; i++)
-    s += luma(
-      [median.data[i * 3], median.data[i * 3 + 1], median.data[i * 3 + 2], 255],
-      0,
-    );
+    s += luma([median.data[i * 3], median.data[i * 3 + 1], median.data[i * 3 + 2], 255], 0);
   return s / n;
 }

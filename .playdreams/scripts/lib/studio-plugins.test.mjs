@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { makeTempDir } from "./test-tmp.mjs";
 import path from "node:path";
 import { test } from "node:test";
 import { ACTIONS, invoke, toolsFor } from "../playdreams-mcp/action-registry.mjs";
@@ -13,6 +12,7 @@ import {
   resetStudioPlugins,
   withPlugins,
 } from "./studio-plugins.mjs";
+import { makeTempDir } from "./test-tmp.mjs";
 
 const quiet = { log: () => {} };
 const ON = { PD_STUDIO_PLUGINS: "1" };

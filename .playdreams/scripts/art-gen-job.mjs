@@ -13,6 +13,7 @@ import { deliver, layerOf, writeManifest } from "./art-gen-deliver.mjs";
 import { frozenRef } from "./art-gen-job-plan.mjs";
 import { layerManifest, siblingOut } from "./art-gen-layers.mjs";
 import { perceptionOpts, publishItem, replayedJob } from "./art-gen-perceive-deliver.mjs";
+import { jobCalls } from "./art-gen-price.mjs";
 import { blobPath } from "./art-plan-store.mjs";
 import { WriteTargetError } from "./art-write-root.mjs";
 import { canonicalModelId } from "./image-model-profiles.mjs";
@@ -22,6 +23,7 @@ import { allocateImageIds } from "./sprite-studio-collection.mjs";
 import { StoreError } from "./sprite-studio-ids.mjs";
 import { releaseUnsubmitted, runOne } from "./sprite-studio-image-item.mjs";
 import { beginLease as beginLeaseDefault, spawnGenerateCli } from "./sprite-studio-image-run.mjs";
+import { NOT_STARTED } from "./sprite-studio-paid-work.mjs";
 
 const isDerived = (it) => Boolean(it.layer && it.layer.role !== "composite");
 
@@ -210,6 +212,7 @@ export async function generateJob(studio, plan, planDigest, o) {
         // Each model's monthly cap is checked on its own items' share of the quote.
         models: fresh.map((it) => canonicalModelId(it.model)),
         itemUsd: fresh.map((it) => (Number(it.usd) || 0) + (Number(it.probeUsd) || 0)),
+        calls: jobCalls(fresh, { approved: o.approved === true, cfg: studio.cfg }),
         allocate: () => allocateImageIds(studio.root, fresh.length, { now }).imageIds,
       });
   if (reservation.replayed)
@@ -242,14 +245,11 @@ export async function generateJob(studio, plan, planDigest, o) {
     }
     const k = fresh.indexOf(it);
     const imageId = reservation.items[k];
-    if (isDerived(it) && !ctx.sourceId) {
-      releaseUnsubmitted(studio.root, operationId, imageId, it.usd, "the composite did not store");
-      results.push({
-        imageId,
-        ok: false,
-        error: "skipped: the composite did not store",
-        actualUsd: 0,
-      });
+    const orphan = isDerived(it) && !ctx.sourceId && "skipped: the composite did not store";
+    const error = studio.paidWork?.closing ? NOT_STARTED : orphan;
+    if (error) {
+      releaseUnsubmitted(studio.root, operationId, imageId, it.usd, error);
+      results.push({ imageId, ok: false, error, actualUsd: 0 });
       continue;
     }
     let r;

@@ -4,7 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { HARNESS_GITIGNORE_MARKER, install } from "./install-into.mjs";
-import { REPO_ROOT } from "./install-into-testkit.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
@@ -19,7 +19,7 @@ test("install(): a Unity install ignores the MCP credential; godot/web do not", 
     try {
       writeFileSync(join(tmp, ".gitignore"), "Assets/\n");
       const report = install({
-        sourceRoot: REPO_ROOT,
+        sourceRoot: smallSource(),
         targetRoot: tmp,
         includeCodeTemplates: false,
         engine,
@@ -47,7 +47,11 @@ test("install() brings a pre-`**/` project's .gitignore forward (the update path
   try {
     const stale = `Library/\n\n${HARNESS_GITIGNORE_MARKER}\nnode_modules/\n.env\n.playdreams/var/state/\n`;
     writeFileSync(join(tmp, ".gitignore"), stale);
-    const report = install({ sourceRoot: REPO_ROOT, targetRoot: tmp, includeCodeTemplates: false });
+    const report = install({
+      sourceRoot: smallSource(),
+      targetRoot: tmp,
+      includeCodeTemplates: false,
+    });
     assert.equal(report.gitignoreMerged, true, "the stale block must be topped up");
     const out = readFileSync(join(tmp, ".gitignore"), "utf8");
     assert.match(out, /\*\*\/\.playdreams\/var\/state\//, "the subdirectory-safe rule arrives");

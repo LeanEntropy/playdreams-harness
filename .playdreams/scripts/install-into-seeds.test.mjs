@@ -7,6 +7,7 @@ import {
   copyDecision,
   DECLINED_PATH,
   hashContent,
+  inManagedHashScope,
   install,
   readDeclined,
   SEED_HASHES_PATH,
@@ -212,18 +213,15 @@ test("state seeds: preserved on every ordinary run, overwritten only by --adopt-
   }
 });
 
-test("model-router.mjs is project-owned (seed-if-absent): preserved when present, seeded when absent", () => {
+test("model-router.mjs is a normal harness file: an edited copy is preserved, a stock one refreshed", () => {
   const ROUTER = ".playdreams/scripts/model-router.mjs";
-  assert.ok(
-    SEED_IF_ABSENT.has(ROUTER),
-    "model-router.mjs must be seed-if-absent (each project owns its tier map)",
-  );
-  // present in target -> skip (never clobber the project's own model routing)
-  assert.equal(copyDecision(ROUTER, { targetExists: true }), "skip");
-  // absent -> copied on first install (still shipped)
-  assert.equal(copyDecision(ROUTER, { targetExists: false }), "copy");
-  // --force still overwrites, by request
-  assert.equal(copyDecision(ROUTER, { targetExists: true, force: true }), "copy");
+  assert.ok(!SEED_IF_ABSENT.has(ROUTER), "its model choice lives in config.json `routing`");
+  assert.ok(inManagedHashScope(ROUTER));
+  const d = (o) => copyDecision(ROUTER, { targetExists: true, managedScope: true, ...o });
+  assert.equal(d({ managedDisposition: "customized" }), "skip", "never clobbered");
+  assert.equal(d({ managedDisposition: "unknown" }), "skip");
+  assert.equal(d({ managedDisposition: "stale-stock" }), "copy");
+  assert.equal(copyDecision(ROUTER, { targetExists: false, managedScope: true }), "copy");
 });
 
 test("SEED_IF_ABSENT covers the project-customizable files", () => {

@@ -27,6 +27,7 @@ import {
 } from "./lib/isolated-user-dir.mjs";
 import { guardRunnerCli } from "./lib/runner-cli.mjs";
 import { killTree, spawnSmokeChild, tailLines } from "./lib/smoke-child.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { declareOutcome, installCrashGuard, runnerOutcome } from "./lib/verdict-outcome.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { judgePngFile } from "./pixel-verdict.mjs";
@@ -59,7 +60,7 @@ export function shotArgs({ projectDir, resolved, outPath, runId, driver = DRIVER
     "--path",
     projectDir,
     "--position",
-    "5000,5000", // off-screen; windowed, since headless renders nothing capturable
+    "5000,5000", // windowed, since headless renders nothing; on Windows the spawn hides it (captureArgs)
     "--fixed-fps",
     String(resolved.fps),
     "--resolution",
@@ -114,7 +115,7 @@ export function runShot({
   resolved,
   outPath,
   runId,
-  timeoutMs = 120000,
+  timeoutMs = timeLimits().startMs,
   importTimeoutMs,
   spawnFn: spawnFnRaw = spawnSmokeChild,
   userDirFn = createIsolatedUserDir,
@@ -212,7 +213,7 @@ export async function main(argv = process.argv.slice(2)) {
     resolved,
     outPath,
     runId,
-    timeoutMs: p.timeoutMs ?? 60000 + resolved.simTimeMs * 4,
+    timeoutMs: p.timeoutMs ?? timeLimits().startMs + resolved.simTimeMs * 4,
     importTimeoutMs: p.importTimeoutMs ?? undefined,
     userDirFn: captureUserDirFn(p.flags, process.env, readConfig(repoRoot)),
   });

@@ -92,7 +92,9 @@ node .playdreams/scripts/run-capture.mjs <scene> <label> [afterFrames]
   `--user-arg X` instead (also one value each, repeatable) — the runner passes those after a bare `--`.
 - **Window size.** With no `--width/--height` the window is the project's own viewport size, turned
   to its `window/handheld/orientation` (portrait stays portrait). A size taller than the screen
-  switches the window borderless first, so the OS does not clamp it. A scene that pins its own canvas
+  lifts the OS's height limit first, so the window is not clamped. On Windows the window stays hidden;
+  a project set to start fullscreen or maximised shows it for a moment, then captures at the right
+  size. A scene that pins its own canvas
   (e.g. `content_scale_size`) saves the canvas size: that is `ok` with a `sizeNote` explaining it —
   unless you passed `--store-dims` (store screenshots must be exact), which keeps it `wrong-size`.
 - The runner prints one JSON line, e.g.
@@ -156,7 +158,7 @@ Other statuses:
 - `no_marker` — Godot ran and exited without ever capturing. The capture call
   was not reached; check it is on a code path the scene actually executes.
 - `timeout` — Godot did not finish within the runner budget (it hung) and was killed with its
-  process tree. The budget is `max(45 s, ready-timeout + after-seconds + 30 s)`; `--timeout-ms N`
+  process tree. The budget is `ready-timeout + after-seconds + 10 min`; `--timeout-ms N`
   overrides it. The result carries `elapsedMs` and `stdoutTail` (the last output lines) — read
   them to see where it stalled.
 - `error` — Godot crashed or the save failed. Check the `stderr` field. `error: "draw_timeout"`

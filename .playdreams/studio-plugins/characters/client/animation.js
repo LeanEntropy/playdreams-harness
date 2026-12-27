@@ -60,18 +60,22 @@ export function animationPane(T,{model,offset,associations,clips,scene,draw,sign
   signal.addEventListener("abort",()=>root.traverse(n=>n.skeleton?.dispose()),{once:true});
   const state={};
   function controls(onChange) {
-    const end=blendControls(T,model,clips,offset,associations,player,split,panel,select,value=>{state.events?.(value);onChange(value);});
+    const end=blendControls(T,model,clips,offset,associations,player,split,panel,select,value=>{
+      if (value) state.onCompare?.();
+      state.events?.(value);
+      onChange(value);
+    });
     photoSheet(T,root,clips,panel,select,photos);
     return end;
   }
   if (!feet.length) {
-    panel.textContent="Foot trails need L_ToeBase or R_ToeBase joints.";
+    panel.innerHTML='<p title="Joints named L_ToeBase or R_ToeBase">Foot trails need toe joints. This model has none that the studio knows.</p>';
     const end=controls(()=>{});
-    return Object.assign(state,{refresh(){ if(panel.hidden) end(); },move(){}});
+    return Object.assign(state,{end,refresh(){ if(panel.hidden) end(); },move(){}});
   }
   // Keep a pristine pose before transport, attachments or procedural layers run.
   for(const foot of feet) foot.node=root.getObjectByName(foot.node.name);
-  panel.innerHTML=`<strong>Mixer only</strong>
+  panel.innerHTML=`<strong title="Only the clip moves the model. Springs are off.">Animation only</strong>
     <h3>Auto-contact slip</h3><small>Estimated from height · longest horizontal path during one contact</small>
     <p>Choose a clip below the viewer.</p>
     <fieldset hidden>
@@ -123,6 +127,7 @@ export function animationPane(T,{model,offset,associations,clips,scene,draw,sign
         geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));
         geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
         line=new T.LineSegments(geo,new T.LineBasicMaterial({vertexColors:true,toneMapped:false}));
+        line.userData.overlay=true;
         scene.add(line);
         move();
       }
@@ -153,7 +158,7 @@ export function animationPane(T,{model,offset,associations,clips,scene,draw,sign
   });
   select.addEventListener("change",refresh);
   if (!panel.hidden) refresh();
-  return Object.assign(state,{refresh,move});
+  return Object.assign(state,{end,refresh,move});
 }
 
 // Integrate the linear speed ramp so a seek and a live frame have the same

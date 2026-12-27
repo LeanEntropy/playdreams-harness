@@ -20,19 +20,17 @@ import { cliWritePath } from "./art-write-root.mjs";
 import { flatKeyColorFor, loadJenConfig } from "./jen-config.mjs";
 import { keyFromBorder } from "./lib/border-key.mjs";
 import { defringe } from "./lib/defringe.mjs";
+import { parseHex } from "./lib/hex-rgb.mjs";
 import { alphaFromLuma } from "./lib/luma-alpha.mjs";
 import { decodePng, encodePng } from "./png-codec.mjs";
 
 export function hexToRgb(hex) {
-  const h = hex.replace(/^#/, "");
-  return {
-    r: parseInt(h.slice(0, 2), 16),
-    g: parseInt(h.slice(2, 4), 16),
-    b: parseInt(h.slice(4, 6), 16),
-  };
+  const rgb = parseHex(hex);
+  if (!rgb) throw new Error(`"${hex}" is not a colour: write it as #RRGGBB or #RGB`);
+  return rgb;
 }
 
-export function keyOut(rgba, width, height, key, tolerance) {
+export function keyOut(rgba, _width, _height, key, tolerance) {
   const out = Buffer.from(rgba);
   for (let i = 0; i < out.length; i += 4) {
     const dr = out[i] - key.r,

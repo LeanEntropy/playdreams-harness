@@ -9,6 +9,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { tint } from "./tint.js";
 import { animationPane } from "./animation.js";
+import { frameLoop } from "./frame-loop.js";
+import { findFront,fitPoints,namedView,viewDirection } from "./views.js";
+import { covered as coveredBy,outline } from "./framing.js";
 import { playback } from "./playback.js";
 import { bakedHeadMotion,bakedMorphClip,headJoint,morphTake } from "./head-offset.js";
 
@@ -53,11 +56,14 @@ function dispose(root) {
   }
 }
 
-export function createViewer(figure) {
+/** `foot` holds the buttons over the stage's lower edge. A fitted view keeps the model above them. */
+export function createViewer(figure,foot) {
   const renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
   const canvas = renderer.domElement;
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
   canvas.setAttribute("aria-label","3D preview");
+  canvas.tabIndex = 0;
+  canvas.addEventListener("pointerdown",()=>canvas.focus({preventScroll:true}));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32,1,0.01,100);
   const controls = new OrbitControls(camera,canvas);
@@ -65,13 +71,13 @@ export function createViewer(figure) {
   const hemi = new THREE.HemisphereLight();
   scene.add(hemi,key);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  let comparison, model, mixer, player, frame, last, skeleton, card, offset;
+  let comparison, model, mixer, player, skeleton, card, offset, front = 0, onSpin, onLook, looking, mirror, covered = false, stood;
   function light(name) {
     const p = presets[name];
     key.color.setHex(p.sun);
     key.intensity = p.sunI;
-    // The initial camera looks from -Z. Rotate the reference lighting accordingly.
-    key.position.fromArray(p.dir).applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
+    // The presets light a front at +Z. Turn them to the side this model looks to.
+    key.position.fromArray(p.dir).applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI-front);
     hemi.color.setHex(p.sky);
     hemi.groundColor.setHex(p.ground);
     hemi.intensity = p.hemi;
@@ -81,18 +87,21 @@ export function createViewer(figure) {
     card.material.color.setHex(["night","blue","predawn"].includes(name) ? 0xffffff : 0x384759);
     draw();
   }
-  function stopClock() {
-    cancelAnimationFrame(frame);
-    frame = last = undefined;
-  }
-  function tick(now) {
-    frame = undefined;
-    const elapsed = now - (last ?? now);
-    last = now;
-    player.tick(elapsed / 1000);
-  }
+  const loop = frameLoop({request:run=>requestAnimationFrame(run),cancel:id=>cancelAnimationFrame(id),draw,
+    ready:()=>model && !document.hidden && figure.clientWidth && !renderer.getContext().isContextLost(),
+    onSpin:on=>onSpin?.(on),
+    turn(seconds) {
+      // A tool that takes the pointer turns the controls off.
+      if (!controls.enabled) return false;
+      camera.position.sub(controls.target).applyAxisAngle(new THREE.Vector3(0,1,0),seconds*.7).add(controls.target);
+      controls.update();
+      return true;
+    }});
   function draw() {
-    if (!model || document.hidden) return;
+    if (!model || document.hidden || loop.turning) return;
+    loop.drawn();
+    mirror?.();
+    if (covered) return;
     if (card.visible) {
       card.rotation.y = controls.getAzimuthalAngle();
       card.position.x = offset.x + Math.cos(card.rotation.y)*offset.z;
@@ -198,11 +207,20 @@ export function createViewer(figure) {
     renderer.setSize(w,h,false);
     camera.aspect = w/h;
     camera.updateProjectionMatrix();
+    // Nobody has moved the camera since: the same view fits the new size.
+    if (stood && camera.position.distanceTo(stood.eye)<1e-6 && controls.target.distanceTo(stood.target)<1e-6) return stood.again();
     if (card?.visible) fitScale();
     draw();
   }
   const observer = new ResizeObserver(resize);
   controls.addEventListener("change",draw);
+  // From where the camera stands, so an orbit, a spin or a restored view needs no word of its own.
+  function look() {
+    const name = namedView(camera.position.clone().sub(controls.target).toArray(),front);
+    if (name!==looking) onLook?.(looking = name);
+  }
+  controls.addEventListener("change",look);
+  controls.addEventListener("start",()=>loop.spin(false));
   return {
     async open(bytes,signal,report,view) {
       const manager = new THREE.LoadingManager();
@@ -218,15 +236,29 @@ export function createViewer(figure) {
       model.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(model,true);
       const size = box.getSize(new THREE.Vector3());
-      box.getCenter(controls.target);
-      camera.position.copy(controls.target);
-      if (size.z > size.y) {
-        const distance = size.length()*2.05;
-        camera.position.addScaledVector(new THREE.Vector3(0.82,0.22,0.53).normalize(),distance);
-      } else camera.position.z -= Math.max(size.y,size.x)*2.15 + size.z/2;
+      const middle = box.getCenter(new THREE.Vector3()), joints = [];
+      model.traverse(node=>{
+        if (node.isBone) joints.push({name:node.name,parent:node.parent?.name,position:node.getWorldPosition(new THREE.Vector3()).toArray()});
+      });
+      front = findFront(joints,middle.toArray(),size.y);
+      const points = outline(THREE,{model,clips:gltf.animations,box,middle});
+      const opening = size.z > size.y ? new THREE.Vector3(0.82,0.22,0.53).normalize() : new THREE.Vector3(0,0,-1);
       if (view) {
-        camera.position.copy(view.eye);
-        controls.target.copy(view.target);
+        camera.position.fromArray(view.eye);
+        controls.target.fromArray(view.target);
+      }
+      /** Stand in `direction` from the middle of the model, far enough to show all of it. */
+      function stand(direction) {
+        const {top,bottom} = coveredBy(figure,foot), height = figure.clientHeight || 1;
+        const {distance,lift} = fitPoints({...points,direction:direction.toArray(),fov:camera.fov,aspect:camera.aspect,
+          top:Math.min(.25,top/height),bottom:Math.min(.35,bottom/height)});
+        controls.target.copy(middle);
+        controls.target.y += lift;
+        camera.position.copy(controls.target).addScaledVector(direction,distance);
+        controls.update();
+        if (card.visible) fitScale();
+        stood = {eye:camera.position.clone(),target:controls.target.clone(),again:()=>stand(direction)};
+        draw();
       }
       skeleton = new THREE.SkeletonHelper(model);
       skeleton.visible = false;
@@ -235,22 +267,17 @@ export function createViewer(figure) {
       card = scaleCard();
       card.visible = false;
       card.position.y = box.min.y;
-      offset = new THREE.Vector3(controls.target.x,controls.target.z,Math.hypot(size.x,size.z)/2+.34);
+      offset = new THREE.Vector3(middle.x,middle.z,Math.hypot(size.x,size.z)/2+.34);
       scene.add(skeleton,card);
-      light("studio");
       figure.prepend(canvas);
+      if (!view) stand(opening);
+      light("studio");
       controls.update();
       observer.observe(figure);
+      observer.observe(foot);
       resize();
       mixer = new THREE.AnimationMixer(model);
       let playing = false, motion;
-      function schedule() {
-        if (!playing || document.hidden || !figure.clientWidth || renderer.getContext().isContextLost()) {
-          stopClock();
-        } else if (frame === undefined) {
-          frame = requestAnimationFrame(tick);
-        }
-      }
       const track=gltf.parser.json.extras?.headOffset;
       const clip=bakedMorphClip(track,gltf.animations);
       const driver=clip && bakedHeadMotion(track,morphTake(clip),headJoint(model),gltf.parser.associations);
@@ -260,24 +287,25 @@ export function createViewer(figure) {
       },(time,duration,running) => {
         playing = running;
         report(time,duration,running);
-        schedule();
+        loop.playing(running);
       },driver && {clip,driver});
-      function resume() { draw(); schedule(); }
+      loop.follow(player);
+      function resume() { draw(); loop.schedule(); }
       document.addEventListener("visibilitychange",resume,{signal});
-      canvas.addEventListener("webglcontextlost",stopClock,{signal});
+      canvas.addEventListener("webglcontextlost",loop.stop,{signal});
       canvas.addEventListener("webglcontextrestored",resume,{signal});
-      const visibility = new ResizeObserver(schedule);
+      const visibility = new ResizeObserver(loop.schedule);
       visibility.observe(figure);
       signal.addEventListener("abort",() => visibility.disconnect(),{once:true});
       let original;
-      return {face:(panel,library,label)=>facePane(THREE,{canvas,label,library,clips:gltf.animations,
+      return {face:(panel,library,label,edits)=>facePane(THREE,{canvas,label,library,edits,clips:gltf.animations,
           offset:gltf.parser.json.extras?.headOffset,associations:gltf.parser.associations,
-          model,camera,controls,draw,box,size,signal},panel),
+          model,camera,controls,draw,box,size,front,signal},panel),
         animation:(...args)=>motion=animationPane(THREE,{model,offset:gltf.parser.json.extras?.headOffset,
           associations:gltf.parser.associations,clips:gltf.animations,scene,draw,signal,player,split,skinCopy,photos},...args),
-        parts:(panel,api,params,bar)=>partsPane({panel,api,params,bar,signal,mesh:characterMesh,bytes,manager,dispose,
+        parts:(panel,api,params,bar,edits)=>partsPane({panel,api,params,bar,edits,signal,mesh:characterMesh,bytes,manager,dispose,
           renderer,canvas,camera,scene,controls,draw,player,clips:gltf.animations,atlas:()=>original}),
-        chain:(root,api,params,bar,review,showBone)=>chainEditor({root,api,params,bar,review,showBone,signal,
+        chain:(root,api,params,bar,review,showBone,edits)=>chainEditor({root,api,params,bar,review,showBone,edits,signal,
           mesh:characterMesh,scene,camera,canvas,draw,controls}),
         restAxis({from,points}) {
           const bone=characterMesh.skeleton.bones.find(b=>b.name===from);
@@ -298,7 +326,43 @@ export function createViewer(figure) {
         testPose:(root,mode)=>testPose(THREE,{model,associations:gltf.parser.associations,
           draw,signal,camera,canvas,controls,scene},root,mode),
         heatmap:root=>heatmap(THREE,{model,draw,signal,camera,controls},root),
-        height:size.y,clips:gltf.animations,player,light,
+        height:size.y,clips:gltf.animations,player,light,front,three:THREE.REVISION,
+        /** `run` hears of every draw, so another preview can follow. Covered, this one draws nothing. */
+        mirror(run) { mirror = run; },
+        cover(on) {
+          covered = on;
+          if (!on) draw();
+        },
+        set onSpin(run) { onSpin = run; },
+        /** `run` hears which named view the camera stands in, now and after every change. */
+        set onLook(run) { onLook = run; looking = null; look(); },
+        spin:on=>loop.spin(on),
+        look(name) {
+          loop.spin(false);
+          stand(new THREE.Vector3(...viewDirection(name,front)));
+        },
+        resetView() {
+          loop.spin(false);
+          stand(opening);
+        },
+        zoom(direction) {
+          const away = camera.position.clone().sub(controls.target), length = size.length();
+          away.setLength(Math.max(length*.15,Math.min(length*8,away.length()*(direction>0 ? .8 : 1.25))));
+          camera.position.copy(controls.target).add(away);
+          controls.update();
+          draw();
+        },
+        /** Plain numbers, so another preview can use them. With `next`, the camera goes there. */
+        view(next) {
+          if (next) {
+            loop.spin(false);
+            camera.position.fromArray(next.eye);
+            controls.target.fromArray(next.target);
+            controls.update();
+            draw();
+          }
+          return {eye:camera.position.toArray(),target:controls.target.toArray()};
+        },
         async attach(socket,item) {
           const bone = characterMesh.skeleton?.bones.find(b=>b.name===socket.bone);
           if (!bone) throw Error("Missing hand");
@@ -339,6 +403,23 @@ export function createViewer(figure) {
             draw();
           };
         },
+        /** What the stage shows now, as its own canvas. Editing handles stay out, overlays stay in. */
+        picture() {
+          const shown = [hemi,key,model,skeleton,card,comparison?.copy,comparison?.helper];
+          const handles = scene.children.filter(o=>o.visible && !o.userData.overlay && !shown.includes(o));
+          for (const handle of handles) handle.visible = false;
+          const copy = document.createElement("canvas");
+          copy.width = canvas.width;
+          copy.height = canvas.height;
+          try {
+            draw(); // the buffer is gone after this frame, so the copy is made at once
+            copy.getContext("2d").drawImage(canvas,0,0);
+          } finally {
+            for (const handle of handles) handle.visible = true;
+            draw();
+          }
+          return copy;
+        },
         skeleton(enabled) { skeleton.visible = enabled; draw(); },
         wireframe(enabled) {
           model.traverse(node => {
@@ -354,7 +435,10 @@ export function createViewer(figure) {
       };
     },
     clear() {
-      stopClock();
+      loop.spin(false);
+      loop.playing(false);
+      onSpin = onLook = mirror = stood = null;
+      covered = false;
       observer.disconnect();
       canvas.remove();
       if (!model) return;

@@ -40,7 +40,8 @@ test("the filter controls render from IMAGE_FILTER_FACETS, in order, as one stud
   const html = renderFilters({ subject: { hero: 2 }, op: { generate: 2 } }, { subject: "hero" });
   assert.match(html, /<form [^>]*id="im-filters" data-action="studio_filter"/);
   const names = [...html.matchAll(/<(?:select|input)[^>]* name="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, IMAGE_FILTER_FACETS);
+  // The Gallery's layout: Search on top, then the page's dropdowns, the dates and Sort (page-local).
+  assert.deepEqual(names, ["text", ...IMAGE_FILTER_FACETS.filter((k) => k !== "text"), "sort"]);
   assert.doesNotMatch(html, /g-field/, "compact: each label sits inside its control (g-pill)");
   assert.match(html, /<option value="hero" selected>hero \(2\)<\/option>/);
   const approved = /<select name="approved"[^>]*>([\s\S]*?)<\/select>/.exec(html)[1];
@@ -53,7 +54,7 @@ test("the filter controls render from IMAGE_FILTER_FACETS, in order, as one stud
 test("the list query carries only the set facets plus paging", () => {
   assert.equal(
     listQuery({ subject: "hero", tag: "", approved: "no" }, 60),
-    "images?subject=hero&approved=no&offset=60&limit=60",
+    "images?subject=hero&approved=no&sort=newest&offset=60&limit=60",
   );
 });
 
@@ -129,7 +130,7 @@ test("Edit from this: the Create form carries the source and the generate body n
 test("no stage: the page has one detail panel, no list | stage split and no view toolbar", () => {
   const page = read("images.js");
   assert.doesNotMatch(page, /im-stage|im-ws|im-list|renderStage|data-zoom|data-bg/);
-  assert.match(page, /wireLightbox\(detail\)/, "the detail preview opens full screen");
+  assert.match(page, /wireLightbox\(detail[,)]/, "the detail preview opens full screen");
   assert.match(page, /images\/\$\{encodeURIComponent\(id\)\}\/lineage/, "the detail loads lineage");
   assert.doesNotMatch(read("images-view.js"), /renderStage|im-stage|im-tools/);
 });
@@ -209,7 +210,7 @@ test("the Create form's bodies pass the real estimate and generate boundary", ()
 });
 
 test("a paid Generate waits on the existing approval card, then retries with x-pd-approval", () => {
-  const page = read("images.js");
+  const page = read("images-create.js"); // the Create panel, split out of images.js
   assert.match(page, /NEEDS_CONFIRMATION/);
   assert.match(page, /"x-pd-approval"/);
   assert.match(page, /addEventListener\("ss:approval"/);
@@ -235,7 +236,10 @@ test("the detail preview opens full screen from its own full-resolution media UR
 
 test("a parent with a role renders its reference thumbnail button (lightbox to the full image)", () => {
   const html = renderImageDetail(ITEM, {
-    parents: [{ imageId: "i-003", role: "source" }, { imageId: "not-an-id", role: "ref" }],
+    parents: [
+      { imageId: "i-003", role: "source" },
+      { imageId: "not-an-id", role: "ref" },
+    ],
     children: [],
   });
   assert.match(

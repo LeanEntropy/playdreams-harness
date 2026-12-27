@@ -1,59 +1,71 @@
-// SessionStart: derive the active Godot version from the binary and reconcile every per-project pin,
-// so a user upgrade is "edit .env GODOT_BIN + restart" and nothing else. Idempotent; only-on-drift;
-// prints exactly what it changed. Honors HARNESS_ENGINE_AUTORECONCILE=false. Never blocks a session.
+// SessionStart: compare the installed Godot with the version the GAME is on. It changes NOTHING in
+// the project: a difference (major.minor) is said once per pair of versions, and the user decides
+// (lib/engine-mismatch.mjs). A record that differs from the game's own files is said once too
+// (lib/engine-record.mjs). Also: a GODOT_BIN that points nowhere, an untested engine, a GODOT_BIN disagreement, missing export
+// templates. HARNESS_ENGINE_AUTORECONCILE=false turns the check off. Never blocks a session.
 
+import { checkTargetTemplates, untestedEngineNotice } from "../scripts/engine-reconcile.mjs";
 import {
-  checkTargetTemplates,
-  reconcileVersionStores,
-  untestedEngineNotice,
-} from "../scripts/engine-reconcile.mjs";
-import { detectBinDisagreement, resolveEngineVersionCached } from "../scripts/engine-version.mjs";
+  binProblem,
+  detectBinDisagreement,
+  resolveEngineVersionCached,
+} from "../scripts/engine-version.mjs";
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
+import {
+  firstSighting,
+  godotMismatch,
+  mismatchContext,
+  mismatchText,
+} from "../scripts/lib/engine-mismatch.mjs";
+import { wrongRecord, wrongRecordContext, wrongRecordText } from "../scripts/lib/engine-record.mjs";
 import { appendEvent } from "../scripts/telemetry.mjs";
 
-// Pure core: all IO is injected, so the test never spawns Godot or writes the FS.
+/**
+ * Pure core: all IO is injected, so the test never spawns Godot or writes the FS.
+ * → { context (lines for Claude), screen (the message the user sees, or "") }.
+ */
 export function syncEngineVersion({
   resolve,
   disagree,
-  reconcile,
+  mismatch,
+  first,
   templates,
   untested = () => "",
+  record = () => null,
+  firstRecord = () => true,
+  problem = () => null,
 }) {
   const v = resolve();
-  if (!v) return ""; // no binary resolved → nothing to do (silent)
+  if (!v) {
+    const p = problem(); // a GODOT_BIN that is set but wrong; none at all stays silent
+    return p ? { context: `[engine] ${p}`, screen: p } : { context: "", screen: "" };
+  }
   const lines = [];
-  let r;
-  try {
-    r = reconcile(v.majorMinor);
-  } catch (e) {
-    r = { changed: [], failed: `${e?.message ?? e} — no store changed` };
+  let screen = "";
+  const m = mismatch(v.majorMinor);
+  if (m && first(m)) {
+    lines.push(mismatchContext(m));
+    screen = mismatchText(m);
   }
-  if (r.failed) {
-    // Surfaced, never hidden: a store the reconcile could not read or write (all-or-none held).
-    lines.push(`[engine] reconcile FAILED for binary ${v.majorMinor}: ${r.failed}`);
-  } else if (r.refused) {
-    lines.push(`[engine] binary ${v.majorMinor} (${v.bin}) — nothing reconciled: ${r.refused}`);
-  } else if (r.older) {
-    lines.push(
-      `[engine] binary ${r.older.binary} is OLDER than the project (${r.older.project}): point GODOT_BIN at a ${r.older.project} build, or /upgrade-engine ${r.older.binary} --downgrade to downgrade deliberately`,
-    );
-  } else {
-    if (r.changed.length)
-      lines.push(`[engine] reconciled to ${v.majorMinor} (from ${v.bin}): ${r.changed.join(", ")}`);
-    const u = untested(v.majorMinor);
-    if (u) lines.push(u);
+  const w = m ? null : record(v.majorMinor);
+  if (w && firstRecord(w)) {
+    lines.push(wrongRecordContext(w));
+    screen = wrongRecordText(w);
   }
+  const u = m ? "" : untested(v.majorMinor);
+  if (u) lines.push(u);
   const d = disagree();
   if (d.disagree)
     lines.push(
       `[engine] note: .env GODOT_BIN (${d.envBin}) is in effect — a differing OS env GODOT_BIN (${d.osBin}) is ignored (local .env wins for both scripts and the MCP).`,
     );
-  const t = templates(v.full);
+  // With another version installed, its templates are not the ones this game needs.
+  const t = m ? { ok: true } : templates(v.full);
   if (!t.ok)
     lines.push(
       `[engine] export templates for ${t.expected} NOT found under ${t.dir ?? "(unresolved)"} — install them (Editor → Manage Export Templates) or run /upgrade-engine. Exports will fail until then.`,
     );
-  return lines.join("\n");
+  return { context: lines.join("\n"), screen };
 }
 
 // The live deps, ONE definition for both SessionStart entry points (this hook's main and
@@ -62,7 +74,11 @@ export function liveSyncDeps(root) {
   return {
     resolve: () => resolveEngineVersionCached({ root }),
     disagree: () => detectBinDisagreement({ root }),
-    reconcile: (mm) => reconcileVersionStores({ root, majorMinor: mm }),
+    mismatch: (mm) => godotMismatch({ root, installed: mm }),
+    first: (m) => firstSighting({ root, mismatch: m }),
+    record: (mm) => wrongRecord({ root, installed: mm }),
+    firstRecord: (w) => firstSighting({ root, key: `godot-record@${w.record}->${w.game}` }),
+    problem: () => binProblem({ root, onlyWhenSet: true }),
     templates: (full) => checkTargetTemplates({ full }),
     untested: (mm) =>
       untestedEngineNotice({
@@ -77,11 +93,11 @@ if (isEntrypoint(import.meta.url)) {
   if (/^(0|false|no|off)$/i.test(process.env.HARNESS_ENGINE_AUTORECONCILE ?? "")) process.exit(0);
   try {
     const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
-    const out = syncEngineVersion(liveSyncDeps(root));
-    if (out) console.log(out);
+    const { context } = syncEngineVersion(liveSyncDeps(root));
+    if (context) console.log(context);
   } catch (e) {
-    // Never block a session on version sync — but never hide the failure either.
-    console.log(`[engine] version sync FAILED: ${e?.message ?? e}`);
+    // Never block a session on the version check — but never hide the failure either.
+    console.log(`[engine] version check FAILED: ${e?.message ?? e}`);
   }
   process.exit(0);
 }

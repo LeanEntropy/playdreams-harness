@@ -16,7 +16,7 @@ globs: ["**/screens-spec.json", "**/art-direction.json", "**/ui-spec*.json"]
 Before generating concepts, ensure these exist:
 1. `screens-spec.json` — defines screen structure (elements, flow). If missing, generate it from the GDD first.
 2. `art-direction.json` — defines palette, style, mood. Read it from `.playdreams/var/jen/art-direction.json` — the one canonical path (`paths.mjs` `ART_DIRECTION`); there is no alternate location.
-3. **Generation backend (optional).** AI image generation runs through `jen-generate.mjs` (RunComfy / local ComfyUI / GPT-Image-2). Check whether a backend secret is present before relying on it:
+3. **Generation backend (optional).** AI image generation runs through `art-gen.mjs` (`_art-studio.md`). Check whether a backend secret is present before relying on it:
    `node -e "import('./.playdreams/scripts/jen-config.mjs').then(m=>{const c=m.loadJenConfig('.');console.log(JSON.stringify(c.secretsPresent))})"`
    If the backend for the configured `generation.backend` has its secret present, the concept-image step (Step 4) runs. If **no** backend secret is present, that step is skipped and the workflow produces HTML mockups only — the HTML-mockup path is the explicit fallback, not a degraded mode.
 
@@ -153,16 +153,20 @@ Rules for HTML concepts:
 > If none is present, skip this step — the HTML mockups from Step 3 are the
 > review surface.
 
-For each concept, generate one image via `jen-generate.mjs`. The de-sloppify
-pre-pass is automatic (it strips quality-slop tokens and appends the palette +
-64px readability anchor), so write a plain descriptive prompt and let the tool
-clean it. Pass the project palette from `.playdreams/var/jen/art-direction.json` (the tool's
-`artDirection` argument) so the model honors the art direction, and write the
-result into the project `art/concepts/` directory. Call it via `node -e` — see
-`_image-generation.md` for the exact invocation, the backend/secret selection,
-and the cost-approval gate (`requireApprovalAboveUsd`). The tool de-sloppifies
-the prompt, logs one cost-ledger line and one run-log line, and returns the
-written path.
+Generate the concepts as one job with `art-gen.mjs`, the recorded path (never call
+`jen-generate.mjs` yourself: it holds you to the same spending cap and records nothing in the studio). Write a batch file,
+`art/concepts/<screen>/batch.json`, one item per concept:
+`[{ "prompt": "…", "out": "art/concepts/<screen>/option-1.png", "label": "<screen>-1", "size": "1024x1536" }]`
+(size: the nearest to the viewport's aspect). Price it, then run it:
+
+```bash
+node .playdreams/scripts/art-gen.mjs quote    --batch art/concepts/<screen>/batch.json
+node .playdreams/scripts/art-gen.mjs generate --batch art/concepts/<screen>/batch.json
+```
+
+`APPROVAL_REQUIRED` means the quote is above the threshold: ask the human, then retry with
+`--approval-request <id>` (`_art-studio.md`). The project's art direction is applied by default and
+slop words are stripped from the prompt, so write a plain description.
 
 Prompt guidance for UI mockups (write these plainly; de-sloppify handles slop):
 - Name the surface: "UI design mockup" or "game menu screen".
@@ -234,9 +238,9 @@ Rules for ui-spec.json:
 
 ### Step 8: Generate Assets
 For items in `assets_needed`:
-- **Backgrounds:** generate via `jen-generate.mjs` when a backend secret is present (see `_image-generation.md` for the full interface, transparency flow, and cost gate); otherwise source from the pd-asset-bank MCP (CC0 search) or use solid palette colors as a placeholder. After generating, run `jen-import-presets.mjs <assetPath>` so it lands with the correct Godot import settings.
-- **Icons:** Write SVG inline, render to PNG via Playwright, or generate via `jen-generate.mjs` for richer icons.
-- **Decorative elements:** generate via `jen-generate.mjs` when a backend is configured, else asset-bank search.
+- **Backgrounds:** generate via `art-gen.mjs` when a backend secret is present (`_art-studio.md`; transparency: `_image-generation.md`); otherwise source from the pd-asset-bank MCP (CC0 search) or use solid palette colors as a placeholder. After generating, run `node .playdreams/scripts/jen-import-presets.mjs <assetPath>` so it lands with the correct Godot import settings.
+- **Icons:** Write SVG inline, render to PNG via Playwright, or generate via `art-gen.mjs` for richer icons.
+- **Decorative elements:** generate via `art-gen.mjs` when a backend is configured, else asset-bank search.
 
 Save ui-spec.json to the game project: `{project}/.playdreams/ui_specs/{screen_id}.json`
 

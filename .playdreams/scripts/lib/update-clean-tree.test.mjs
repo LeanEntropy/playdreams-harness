@@ -67,6 +67,12 @@ test("isVolatile: agent worktree directories (untracked dir and files beneath)",
   assert.equal(isVolatile(".claude/settings.json"), false);
 });
 
+test("updateOwnedDirty: the generated engine manual is the update's own, a neighbour is not", () => {
+  const paths = [".claude/engine-manual.md", ".claude/engine-manual.md.txt"];
+  const r = updateOwnedDirty({ root: ".", hash, paths });
+  assert.deepEqual(r, { owned: [paths[0]], foreign: [paths[1]] });
+});
+
 test("updateOwnedDirty: an install-written file is owned only while its bytes are unchanged", () => {
   const root = makeTempDir("clean-tree-");
   try {

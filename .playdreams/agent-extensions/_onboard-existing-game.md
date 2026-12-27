@@ -12,6 +12,11 @@ the fresh harness clone (steps 1–2) then in the project (step 3):
 Steps 1–2 are thin orchestrator wrappers over the `onboard.mjs` script (`--dry-run` = test; no flag = install).
 Step 3 must run **in the project** because Civi/scope-state/Jen write project-relative files.
 
+**Steps 1–2 exist only in the harness clone.** A game project does not list those two commands: an
+install leaves them out, and an update removes untouched copies (an edited copy stays). A clone you
+update with `/update-playdreams-harness` counts as a game project; to keep installing from it, update
+it with `git pull`, or set `"commands": { "showAll": true }` in its `.playdreams/config.json`.
+
 ## Steps 1–2 — analyze + install (from the fresh harness clone)
 
 ```

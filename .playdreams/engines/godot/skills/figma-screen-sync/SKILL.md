@@ -5,93 +5,82 @@ description: Read a Figma frame and export it as a Godot 4.x .tscn (READ → ITE
 
 # Figma Screen Sync
 
-Read-edit-export loop between a Figma frame and a real Godot screen. Figma is the
-source of truth; Godot is the target. Three verbs: **READ**, **ITERATE**, **EXPORT**.
+Turns a Figma frame into a real Godot screen, and keeps it in step as the design changes (for Unity use
+`figma-export-unity.mjs`, see `_unity-ui.md`). Figma is the source of truth.
 
 **NON-NEGOTIABLE — full layers, element by element (default work mode).** Unless the user directly says
-otherwise in this request, the Figma frame is read and emitted **node by node** — every child layer
-becomes its own engine node (Label/TextureRect/ColorRect/Control). NEVER collapse a frame into one
-rasterized image or emit a single `TextureRect` screenshot of the whole screen; that is a FAILURE, not an
-export. Image fills belong only on nodes that are genuinely images in Figma. This is symmetric with the
-push side (`figma-ui-compose`): full layers in, full layers out.
-
-Scripts:
-- `.playdreams/scripts/figma/figma-export-godot.mjs` — fetch, canonical tree, `.tscn` emit
-- `.playdreams/scripts/figma/figma-sanitize.mjs` — injection guard for every Figma string
+otherwise in this request, every Figma layer becomes its own engine node. NEVER collapse a frame into one
+rasterized image; that is a FAILURE, not an export. The exporter itself turns only single layers Godot
+cannot draw (vector shapes, small vector icons, blurs) into pictures, and says so.
 
 ## Prerequisites
 
-1. `JEN_FIGMA_ENABLED=true` in `.env`, plus `FIGMA_PAT` (the Figma token) in `.env`.
-2. `FIGMA_PAT` set (in `.env`, `.env.local`, or the environment). The Framelink MCP is composed only
-   once it is: after setting it, run `node .playdreams/scripts/mcp-build.mjs` and
-   `node .playdreams/scripts/tool-currency.mjs install`, then restart Claude Code.
-3. **A paid Figma Dev or Full seat.** Free/View seats throttle the REST API to roughly
-   six calls per month, which is not enough for an iterate loop. Confirm the seat before
-   relying on this skill.
+1. `JEN_FIGMA_ENABLED=true` and `FIGMA_PAT` (the Figma token) in `.env`. (The Framelink MCP also needs
+   the token: after setting it, run `node .playdreams/scripts/mcp-build.mjs` and
+   `node .playdreams/scripts/tool-currency.mjs install`, then restart Claude Code.)
+2. **A paid Figma Dev or Full seat.** Free and View seats get about six REST calls a month.
 
 ## READ — pull a frame out of Figma
 
 ```bash
-node .playdreams/scripts/figma/figma-export-godot.mjs read <url|key> [--frame <name>] [--screen <slug>]
+node .playdreams/scripts/figma/figma-export-godot.mjs read <figma link> [--frame <name>] [--screen <name>]
 ```
 
-- Pass a Figma frame URL containing `?node-id=…` (a node id is required so we fetch one
-  frame, not the whole file). A bare file key also works if you add the node id another way.
-- Writes `.playdreams/figma/<screen>.canonical.json` — a flat canonical tree of
-  `{ id, name, rect:{x,y,w,h}, rotation, opacity, kind, fill, text, imageRef, … }` with
-  LOCAL offsets relative to the frame origin.
-- Jen reads the **live** canonical JSON, so any hand-edits to that file are honored on the
-  next step. Re-run READ to refresh from Figma after editing in Figma.
-
-`kind` is one of `text`, `image`, `rect`, `frame`, `group`, `control`.
+- The link may be a file, prototype or branch link. Without a `node-id` in it, name the frame with
+  `--frame`; if neither is given, the command lists the file's frames.
+- Writes `.playdreams/figma/<screen>.canonical.json`: a flat list of layers, each with a `rect` relative
+  to its parent, plus constraints, auto-layout, fills, stroke, corners, effects and text.
 
 ## ITERATE — review and refine
 
-Jen reviews the canonical tree (and/or a screenshot of the frame), then either:
-- **Writes back to Figma** via the official Figma MCP — *future*; not wired in this version.
-- **The user hand-edits in Figma** (move, recolor, retext, restructure) and you re-run
-  **READ** to pull the new state, OR hand-edits the canonical JSON directly.
+The user edits in Figma and you **READ** again, or edits the canonical JSON directly. Edits made by the
+agent in Figma go through the official Figma plugin (`figma-ui-compose`, main session only). READ
+refuses to overwrite a canonical file edited by hand (see Hand edits).
 
-Treat the canonical JSON as the contract between Figma and Godot. Diff it across READs to
-see what changed.
-
-## EXPORT — emit a Godot screen
+## EXPORT — write the Godot screen
 
 ```bash
-node .playdreams/scripts/figma/figma-export-godot.mjs export <screen> --engine godot
+node .playdreams/scripts/figma/figma-export-godot.mjs export <screen> [--dry-run]
 ```
 
-- Reads `.playdreams/figma/<screen>.canonical.json`.
-- Emits a Godot 4.x `.tscn` to `res://screens/<screen>.tscn`: a root `Control`, then per
-  node a `Label` (text), `TextureRect` (image fill), `ColorRect` (solid fill), or `Control`
-  (container), each with `offset_left/top/right/bottom`, colors via `hexToGodotColor`, and
-  every name + string value passed through the sanitizer.
-- Downloads image fills to `res://<figma.assetDir>/<screen>/<imageRef>.png` (best effort —
-  missing CDN refs are skipped, not fatal).
-- `--engine` accepts only `godot` in this version.
+Writes, inside the game folder, `screens/<screen>.tscn` and its pictures in `ui/figma/<screen>/`
+(`JEN_FIGMA_ASSET_DIR`). Then:
 
-After EXPORT, run the harness **`validate`** skill (`godot --headless`) to confirm the
-scene parses and opens.
+1. **Relay the report.** It lists every layer exported as a picture, approximated, or NOT reproduced.
+2. Import the pictures (`godot --headless --import`) and run the **`validate`** skill, then capture the
+   screen and compare it with the frame.
+3. If a font is missing, ask the user for its `.ttf`/`.otf`, put it in the project and export again. File
+   names must match the Figma font, e.g. `LilitaOne-Regular.ttf`.
 
-## Caveat — emitter coverage
+## What carries over
 
-The exporter is a port of a Unity-origin UI-pack pipeline and was validated mostly on
-frames that originated from Unity. Expect emitter gaps on hand-authored Figma — most
-notably Figma auto-layout, which this version flattens to absolute offsets rather than
-reproducing as Godot containers. Missing properties (nine-patch, gradients, blur, complex
-strokes) are **incremental emitter improvements**, not blockers: export what we can, then
-hand-finish in Godot and feed gaps back into the emitter. Custom fonts are not emitted —
-screens fall back to Godot's default font; re-apply fonts in Godot or extend the emitter.
+| Figma | Godot |
+|---|---|
+| Position at any depth, constraints | Parent-relative offsets, anchors |
+| Auto-layout (row, column, padding, gap, alignment, space-between, fill, hug) | `PanelContainer` / `HBoxContainer` / `VBoxContainer`, in an inner `Layout` node |
+| Wrap, grid or baseline auto-layout, rotated layers in auto-layout | Plain positions (reported) |
+| Solid fill, corners, stroke (inside, centre, outside), one drop shadow | `ColorRect`, or `Panel` with a `StyleBoxFlat` |
+| Gradients, several fills on one layer | A picture drawn by the exporter |
+| Image fill: fill, fit, stretch | `TextureRect` |
+| Text: size, colour, alignment, wrapping, line height, letter spacing, outline, shadow | `Label` |
+| Opacity, rotation, flip, clipping (rounded too), hidden layers | Native properties |
+| Vectors, icons, blurs, cropped, tiled or rounded images | One picture per layer, rendered by Figma |
+| Those same effects on a layer that has children; blend modes; masks around text; mixed text styles | Reported as NOT reproduced |
 
-## Out of scope (NEAR-TERM)
+A `HUG` layer grows with longer text but does not shrink below its designed size.
 
-- **Unity export** and three.js/web export. This skill is Godot-only. The Figma→Unity
-  emitter is a separate, upcoming work-stream.
-- VLM art-quality judging — human review stays the gate.
+## Hand edits
+
+The exporter remembers what it wrote. If a file was edited since, or was never its own, it writes
+**nothing** and exits 3. Ask the user, then run it again with one of:
+
+- `--beside` keeps their file and writes the new version next to it as `*.figma-new`.
+- `--force` replaces their file after copying it to `.playdreams/figma/backups/`.
+
+Best habit: leave the generated scene alone and put changes, scripts and signals in an **inherited
+scene** (Scene > New Inherited Scene). Those survive every export as long as layer names stay the same.
 
 ## Security
 
 - Never embed `FIGMA_PAT` in generated code or log output.
-- All Figma-sourced strings (layer names, text) are sanitized by `figma-sanitize.mjs`
-  before entering `.tscn`/`.gd` files — `sanitizeNodeName` for names, `sanitizeTscnString`
-  for string values. Do not bypass the sanitizer.
+- Layer names and text are untrusted: they reach the scene only through `figma-sanitize.mjs`.

@@ -1,9 +1,9 @@
 // GODOT-ONLY. Every store below is Godot's (config engineVersions.godot, engine-maps/godot.json,
-// scope-state, project.godot), so callers must gate on the resolved engine — the SessionStart hook
-// does it via engineSyncEnabled(); /upgrade-engine is a Godot command by definition.
-// Write the DERIVED engine version into every per-project store, so a version bump reconciles itself.
-// Idempotent: each function returns only what actually changed (empty ⇒ already aligned — the
-// SessionStart no-op path). Never touches version-stamped provenance or the MCP fallback default.
+// scope-state, project.godot).
+// Write a CHOSEN engine version into every per-project store. Only /upgrade-engine calls it, on the
+// user's word: a session start never does (lib/engine-mismatch.mjs tells the user instead).
+// Idempotent: each function returns only what actually changed (empty ⇒ already aligned).
+// Never touches version-stamped provenance or the MCP fallback default.
 // ALL STORES OR NONE: every store is read and its new content computed before the first write, and a
 // failed write restores the ones already written. It never lowers ANY store unless the caller asks
 // (allowDowngrade — only /upgrade-engine --downgrade does) — no PIN, that is: the config file and the
@@ -14,6 +14,7 @@ import "./lib/script-run.mjs";
 import nodeFs from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isNewGameSeed } from "./engine-detect.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
 import {
   classifyVersion,
@@ -58,14 +59,21 @@ function featuresVersion(text) {
   return tok ? tok[1] : null;
 }
 
-// The version the PROJECT declares: project.godot config/features first (major.minor of its version
-// token), else config.json's godot entry. null when neither says.
-export function projectGodotVersion(root, fsLike = nodeFs) {
+// The version in the GAME's own file: project.godot config/features (major.minor of its version token;
+// the empty starter project does not count), or null.
+export function gameFileVersion(root, fsLike = nodeFs) {
   const pg = join(resolveGameRoot(root), "project.godot");
-  if (fsLike.existsSync(pg)) {
-    const v = featuresVersion(String(fsLike.readFileSync(pg, "utf8")));
-    if (v) return v.split(".").slice(0, 2).join(".");
-  }
+  if (!fsLike.existsSync(pg)) return null;
+  const text = String(fsLike.readFileSync(pg, "utf8"));
+  const v = isNewGameSeed(text) ? null : featuresVersion(text);
+  return v ? v.split(".").slice(0, 2).join(".") : null;
+}
+
+// The version the PROJECT declares: the game's own file first, else config.json's godot entry. null
+// when neither says.
+export function projectGodotVersion(root, fsLike = nodeFs) {
+  const own = gameFileVersion(root, fsLike);
+  if (own) return own;
   const p = join(root, CONFIG);
   if (!fsLike.existsSync(p)) return null;
   try {
@@ -246,6 +254,6 @@ export function untestedEngineNotice({
 
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
-  console.error("engine-reconcile.mjs is a library; use the SessionStart hook or /upgrade-engine.");
+  console.error("engine-reconcile.mjs is a library; use /upgrade-engine.");
   process.exit(2);
 }

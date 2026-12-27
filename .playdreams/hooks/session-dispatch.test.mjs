@@ -274,6 +274,42 @@ test("pending post-update steps: a DETACHED post-update spawn and one [update] l
   assert.equal(spawns.length, 1);
 });
 
+// previousVersion null = a first install: nothing was updated, so nothing is "unfinished".
+const versionFile = (tmp, v) => {
+  mkdirSync(join(tmp, ".playdreams"), { recursive: true });
+  writeFileSync(join(tmp, ".playdreams/harness-version.json"), JSON.stringify(v));
+};
+
+test("a fresh install starts the post-update steps and says nothing", async () => {
+  const tmp = makeTempDir("session-dispatch-post-");
+  versionFile(tmp, { version: "2.0.0", commit: "c2", previousVersion: null });
+  let spawned = 0;
+  const spawnFn = () => {
+    spawned++;
+    return {};
+  };
+  assert.equal(await postStepsPart(tmp, { spawnFn }), "");
+  assert.equal(spawned, 1);
+});
+
+test("first session: no [update] line and no daily notice on a fresh install; both rules keep an update's line", () => {
+  for (const [previousVersion, said] of [
+    [null, false],
+    ["1.0.0", true],
+  ]) {
+    const tmp = makeTempDir("session-dispatch-post-");
+    try {
+      versionFile(tmp, { version: "2.0.0", commit: "c2", previousVersion });
+      const r = runDispatcher(tmp);
+      assert.equal(r.status, 0);
+      assert.equal(/post-update steps for v2\.0\.0/.test(r.stdout), said, r.stdout);
+      assert.doesNotMatch(r.stdout, /Harness update not finished/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  }
+});
+
 test("post-update backstop: silent in the harness dev repo and without harness-version.json", async () => {
   const spawnFn = () => assert.fail("must not spawn");
   assert.equal(await postStepsPart(makeTempDir("session-dispatch-post-"), { spawnFn }), null);
@@ -293,4 +329,14 @@ test("sessionStartOutput: no notice keeps stdout; a notice wraps it as JSON", ()
     hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: "banner" },
   });
   assert.deepEqual(JSON.parse(sessionStartOutput("", "N")), { systemMessage: "N" });
+});
+
+test("no post-update steps while an update is cut off: the files are put back first", async () => {
+  const tmp = makeTempDir("session-dispatch-post-");
+  versionFile(tmp, { version: "2.0.0", commit: "c2", previousVersion: "1.0.0" });
+  mkdirSync(join(tmp, ".playdreams/var/update-undo"), { recursive: true });
+  const journal = join(tmp, ".playdreams/var/update-undo/journal.json");
+  writeFileSync(journal, JSON.stringify({ state: "writing", pid: 1, changes: [] }));
+  const spawnFn = () => assert.fail("nothing may start");
+  assert.equal(await postStepsPart(tmp, { spawnFn }), null);
 });

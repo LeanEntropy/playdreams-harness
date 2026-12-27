@@ -146,7 +146,7 @@ test("destructive-boundary: every destructive registry entry has its page route 
   assert.deepEqual(destructive.sort(), Object.keys(ROUTES).sort());
 });
 
-const MODEL = "veo-3.1-fast-generate-preview";
+const MODEL = "gemini-omni-1.2-flash";
 const provider = {
   info: {
     providerId: "google",

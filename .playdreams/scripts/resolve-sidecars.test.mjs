@@ -138,8 +138,8 @@ test("whitespace-only divergence -> ADOPT without any base (no semantics lost)",
 
 // --- never-auto ---
 
-test("never-auto: model-router, .env*, and .mcp.json each have a reason", () => {
-  assert.match(neverAutoReason(".playdreams/scripts/model-router.mjs"), /reviewer floor/);
+test("never-auto: .env* and .mcp.json each have a reason", () => {
+  assert.equal(neverAutoReason(".playdreams/scripts/model-router.mjs"), null, "a normal file now");
   assert.match(neverAutoReason(".env"), /never resolved automatically/);
   assert.match(neverAutoReason(".env.example"), /never resolved automatically/);
   assert.match(neverAutoReason(".env.local"), /never resolved automatically/);
@@ -159,7 +159,7 @@ test("CLAUDE.md / AGENTS.md are SEED_NEVER_REFRESH — they can never reach the 
 
 // --- planning over a fake project ---
 
-const ROUTER = ".playdreams/scripts/model-router.mjs";
+const NEVER = ".env.example"; // a path that is never resolved automatically
 const FMT = ".playdreams/scripts/fmt.mjs";
 const CUSTOM = ".playdreams/scripts/custom.mjs";
 const SUPERSET = ".playdreams/scripts/superset.mjs";
@@ -179,8 +179,8 @@ function project() {
     [J(SUPERSET)]: "stock v1\n",
     [J(`${SUPERSET}.harness-new`)]: "stock v1\nstock v2 addition\n",
     // the never-auto case, whose verdict WOULD be ADOPT
-    [J(ROUTER)]: "stock router v1\n",
-    [J(`${ROUTER}.harness-new`)]: "stock router v2\n",
+    [J(NEVER)]: "A=1\n",
+    [J(`${NEVER}.harness-new`)]: "A=2\n",
   };
   return fakeFs(files);
 }
@@ -205,15 +205,15 @@ function fakeGit(baseMap, { rev = "BASEREV" } = {}) {
 const STOCK = {
   [SUPERSET]: [hashContent("stock v1\n")],
   [CUSTOM]: [hashContent("line1\nline2\nline3\n")],
-  [ROUTER]: [hashContent("stock router v1\n")],
+  [NEVER]: [hashContent("A=1\n")],
 };
 
-test("planSidecars: exact verdicts, and model-router stays in the residue despite ADOPT", () => {
+test("planSidecars: exact verdicts, and a never-auto file stays in the residue despite ADOPT", () => {
   const fs = project();
   const git = fakeGit({
     [SUPERSET]: "stock v1\n",
     [CUSTOM]: "line1\nline2\nline3\n",
-    [ROUTER]: "stock router v1\n",
+    [NEVER]: "A=1\n",
   });
   const plan = planSidecars({
     fsLike: fs,
@@ -230,10 +230,10 @@ test("planSidecars: exact verdicts, and model-router stays in the residue despit
   assert.equal(by[SUPERSET].base, "project-git");
   assert.equal(by[SUPERSET].confidence, "exact");
   assert.equal(by[CUSTOM].verdict, "MERGE", "same-line change on both sides conflicts");
-  assert.equal(by[ROUTER].verdict, "ADOPT", "the verdict itself is ADOPT…");
-  assert.equal(by[ROUTER].auto, false, "…but model-router is never auto-applied");
-  assert.match(by[ROUTER].neverAuto, /reviewer floor/);
-  assert.ok(plan.residue.includes(ROUTER));
+  assert.equal(by[NEVER].verdict, "ADOPT", "the verdict itself is ADOPT…");
+  assert.equal(by[NEVER].auto, false, "…but the file is never auto-applied");
+  assert.match(by[NEVER].neverAuto, /never resolved automatically/);
+  assert.ok(plan.residue.includes(NEVER));
   assert.ok(plan.residue.includes(CUSTOM));
   assert.ok(!plan.residue.includes(SUPERSET));
 });
@@ -299,7 +299,16 @@ test("findSidecars discovers by scan and de-dupes against the update report", ()
   const found = findSidecars({ fsLike: fs, root: ROOT, report: { customizedManaged: [FMT] } });
   const files = found.map((f) => f.file);
   assert.deepEqual([...new Set(files)].length, files.length, "no duplicates");
-  for (const p of [FMT, CUSTOM, SUPERSET, ROUTER]) assert.ok(files.includes(p), `found ${p}`);
+  for (const p of [FMT, CUSTOM, SUPERSET, NEVER]) assert.ok(files.includes(p), `found ${p}`);
+});
+
+test("findSidecars finds a held file under dist/, which the walk skips, from the update report", () => {
+  const HELD = ".playdreams/mcp-servers/godot-game-engineering/dist/dispatch.mjs";
+  const fs = fakeFs({ [J(`${HELD}.harness-new`)]: "new" });
+  const find = (report) => findSidecars({ fsLike: fs, root: ROOT, report }).map((s) => s.file);
+  assert.deepEqual(find({ heldWithDependency: [{ file: HELD }] }), [HELD]);
+  assert.deepEqual(find({ heldWithDependency: [{ file: "gone.mjs" }] }), []);
+  assert.deepEqual(find(null), [], "dist/ itself stays closed");
 });
 
 // --- apply ---
@@ -309,7 +318,7 @@ test("applyPlan: lands the auto rows only; never touches a residue file or its s
   const git = fakeGit({
     [SUPERSET]: "stock v1\n",
     [CUSTOM]: "line1\nline2\nline3\n",
-    [ROUTER]: "stock router v1\n",
+    [NEVER]: "A=1\n",
   });
   const plan = planSidecars({
     fsLike: fs,
@@ -325,8 +334,8 @@ test("applyPlan: lands the auto rows only; never touches a residue file or its s
   assert.equal(fs.existsSync(J(`${SUPERSET}.harness-new`)), false, "sidecar consumed");
   assert.equal(fs._store.get(J(CUSTOM)), "line1\nMY EDIT\nline3\n", "residue file untouched");
   assert.equal(fs.existsSync(J(`${CUSTOM}.harness-new`)), true, "residue sidecar kept");
-  assert.equal(fs._store.get(J(ROUTER)), "stock router v1\n", "never-auto file untouched");
-  assert.equal(fs.existsSync(J(`${ROUTER}.harness-new`)), true, "never-auto sidecar kept");
+  assert.equal(fs._store.get(J(NEVER)), "A=1\n", "never-auto file untouched");
+  assert.equal(fs.existsSync(J(`${NEVER}.harness-new`)), true, "never-auto sidecar kept");
 });
 
 test("runResolveSidecars: dry-run is the DEFAULT and writes no project file", () => {
@@ -395,20 +404,20 @@ test("a NOOP sidecar is cleaned even for a never-auto path — it carries no inf
     [J(".playdreams/template-manifest.json")]: JSON.stringify({ templateVersion: "2.0" }),
     [J(".mcp.json")]: '{"mcpServers":{}}\n',
     [J(".mcp.json.harness-new")]: '{"mcpServers":{}}\r\n',
-    [J(ROUTER)]: "export const T = 1;\n",
-    [J(`${ROUTER}.harness-new`)]: "export const T = 1;\n",
+    [J(NEVER)]: "export const T = 1;\n",
+    [J(`${NEVER}.harness-new`)]: "export const T = 1;\n",
   });
   const plan = planSidecars({ fsLike: fs, root: ROOT, gitRunner: () => "", currentVersion: "2.0" });
   const by = Object.fromEntries(plan.entries.map((e) => [e.file, e]));
   assert.equal(by[".mcp.json"].verdict, "NOOP");
   assert.equal(by[".mcp.json"].auto, true, "identical sidecar is cleanup, not a decision");
-  assert.equal(by[ROUTER].verdict, "NOOP");
-  assert.equal(by[ROUTER].auto, true);
+  assert.equal(by[NEVER].verdict, "NOOP");
+  assert.equal(by[NEVER].auto, true);
   applyPlan({ fsLike: fs, root: ROOT, plan });
   assert.equal(fs.existsSync(J(".mcp.json.harness-new")), false, "leftover removed");
   assert.equal(fs._store.get(J(".mcp.json")), '{"mcpServers":{}}\n', "the file itself untouched");
-  assert.equal(fs.existsSync(J(`${ROUTER}.harness-new`)), false);
-  assert.equal(fs._store.get(J(ROUTER)), "export const T = 1;\n");
+  assert.equal(fs.existsSync(J(`${NEVER}.harness-new`)), false);
+  assert.equal(fs._store.get(J(NEVER)), "export const T = 1;\n");
 });
 
 test("a still-DIFFERENT never-auto sidecar is never cleaned", () => {
@@ -638,14 +647,14 @@ test("subsumed: a file already holding upstream's change is KEEP_LOCAL, auto, ba
   assert.equal(rec.files[SUB], hashContent(txt(SUB_THEIRS)), "base moved to upstream's bytes");
 });
 
-test("subsumed is not risk-free: model-router stays in the residue", () => {
+test("subsumed is not risk-free: a never-auto file stays in the residue", () => {
   const p = upstreamProject({
-    [ROUTER]: { base: txt(SUB_BASE), ours: txt(SUB_OURS), theirs: txt(SUB_THEIRS) },
+    [NEVER]: { base: txt(SUB_BASE), ours: txt(SUB_OURS), theirs: txt(SUB_THEIRS) },
   });
   const e = planOver(p).entries[0];
   assert.equal(e.confidence, "subsumed");
   assert.equal(e.auto, false);
-  assert.match(e.neverAuto, /reviewer floor/);
+  assert.match(e.neverAuto, /never resolved automatically/);
 });
 
 test("the two-function case is never 'already merged': upstream's block in alpha still lands", () => {

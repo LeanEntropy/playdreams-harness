@@ -7,6 +7,7 @@ export const limits = { minW:320, maxW:1600, minH:240, maxH:1400 };
 export const presets = { S:{w:420,h:380}, M:{w:600,h:520}, L:{w:820,h:700} };
 export const defaultSize = presets.M;
 export const initialSize = { fit:true };  // what the viewer shows until the user picks a size
+const tabRows = 84;  // the inspector's two rows of tabs
 const sidePanel = 310;  // minimum width the right-hand panel keeps
 
 const round = n => Math.round(n);
@@ -67,6 +68,7 @@ export const css = `
     .cs-sizes {display:inline-flex;align-items:center;gap:2px;margin-left:auto}
     .cs-sizes button {width:auto;margin:0;padding:3px 7px;font:12px "Hanken Grotesk",system-ui,sans-serif;justify-content:center;border-radius:6px}
     .cs-sizes span {color:var(--dim);margin-right:4px;font:11px var(--mono)}
+    .cs-sizes span[data-fit] {display:none}
 `;
 
 // layout: the .cs-layout grid; viewport: wrapper around the figure. Width drives the middle grid column.
@@ -83,20 +85,35 @@ export function viewerResize(layout,viewport,{storage=globalThis.localStorage,wi
     viewport.append(grip);
     return grip;
   });
+  // How far the nearest scrolling ancestor is scrolled: the stage is measured as if it were not.
+  function scrolled() {
+    for (let el = viewport.parentElement; el; el = el.parentElement)
+      if (/auto|scroll/.test(win.getComputedStyle?.(el)?.overflowY ?? "")) return el.scrollTop;
+    return win.scrollY ?? 0;
+  }
   // Space the viewer may take now: the layout row minus side columns, and the window below the viewer.
   function available() {
     const cols = win.getComputedStyle?.(layout).gridTemplateColumns.split(" ").map(parseFloat) ?? [];
     const gap = parseFloat(win.getComputedStyle?.(layout).columnGap) || 0;
-    const top = viewport.getBoundingClientRect().top;
+    const top = viewport.getBoundingClientRect().top + scrolled();
     const below = viewport.parentElement ? viewport.parentElement.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom : 0;
-    return { w:cols.length === 3 ? layout.clientWidth - cols[0] - sidePanel - 2*gap : layout.clientWidth,
-      h:Math.max(limits.minH,(win.innerHeight ?? 900) - Math.max(0,top) - below - 16) };
+    // Three columns: list, stage, inspector. Two: the list is a row on top.
+    const beside = cols.length === 3 ? cols[0] + sidePanel + 2*gap : cols.length === 2 ? sidePanel + gap : 0;
+    // One: the inspector is below the stage. Its tabs stay in sight, so that it can be found.
+    const tabs = cols.length === 1 ? tabRows : 0;
+    return { w:layout.clientWidth - beside,
+      h:Math.max(limits.minH,(win.innerHeight ?? 900) - Math.max(0,top) - below - tabs - 16) };
+  }
+  /** Height the inspector may take: the window below the top of the stage column. */
+  function room() {
+    return round((win.innerHeight ?? 900) - Math.max(0,(viewport.parentElement?.getBoundingClientRect().top ?? 0) + scrolled()) - 16)+"px";
   }
   function current() { return size.fit ? clampSize(available()) : size; }
   function apply() {
     const {w,h} = current();
     layout.style.setProperty("--cs-view-w",w+"px");
     viewport.style.setProperty("--cs-view-h",h+"px");
+    layout.style.setProperty("--cs-room",room());
     const [gw,gh,gwh] = grips;
     for (const [grip,now,min,max] of [[gw,w,limits.minW,limits.maxW],[gh,h,limits.minH,limits.maxH]]) {
       grip.setAttribute("aria-valuenow",now);
@@ -106,7 +123,11 @@ export function viewerResize(layout,viewport,{storage=globalThis.localStorage,wi
     gwh.setAttribute("aria-valuetext",w+" by "+h+" pixels");
     gw.setAttribute("aria-valuetext",w+" pixels wide");
     gh.setAttribute("aria-valuetext",h+" pixels high");
-    for (const label of labelled) label.textContent = size.fit ? "Fit" : w+"×"+h;
+    for (const label of labelled) {
+      label.textContent = size.fit ? "Fit" : w+"×"+h;
+      label.toggleAttribute?.("data-fit",!!size.fit); // the pressed button says so already
+      [...label.parentElement?.children ?? []].find(el=>el.textContent==="Fit" && el!==label)?.setAttribute("aria-pressed",String(!!size.fit));
+    }
   }
   function reset() { saveSize(storage,null); size = { ...initialSize }; apply(); }
   function set(next,persist=true) {
@@ -141,8 +162,28 @@ export function viewerResize(layout,viewport,{storage=globalThis.localStorage,wi
       set(next);
     });
   }
-  win.addEventListener?.("resize",() => { if (size.fit) apply(); });
+  win.addEventListener?.("resize",() => { if (size.fit) apply(); else layout.style.setProperty("--cs-room",room()); });
   apply();
+  // The strips below the stage appear after the first Fit, and Settings, Filters or a wrapping header
+  // move it. Both change the section's height. The next frame, so the observer never sees its own change.
+  let waiting = false;
+  function refit() {
+    waiting = false;
+    if (layout.style.getPropertyValue("--cs-room") !== room()) layout.style.setProperty("--cs-room",room());
+    const {w,h} = current();
+    if (size.fit && (layout.style.getPropertyValue("--cs-view-w") !== w+"px" || viewport.style.getPropertyValue("--cs-view-h") !== h+"px")) apply();
+  }
+  if (win.ResizeObserver) {
+    const observer = new win.ResizeObserver(() => {
+      if (waiting) return;
+      waiting = true;
+      if (win.requestAnimationFrame) win.requestAnimationFrame(refit);
+      else refit();
+    });
+    for (const el of viewport.parentElement?.children ?? []) if (el !== viewport) observer.observe(el);
+    const section = viewport.closest?.(".cs-stage");
+    if (section) observer.observe(section);
+  }
   return {
     get size() { return current(); },
     set,

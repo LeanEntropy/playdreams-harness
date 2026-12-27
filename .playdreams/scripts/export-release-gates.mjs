@@ -1,22 +1,29 @@
-// The post-export RELEASE gates export-android.mjs --release runs before an export may succeed:
+// The RELEASE checks export-android.mjs --release runs on the finished app:
 // Tier 0 manifest gate (verify-manifest.mjs) + Tier 0.5 package audit (audit-package.mjs) + the
 // artifact-bound placeholder/provenance gate (placeholder-verify.mjs). Split out of
 // export-android.mjs for the 300-line house limit; export-android re-exports runReleaseGates so its
 // public surface is unchanged.
 //
-// FAILS CLOSED: a manifest violation, a bundletool-unresolvable decode, any missing packaged item,
-// or an art asset without approved-original provenance blocks the export (non-zero) — a blocked
-// artifact never comes into existence. `verifyManifest:false` records a SKIP that unblocks ONLY the
-// local export (manifestGate.ok:false never satisfies the store boundary); the package audit and the
-// placeholder gate still run. `track` scopes the placeholder gate (plan v2 §7.1.7): the default
-// "production" BLOCKS on provisional/unknown art; internal/alpha/beta record the same verdict as a
-// WARNING so a greybox playtest build still exports — the store boundary re-derives per-track from
-// the artifact itself, so a warn-level export can never quietly reach production.
+// THEY NEVER STOP A BUILD. A manifest violation, a manifest that can't be read, a missing packaged item
+// or art without an approval becomes a finding, and the verdict is recorded as failed under the app's
+// sha256. The store upload reads those records and refuses there. `verifyManifest:false` records a skip
+// (manifestGate.ok:false, so an upload is still refused); the package audit and the placeholder check
+// still run. `track` scopes the placeholder check (plan v2 §7.1.7): on internal/alpha/beta provisional
+// art passes, and the store boundary derives it again for its own track.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { auditPackage, readForbiddenRoots } from "./audit-package.mjs";
+import { auditPackage } from "./audit-package.mjs";
 import { BUNDLETOOL_VERSION } from "./bundletool.mjs";
+import {
+  capacitorGates,
+  capacitorHome,
+  gradeCapacitorAab,
+  isCapacitorProject,
+} from "./capacitor-release-io.mjs";
+import { artFinding, policyFindings, RANK, rowFindings } from "./lib/build-findings.mjs";
+import { cleanCommit } from "./lib/build-snapshot.mjs";
+import { manifestFindingsOf, SKIPPED, unityGates } from "./lib/unity-gates.mjs";
 import { normalizeTrackClass, placeholderVerdict } from "./placeholder-verify.mjs";
 import { evaluateReleasePolicy } from "./release-policy.mjs";
 import {
@@ -28,57 +35,15 @@ import {
   recordPackageAudit,
   recordPlaceholderGate,
 } from "./release-verify-record.mjs";
+import { appendMerged } from "./release-verify-writer.mjs";
 import { auditUnityPackage } from "./unity-audit-package.mjs";
-import {
-  isUnityProject,
-  recordUnityManifestGate,
-  recordUnityPackageAudit,
-} from "./unity-release-io.mjs";
+import { isUnityProject } from "./unity-release-io.mjs";
 import { verifyUnityManifest } from "./unity-verify-manifest.mjs";
 import {
   billingRequirement,
   expectedPackageFromPresets,
   verifyReleaseManifest,
 } from "./verify-manifest.mjs";
-
-// A Unity project (B17) grades the AAB from its own contents: the Godot billing derivation, manifest
-// gate and package audit all read project.godot, so they never run there. Same ledger, Unity writers.
-async function unityGates(out, project, o) {
-  const { log, verifyManifest, common, artifactHash, recordOpts } = o;
-  let manifestBlock = false;
-  if (verifyManifest) {
-    const res = await o.unityManifestFn(out, { project, log });
-    manifestBlock = !res.ok || res.blocked === true;
-    recordUnityManifestGate(
-      {
-        ...common,
-        artifactHash,
-        ok: res.ok && !res.blocked,
-        manifestDigest: res.manifestDigest,
-        packageName: res.packageName,
-        versionCode: res.versionCode,
-        checked: res.checked,
-        projectChecked: res.projectChecked,
-        toolVersions: { bundletool: BUNDLETOOL_VERSION },
-      },
-      recordOpts,
-    );
-  } else {
-    log("[export-android] WARNING: --no-verify-manifest — Tier-0 manifest gate SKIPPED (unity).");
-    recordUnityManifestGate({ ...common, artifactHash, ok: false }, recordOpts);
-  }
-  // The declared roots come from the harness config, as in the Godot audit and the CLI.
-  const audit = o.unityAuditFn(out, { forbiddenRoots: readForbiddenRoots(HARNESS_ROOT) });
-  log(`[export-android] unity package audit: ${audit.status.toUpperCase()}`);
-  for (const m of audit.missing) log(`[export-android]   ${m.type}: ${m.item} — ${m.detail}`);
-  const missing = audit.missing.map((m) => `${m.type}:${m.item}`);
-  const { checked, projectChecked } = audit;
-  recordUnityPackageAudit(
-    { ...common, artifactHash, ok: audit.ok, missing, checked, projectChecked },
-    recordOpts,
-  );
-  return { manifestBlock, auditBlock: !audit.ok };
-}
 
 // The Godot half: billing derived from project.godot, then the Tier 0 + Tier 0.5 gates.
 async function godotGates(out, project, o) {
@@ -93,9 +58,11 @@ async function godotGates(out, project, o) {
     expectedPackage = expectedPackageFromPresets(readFileSync(presets, "utf8"));
 
   let manifestBlock = false;
+  let manifestFindings = [SKIPPED];
   if (verifyManifest) {
     const res = await manifestFn(out, { requireBilling, billingFlagOn, expectedPackage, log });
     manifestBlock = !res.ok || res.blocked === true;
+    manifestFindings = manifestFindingsOf(res);
     recordManifestGate(
       {
         ...common,
@@ -117,18 +84,21 @@ async function godotGates(out, project, o) {
       recordOpts,
     );
   } else {
-    // Recorded skip: unblocks the local export, but ok:false keeps the store boundary fail-closed.
+    // Recorded as a skip: ok:false keeps the store boundary fail-closed.
     log(
-      "[export-android] WARNING: --no-verify-manifest — Tier-0 manifest gate SKIPPED (local unblock only; the store gate stays blocked).",
+      "[export-android] WARNING: --no-verify-manifest — Tier-0 manifest gate SKIPPED (a store upload still needs it).",
     );
     recordManifestGate({ ...common, artifactHash, ok: false }, recordOpts);
   }
 
   // Tier 0.5 package audit always runs (the P0 blocking floor for dead-but-non-crashing plugins).
   let auditBlock = false;
+  let auditFindings = [];
   try {
     const audit = auditFn(out, project, { requireBilling, billingFlagOn, billingUnverifiable });
     auditBlock = !audit.ok;
+    const gaps = audit.missing.map((m) => `${m.type} ${m.item}: ${m.detail}`);
+    auditFindings = rowFindings(RANK.broken, gaps);
     log(
       `[export-android] package audit: checked ${audit.checked} item(s) — ${audit.ok ? "PASS" : "FAIL"}`,
     );
@@ -150,18 +120,17 @@ async function godotGates(out, project, o) {
     );
   } catch (e) {
     auditBlock = true;
-    log(
-      `[export-android] package audit BLOCKED — could not decode bundle: ${String(e?.message ?? e)}`,
-    );
+    const text = `the app's content was not checked: ${String(e?.message ?? e)}`;
+    auditFindings = [{ rank: RANK.unchecked, text }];
     recordPackageAudit(
       { ...common, artifactHash, ok: false, missing: ["decode-error"] },
       recordOpts,
     );
   }
-  return { manifestBlock, auditBlock };
+  return { manifestBlock, auditBlock, findings: [...manifestFindings, ...auditFindings] };
 }
 
-// Returns { pass, reason }. Everything impure is injectable for tests (auditFn / placeholderFn /
+// Returns { pass, reason, findings: [{ rank, text }] } (lib/build-findings.mjs). Everything impure is injectable for tests (auditFn / placeholderFn /
 // recordOpts.root); defaults are the real gates.
 export async function runReleaseGates(
   out,
@@ -178,6 +147,9 @@ export async function runReleaseGates(
     placeholderFn = placeholderVerdict,
     unityManifestFn = verifyUnityManifest,
     unityAuditFn = auditUnityPackage,
+    capacitorGradeFn = gradeCapacitorAab,
+    // Where the file will be kept, when it is still in a work folder: the records name that place.
+    artifactPath = out,
     recordOpts = {},
   } = {},
 ) {
@@ -186,28 +158,45 @@ export async function runReleaseGates(
   const common = {
     platform: "android",
     artifactKind: "aab",
-    artifactPath: out,
+    artifactPath,
     fileSize: st.size,
     mtime: st.mtime.toISOString(),
   };
 
   const gateOpts = { log, verifyManifest, common, artifactHash, recordOpts };
-  const { manifestBlock, auditBlock } = isUnityProject(project)
+  // A JS game's art ledger is in the workspace, not in the Android project inside it.
+  const capacitor = isCapacitorProject(project);
+  const artRoot = capacitor ? capacitorHome(project).root : project;
+  // This runs right after the build, so here the commit is known. `plan` compares it (newerApk).
+  const known = latestRecordFor(readRecords(recordOpts.root ?? HARNESS_ROOT), artifactHash);
+  const commit = known ? null : cleanCommit(artRoot);
+  if (commit) appendMerged(artifactHash, { commit }, recordOpts);
+  const { manifestBlock, auditBlock, findings } = isUnityProject(project)
     ? await unityGates(out, project, { ...gateOpts, unityManifestFn, unityAuditFn })
-    : await godotGates(out, project, { ...gateOpts, manifestFn, auditFn });
+    : capacitor
+      ? await capacitorGates(out, project, { ...gateOpts, capacitorGradeFn })
+      : await godotGates(out, project, { ...gateOpts, manifestFn, auditFn });
 
   // Artifact-bound placeholder/provenance gate (never-ship): reads the AAB's own file table and
-  // demands approved-original provenance for every packaged art digest. FAIL-CLOSED: an error in the
-  // gate itself blocks. Verdict is recorded whether it blocks or warns.
+  // demands approved-original provenance for every packaged art digest. An error in the check itself is
+  // recorded as failed. The verdict is always recorded.
   let placeholderBlock = false;
+  let notChecked = null;
   const trackClass = normalizeTrackClass(track);
   try {
-    const v = placeholderFn({ artifactPath: out, projectRoot: project, trackClass });
+    const v = placeholderFn({
+      artifactPath: out,
+      projectRoot: artRoot,
+      trackClass,
+      recordRef: { file: out, root: recordOpts.root ?? HARNESS_ROOT, hash: artifactHash },
+    });
     placeholderBlock = !v.ok;
-    log(`[export-android] ${v.reason}`);
+    if (v.notChecked) notChecked = v.reason;
+    if (v.ok) log(`[export-android] ${v.reason}`);
+    else findings.push(artFinding(v));
     for (const it of (v.items ?? []).slice(0, 10))
       log(
-        `[export-android]   ${v.ok ? "WARN" : "BLOCK"} ${it.reason}: ${it.path ?? "?"}${it.sourcePath ? ` <- ${it.sourcePath}` : ""}`,
+        `[export-android]   ${it.reason}: ${it.path ?? "?"}${it.sourcePath ? ` <- ${it.sourcePath}` : ""}`,
       );
     if ((v.items ?? []).length > 10) log(`[export-android]   ... and ${v.items.length - 10} more`);
     recordPlaceholderGate(
@@ -228,7 +217,7 @@ export async function runReleaseGates(
     );
   } catch (e) {
     placeholderBlock = true;
-    log(`[export-android] placeholder gate BLOCKED — errored: ${String(e?.message ?? e)}`);
+    findings.push({ rank: RANK.unchecked, text: `the art was not checked: ${e?.message ?? e}` });
     recordPlaceholderGate(
       { ...common, artifactHash, ok: false, binding: "none", evaluatedTrack: trackClass },
       recordOpts,
@@ -249,18 +238,25 @@ export async function runReleaseGates(
     root: recordOpts.root ?? HARNESS_ROOT,
   });
   for (const warning of policy.warnings) log(`[export-android] WARNING: ${warning}`);
-  if (!policy.ok) log(`[export-android] ${policy.reason}`);
+  // The checks above are said already, and the exporter says which feature checks failed.
+  const said = ["manifestGate", "packageAudit", "placeholderGate"];
+  const feature = policy.missing.find((m) => m.id === "featureVerify");
+  const exporterSays = !capacitor && !isUnityProject(project);
+  if (feature && exporterSays && !feature.status) said.push("featureVerify");
+  findings.push(...policyFindings(policy, said));
 
   const pass = !manifestBlock && !auditBlock && !placeholderBlock && policy.ok;
   return {
     pass,
     policy,
+    findings,
     reason: manifestBlock
       ? "Tier-0 manifest gate FAILED"
       : auditBlock
         ? "Tier-0.5 package audit FAILED"
         : placeholderBlock
-          ? "placeholder provenance gate FAILED (art without approved-original provenance)"
+          ? (notChecked ??
+            "placeholder provenance gate FAILED (art without approved-original provenance)")
           : policy.ok
             ? "release gates passed"
             : policy.reason,

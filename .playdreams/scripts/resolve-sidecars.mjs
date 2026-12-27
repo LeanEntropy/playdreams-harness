@@ -19,7 +19,6 @@ import nodeFs from "node:fs";
 import nodePath from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  differsOnlyInFormatting,
   hashContent,
   MANAGED_HASH_SCOPES,
   resolveDest,
@@ -32,7 +31,9 @@ import {
   settleChecks,
   settleOnDisk,
   settlePending,
+  sourceRelFor,
 } from "./lib/base-advance.mjs";
+import { isBinaryPath } from "./lib/binary-files.mjs";
 import { isDotenv, isEnvExample, mergeEnvExample } from "./lib/env-example-merge.mjs";
 import { harnessCacheDir, userHome } from "./lib/harness-cache.mjs";
 import { holdIncompatible } from "./lib/import-group.mjs";
@@ -40,9 +41,12 @@ import { readBaseRecord, updateBaseRecord } from "./lib/install-base.mjs";
 import { holdGroupLeads } from "./lib/install-file-groups.mjs";
 import { mergeParseError, refusedEvidence } from "./lib/merge-parse-check.mjs";
 import { containsTheirs, duplicatedBlocks } from "./lib/merge-subsumed.mjs";
+import { holdMovingRows } from "./lib/moving-groups.mjs";
 import { planPersonaOverlay } from "./lib/persona-overlay-migrate.mjs";
 import { holdBrokenPersonas } from "./lib/persona-resolve-guard.mjs";
+import { sameCode } from "./lib/same-code.mjs";
 import { dirtyPaths, updateOwnedDirty } from "./lib/update-clean-tree.mjs";
+import { regenerateAfterMerge } from "./lib/update-held.mjs";
 import {
   findProjectBaseRev,
   gitOut,
@@ -55,7 +59,6 @@ import {
 } from "./resolve-sidecars-git.mjs";
 import { decideMerge } from "./resolve-sidecars-json.mjs";
 
-export const MODEL_ROUTER_REL = ".playdreams/scripts/model-router.mjs";
 export const MCP_JSON_REL = ".mcp.json";
 const PLAN_REL = ".playdreams/var/state/resolve-plan.json";
 
@@ -64,8 +67,6 @@ export { findProjectBaseRev, MANIFEST_REL, mergeThreeWay, SIDECAR_SUFFIX, tracke
 // Files that ALWAYS land in the manual residue, whatever the verdict says.
 export function neverAutoReason(rel) {
   const p = String(rel).replaceAll("\\", "/");
-  if (p === MODEL_ROUTER_REL)
-    return "model-router.mjs sets model routing INCLUDING the reviewer floor — never adopted automatically";
   if (/(^|\/)\.env($|\.)/.test(p)) return "an .env file — never resolved automatically";
   if (p === MCP_JSON_REL)
     return "resolve with: node .playdreams/scripts/mcp-resolve.mjs (then --apply)";
@@ -96,7 +97,7 @@ export function exactVerdict({ rel, ours, theirs, base = null }) {
         "your file is unchanged since your base — the whole diff is upstream's",
       );
   }
-  if (differsOnlyInFormatting(ours, theirs, rel))
+  if (sameCode(ours, theirs, rel))
     return V(
       "ADOPT",
       "high",
@@ -116,6 +117,8 @@ const reportPaths = (r) =>
     ...(r?.customizedSeeds ?? []),
     ...(r?.customizedManaged ?? []),
     ...(r?.unknownManaged ?? []),
+    // Held back with another file, possibly under dist/, which the walk below never enters.
+    ...(r?.heldWithDependency ?? []).map((h) => h?.file ?? ""),
   ].map((p) => String(p).replaceAll("\\", "/"));
 
 export function classOf(rel, report) {
@@ -192,6 +195,9 @@ export function planSidecars({
   const heldNew = new Set(
     (report?.heldWithDependency ?? []).map((h) => String(h?.file ?? "").replaceAll("\\", "/")),
   );
+  // Upstream keeps a game-facing seed at another path than the project (install's resolveDest).
+  const seeds = readJson(fsLike, nodePath.join(root, SEED_HASHES_PATH));
+  const candidates = Object.keys({ ...stockHashes, ...seeds });
   const read = (rel) => {
     try {
       return String(fsLike.readFileSync(nodePath.join(root, rel), "utf8"));
@@ -220,6 +226,16 @@ export function planSidecars({
       });
       continue;
     }
+    // Decoded text hides a binary's changes, and no merge exists: equal bytes, or the user picks.
+    if (theirs != null && ours != null && isBinaryPath(file)) {
+      const bytes = (rel) => Buffer.from(fsLike.readFileSync(nodePath.join(root, rel)));
+      const same = bytes(file).equals(bytes(sidecar));
+      const d = same
+        ? V("NOOP", "exact", "identical to upstream")
+        : V("MERGE", "none", "a binary file cannot be merged: keep yours or adopt the new one");
+      entries.push({ ...row, ...d, base: null, auto: same });
+      continue;
+    }
     if (theirs == null || ours == null) {
       const why =
         ours == null ? "no file beside the sidecar — copy it in by hand" : "unreadable sidecar";
@@ -233,6 +249,7 @@ export function planSidecars({
       cwd: root,
       rev,
       rel: file,
+      srcRel: sourceRelFor(file, { candidates, resolveDest, gameDir }),
       fetchState,
       record,
       ours,
@@ -291,7 +308,7 @@ export function planSidecars({
     if (parseErr) d = V("MERGE", "exact", refusedEvidence(parseErr), { parseError: parseErr });
     // NOOP and an exact KEEP_LOCAL override never-auto ON PURPOSE: a sidecar identical to the file
     // beside it, or one upstream never changed since your base, carries nothing your file lacks, so
-    // removing it cannot lose a customization — not even for model-router or .env*. Only the
+    // removing it cannot lose a customization — not even for .env*. Only the
     // sidecar goes; your file is never written. ADOPT / MERGED stay blocked.
     // A dotenv EXAMPLE whose only upstream change is new keys: those land, names only reported.
     if (isEnvExample(file) && ["MERGE", "MERGED"].includes(d?.verdict) && base != null) {
@@ -313,10 +330,20 @@ export function planSidecars({
       base: route,
       auto: !blocked && d.verdict !== "MERGE",
       ...(blocked ? { neverAuto: blocked } : {}),
+      ...(clash && d.verdict === "MERGE" ? { clash: true } : {}),
     });
+    // For the updater's questions; not enumerable, so the plan file stays small.
+    Object.defineProperty(entries.at(-1), "baseText", { value: base });
   }
   holdImporterGroups(entries, read);
   holdGroupLeads(entries, report?.heldWithDependency);
+  const incoming = (e) => (e.verdict === "MERGED" ? e.merged : read(e.sidecar));
+  const textAfter = (rel) => {
+    const e = entries.find((x) => x.file === rel);
+    return e?.auto && ["ADOPT", "MERGED"].includes(e.verdict) ? incoming(e) : read(rel);
+  };
+  if (holdMovingRows(entries, report?.heldWithDependency, { textAfter, incoming }))
+    holdImporterGroups(entries, read);
   holdBrokenPersonas(entries, read, { fsLike, root });
   const counts = {};
   for (const e of entries) counts[e.verdict] = (counts[e.verdict] ?? 0) + 1;
@@ -459,6 +486,7 @@ function baseUpdates({ fsLike, root, plan }) {
   for (const e of plan.entries) {
     if (!e.auto || !["ADOPT", "MERGED", "KEEP_LOCAL", "NOOP", "OVERLAY"].includes(e.verdict))
       continue;
+    if (isBinaryPath(e.file)) continue; // a binary has no merge base
     try {
       const theirs = String(fsLike.readFileSync(nodePath.join(root, e.sidecar), "utf8"));
       updates.set(e.file, {
@@ -649,6 +677,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   );
   try {
     const res = runResolveSidecars({ root, argv, upstreamDir: opt("--upstream") });
+    // Here, not in runResolveSidecars: an update that merges regenerates by itself at its end.
+    regenerateAfterMerge(root, res.marked ?? (res.appliedFiles ?? []).map((a) => a.file));
     process.exit(res.ok ? 0 : 1);
   } catch (e) {
     process.stderr.write(`[resolve-sidecars] ${e.message}\n`);

@@ -5,10 +5,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   ART_KINDS,
-  PROVENANCE,
-  REFUTATION_RESULTS,
   countByKind,
+  PROVENANCE,
   parallaxVerdict,
+  REFUTATION_RESULTS,
   triggerVerdict,
   validateArtTypes,
   validateElement,

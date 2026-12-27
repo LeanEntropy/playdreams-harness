@@ -36,7 +36,7 @@ export { okAgrees };
 // (the autoload otherwise captures the first — often empty — frame).
 //
 // CAPTURE TIMING (I046/I062/I065). `afterFrames` counts RENDER frames while forced-state code
-// typically advances on REAL time (`create_timer`). Off-screen the window runs far above 60fps,
+// typically advances on REAL time (`create_timer`). A hidden window can run far above 60fps,
 // so a modest frame count elapses BEFORE the state is applied and the capture silently shows the
 // PRE-forced state — a passing, non-blank, WRONG screenshot. Three timings, in preference order:
 //   1. `onReady`  -> `--capture-on-ready` (+ `--capture-ready-timeout=<s>`): the game calls
@@ -68,8 +68,8 @@ export function captureArgs({
   const args = [
     "--path",
     projectDir,
-    // Push the window off-screen — Godot must render windowed
-    // (headless renders nothing capturable).
+    // Windowed: headless renders nothing. On Windows the hidden spawn (lib/env-child.mjs) hides the
+    // window, NOT this position: Godot pulls an off-desktop start back onto the screen (4.8).
     "--position",
     "5000,5000",
   ];

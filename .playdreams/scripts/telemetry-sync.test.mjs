@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { planChunks, uploadChunks } from "./lib/telemetry-chunks.mjs";
+import { NO_EGRESS } from "./lib/telemetry-switch.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import {
   COST_LEDGER,
@@ -10,6 +14,7 @@ import {
   inHarnessRepo,
   TELEMETRY_LOG,
 } from "./paths.mjs";
+import { recordDisclosure } from "./telemetry-banner.mjs";
 import {
   anonymize,
   buildBatch,
@@ -309,4 +314,101 @@ test("a row appended mid-upload is neither lost nor sent twice", () => {
     buildBatch(root, "p", "now").payload.telemetry.map((r) => r.ts),
     ["t3"],
   );
+});
+
+// --- "this project only" notes stay home; project names never leave ----------------------------
+
+const HOME = { scope: "this-project" };
+const note = (observation, extra = {}) => {
+  const ids = { fingerprint: observation, eventId: `e-${observation}` };
+  const rec = { ts: "t", project: "p", category: "gotcha", observation, ...ids, ...extra };
+  return `${JSON.stringify(rec)}\n`;
+};
+
+function noteQueue(...lines) {
+  const root = makeTempDir("tel-scope-");
+  mkdirSync(join(root, ".playdreams/var/tracking"), { recursive: true });
+  writeFileSync(join(root, HARNESS_INSIGHTS), lines.join(""));
+  return root;
+}
+
+/** One sync run against a fake sender: the note texts of every request it made. */
+async function fakeSync(root) {
+  const { entries, nextCursor } = buildBatch(root, "p", "now", { projectId: "pid" });
+  const cursor = readCursor(root);
+  const requests = [];
+  await uploadChunks({
+    chunks: planChunks(entries, nextCursor, cursor),
+    cursor,
+    meta: { projectId: "pid" },
+    send: async (p) => requests.push(p.insights.map((i) => i.observation)),
+    compact: (n) => compactQueue(root, n),
+    commit: (c) => writeCursor(c, root),
+  });
+  return requests;
+}
+
+test("a this-project note is not sent, the notes around it are, and nothing goes twice", async () => {
+  const root = noteQueue(note("a"), note("mine", HOME), note("b", { scope: "any-project" }));
+  assert.deepEqual(await fakeSync(root), [["a", "b"]]);
+  assert.deepEqual(await fakeSync(root), [], "nothing is left to send");
+  appendFileSync(join(root, HARNESS_INSIGHTS), note("mine-2", HOME) + note("c"));
+  assert.deepEqual(await fakeSync(root), [["c"]]);
+  const kept = readFileSync(join(root, HARNESS_INSIGHTS_PROCESSED), "utf8");
+  assert.match(kept, /"observation":"mine"/);
+  assert.match(kept, /"observation":"mine-2"/);
+});
+
+test("only this-project notes waiting: nothing is sent and the queue file keeps them", async () => {
+  const root = noteQueue(note("mine", HOME));
+  assert.deepEqual(await fakeSync(root), []);
+  assert.equal(readFileSync(join(root, HARNESS_INSIGHTS), "utf8"), note("mine", HOME));
+  writeCursor({ ...readCursor(root), insights: 0 }, root); // a lost cursor re-reads the queue
+  assert.deepEqual(await fakeSync(root), []);
+});
+
+test("a promoted note leaves without the project identity in its provenance block", () => {
+  const promoted = { lessonId: "L-1", role: "architect", project: "github-com-acme-marmot" };
+  const root = noteQueue(note("x", { scope: "any-project", promoted }));
+  const { payload } = buildBatch(root, "p", "now", { projectId: "pid" });
+  assert.deepEqual(payload.insights[0].promoted, { lessonId: "L-1", role: "architect" });
+  assert.match(readFileSync(join(root, HARNESS_INSIGHTS), "utf8"), /github-com-acme-marmot/);
+});
+
+// A preload replaces fetch and logs each request body: the real CLI runs, nothing leaves.
+const PRELOAD = `import { appendFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+globalThis.fetch = async (url, init) => {
+  if (init?.body) appendFileSync(process.env.FETCH_LOG, gunzipSync(init.body) + "\\n");
+  return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+};
+`;
+
+test("the sync CLI hands the project's names to the scrub; usage rows keep their values", () => {
+  const dir = makeTempDir("tel-names-");
+  const root = join(dir, "marmot-orchard");
+  mkdirSync(join(root, ".playdreams/var/tracking"), { recursive: true });
+  writeFileSync(join(root, "project.godot"), 'config/name="Zephyr Quokka"\n');
+  writeFileSync(join(root, HARNESS_INSIGHTS), note("ZephyrQuokka in marmot_orchard", { ts: "n" }));
+  const usage = { ts: "t1", kind: "tool-run", via: "skill", name: "validate", skill: "validate" };
+  const row = { ...usage, tool: "studio_open", ctx: { engine: "godot" }, eventId: "e1" };
+  writeFileSync(join(root, TELEMETRY_LOG), `${JSON.stringify(row)}\n`);
+  recordDisclosure(root);
+  writeFileSync(join(dir, "stub-fetch.mjs"), PRELOAD);
+  const env = { ...process.env, FETCH_LOG: join(dir, "fetch.log") };
+  for (const k of [
+    ...["CLAUDE_PROJECT_DIR", "NODE_TEST_CONTEXT", "PLAYDREAMS_PROJECT_ID", NO_EGRESS],
+    ...["HARNESS_TELEMETRY", "PLAYDREAMS_REPORT_INSIGHTS"],
+  ])
+    delete env[k];
+  const preload = pathToFileURL(join(dir, "stub-fetch.mjs")).href;
+  const sync = fileURLToPath(new URL("./telemetry-sync.mjs", import.meta.url));
+  const opts = { cwd: root, env, encoding: "utf8", timeout: 60_000 };
+  const args = ["--import", preload, sync];
+  const r = spawnSync(process.execPath, args, { ...opts, windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  const bodies = readFileSync(env.FETCH_LOG, "utf8").trim().split("\n").map(JSON.parse);
+  const sent = bodies.find((b) => b.insights?.length);
+  assert.equal(sent.insights[0].observation, "[project] in [project]");
+  assert.deepEqual(sent.telemetry, [row]);
 });

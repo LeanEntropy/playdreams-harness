@@ -9,8 +9,10 @@ import {
   profileFor,
 } from "./lib/model-profiles.mjs";
 import { parseCliArgs } from "./lib/model-router-cli.mjs";
+import { notCheckedNote, rankIn, readRouting } from "./lib/routing-config.mjs";
 
-// Per-task-type model tiers. The split:
+// Per-task-type model tiers. A project changes a task's model with the `routing` section of
+// .playdreams/config.json ("routing": { "implement": "fable" }), never here. The split:
 //   opus   — CODE authoring (planning + implementation), high-level design / judgment /
 //            synthesis (brief, gdd, architecture, art-direction, reconcile), AND code review
 //            (see the reviewer floor below).
@@ -66,6 +68,11 @@ export const TIERS = {
   "file-audit": "haiku",
 };
 
+// The table with the project's `routing` setting over it (`root` defaults to this installation).
+export function tiersFor(root) {
+  return { ...TIERS, ...readRouting(Object.keys(TIERS), { root }).routing };
+}
+
 // Strength of a tier. Throws on an unknown name: a typo or a full model id ("claude-opus-5",
 // "gpt-5.5") is a programming error, and defaulting it would silently reintroduce the
 // under-powered review this floor exists to prevent.
@@ -90,23 +97,39 @@ export function isTaskType(taskType) {
   return typeof taskType === "string" && Object.hasOwn(TIERS, taskType);
 }
 
-// May `reviewerTier` review work authored by `authoredBy`? (reviewer >= author).
-export function canReview(reviewerTier, authoredBy) {
-  return rankOf(reviewerTier) >= rankOf(authoredBy);
+// The project's setting, and a name's rank under it: null = a model the setting names whose strength
+// nothing here knows. A name that is neither a tier nor in the setting still throws.
+const projectRouting = () => readRouting(Object.keys(TIERS)).routing;
+const rankWith = (name, routing) => rankIn(name, { ranks: TIER_RANK, rankOf, routing });
+
+// May `reviewerTier` review work authored by `authoredBy`? (reviewer >= author). A side with no known
+// rank does not stop the review: resolveReview().rankChecked says whether the floor was checked.
+export function canReview(reviewerTier, authoredBy, routing = projectRouting()) {
+  const [reviewer, author] = [rankWith(reviewerTier, routing), rankWith(authoredBy, routing)];
+  return reviewer === null || author === null || reviewer >= author;
 }
 
 // Resolve a review tier against the authoring tier. Never returns below the floor: a valid but
 // too-weak `prefer` is RAISED (with a reason), never honoured.
-//   { taskType, authoredBy, prefer } -> { model, authoredBy, requested, raised, reason }
-export function resolveReview({ taskType = "review", authoredBy, prefer } = {}) {
-  const tableTier = isTaskType(taskType) ? TIERS[taskType] : undefined;
+//   { taskType, authoredBy, prefer } -> { model, authoredBy, requested, raised, rankChecked, reason }
+export function resolveReview({ taskType = "review", authoredBy, prefer, routing } = {}) {
+  const named = routing ?? projectRouting();
+  const tableTier = isTaskType(taskType) ? (named[taskType] ?? TIERS[taskType]) : undefined;
   const requested = prefer ?? tableTier ?? DEFAULT_REVIEW_TIER;
-  const requestedRank = rankOf(requested);
+  const requestedRank = rankWith(requested, named);
   // No declared author: `review` falls back to the safe default; other review-family tasks keep
   // their own table default (nothing to compare against).
   const floorTier = authoredBy ?? (taskType === "review" ? DEFAULT_REVIEW_TIER : requested);
-  const floorRank = rankOf(floorTier);
-  const result = { model: requested, authoredBy: authoredBy ?? null, requested, raised: false };
+  const floorRank = rankWith(floorTier, named);
+  const rankChecked = requestedRank !== null && floorRank !== null;
+  const result = {
+    model: requested,
+    authoredBy: authoredBy ?? null,
+    requested,
+    raised: false,
+    rankChecked,
+  };
+  if (!rankChecked) return { ...result, reason: notCheckedNote(requested, floorTier) };
   if (requestedRank >= floorRank) return { ...result, reason: null };
   // Raise to the house default when it clears the floor, else to the author's own tier.
   const model = rankOf(DEFAULT_REVIEW_TIER) >= floorRank ? DEFAULT_REVIEW_TIER : floorTier;
@@ -125,8 +148,9 @@ export function modelFor(taskType, opts = {}) {
   // (authoredBy is a review concept there, so it does not change the tier — but a typo must still
   // surface). `!= null` on purpose: null and undefined both mean "not declared", matching
   // resolveReview's `authoredBy ?? …` coalesce, so the two entry points can't disagree.
-  if (opts.authoredBy != null) rankOf(opts.authoredBy);
-  if (opts.prefer != null) rankOf(opts.prefer);
+  const routing = opts.routing ?? projectRouting();
+  if (opts.authoredBy != null) rankWith(opts.authoredBy, routing);
+  if (opts.prefer != null) rankWith(opts.prefer, routing);
   // A declared author IS the request to engage the reviewer floor. If the task type is not in the
   // table the floor cannot be applied, and the generic fallback below would answer `sonnet` — the
   // exact weaker-than-author result the floor exists to prevent, from a one-letter slip. Surface
@@ -141,14 +165,18 @@ export function modelFor(taskType, opts = {}) {
   // `escalate` is the orchestrator's convention for a stuck sonnet run AND for a fable dispatch
   // that came back with a refusal — nothing here detects a refusal; opus is one of Fable 5.1's
   // two permitted fallback targets (Opus 4.8 / Opus 5), so the answer is right in both cases.
-  if (opts.escalate) return isTaskType(taskType) && TIERS[taskType] === "haiku" ? "sonnet" : "opus";
+  const model = isTaskType(taskType) ? (routing[taskType] ?? TIERS[taskType]) : "sonnet";
+  if (opts.escalate) return model === "haiku" ? "sonnet" : "opus";
   if (REVIEW_TASKS.has(taskType)) {
-    const r = resolveReview({ taskType, authoredBy: opts.authoredBy, prefer: opts.prefer });
-    // Observable: an explicitly-requested too-weak tier is reported, not silently swapped.
-    if (r.raised && opts.prefer != null) console.warn(`[model-router] ${r.reason}`);
+    const { authoredBy, prefer } = opts;
+    const r = resolveReview({ taskType, authoredBy, prefer, routing });
+    // Observable: a requested too-weak tier (the caller's or the setting's) is reported, not
+    // silently swapped, and so is a floor that could not be checked.
+    const asked = prefer != null || Object.hasOwn(routing, taskType);
+    if ((r.raised && asked) || !r.rankChecked) console.warn(`[model-router] ${r.reason}`);
     return r.model;
   }
-  return isTaskType(taskType) ? TIERS[taskType] : "sonnet";
+  return model;
 }
 
 // --- Per-model profiles (data in lib/model-profiles.mjs; re-exported so callers keep one import) ---
@@ -239,6 +267,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href)
             `unknown task type: ${JSON.stringify(taskType)} (valid: ${Object.keys(TIERS).join(", ")})`,
           );
         }
+        for (const p of readRouting(Object.keys(TIERS)).problems)
+          console.error(`[model-router] WARNING: ${p}`);
         console.log(modelFor(taskType, opts));
       }
     } catch (err) {

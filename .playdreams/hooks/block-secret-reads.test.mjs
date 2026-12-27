@@ -195,7 +195,7 @@ test("commandTouchesSecret: a glob whose stem is a secret blocks; .environment d
   assert.equal(commandTouchesSecret("cat release.jks*"), true);
   assert.equal(commandTouchesSecret("cat .env[0-9]"), true);
   assert.equal(commandTouchesSecret("cat .environment"), false); // stem is not a secret path
-  assert.equal(commandTouchesSecret("cat .envrc"), false);
+  assert.equal(commandTouchesSecret("cat .envrc"), true); // direnv's file holds keys (owner, 2026-12-25)
 });
 
 test("commandTouchesSecret: mentionsSecret parity — keystore/cert via unresolvable var blocks", () => {
@@ -381,7 +381,9 @@ test("8.3 short names: an EXISTING path is canonicalized before its name is judg
     },
   };
   assert.equal(isSecretPath("ENV~1", { fs, cwd: "/p" }), true);
-  assert.equal(isSecretPath("C:\\p\\ENVLOC~1.LOC", { fs, cwd: "/p" }), true);
+  // A drive path is absolute only on Windows; POSIX spells the same file /p/….
+  const abs = process.platform === "win32" ? "C:\\p\\ENVLOC~1.LOC" : "/p/ENVLOC~1.LOC";
+  assert.equal(isSecretPath(abs, { fs, cwd: "/p" }), true);
   assert.equal(isSecretPath("README~1.MD", { fs, cwd: "/p" }), false);
   assert.equal(commandTouchesSecret("cat ENV~1", { fs, cwd: "/p" }), true);
 });

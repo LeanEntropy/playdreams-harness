@@ -46,14 +46,13 @@ The script writes each asset, its `<asset>.import` sidecar, appends provenance t
 - **Size/count caps** (25 MB/file, 300 files/manifest).
 - A **license warning** when `license` isn't clearly CC0/PD/CC-BY (you already gated it; this is a net).
 
-## Gotcha — 2D vector tiles vs the importer's `tiles/` rule
+## Import presets: 2D by default
 
-`jen-import-presets.mjs` maps the `tiles/` directory to a **3D PBR** preset (`pbr_albedo_tileable`:
-DXT compression + mipmaps), which is right for raster 3D textures but **wrong for 2D vector tiles**
-(an SVG mahjong face wants a crisp `2d_sprite_smooth` import). After fetching 2D vector art into a
-`tiles/` path, **verify the generated `.import`** — for 2D, prefer a non-`tiles/` folder (e.g.
-`art/tile_faces/`) or rewrite the sidecar to `2d_sprite_smooth`. The boot-smoke + capture gate
-catches gross filtering errors. (Tracked as a harness insight for a proper SVG-aware fix.)
+`jen-import-presets.mjs` gives an image a crisp 2D import unless its name or folder says otherwise.
+`tiles/` is 2D. For a 3D tileable texture (VRAM compression + mipmaps) use a map suffix (`_albedo`,
+`_normal`, `_roughness`, …) or a `pbr/` folder. Sidecars written by older versions hung Godot's
+import: harness import runs repair them first, or run
+`node .playdreams/scripts/jen-import-presets.mjs --repair <gameDir>`.
 
 ## After import
 

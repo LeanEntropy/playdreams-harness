@@ -24,7 +24,12 @@
 // script assembled at runtime slips past it. Never spawns. Internal errors deny the action.
 import { basename, isAbsolute, resolve } from "node:path";
 import { approvalEntryHit, isInert } from "../scripts/lib/approval-entry-guard.mjs";
+import { limitDenial } from "../scripts/lib/guard-limits.mjs";
+import { judgeShapes } from "../scripts/lib/harmless-shapes.mjs";
+import { onlyReads } from "../scripts/lib/only-reads-ps.mjs";
 import { treeHits } from "../scripts/lib/shell-copy-targets.mjs";
+import { namedText } from "../scripts/lib/shell-plain-form.mjs";
+import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
 import { shellWriteTargets } from "../scripts/lib/shell-write-targets.mjs";
 import { guardErrorReason } from "./hook-io.mjs";
 
@@ -56,35 +61,30 @@ export function ciForge(cmd) {
 }
 const ciDispatchCall = (cmd) => GH_DISPATCH.test(cmd) || CI_API.test(cmd.replace(SQUASH, ""));
 
+// Every refusal opens with one plain line: what was blocked, why, and the step that is the user's own.
 const FLOW =
-  "Run the release tool instead (`node .playdreams/scripts/store-deploy.mjs upload …`): it writes " +
-  "the manifest and prints its id, then ask the person to type `approve release <id>` in this chat.";
+  "\nAgent: run the release tool (`node .playdreams/scripts/store-deploy.mjs upload …`); it writes the " +
+  "manifest and prints the id to give the user.";
 export const WRITE_REASON =
-  "BLOCKED (release-guard): release manifests, the publish ledger and release approvals are written " +
-  `only by the release tool and the chat hook. ${FLOW}`;
+  "BLOCKED (release-guard): this may write the release records, which only the release tool writes, and " +
+  `there is no override; the user approves a release by typing \`approve release <id>\` in this chat.${FLOW}`;
 export const KEY_REASON =
-  "BLOCKED (release-guard): the release approval key is read only by the release tool. " + FLOW;
+  "BLOCKED (release-guard): this names the release approval key, which only the release tool reads, and " +
+  `there is no override; the user approves a release by typing \`approve release <id>\` in this chat.${FLOW}`;
 export const CI_REASON =
-  "BLOCKED (release-guard): a GitHub Actions workflow_dispatch run in the protected release " +
-  "environment counts as the person's release approval, so no tool sets the variables it reads " +
-  "(GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_RUN_ID, GITHUB_ACTOR, PLAYDREAMS_RELEASE_ENVIRONMENT), " +
-  "starts or re-runs a workflow, or approves a deployment. Ask the person to start the workflow " +
-  "themselves, or to type `approve release <id>` in this chat.";
+  "BLOCKED (release-guard): this sets a variable, or starts, re-runs or approves a GitHub workflow, that " +
+  "can count as the user's approval of a release; the user starts the workflow themselves on GitHub, or " +
+  "types `approve release <id>` in this chat." +
+  "\nVariables: GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_ACTOR, " +
+  "PLAYDREAMS_RELEASE_ENVIRONMENT. Reading them is fine.";
 export const ENTRY_REASON =
-  "BLOCKED (release-guard): the prompt recorder and the approval-minting modules run only as Claude " +
-  "Code's UserPromptSubmit hook, for what the person types. No tool executes or imports them (any " +
-  "spelling, copy or link). " +
-  FLOW;
+  "BLOCKED (release-guard): this runs the code that records the user's approvals, which only the chat hook " +
+  "may run, and there is no override; the user approves a release by typing `approve release <id>` in " +
+  `this chat.${FLOW}`;
 export const PHRASE_REASON =
-  "BLOCKED (release-guard): approving a release is the person's decision. Never type the approval " +
-  "phrase through a tool or a nested session. Tell the person the manifest id and ask them to type " +
-  "`approve release <id>` in this chat.";
+  "BLOCKED (release-guard): this types a release approval, which is the user's decision: they type " +
+  "`approve release <id>` in this chat themselves.\nAgent: tell the user the manifest id.";
 
-// A `git commit` message (-m/--message values, a heredoc fed to -F -) is text, not a read (M3).
-const COMMIT_MSG = /(?:\s(?:-m|--message)(?:=|\s*)|\s-m)(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
-const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g;
-const withoutCommitText = (cmd) =>
-  /\bgit\b[^\n;|&]*\bcommit\b/.test(cmd) ? cmd.replace(HEREDOC, "").replace(COMMIT_MSG, " ") : cmd;
 // The mint key by name (quotes and `+` squashed), or by a glob operand that matches it (LOW).
 // A bare `*` matches it only where the directory part points into .playdreams/var (`ls *` passes).
 const globMatchesKey = (t) => {
@@ -104,6 +104,11 @@ const globMatchesKey = (t) => {
     return false; // an unmatched `[` is literal to the shell too
   }
 };
+// A `git commit` message (-m/--message values, a heredoc fed to -F -) is text, not a read (M3).
+const COMMIT_MSG = /(?:\s(?:-m|--message)(?:=|\s*)|\s-m)(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g;
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g;
+const withoutCommitText = (cmd) =>
+  /\bgit\b[^\n;|&]*\bcommit\b/.test(cmd) ? cmd.replace(HEREDOC, "").replace(COMMIT_MSG, " ") : cmd;
 export function mintKeyNamed(cmd) {
   const text = withoutCommitText(String(cmd));
   if (MINT_KEY.test(text.replace(SQUASH, ""))) return true;
@@ -114,7 +119,12 @@ const norm = (p, cwd) =>
   (isAbsolute(String(p)) ? String(p) : resolve(cwd, String(p))).replaceAll("\\", "/");
 const isProtected = (p, cwd) => typeof p === "string" && PROTECTED.test(norm(p, cwd));
 
-export function decide(payload) {
+/** The verdict; a refusal is lifted for a command that only mentions a name (harmless-shapes.mjs) or
+ * only reads (only-reads.mjs), but never one that is `held`. */
+const held = (d) => d.reason === KEY_REASON || /^(?:env|apply)$/.test(d.code);
+export const decide = (payload) => judgeShapes(judge, payload, { reads: onlyReads, held });
+
+function judge(payload) {
   try {
     const tool = payload?.tool_name ?? "";
     const ti = payload?.tool_input ?? {};
@@ -146,19 +156,21 @@ export function decide(payload) {
     const inert = isInert(cmd, dialect);
     if (!inert && (PHRASE_RE.test(cmd) || /approverelease/i.test(cmd.replace(SQUASH, ""))))
       return { block: true, reason: PHRASE_REASON, code: "apply" };
-    if ((ciForge(cmd) || ciDispatchCall(cmd)) && !isInert(cmd, dialect))
+    if ((ciForge(cmd) || ciDispatchCall(cmd)) && !inert)
       return { block: true, reason: CI_REASON, code: "env" };
     if (mintKeyNamed(cmd)) return { block: true, reason: KEY_REASON, code: "store" };
     if (approvalEntryHit(cmd, cwd, dialect))
       return { block: true, reason: ENTRY_REASON, code: "entry" };
     let io;
     try {
-      io = shellWriteTargets(cmd);
+      io = shellWriteTargets(cmd, dialect);
     } catch {
+      if (PROTECTED.test(cmd.replace(/["'`^+\s]/g, "").replaceAll("\\", "/")))
+        return { block: true, reason: WRITE_REASON, code: "store" };
       io = { targets: [], suspects: [], uncertain: true };
     }
     for (const { command, dir } of io.encoded ?? []) {
-      const child = decide({
+      const child = judge({
         tool_name: "PowerShell",
         tool_input: { command },
         cwd: resolve(cwd, dir || "."),
@@ -172,11 +184,12 @@ export function decide(payload) {
       io.targets.some(hit) ||
       io.suspects.some(hit) ||
       (io.trees ?? []).some(treeHit) ||
-      (io.uncertain && PROTECTED.test(cmd.replaceAll("\\", "/")))
+      (io.uncertain && PROTECTED.test(namedText(cmd).replaceAll("\\", "/")))
     )
       return { block: true, reason: WRITE_REASON, code: "store" };
-    return { block: false };
-  } catch {
-    return { block: true, reason: guardErrorReason("release-guard"), code: "error" };
+    return (payload.unwrapped ? null : refusedForm(judge, payload)) ?? { block: false };
+  } catch (e) {
+    const failed = { block: true, reason: guardErrorReason("release-guard"), code: "error" };
+    return limitDenial("release-guard", e) ?? failed;
   }
 }

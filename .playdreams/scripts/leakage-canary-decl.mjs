@@ -4,7 +4,7 @@
 // stem, and applies the per-extension declaration patterns; `STOPLIST` drops engine/language vocabulary
 // that is never distinctive of a project. The selection policy, the corpus/observed exclusion and the
 // fragment emission stay in leakage-canary-terms.mjs and import `candidates`/`walkSource` from here.
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { words } from "./leakage-canary.mjs";
 import { adapterFor, skipDirRe } from "./reference-engine-adapter.mjs";

@@ -24,6 +24,7 @@ const WRITES = [
   "art_trash_empty",
   "art_trash_restore",
   "char_draft",
+  "char_extension_preview",
   "char_face_clip",
   "char_face_pose",
   "char_job",

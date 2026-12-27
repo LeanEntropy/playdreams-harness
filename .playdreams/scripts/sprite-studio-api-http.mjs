@@ -2,9 +2,8 @@
 // writer that always carries the security headers, a BOUNDED body reader, the If-Match parser,
 // and the scrubber that keeps a rejection from carrying a filesystem path or the session token.
 //
-// WHY A SEPARATE BODY READER. `readBody()` in companion-serve.mjs is shared by every other
-// companion route and is deliberately left alone: it is not this surface's to re-tune, and this
-// one has to reject over-cap bodies in a way the store's error contract understands.
+// WHY A SEPARATE BODY READER. `readBody()` in companion-serve.mjs is shared by every other companion
+// route, and this one has to reject over-cap bodies in a way the store's error contract understands.
 //
 // TWO THINGS THIS FILE GETS RIGHT THAT ARE EASY TO GET WRONG:
 //   1. The cap is counted in BYTES. Accumulating into a string and testing `.length` counts
@@ -23,6 +22,7 @@ export const BODY_LIMIT = 256 * 1024;
 const STATUS = {
   BAD_ID: 400,
   BAD_FIELD: 400,
+  MODEL_RETIRED: 400,
   BAD_IMAGE: 400,
   BAD_UPLOAD_PATH: 400,
   UNPRICED_MODEL: 400,
@@ -53,8 +53,7 @@ const STATUS = {
   // A take whose kept raw frames are gone cannot be re-cleaned — the take exists, its state does
   // not permit the operation. Distinct from NOT_FOUND (a take the action never had).
   NO_RAW_FRAMES: 409,
-  // A take with no readable record cannot be re-cleaned from — a broken take, surfaced distinctly
-  // rather than proceeding on defaults.
+  // A take with no readable record cannot be re-cleaned from: a broken take, never the defaults.
   NO_TAKE_RECORD: 409,
   LENGTH_REQUIRED: 411,
   UPLOAD_TOO_LARGE: 413,
@@ -65,6 +64,7 @@ const STATUS = {
   // Nothing is configured to ask. Distinct from a provider that answered and refused, which is
   // never a 5xx at all on the money surface — see sprite-studio-api-images.mjs.
   NO_BACKEND: 503,
+  STUDIO_CLOSING: 503,
   LOCK_BUSY: 503,
   LOCK_UNVERIFIABLE: 500,
   // A stored derived artifact (the neutral sheet meta/PNG) exists but is unreadable or structurally

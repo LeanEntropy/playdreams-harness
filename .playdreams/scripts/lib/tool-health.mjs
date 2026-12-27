@@ -91,7 +91,11 @@ export function launchHealth(pkg, hit, { fs = nodeFs } = {}) {
   if (!hit || hit.from === "path") return {};
   const h = toolHealth(toolForPkg(pkg), hit, { fs });
   if (h.status === "unsafe")
-    return { refuse: `${h.reasons.join("; ")} — refusing to start it; ${h.fix}` };
+    return {
+      refuse: [`${h.reasons.join("; ")} — refusing to start it; ${h.fix}`, toolForPkg(pkg).optOut]
+        .filter(Boolean)
+        .join(". "),
+    };
   if (h.status === "broken") return { warn: `${h.reasons[0]} — starting anyway; ${h.fix}` };
   return {};
 }

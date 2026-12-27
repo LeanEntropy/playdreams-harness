@@ -187,7 +187,7 @@ test("launcher: broken starts with one stderr line; unsafe exits before any spaw
   assert.equal(gp.spawned.length, 0, "unsafe: nothing spawned");
   assert.match(
     gp.threw,
-    /gopeak 2\.3\.8 is below the security floor 2\.4\.1.*refusing to start it; run: node \.playdreams\/scripts\/tool-currency\.mjs install/,
+    /gopeak 2\.3\.8 is below the security floor 2\.4\.1.*refusing to start it; run: node \.playdreams\/scripts\/tool-currency\.mjs install.*optional.*"editorBridge": "none"/,
   );
   assert.ok(!gp.threw.includes("\n"), "one line");
 });

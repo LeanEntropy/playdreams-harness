@@ -52,6 +52,7 @@ test("defaults: masks 1K / MEDIUM, normals and depth 2K / HIGH; quote carries bo
   assert.equal(q.usd, 0.112455);
   assert.deepEqual(q.items[0], {
     label: "perceive-depth",
+    backend: "google",
     model: "gemini-nano-banana-3",
     usd: 0.112455,
     layer: undefined,

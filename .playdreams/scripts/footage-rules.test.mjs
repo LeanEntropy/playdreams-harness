@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inferRules } from "./footage-rule-battery.mjs";
 import { cadence, changeThresholds, coupling } from "./footage-coupling.mjs";
 import { allAlike, matchStates, maxAlike, sameItemDistances } from "./footage-likeness.mjs";
+import { inferRules } from "./footage-rule-battery.mjs";
 import {
   episodes,
   histogram,
@@ -112,7 +112,10 @@ test("sameItemDistances only samples frames whose occupancy pattern is unchanged
   ]);
   const d = sameItemDistances(t.frames);
   assert.ok(d.length > 0);
-  assert.ok(d.every((x) => x === 0), "identical frames must measure zero distance");
+  assert.ok(
+    d.every((x) => x === 0),
+    "identical frames must measure zero distance",
+  );
 });
 
 test("wilsonLow is pessimistic on small samples and confident on large ones", () => {

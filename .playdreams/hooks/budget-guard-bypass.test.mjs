@@ -107,7 +107,7 @@ test("security review 9: the root resolved, robocopy moves, and glob brackets fa
     assert.equal(shell(cwd, c).block, true, c);
   for (const c of [
     "cp -r src .",
-    "cd /tmp && cp -r snap/. .",
+    "cd /opt/elsewhere && cp -r snap/. .", // not /tmp: on POSIX that is a parent of this project
     "mv notes.md .playdreams/",
     "robocopy .playdreams D:/x notes.md",
     "cp -rT snap dist",

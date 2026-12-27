@@ -40,7 +40,7 @@ nav a{white-space:nowrap}
 <ul>
 <li><strong>The orchestrator</strong> is your root Claude Code session. It routes work, reads the gate ledger (<code>.playdreams/var/state/scope-state.json</code>) before every dispatch and stamps it after every approval. It delegates real work to subagents.</li>
 <li><strong>Three agents</strong> with taste and owned files: Civi, Jen and Dani.</li>
-<li><strong>Implementers and reviewers</strong> are general workers, not named agents. Each runs as a fresh dispatch.</li>
+<li><strong>Implementers and reviewers</strong> have an agent file each (<code>pd-implementer</code>, <code>pd-reviewer</code>) with their fixed rules. They are not personas: you don't adopt them, and each runs as a fresh dispatch.</li>
 <li><strong>Tim</strong> is the display name of the vendored BMAD GDS game-architect persona. He runs the architecture workflow in the main session. He is not a fourth agent.</li>
 </ul>
 <h2 id="the-three-agents">The three agents</h2>
@@ -66,21 +66,21 @@ nav a{white-space:nowrap}
 <p>Where they live: the canonical persona sources are <code>.playdreams/personas/&lt;agent&gt;/agent.md</code> plus the shared <code>_base/</code> partials and <code>roles.json</code>. <code>.claude/agents/*.md</code> is generated from them by <code>projection-build.mjs</code>. Never edit the generated copy. Your own persona tweaks go in <code>.playdreams/var/&lt;agent&gt;/persona.md</code>, which updates never overwrite.</p>
 <h2 id="how-code-gets-built">How code gets built</h2>
 <p>There is one build path: <strong><code>/write-plan</code>, then <code>/execute-plan</code>.</strong> Features, fixes and prototype builds all use it.</p>
-<p>Each implementer dispatch gets the <strong>implementer brief</strong>: the constraints for the task plus the test-design checklist.</p>
+<p>Each task goes to a fresh <code>pd-implementer</code>, whose agent file holds the fixed rules and the test-design checklist.</p>
 <ul>
-<li>Skip it for one dispatch with a whole line <code>BRIEF: none</code> in the dispatch prompt.</li>
-<li>Turn it off everywhere with <code>HARNESS_IMPLEMENTER_BRIEF=0</code>.</li>
+<li>To change the rules, edit <code>.playdreams/workers/pd-implementer.md</code> or <code>pd-reviewer.md</code> and run <code>node .playdreams/scripts/projection-build.mjs</code>.</li>
+<li>To go back to pasting the longer rules into each task, set <code>"implementerBrief": { "paste": true }</code> in <code>.playdreams/config.json</code>. A later version will remove this way back.</li>
 </ul>
 <p>What <code>/execute-plan</code> enforces:</p>
 <ul>
 <li><strong>Feature pin.</strong> The work is tied to one feature contract.</li>
-<li><strong>Tests first.</strong> A real red, then green, with evidence from the runner (<code>node --test</code> or GUT).</li>
+<li><strong>Tests first.</strong> A real red, then green, with evidence from the runner (<code>node --test</code>, GUT or Unity's tests).</li>
 <li><strong>Test integrity.</strong> It checks that tests were not weakened to pass.</li>
 <li><strong>Fix budget.</strong> A cap on reject-and-fix attempts per feature (default 3). It survives a restart. When it runs out, the harness stops and asks you.</li>
 <li><strong>Escalation.</strong> An implementer that fails twice on a feature is moved up one model tier by the router.</li>
 <li><strong>Reviews are opt-in.</strong> A review runs only on your yes. It is a fresh dispatch, never the implementer, at a model tier no weaker than the author's (a hook blocks a weaker one). Findings go to <code>.playdreams/var/reviews/</code>.</li>
 </ul>
-<p><strong>No engineering agent.</strong> A general worker with the brief matched a dedicated engineering role on acceptance and regression, with no gain in tokens or time (see Measured results). So the harness does not carry one.</p>
+<p><strong>No engineering persona.</strong> A general worker with the implementer brief, now part of the agent file, matched a dedicated engineering role on acceptance and regression, with no gain in tokens or time (see Measured results). So the harness does not carry one.</p>
 <h2 id="bmad-gds-only-the-design-half">BMAD GDS: only the design half</h2>
 <p>The harness vendors a modified BMAD Game Dev Studio (GDS) under <code>_bmad/</code>. Only the design half is wired in:</p>
 <ul>

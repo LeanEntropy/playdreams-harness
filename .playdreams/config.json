@@ -4,11 +4,19 @@
   "platform": "playdreams",
   "engine": "godot",
   "engineVersions": {},
+  "editorBridge": "none",
   "models": {
-    "note": "PERSONA ROLES ONLY (role -> model). Read by projection-build.mjs readModels() and injected as `model:` into the generated .claude/agents/*.md — one key per .playdreams/personas/*/agent.md `role:`. TASK-TYPE routing (implement/review/research/...) lives in .playdreams/scripts/model-router.mjs and is NOT configured here. Roles with no persona (developer/reviewer/validator/architect/orchestrator) were removed: nothing read them and they contradicted the router (they claimed developer+reviewer = sonnet while implement -> opus and the reviewer floor forbids sonnet reviewing opus).",
+    "note": "PERSONA ROLES ONLY (role -> model). Read by projection-build.mjs readModels() and injected as `model:` into the generated .claude/agents/*.md — one key per .playdreams/personas/*/agent.md `role:`. TASK-TYPE routing (implement/review/research/...) is NOT configured here: see `routing` below. Roles with no persona (developer/reviewer/validator/architect/orchestrator) were removed: nothing read them and they contradicted the router (they claimed developer+reviewer = sonnet while implement -> opus and the reviewer floor forbids sonnet reviewing opus).",
     "game-designer": "opus",
     "art-director": "opus",
     "growth-lead": "opus"
+  },
+  "routing": {
+    "note": "Your model per task type, e.g. \"implement\": \"fable\". It wins over the table in .playdreams/scripts/model-router.mjs, and updates keep it. Use opus, sonnet, haiku or fable: another name works here, but Claude Code may refuse it at launch, and a review by or of it is recorded as \"rank not checked\". After a change run: node .playdreams/scripts/projection-build.mjs"
+  },
+  "commands": {
+    "showAll": false,
+    "note": "Commands that cannot work in this project are not installed: /install-to-existing-game and /test-existing-game run from a harness clone, /upgrade-engine is for Godot, and web has its own short list. true installs them all at the next update, or now with: node .playdreams/scripts/update-harness.mjs --force"
   },
   "lsp": {
     "enabled": true,

@@ -13,8 +13,9 @@
 //   node unity-verify-record.mjs --png <abs.png> [--input none|posed|scripted|live]
 //   (both may be combined in one call)
 //
-// FAILS CLOSED: an unparseable tests-run payload, or a PNG that fails the pixel floor, records
-// NO pass — the Stop gate then blocks, which is the correct outcome.
+// FAILS CLOSED: an unparseable tests-run payload, a success flag with no test counts, or a PNG that
+// fails the pixel floor, records NO pass — the Stop gate then blocks, which is the correct outcome.
+// A result that cannot be saved fails the command and is not listed under `recorded`.
 import "./lib/script-run.mjs";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -27,6 +28,9 @@ import { judgePngFile } from "./pixel-verdict.mjs";
 const PASS_RE = /\b(pass(?:ed|Count)?)\s*[:=]\s*(\d+)/i;
 const FAIL_RE = /\b(fail(?:ed|Count)?)\s*[:=]\s*(\d+)/i;
 const SKIP_RE = /\b(skip(?:ped|Count)?)\s*[:=]\s*(\d+)/i;
+
+const NO_COUNTS =
+  "the run reported success but no test counts — run the Unity tests again with results included";
 
 const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : null);
 
@@ -49,12 +53,14 @@ export function parseTestsRun(raw, depth = 0) {
   if (!v || typeof v !== "object") return unparseable("tests-run payload is not an object");
   if (Array.isArray(v)) return fromResults(v);
 
+  let flagged = null; // a nested success flag without counts: counts elsewhere still decide
   // MCP tool envelope: { isError, content: [{ type:"text", text:"..." }] }
   if (Array.isArray(v.content)) {
     if (v.isError === true) return { ...unparseable("tests-run returned isError:true"), ok: false };
     const text = v.content.map((c) => (typeof c?.text === "string" ? c.text : "")).join("\n");
     const inner = parseTestsRun(text, depth + 1);
-    if (!inner.unparseable) return inner;
+    if (inner.status === "not-verified") flagged = inner;
+    else if (!inner.unparseable) return inner;
   }
   // Some builds nest the payload one level down.
   // Plugin 1.x: { status, structured: { result: { Summary: {...}, Results: [...] } } }.
@@ -65,7 +71,8 @@ export function parseTestsRun(raw, depth = 0) {
       return fromResults(child);
     if (child && typeof child === "object" && !Array.isArray(child)) {
       const inner = parseTestsRun(child, depth + 1);
-      if (!inner.unparseable) return inner;
+      if (inner.status === "not-verified") flagged = inner;
+      else if (!inner.unparseable) return inner;
     }
   }
   // Counts summary.
@@ -77,10 +84,12 @@ export function parseTestsRun(raw, depth = 0) {
   const total = num(v.testCount ?? v.total ?? v.TotalTests) ?? summed;
   if (counted)
     return verdict({ total, passed: passed ?? 0, failed: failed ?? 0, skipped, source: "counts" });
-  // Bare boolean success flags (weakest, still mechanical).
+  // A bare success flag proves no test ran: true is "not verified", false is a failure.
   const flag = v.success ?? v.ok ?? (v.isError === false ? true : undefined);
-  if (typeof flag === "boolean")
-    return { ok: flag, total: null, passed: null, failed: null, skipped: null, source: "flag" };
+  if (flag === false) return { ok: false, reason: "the run reported a failure", source: "flag" };
+  if (flag === true)
+    return { ok: false, status: "not-verified", reason: NO_COUNTS, source: "flag" };
+  if (flagged) return flagged;
   return unparseable("no NUnit counts, result list, or success flag in the tests-run payload");
 }
 
@@ -188,8 +197,19 @@ function main(argv) {
   }
   const root = args.root ?? repoRootFrom(import.meta.url);
   const featureId = readFeatureId(root);
-  const out = {};
+  const recorded = [];
   let ok = true;
+  // An unsaved result fails the command: the gate will never see it.
+  const saved = (section, w) => {
+    if (w.ok) {
+      recorded.push(section);
+      return;
+    }
+    ok = false;
+    console.error(
+      `[unity-verify-record] ${section} NOT RECORDED: ${w.error} — fix that, then run this command again`,
+    );
+  };
 
   if (args.fromTestsRun) {
     if (!["smoke", "tests", "both"].includes(args.section)) {
@@ -206,7 +226,8 @@ function main(argv) {
     const record = stampFreshness(
       {
         ok: parsed.ok,
-        status: parsed.unparseable ? "unparseable" : parsed.ok ? "ran" : "failed",
+        status:
+          parsed.status ?? (parsed.unparseable ? "unparseable" : parsed.ok ? "ran" : "failed"),
         total: parsed.total ?? null,
         passed: parsed.passed ?? null,
         failed: parsed.failed ?? null,
@@ -218,15 +239,13 @@ function main(argv) {
     );
     for (const section of args.section === "both" ? ["smoke", "tests"] : [args.section]) {
       const w = writeVerifyRecord(section, record, { root });
-      if (!w.ok) console.error(`[unity-verify-record] ${section} not recorded: ${w.error}`);
-      out[section] = record;
+      saved(section, w);
     }
     if (!parsed.ok) ok = false;
     const counts = `(${parsed.passed ?? "?"} passed / ${parsed.failed ?? "?"} failed)`;
     const detail = parsed.reason ?? counts;
-    console.error(
-      `[unity-verify-record] ${args.section}: ${parsed.ok ? "PASS" : "FAIL"} ${detail}`,
-    );
+    const word = parsed.ok ? "PASS" : parsed.status === "not-verified" ? "NOT VERIFIED" : "FAIL";
+    console.error(`[unity-verify-record] ${args.section}: ${word} ${detail}`);
   }
 
   if (args.png) {
@@ -240,8 +259,7 @@ function main(argv) {
         { featureId, root, pngPath: args.png },
       );
       const w = writeVerifyRecord("capture", record, { root });
-      if (!w.ok) console.error(`[unity-verify-record] WARNING: capture not recorded: ${w.error}`);
-      out.capture = record;
+      saved("capture", w);
     } else {
       // A blank/undecodable frame must NOT leave a capture.pngPath the gate reads as a pass.
       ok = false;
@@ -249,7 +267,7 @@ function main(argv) {
     console.error(`[unity-verify-record] capture: ${pixel.ok ? "PASS" : "FAIL"} — ${pixel.reason}`);
   }
 
-  console.log(JSON.stringify({ ok, recorded: Object.keys(out) }));
+  console.log(JSON.stringify({ ok, recorded }));
   process.exit(ok ? 0 : 1);
 }
 

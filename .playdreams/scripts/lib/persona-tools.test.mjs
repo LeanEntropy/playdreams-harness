@@ -154,7 +154,7 @@ test("readToolInputs: a corrupt capabilities.json throws, naming the file (fsLik
 });
 
 // The char_ tools are listed from project facts (char-tools-gate.mjs): the snapshot project has a
-// character and a (fake) Sketchfab key in its own env file, so the listing holds every char_ tool.
+// character, a studio extension and a (fake) Sketchfab key in its own env file, so the listing holds every char_ tool.
 function charProject() {
   const root = makeProject();
   const fox = join(root, "art", "characters", "fox");
@@ -164,6 +164,9 @@ function charProject() {
     join(root, [".", "env"].join("")),
     "SKETCHFAB_API_KEY=fake-token-for-test\n",
   );
+  const extension = join(root, ".playdreams", "studio-extensions", "local-coat");
+  nodeFs.mkdirSync(extension, { recursive: true });
+  nodeFs.writeFileSync(join(extension, "extension.json"), "{}");
   return root;
 }
 
@@ -205,12 +208,20 @@ test("local-tools.json equals the live server's local listing (UPDATE_GOLDEN=1 r
 test("Jen is granted every char_ tool when the project facts are on; her web and art variants none", () => {
   const off = inputs();
   assert.deepEqual(off.facts, { characters: false }, "the harness root holds no character");
-  const i = { ...off, facts: { characters: true } };
+  const plain = resolveTools({ id: "jen", inputs: { ...off, facts: { characters: true } } });
+  assert.equal(plain.length, COUNTS.jen + 18, "char_extensions waits for a studio extension");
+  assert.ok(!plain.includes("mcp__playdreams__char_extensions"));
+  const web = resolveTools({
+    id: "jen",
+    inputs: { ...off, facts: { characters: true, extensions: true } },
+  });
+  assert.equal(web.length, COUNTS.jen + 19, "char_extension_preview needs an engine that draws");
+  const i = { ...off, facts: { characters: true, extensions: true, pictures: true } };
   const char = i.local.map((t) => t.name).filter((n) => n.startsWith("char_"));
-  assert.equal(char.length, 18, "the snapshot is taken with the project facts on");
+  assert.equal(char.length, 20, "the snapshot is taken with the project facts on");
   const jen = resolveTools({ id: "jen", inputs: i });
   for (const n of char) assert.ok(jen.includes(`mcp__playdreams__${n}`), n);
-  assert.equal(jen.length, COUNTS.jen + 18);
+  assert.equal(jen.length, COUNTS.jen + 20);
   // Facts off: the default list (and the context budget) is unchanged.
   assert.deepEqual(
     resolveTools({ id: "jen", inputs: off }).filter((t) => t.includes("__char_")),

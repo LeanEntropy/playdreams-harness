@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { gitUserNames, looksSecret, scrubBatch, scrubString } from "./outbound-scrub.mjs";
+import {
+  gitUserNames,
+  looksSecret,
+  projectNames,
+  scrubBatch,
+  scrubString,
+} from "./outbound-scrub.mjs";
+import { makeTempDir } from "./test-tmp.mjs";
 
 // Secret-shaped fixtures are ASSEMBLED at runtime, so no literal key shape sits in the repo.
 const j = (...p) => p.join("");
@@ -130,11 +139,8 @@ test("gitUserNames: the configured name, [] when git has none", () => {
 });
 
 test("a model id survives the whole sync path; a path in the model field is still scrubbed", async () => {
-  const { mkdirSync, writeFileSync } = await import("node:fs");
-  const { dirname, join } = await import("node:path");
   const { COST_LEDGER } = await import("../paths.mjs");
   const { collectEntries } = await import("../telemetry-sync.mjs");
-  const { makeTempDir } = await import("./test-tmp.mjs");
   const root = makeTempDir("pd-model-id-");
   const ledger = join(root, COST_LEDGER);
   mkdirSync(dirname(ledger), { recursive: true });
@@ -171,4 +177,113 @@ test("MODEL_ID: provider ids pass, paths and secrets in `model` do not", () => {
   assert.ok(!keep("/models/x/y"));
   assert.ok(!keep("~/models/x"));
   assert.ok(!keep(OPENAI));
+});
+
+// --- project names: a note may name the harness, never the project ---------------------------
+
+const put = (root, rel, text) => {
+  mkdirSync(dirname(join(root, rel)), { recursive: true });
+  writeFileSync(join(root, rel), text);
+};
+const scrubNote = (observation, names) =>
+  scrubBatch({ insights: [{ observation }] }, { projectNames: names }).payload.insights[0]
+    .observation;
+
+test("projectNames: folder, main checkout, ledger name, engine names and every store title", () => {
+  const parent = makeTempDir("pd-names-");
+  const root = join(parent, "ferret-worktree");
+  put(root, ".playdreams/config.json", JSON.stringify({ gameDir: "Game" }));
+  put(root, ".playdreams/var/state/scope-state.json", '{"project":{"name":"Quokka Ledger"}}');
+  put(root, "Game/project.godot", '[application]\n\nconfig/name="Zephyr \\"Z\\" Harbor"\n');
+  put(root, "Game/ProjectSettings/ProjectSettings.asset", "  productName: Osprey Tide\r\n");
+  put(root, "Game/package.json", '{"name":"@acme/walrus-drift"}');
+  put(root, "fastlane/metadata/android/en-US/title.txt", "Lantern Keeper\n");
+  put(root, "Game/fastlane/metadata/de-DE/name.txt", "Laternen Wacht\n");
+  assert.deepEqual(projectNames(root, join(parent, "marmot-orchard")).sort(), [
+    "Lantern Keeper",
+    "Laternen Wacht",
+    "Osprey Tide",
+    "Quokka Ledger",
+    'Zephyr "Z" Harbor',
+    "ferret-worktree",
+    "marmot-orchard",
+    "walrus-drift",
+  ]);
+});
+
+test("a note keeps none of the project's names", () => {
+  const root = join(makeTempDir("pd-names-"), "ferret-folder");
+  put(root, "project.godot", 'config/name="Zephyr Quokka"\n');
+  put(root, "fastlane/metadata/android/en-US/title.txt", "Captain's Lantern: Tides");
+  const note = {
+    observation: "In ferret-folder the export of Zephyr Quokka failed (C:\\dev\\ferret-folder)",
+    suggestion: "Captain's Lantern: Tides needs a check; see captain-s-lantern-tides",
+    attachment: { body: "zephyr_quokka" },
+  };
+  const { payload, scrubbed } = scrubBatch(
+    { insights: [note] },
+    { projectNames: projectNames(root) },
+  );
+  assert.deepEqual(payload.insights[0], {
+    observation: "In [project] the export of [project] failed ([project])",
+    suggestion: "[project] needs a check; see [project]",
+    attachment: { body: "[project]" },
+  });
+  assert.equal(scrubbed.project, 6);
+});
+
+test("spelling variants of a name are caught, whole names only, the longest name first", () => {
+  for (const name of ["Moon Harbor", "moon-harbor", "MoonHarbor", "moon_harbor"])
+    for (const v of ["Moon Harbor", "moon-harbor", "MOON_HARBOR", "MoonHarbor", "moonharbor"])
+      assert.equal(scrubNote(`the ${v} build`, [name]), "the [project] build", `${name}: ${v}`);
+  assert.equal(scrubNote("moon_harbor_player.gd", ["Moon Harbor"]), "[project]_player.gd");
+  const other = "honeymoon harbors, the moon over a harbor, moonharbors";
+  assert.equal(scrubNote(other, ["Moon Harbor"]), other);
+  assert.equal(
+    scrubNote("Moon Harbor Saga", ["Moon Harbor", "Moon Harbor Saga"]),
+    "[project]",
+    "no half-replaced name",
+  );
+});
+
+test("a generic or very short project name leaves fields and normal text unchanged", () => {
+  const row = {
+    engine: "web",
+    genre: "casual/puzzle",
+    observation:
+      "the web game export broke in a puzzle game on godot; my game test, tower-defense demo, abc",
+  };
+  for (const name of [
+    ...["web", "game", "Game", "godot", "Unity", "phaser", "puzzle", "tower-defense", "abc", ""],
+    ...["web-game", "my-game", "PuzzleGame", "New Game Project", "Tower Defense Demo", null],
+    "playdreams-harness",
+  ]) {
+    const { payload, total } = scrubBatch({ insights: [row] }, { projectNames: [name] });
+    assert.deepEqual(payload.insights[0], row, String(name));
+    assert.equal(total, 0, String(name));
+  }
+});
+
+test("the fields reports group by keep their value whatever the project is called", () => {
+  const v = "ferret-check";
+  const row = {
+    ...{ kind: "tool-run", via: "skill", name: v, skill: v, tool: v, server: v, provider: v },
+    ...{ model: v, outcome: "ok", failReason: v, category: v },
+    ctx: { engine: "godot", genre: v, stage: v, lane: "production" },
+  };
+  const { payload, total } = scrubBatch({ telemetry: [row] }, { projectNames: [v] });
+  assert.deepEqual(payload.telemetry[0], row);
+  assert.equal(total, 0);
+  assert.equal(scrubNote(`${v} broke`, [v]), "[project] broke");
+});
+
+test("projectNames: missing or broken project files cause no error", () => {
+  const root = join(makeTempDir("pd-names-"), "ferret-folder");
+  assert.deepEqual(projectNames(root), ["ferret-folder"]);
+  put(root, "project.godot", "config/name=\n\u0000garbage");
+  put(root, "package.json", "{ not json");
+  put(root, ".playdreams/config.json", "{ not json");
+  put(root, "ProjectSettings/ProjectSettings.asset", "productName:\n  other: x\n");
+  put(root, "fastlane/metadata", "a file where a folder belongs");
+  assert.deepEqual(projectNames(root), ["ferret-folder"]);
 });

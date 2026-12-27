@@ -5,14 +5,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { resolveInstallEngine } from "./install-into.mjs";
-import { REPO_ROOT } from "./install-into-testkit.mjs";
 import { noVersionLine } from "./lib/engine-version.mjs";
-import { makeTempDir } from "./lib/test-tmp.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
+import { fixedGitDir, makeTempDir } from "./lib/test-tmp.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
 process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
+process.env.GIT_DIR = fixedGitDir(); // the installer asks for this checkout's commit
 // --- An install is FOR the target's engine; the harness's own config.json never decides it. ---
-const INSTALL_CLI = join(REPO_ROOT, ".playdreams", "scripts", "install-into.mjs");
+const SRC = smallSource(".playdreams/scripts/onboard.mjs");
+const INSTALL_CLI = join(SRC, ".playdreams", "scripts", "install-into.mjs");
 const putJson = (root, rel, value) => {
   mkdirSync(dirname(join(root, rel)), { recursive: true });
   writeFileSync(join(root, rel), JSON.stringify(value));
@@ -47,7 +49,7 @@ test("CLI: no --engine on a target that declares none exits 2 and writes nothing
 });
 
 const installedVersion = () =>
-  JSON.parse(readFileSync(join(REPO_ROOT, ".playdreams", "template-manifest.json"), "utf8"))
+  JSON.parse(readFileSync(join(SRC, ".playdreams", "template-manifest.json"), "utf8"))
     .templateVersion;
 const readMarker = (root) =>
   JSON.parse(readFileSync(join(root, ".playdreams", "harness-version.json"), "utf8"));
@@ -144,7 +146,7 @@ test("CLI: --no-trial writes no_trial: true to the key file", () => {
 });
 
 // --- .gdignore only where THIS install created a harness-only folder in a repo-root Godot game ---
-const ONBOARD_CLI = join(REPO_ROOT, ".playdreams", "scripts", "onboard.mjs");
+const ONBOARD_CLI = join(SRC, ".playdreams", "scripts", "onboard.mjs");
 const GODOT_PROJECT = 'config_version=5\nconfig/features=PackedStringArray("4.7")\n';
 const onboard = (target) =>
   execFileSync(process.execPath, [ONBOARD_CLI, target, "--no-tools", "--no-trial"], {

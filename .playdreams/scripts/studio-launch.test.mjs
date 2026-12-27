@@ -109,23 +109,30 @@ test("studio-launch spawns the resolved claude with that argv, stdio inherit, no
 });
 
 test("studio-launch resolves claude without a shell: a real claude.exe beats an earlier .cmd shim", () => {
-  const shim = binDir(["claude.cmd", "claude.ps1", "claude"]);
-  const real = binDir(["claude.exe"]);
-  const env = { PATH: `${shim.bin};${real.bin}`, PATHEXT: ".COM;.EXE;.BAT;.CMD" };
-  const hit = resolveClaude({ env, platform: "win32", cwd: shim.cwd });
-  assert.deepEqual(hit, { kind: "exe", file: nodePath.join(real.bin, "claude.exe") });
+  // An in-memory Windows disk: drive paths do not exist on a POSIX one.
+  const fs = fakeWinFs({
+    "C:\\npm\\claude.cmd": "",
+    "C:\\npm\\claude.ps1": "",
+    "C:\\npm\\claude": "",
+    "C:\\bin\\claude.exe": "",
+  });
+  const env = { PATH: "C:\\npm;C:\\bin", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+  const hit = resolveClaude({ env, platform: "win32", fs, cwd: "C:\\project" });
+  assert.deepEqual(hit, { kind: "exe", file: "C:\\bin\\claude.exe" });
 });
 
 test("studio-launch resolves claude without a shell: only a .ps1 shim prints the exact command and exits 0 without spawning", async () => {
-  const { bin, cwd } = binDir(["claude.ps1"]);
-  const env = { PATH: bin, PATHEXT: ".COM;.EXE;.BAT;.CMD" };
-  assert.equal(resolveClaude({ env, platform: "win32", cwd }).kind, "shim");
+  const fs = fakeWinFs({ "C:\\npm\\claude.ps1": "" });
+  const cwd = "C:\\project";
+  const env = { PATH: "C:\\npm", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+  assert.equal(resolveClaude({ env, platform: "win32", fs, cwd }).kind, "shim");
   const spawn = fakeSpawn();
   const out = [];
   const code = await runLauncher({
     argv: ["--model", "opus"],
     env,
     platform: "win32",
+    fs,
     cwd,
     spawnImpl: spawn.impl,
     log: (s) => out.push(s),

@@ -161,7 +161,7 @@ export function parseManifest(obj) {
   if (files.length > MAX_FILES)
     throw new Error(`Manifest has ${files.length} files (max ${MAX_FILES})`);
   const norm = files.map((f, i) => {
-    if (!f || !f.url || !f.out) throw new Error(`files[${i}] needs both "url" and "out"`);
+    if (!f?.url || !f.out) throw new Error(`files[${i}] needs both "url" and "out"`);
     return { url: String(f.url), out: safeOutPath(f.out), label: f.label ? String(f.label) : "" };
   });
   return {

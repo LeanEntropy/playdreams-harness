@@ -47,6 +47,7 @@ function printStatus(s) {
       if (fix) console.log(`      fix: ${fix}`);
     }
     if (!p) console.log(`  [X] ${s.verdict.reason}`);
+    if (s.verdict.exception) console.log(`  ${s.verdict.exception}`);
   }
   if (p?.satisfied?.length)
     console.log(

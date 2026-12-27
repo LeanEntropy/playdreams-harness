@@ -1,0 +1,6 @@
+# --- Web engine (appended by install-into.mjs when engine == web) ---
+# Release output: every build is made again from release/<id>/release.json and the game. The
+# release.json, mobile/ project and its android/ sources beside it are committed.
+/release/*/builds/
+/release/*/mobile/www/
+/release/*/store-bundle/

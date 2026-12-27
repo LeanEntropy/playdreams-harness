@@ -12,8 +12,16 @@ pipeline and the persona-specific protocols moved out of the lean cores. Read on
 - **Dispatched** (`Task(subagent_type=jen|civi|dani)`): an isolated subagent for **heavy**, context-polluting
   work; returns a distilled result (asset/deliverable path + one-line rationale).
 - **`/orchestrator`** returns the thread to coordinator mode (gates, scope-state, routing, insights).
-- implementer / reviewer / architect are **not agents** — builds run in fresh isolated dispatches
-  (`/execute-plan`); see `_dev-story-harness-wrapper.md`.
+- implementer / reviewer / architect are **not personas** — nobody adopts them. Builds run in fresh isolated
+  dispatches (`/execute-plan`) of two generated agents, `pd-implementer` and `pd-reviewer`. Their agent
+  files hold the fixed rules: `.playdreams/workers/<name>.md`, then `_implementer-brief.md` or
+  `_reviewer-brief.md`, then the engine digest (edit those, then run `projection-build.mjs`). A feature
+  contract and the engineering memory arrive when the agent starts. A `general-purpose` child with
+  `ROLE: impl` still gets the brief at its start. To go back to pasting the rules, set
+  `implementerBrief.paste: true` in `.playdreams/config.json` (kept for two minor versions).
+- Engineering skills, for these two and the architect: `boot-smoke`, `capture-screenshot`,
+  `gds-game-architecture`, `generate-template-api`, `perf-gate`, `reference-verification`, `studio-extension`, `unity-capture`,
+  `unity-playmode-smoke`, `unity-validate`, `validate`, `web-capture`, `web-release`, `web-smoke`, `web-validate`.
 - **Domain scoping (an agent speaks only for its field).** Jen surfaces/communicates only **art** issues,
   Civi only **design / product** issues, Dani only **growth / store-presence** issues. Everything else —
   implementation, review, architecture, tooling,

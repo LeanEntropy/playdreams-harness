@@ -1,13 +1,17 @@
 // RunComfy token failover on the IMAGE backend (FLUX / edit models, jen-generate.mjs runRunComfy).
 // Mock HTTP only — no paid call. The registry record must carry the slot NAME, never a value.
+
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { readEvents } from "./art-registry.mjs";
 import { generate } from "./jen-generate.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { encodePng } from "./png-codec.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const P = "rc-IMG-PRIMARY-01";
 const S1 = "rc-IMG-SPARE1-02";

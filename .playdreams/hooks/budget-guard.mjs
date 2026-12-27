@@ -25,9 +25,15 @@ import { isAbsolute, resolve } from "node:path";
 import { AUDIT_FILE, REQUESTS_FILE } from "../scripts/budget-requests.mjs";
 import { raisedKeys } from "../scripts/budget-settings.mjs";
 import { approvalEntryHit, isInert } from "../scripts/lib/approval-entry-guard.mjs";
+import { findsIn } from "../scripts/lib/found-writes.mjs";
+import { limitDenial } from "../scripts/lib/guard-limits.mjs";
+import { judgeShapes } from "../scripts/lib/harmless-shapes.mjs";
 import { interpreterScripts, writeCapable } from "../scripts/lib/interpreter-write-targets.mjs";
+import { onlyReads } from "../scripts/lib/only-reads-ps.mjs";
 import { suspectHits } from "../scripts/lib/shell-brace-globs.mjs";
 import { globHits, treeHits } from "../scripts/lib/shell-copy-targets.mjs";
+import { inCache, namedText } from "../scripts/lib/shell-plain-form.mjs";
+import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
 import { shellWriteTargets } from "../scripts/lib/shell-write-targets.mjs";
 import { SPEND_FILE } from "../scripts/spend-approvals.mjs";
 import { storeRoot } from "../scripts/sprite-studio-paths.mjs";
@@ -35,40 +41,44 @@ import { guardErrorReason } from "./hook-io.mjs";
 
 const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit"]);
 const SHELLS = new Set(["Bash", "PowerShell"]);
+// Every refusal opens with one plain line: what was blocked, why, and the step that is the user's own.
+// The lines after it tell the agent what to do instead.
 const FLOW =
-  'Ask instead: `node .playdreams/scripts/budget.mjs request --<key> <usd|off> --reason "<why>"` ' +
+  '\nAgent: ask instead with `node .playdreams/scripts/budget.mjs request --<key> <usd|off> --reason "<why>"` ' +
   "(keys: requireApprovalAboveUsd, perRunUsd, perDayUsd, monthlyBudgetUsd; a model's monthly cap: " +
   "`--model <model id>=<usd>`), then ask the human to " +
   "approve it — the card in the studio, or Terminal code in Settings then `approve <code>` in this chat.";
 export const RAISE_REASON = (keys) =>
-  `BLOCKED (budget-guard): changing ${keys.join(", ")} in costLedger (.playdreams/config.json) ` +
-  "requires approval. Only the human can set the first budget, raise a limit or turn it off: in " +
-  "Art Studio Settings (Spend limits), in the project's .env (e.g. SPRITE_STUDIO_MAX_USD_PER_DAY), " +
-  `or by editing the file in their own editor. ${FLOW}`;
+  `BLOCKED (budget-guard): this changes ${keys.join(", ")} in costLedger (.playdreams/config.json), and ` +
+  "only the user can set the first budget, raise a limit or turn it off: in Art Studio Settings (Spend " +
+  "limits), in the project's .env (e.g. SPRITE_STUDIO_MAX_USD_PER_DAY) or in their own editor." +
+  FLOW;
 export const SHELL_REASON =
-  "BLOCKED (budget-guard): this command may write .playdreams/config.json and cannot be shown to " +
-  "leave costLedger alone. Edit the file with the Edit tool (a lower limit is allowed), or for a " +
-  `raise: ${FLOW}`;
+  "BLOCKED (budget-guard): this command may write .playdreams/config.json, which holds the spend limits, " +
+  "so the user makes the change in Art Studio Settings or edits the file in their own editor." +
+  "\nAgent: the Edit tool may change the file when no limit goes up." +
+  FLOW;
 export const STORE_REASON =
-  "BLOCKED (budget-guard): budget requests are written by budget.mjs request and decided only by " +
-  `the human. ${FLOW}`;
+  "BLOCKED (budget-guard): this writes the record of budget requests, which only the user decides: on " +
+  `the request's card in the studio or in Art Studio Settings.${FLOW}`;
 export const APPLY_REASON =
-  "BLOCKED (budget-guard): applying a budget request is the human's decision. Never run budget.mjs " +
-  "apply or type the approval phrase yourself. Tell the human the request id and ask them to click " +
-  "Approve on its studio card, or to click Terminal code there and type `approve <code>` in this chat.";
+  "BLOCKED (budget-guard): applying a budget request is the user's decision: they click Approve on its " +
+  "studio card, or click Terminal code there and type `approve <code>` in this chat." +
+  "\nAgent: never run budget.mjs apply, the code that records approvals, or the approval phrase; tell " +
+  "the user the request id. Reading, listing and comparing those files is fine in a command of its own.";
 export const SPEND_REASON =
-  "BLOCKED (budget-guard): approving a generation's spend is the human's decision. Never type the " +
-  "approval phrase yourself. Tell the human the id and the quote and ask them to type " +
-  "`approve spend <id>` in this chat or click Approve on its studio card, then retry with it.";
-
+  "BLOCKED (budget-guard): approving a generation's spend is the user's decision: they type " +
+  "`approve spend <id>` in this chat or click Approve on its studio card." +
+  "\nAgent: never type the phrase; tell the user the id and the quote, then retry with it.";
 export const ENV_REASON =
-  "BLOCKED (budget-guard): budget.mjs runs with the environment the harness gives it. Do not set or " +
-  "unset CLAUDECODE, CLAUDE_PID, CLAUDE_CODE_* or PD_ART_ACTOR on it (env -u, unset, export, a " +
-  "VAR= prefix): who asked and who filed a request is stamped, never chosen.";
+  "BLOCKED (budget-guard): this changes who a budget request appears to come from, which nothing may " +
+  "override; the user can change the limits directly in Art Studio Settings." +
+  "\nAgent: run budget.mjs without setting or unsetting CLAUDECODE, CLAUDE_PID, CLAUDE_CODE_* or " +
+  "PD_ART_ACTOR (env -u, unset, export, a VAR= prefix).";
 export const NESTED_REASON =
-  "BLOCKED (budget-guard): a budget request is waiting for the human, so no nested Claude session " +
-  "may start now (its prompt would be your text, not theirs). Ask the human to decide the request " +
-  "first, on its studio card, the Settings page, or by typing in this chat.";
+  "BLOCKED (budget-guard): no other Claude session may start while a budget request is waiting, since its " +
+  "prompt would not be the user's words; the user first decides the request, on its studio card, in " +
+  "Settings or by typing in this chat.";
 // BEST-EFFORT ONLY: these two spelling checks are bypassable (globs, wrappers, xargs, sh -c, a
 // script that launches it). Nothing relies on them: a terminal decision needs the confirm code only
 // the human saw (budget-confirm.mjs), and "asked by" is a label. They just trim the obvious tries.
@@ -120,6 +130,21 @@ const ledgerOf = (text) => {
   }
 };
 
+/** `find .playdreams -type f -exec sed -i …`, `grep -rl perDayUsd . | xargs sed -i …`: is the file one of
+ * those found and changed? A grep lists it when its text is in it. */
+function foundConfig(cmd, cwd) {
+  const holds = (text) => {
+    if (TOUCHES_LIMITS.test(text)) return true;
+    const now = readText(resolve(cwd, ".playdreams/config.json")) ?? "";
+    try {
+      return new RegExp(text, "i").test(now);
+    } catch {
+      return now.includes(text);
+    }
+  };
+  return findsIn(cmd, cwd, "", ["config.json"], holds);
+}
+
 function applyEdits(text, edits) {
   let t = text;
   for (const e of edits) {
@@ -155,7 +180,12 @@ export function raisedByWrite(tool, ti, cwd) {
   return raisedKeys(prev, next);
 }
 
-export function decide(payload) {
+/** The verdict; a refusal is lifted for a command that only mentions a name (harmless-shapes.mjs) or
+ * only reads (only-reads.mjs), but never one that is `held`. */
+const held = (d) => /^(?:env|nested|spend)$/.test(d.code);
+export const decide = (payload) => judgeShapes(judge, payload, { reads: onlyReads, held });
+
+function judge(payload) {
   try {
     const tool = payload?.tool_name ?? "";
     const ti = payload?.tool_input ?? {};
@@ -199,12 +229,15 @@ export function decide(payload) {
     // BACKSTOP: a command that mentions the file is allowed only when the parse is CERTAIN.
     let io;
     try {
-      io = shellWriteTargets(cmd);
+      io = shellWriteTargets(cmd, dialect);
     } catch {
+      // Unreadable: any mention of a file guarded here is refused.
+      if (STORE_RE.test(cmd) || /config\.json|\.playdreams/i.test(flat))
+        return { block: true, reason: SHELL_REASON, code: "shell-config" };
       io = { targets: [], suspects: [], uncertain: true };
     }
     for (const { command, dir } of io.encoded ?? []) {
-      const child = decide({
+      const child = judge({
         tool_name: "PowerShell",
         tool_input: { command },
         cwd: resolve(cwd, dir || "."),
@@ -212,14 +245,16 @@ export function decide(payload) {
       if (child.block) return child;
     }
     const judged = (hit) => io.targets.some(hit) || io.suspects.some(hit);
-    if (judged(isStore) || (io.uncertain && STORE_RE.test(cmd)))
+    if (judged(isStore) || (io.uncertain && STORE_RE.test(namedText(cmd))))
       return { block: true, reason: STORE_REASON, code: "store" };
     // Targets come re-anchored through each cd; when that tracking was lost, any config.json counts.
     const g = io.globs ?? []; // unquoted paren groups (`@(a|b)`, `x(.)`): globs too
     const literalHit = (p) =>
       namesConfig(p, cwd) || (io.dirLost && /(?:^|[\\/])config\.json$/i.test(p));
-    const configHit = (p) => literalHit(p) || globHits(p, cwd, [".playdreams"], io.dirLost, g);
-    const squashed = flat; // `'config'+'.json'` still mentions it
+    // `.playdreams/var/cache/update/draft-*` cannot be a file of .playdreams itself.
+    const deeper = (p) => !io.dirLost && inCache(p, cwd);
+    const configHit = (p) =>
+      literalHit(p) || (!deeper(p) && globHits(p, cwd, [".playdreams"], io.dirLost, g));
     // A tree copy (cp -r, robocopy, a merge) landing in the project's .playdreams or the root.
     const treeHit = (t) => treeHits(t, cwd, [".playdreams"], io.dirLost, g);
     // A globbed target hits where its literal prefix starts (isConfig, globHits); a globbed suspect
@@ -231,7 +266,8 @@ export function decide(payload) {
     const suspectHit = (p) =>
       io.quoted?.has(p)
         ? literalSuspect(p)
-        : suspectHits(p, cwd, [".playdreams"], {
+        : !deeper(p) &&
+          suspectHits(p, cwd, [".playdreams"], {
             lost: io.dirLost,
             globs: g,
             literal: literalSuspect,
@@ -239,18 +275,21 @@ export function decide(payload) {
     const mentions = (p) => MENTIONS_CONFIG.test(p) || MENTIONS_CONFIG.test(p.replace(SQUASH, ""));
     // The uncertain backstop reads the whole command only when it carries code that can write (an
     // inline script, eval, `sh -c`, `pwsh -Command`); else just its whitespace-free suspects.
-    const backstop = carriesCode(cmd)
-      ? mentions(cmd)
-      : [...io.targets, ...io.suspects].some((p) => word(p) && mentions(p));
+    const backstop =
+      io.limited || carriesCode(cmd)
+        ? mentions(namedText(cmd))
+        : [...io.targets, ...io.suspects].some((p) => word(p) && mentions(p));
     if (
       io.targets.some(configHit) ||
       io.suspects.some(suspectHit) ||
       (io.trees ?? []).some(treeHit) ||
-      (io.uncertain && backstop)
+      (io.uncertain && backstop) ||
+      foundConfig(cmd, cwd)
     )
       return { block: true, reason: SHELL_REASON, code: "shell-config" };
-    return { block: false };
-  } catch {
-    return { block: true, reason: guardErrorReason("budget-guard"), code: "error" };
+    return (payload.unwrapped ? null : refusedForm(judge, payload)) ?? { block: false };
+  } catch (e) {
+    const failed = { block: true, reason: guardErrorReason("budget-guard"), code: "error" };
+    return limitDenial("budget-guard", e) ?? failed;
   }
 }

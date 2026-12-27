@@ -43,7 +43,12 @@ test("meanLuma and meanSquaredDiff read what they say", () => {
   const c = cropRgb(f, { x: 0, y: 0, w: 10, h: 10 });
   assert.ok(Math.abs(meanLuma(c) - 30) < 0.01);
   assert.equal(meanSquaredDiff(c, c), 0);
-  assert.ok(meanSquaredDiff(c, cropRgb(scene(60, 60, [{ ox: 0, oy: 0, face: 200 }]), { x: 0, y: 0, w: 10, h: 10 })) > 0);
+  assert.ok(
+    meanSquaredDiff(
+      c,
+      cropRgb(scene(60, 60, [{ ox: 0, oy: 0, face: 200 }]), { x: 0, y: 0, w: 10, h: 10 }),
+    ) > 0,
+  );
 });
 
 test("alignInstances snaps offset instances back onto a common registration", () => {
@@ -132,7 +137,7 @@ test("tintOrSeparateArt calls a global multiply a tint and unrelated art separat
   assert.equal(t2.mechanism, "tint");
   assert.ok(Math.abs(t2.gain - 0.6) < 1e-5);
 
-  const unrelated = Float32Array.from(textured, (v, i) => (i * 97) % 251);
+  const unrelated = Float32Array.from(textured, (_v, i) => (i * 97) % 251);
   assert.equal(tintOrSeparateArt(textured, unrelated, shared, affineFit).mechanism, "separate-art");
 });
 

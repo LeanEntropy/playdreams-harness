@@ -61,8 +61,8 @@ import "./lib/script-run.mjs";
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { pathToFileURL } from "node:url";
-import { candidates, STOPLIST, walkSource } from "./leakage-canary-decl.mjs";
 import { hashWords, words } from "./leakage-canary.mjs";
+import { candidates, STOPLIST, walkSource } from "./leakage-canary-decl.mjs";
 
 // The declaration-harvest half lives in leakage-canary-decl.mjs; re-exported so importers of this
 // module (and the extractor CLI) keep one entry point for the whole vocabulary pipeline.

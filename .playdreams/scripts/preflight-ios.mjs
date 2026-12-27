@@ -4,10 +4,11 @@
 // and the optional stacks it declares (firebase, gameanalytics, native-plugins).
 //
 //   node .playdreams/scripts/preflight-ios.mjs [--project <dir>] [--preset <name>]
-//        [--short-version <x.y.z>] [--distribution internal|external] [--json]
+//        [--short-version <x.y.z>] [--distribution internal|external] [--before-build] [--json]
 //
-// BLOCKS BY DEFAULT: exit 1 on any blocker, 0 when ready, 2 on bad arguments. There is no
-// report-only mode and no opt-in "check" flag to forget. `--distribution internal` (internal TestFlight)
+// Exit 1 on any blocker, 0 when ready, 2 on bad arguments. With `--before-build` (the CI build) a blocker
+// is a warning, the exit code is 0 and the build goes on: the blockers are written down, and
+// verify-ipa.mjs refuses the finished .ipa because of them, before the upload. `--distribution internal` (internal TestFlight)
 // downgrades only the missing ATT eyewitness record to a warning — that build is the device the
 // sighting is taken on; external TestFlight and App Store submission keep it a blocker (the default).
 // `--project` is the project ROOT (where .playdreams/ lives); the game dir is resolved from its config.
@@ -18,6 +19,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveGameRoot } from "./game-dir.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { saveIosFindings } from "./lib/ios-upload-findings.mjs";
 import { coreChecks, iosPreset, stackChecks } from "./lib/preflight-ios-core.mjs";
 import { readReleaseConfig } from "./lib/release-config.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
@@ -95,6 +97,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const f = argv[i];
     if (f === "--json") a.json = true;
+    else if (f === "--before-build") a.beforeBuild = true;
     else if (f === "--project") a.project = path.resolve(value(i++, f));
     else if (f === "--preset") a.preset = value(i++, f);
     else if (f === "--short-version") a.shortVersion = value(i++, f);
@@ -134,6 +137,16 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       console.log(`[ios-preflight] ${tag}  ${c.message}`);
       if (c.fix && c.severity !== "ok") console.log(`[ios-preflight]   fix: ${c.fix}`);
     }
+  if (args.beforeBuild) {
+    const blockers = r.checks.filter((c) => c.severity === "blocker").map((c) => c.message);
+    saveIosFindings(root, "preflight", blockers);
+    for (const text of blockers) console.error(`[ios-preflight] WARNING: ${text}`);
+    if (blockers.length)
+      console.error(
+        "[ios-preflight] the build goes on; the upload is refused until these are fixed",
+      );
+    process.exit(0);
+  }
   const v = verdict({
     status: r.ready ? "pass" : "fail",
     checked: r.checks.length,

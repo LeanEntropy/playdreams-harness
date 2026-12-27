@@ -31,6 +31,8 @@ production gate — never interrupt a mid-feature build.
   inventing game nouns.
 - **`.playdreams/var/jen/art-direction.json`** — palette + antiExamples. Tier colors reference palette
   NAMES; never invent off-palette colors (an Automatic Failure in the Visual Scorecard).
+- **`.playdreams/agent-extensions/_game-feel.md`** — sizes for a small, normal and big hit, the order
+  of effects within one hit, flash limits, reduced motion, and presets (platformer, ball and paddle).
 - **The bundled catalog** — resolve each effect to a real recipe/shader (see the router doc for the
   project's engine). Never point at something that isn't bundled unless the router doc lists it as an
   external fallback.
@@ -53,11 +55,17 @@ obvious feel per moment needs no inspiration record.
    thing that happened). For the project's engine, resolve each `recipe` pointer against the router doc:
    - **Godot:** `.playdreams/engines/godot/agent-extensions/_godot-vfx-effects.md`
    - **Unity:** `.playdreams/engines/unity/agent-extensions/_unity-vfx-effects.md`
+   - **Web:** the "Phaser" and "three.js" parts of `_game-feel.md`
+   Give each impact a size from `_game-feel.md` (small, normal, big) in its `note`, and put its values in
+   `params` (`freeze_ms`, `shake_px`, `squash`, `count`). Most impacts are small: no freeze, no shake.
    Consult the bundled engineering MCP where useful (`search_recipes` category `visual_effects`,
    `get_system_recipe <id>`) and report the match (Direct/Partial/None) per the MCP rules.
 3. **Web-safety.** If the project targets web, set `webSafe: true` at plan level; any effect without a
    web-safe path (GPU particles, compute/CompositorEffect shaders) must carry a web-safe substitute or
    be dropped. The Godot router's web-safety table is authoritative.
+   **Safety, on every platform.** No full-screen flash; at most 3 flashes in any second, the blinking
+   after a hit included. The plan names a reduced-motion switch (no shake, tilt, zoom or slow motion;
+   half squash) and no moment may depend on an effect that the switch removes.
 4. **Write** `.playdreams/var/jen/vfx-plan.json` and **validate** it against the schema (deps-free,
    full draft-07-subset check — replaces the old hand-rolled `node -e` shape probe):
    ```bash
@@ -106,7 +114,11 @@ plan entry is implemented, verify it MOVED (Godot + web; Unity is a PARITY.md ga
 2. **Run the verdict:** `node .playdreams/scripts/motion-verdict.mjs <frames...> --sheet <label>-sheet.png`
    → `static` (dead effect — the finding this exists for), `motion` (+ energy curve), or `flicker`
    (strobing). The contact sheet is ONE image for Jen's review — attach it, not N frames.
-3. **Record (optional):** add a `motion: {verdict, sheetPath}` block to
+3. **Four checks (advice, in the review text).** Play or capture the busiest moment and say yes or no:
+   can you still read the game; do small hits stay small beside a big one; is everything back at rest
+   after ten quick hits; does the game work with reduced motion on? A "no" is a suggestion with the
+   value to change, never a reason to stop the build.
+4. **Record (optional):** add a `motion: {verdict, sheetPath}` block to
    `.playdreams/var/state/feature-verify.json` next to the capture record. The turn-end gate never
    reads it — this channel is an offer, per the VFX doctrine.
 

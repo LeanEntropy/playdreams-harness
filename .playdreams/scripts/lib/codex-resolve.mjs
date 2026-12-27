@@ -5,6 +5,7 @@
 import * as router from "../model-router.mjs";
 import { EFFORTS, parseVersion, versionBelow } from "./codex-families.mjs";
 import { attestationFor, COST_CLASSES, DEFAULT_ROLE, idOk, ROLES } from "./codex-models.mjs";
+import { notCheckedNote } from "./routing-config.mjs";
 
 const costRank = (c) => COST_CLASSES.indexOf(c);
 const rank = (e) => EFFORTS.indexOf(e);
@@ -82,7 +83,10 @@ export function resolveReviewer(o) {
       "this project's model-router.mjs predates the reviewer floor (no rankOf/canReview) — update it",
     );
   const author = authoredBy ?? router.DEFAULT_REVIEW_TIER ?? "opus";
-  router.rankOf(author); // throws on a typo'd tier
+  router.canReview(author, author); // throws on a typo'd tier
+  // A model only the project's `routing` setting names has no rank: the review runs, with a warning.
+  const unranked =
+    router.resolveReview?.({ authoredBy: author, prefer: "opus" }).rankChecked === false;
   const fix = "see: codex-review.mjs models show";
   const acc = selection?.accepted?.[role] ?? null;
   let model = explicit ?? acc?.model ?? null;
@@ -117,6 +121,7 @@ export function resolveReviewer(o) {
   const bad = effortStop(model, att, effort);
   if (bad) return stop("fail", bad);
   const warnings = [...pre, ...(att.notes ?? [])];
+  if (unranked) warnings.push(notCheckedNote(model, author));
   const min = att.minCli;
   if (min && !parseVersion(cliVersion))
     return stop(

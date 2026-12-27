@@ -26,7 +26,16 @@ test("parseArgs rejects a bare positional argument", () => {
 
 test("minFrames is parsed as a number, not a string", () => {
   const a = parseArgs([
-    "--plate", "p", "--mask", "m", "--sidecar", "s", "--exposure", "e", "--minFrames", "5",
+    "--plate",
+    "p",
+    "--mask",
+    "m",
+    "--sidecar",
+    "s",
+    "--exposure",
+    "e",
+    "--minFrames",
+    "5",
   ]);
   assert.equal(a.minFrames, 5);
 });

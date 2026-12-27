@@ -66,7 +66,7 @@ function gateFixture() {
 }
 const AUDIT_OK = () => ({ ok: true, checked: 0, missing: [], warnings: [], skipped: [] });
 
-test("runReleaseGates: a blocking placeholder verdict FAILS the release export and is recorded", async () => {
+test("runReleaseGates: art without an approval is a finding, and recorded as failed for the upload", async () => {
   const { root, out } = gateFixture();
   try {
     const gate = await runReleaseGates(out, root, {
@@ -82,7 +82,10 @@ test("runReleaseGates: a blocking placeholder verdict FAILS the release export a
       }),
       recordOpts: { root },
     });
-    assert.equal(gate.pass, false, "a blocked artifact does not come into existence");
+    assert.equal(gate.pass, false);
+    assert.ok(
+      gate.findings.some((f) => /1 art file\(s\) without an approval: x\.ctex/.test(f.text)),
+    );
     assert.match(gate.reason, /placeholder provenance gate FAILED/);
     const ledger = JSON.parse(
       readFileSync(join(root, ".playdreams", "var", "state", "release-verify.json"), "utf8"),
@@ -119,7 +122,7 @@ test("runReleaseGates: --track internal turns the same verdict into a warning (e
   }
 });
 
-test("runReleaseGates: an ERROR inside the placeholder gate blocks (fail-closed), recorded ok:false", async () => {
+test("runReleaseGates: an ERROR inside the placeholder check is a finding, recorded ok:false", async () => {
   const { root, out } = gateFixture();
   try {
     const gate = await runReleaseGates(out, root, {
@@ -187,6 +190,7 @@ test("projectEngineVersion reads the major.minor a project declares", () => {
     "4.7",
   );
   assert.equal(projectEngineVersion('config/features=PackedStringArray("4.6.2", "Mobile")'), "4.6");
+  assert.equal(projectEngineVersion('config/features=PackedStringArray("C#", "4.7")'), "4.7");
   assert.equal(projectEngineVersion('[application]\nconfig/name="X"'), null);
   assert.equal(projectEngineVersion(""), null);
 });
@@ -214,12 +218,11 @@ test("pickGodotBin falls back to GODOT_BIN, then to PATH", () => {
   );
 });
 
-test("engineVersionCompat BLOCKS a real mismatch and names the fix", () => {
+test("engineVersionCompat reports a real mismatch and names the fix", () => {
   const r = engineVersionCompat({ projectMajorMinor: "4.7", binMajorMinor: "4.6" });
   assert.equal(r.ok, false);
   assert.equal(r.status, "mismatch");
   assert.match(r.reason, /GODOT_BIN_4_7/);
-  assert.match(r.reason, /verify-engine/, "names the waiver flag");
 });
 
 test("engineVersionCompat never invents a failure from an UNKNOWN on either side", () => {

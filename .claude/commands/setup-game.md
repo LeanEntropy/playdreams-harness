@@ -1,11 +1,11 @@
 ---
-description: Guided setup of the harness over THIS game project — analysis, GDD gate, config, art ethos — without breaking the game. Run in the project after /install-to-existing-game.
+description: Guided setup of the harness over THIS game project — analysis, GDD gate, config, art ethos — without breaking the game. Run in the project after the install.
 allowed-tools: Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run *), Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/pd-key.mjs" *), Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/mcp-probe.mjs" *)
 ---
 !`node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run --via command --name setup-game`
 
 You are the orchestrator running the guided setup over this **existing** game project (step 3 of onboarding).
-`/install-to-existing-game` already placed the harness files and wrote `.playdreams/var/state/onboarding-report.json`. Read the
+The install already placed the harness files and wrote `.playdreams/var/state/onboarding-report.json`. Read the
 deep procedure `.playdreams/agent-extensions/_onboard-existing-game.md` and follow it. The analysis
 answers the facts; put each remaining decision to the user one at a time with your recommended
 answer (`.playdreams/agent-extensions/_questioning.md`). In order:

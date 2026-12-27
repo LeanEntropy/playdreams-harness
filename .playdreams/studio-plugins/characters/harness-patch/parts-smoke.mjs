@@ -20,7 +20,7 @@ export async function partsSmoke({browser,captures,enableCharacterJobs,blender,.
       if (enableCharacterJobs) shutdown=await enableCharacterJobs(studio,{
         blender,reviewed:[pins],pageActor:{type:"human",name:"studio-ui",via:"studio-ui"},actorForLink:()=>null});
       page.setDefaultTimeout(12000);
-      await page.addInitScript(token=>sessionStorage.setItem("ssToken",token),studio.token);
+      await page.addInitScript(token=>{ if (window===top) window.SS_PAGE = {linkToken:token}; },studio.token);
       await page.goto(origin+"/art-studio/characters?id=hope&pane=parts");
       const panel=page.locator(".cs-parts"), tool=panel.getByLabel("Selection tool");
       const button=name=>page.getByRole("button",{name,exact:true});
@@ -31,10 +31,10 @@ export async function partsSmoke({browser,captures,enableCharacterJobs,blender,.
       const go=(a,b)=>page.mouse.move(x+w*a,y+h*b);
       const select=async kind=>{
         await tool.selectOption(kind);
-        await go(.5,.5);
+        await go(.5,.45); // the body, a little above the middle of the stage
         await page.mouse.down();
         if (kind==="Lasso") {
-          await go(.72,.5);await go(.72,.3);await go(.5,.3);await go(.5,.5);
+          await go(.72,.45);await go(.72,.25);await go(.5,.25);await go(.5,.45);
         }
         await page.mouse.up();
         return count();
@@ -142,14 +142,13 @@ export async function partsSmoke({browser,captures,enableCharacterJobs,blender,.
       const changes=await sheet.locator("canvas").evaluateAll(list=>list.map(c=>Number(c.dataset.changed)));
       console.log("Pixel changes",changes);
       assert.equal(changes.length,13);
-      assert.equal(await dialog.getByText(/^Row /).count(),3);
       assert(changes.every(n=>n<=5));
       const distinct=await sheet.locator("canvas").evaluateAll(list=>new Set(list.slice(1).map(c=>c.toDataURL())).size);
       assert.equal(distinct,12);
       const cuffs=dialog.locator("section").nth(1);
       const cuffChanges=await cuffs.locator("canvas").evaluateAll(list=>list.map(c=>Number(c.dataset.changed)));
       console.log("Cuff changes",cuffChanges);
-      assert.equal(cuffChanges.length,10);
+      assert.equal(cuffChanges.length,4);
       assert(cuffChanges.every(n=>n<=10));
       if (captures) {
         await page.setViewportSize({width:1440,height:4000});

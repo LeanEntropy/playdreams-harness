@@ -47,10 +47,7 @@ test("the take default is Wan 2.2 on the resolved host; an explicit provider ove
   assert.equal(chooseModel(both, { provider: "runcomfy" }), "wan-ai/wan-2-2/image-to-video");
   const onlyRc = { repoRoot: root, cfg: { secretsPresent: { runcomfy: true } } };
   assert.equal(chooseModel(onlyRc, {}), "wan-ai/wan-2-2/image-to-video");
-  assert.equal(
-    chooseModel(both, { model: "veo-3.1-fast-generate-preview" }),
-    "veo-3.1-fast-generate-preview",
-  );
+  assert.equal(chooseModel(both, { model: "gemini-omni-1.2-flash" }), "gemini-omni-1.2-flash");
   assert.throws(
     () => chooseModel(both, { provider: "fal" }),
     (e) => e.code === "BAD_FIELD",

@@ -2,8 +2,9 @@
 // (art-scene-binding.mjs) and Unity (art-scene-binding-unity.mjs, Arc 2) are registered; Web (Arc 3)
 // has none yet, and asking for a missing binder is REFUSED (EngineUnknownError) so art-wired's engine
 // half fails closed — "no binder" must never read as "binding checked, nothing wrong".
-import { bindProjectUnity } from "./art-scene-binding-unity.mjs";
+
 import { bindProject, resPathToFile } from "./art-scene-binding.mjs";
+import { bindProjectUnity } from "./art-scene-binding-unity.mjs";
 import { EngineUnknownError } from "./reference-engine-adapter.mjs";
 
 export const BINDERS = {

@@ -16,6 +16,7 @@ import {
   writeVerifyRecord,
 } from "./feature-verify-record.mjs";
 import { gameDirRel, readConfig } from "./game-dir.mjs";
+import { codeRevision } from "./lib/proof-freshness.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { FEATURE_VERIFY, STATE_DIR } from "./paths.mjs";
 import { sourceRevision } from "./source-fingerprint.mjs";
@@ -80,6 +81,19 @@ test("stampProvenance stamps the engine-aware source revision onto a record", ()
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("stampProvenance saves the code-only revision beside revision, which keeps its value", () => {
+  const root = provProject();
+  const args = { root, engine: "godot", gameDir: "Game" };
+  const { provenance } = stampProvenance({ ok: true }, args);
+  assert.equal(provenance.revision, sourceRevision(args).revision);
+  assert.equal(provenance.codeRevision, codeRevision(args).revision);
+  mkdirSync(path.join(root, "docs"));
+  writeFileSync(path.join(root, "docs", "GDD.md"), "# design\n");
+  const after = stampProvenance({ ok: true }, args).provenance;
+  assert.notEqual(after.revision, provenance.revision, "revision still covers docs");
+  assert.equal(after.codeRevision, provenance.codeRevision, "a design edit is not a code edit");
 });
 
 test("stampProvenance throws ProvenanceError when the tree changed during the run (before != after)", () => {

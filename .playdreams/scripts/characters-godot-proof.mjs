@@ -4,16 +4,25 @@
 // code, installs the addon with characters-engine.mjs, runs Godot's import pass, then a `-s` script
 // that drives the scenes with the addon and prints one PROOF line. Ten checks: import metas, digest
 // refusal of a one-byte-flipped GLB, skeleton, body clips, face clip, head offset, eye atlas, socket,
-// loadout and springs. The game is never written; only a missing Godot is `unverifiable`.
+// loadout and springs. Then an exported game reads the settings of a game effect after a publish that
+// changed only those, and --old-runtime repeats the ten checks with an earlier release's addon. The game
+// is never written; only a missing Godot, or a missing release tag, is `unverifiable`.
 //
-//   node .playdreams/scripts/characters-godot-proof.mjs --character <id> [--repo <root>] [--keep] [--report <json>]
+//   node .playdreams/scripts/characters-godot-proof.mjs --character <id> [--old-runtime v1.211.0] [--repo <root>] [--keep] [--report <json>]
 import "./lib/script-run.mjs";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { installEngine } from "./characters-engine.mjs";
 import { EYES, HEAD, judge, parseProof, runErrors } from "./characters-godot-proof-checks.mjs";
-import { FACE, LOADOUTS, publishForProof, SOCKET } from "./characters-godot-proof-publish.mjs";
+import { extensionsCheck, oldRuntimeCheck } from "./characters-godot-proof-extensions.mjs";
+import {
+  FACE,
+  LOADOUTS,
+  LOOK,
+  publishForProof,
+  SOCKET,
+} from "./characters-godot-proof-publish.mjs";
 import {
   importSidecar,
   projectGodot,
@@ -21,10 +30,12 @@ import {
   SCRIPT_FILE,
   SPEC_FILE,
 } from "./characters-godot-proof-scene.mjs";
+import { releasedRuntime } from "./characters-proof-runtime.mjs";
 import { spawnSync } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { resolveGodotBin } from "./lib/godot-bin.mjs";
 import { makeProjectTempDir } from "./lib/project-tmp.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { importArgs } from "./run-smoke.mjs";
 import { absent, EXIT, line, unverifiable, verdict } from "./verdict.mjs";
@@ -81,8 +92,14 @@ export function morphKeys(glb, take, times) {
   });
 }
 
+const LATE = "Godot did not finish in time, so nothing was judged";
+
 function godot(spawnFn, bin, args) {
-  const r = spawnFn(bin, args, { encoding: "utf8", timeout: 300000, windowsHide: true });
+  const r = spawnFn(bin, args, {
+    encoding: "utf8",
+    timeout: timeLimits().startMs,
+    windowsHide: true,
+  });
   return { error: r.error, exitCode: r.status, output: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
 }
 
@@ -119,13 +136,16 @@ function buildSpec(pub) {
     winks: { id: FACE.winks, mesh: winks.nodes[eyeNode].name, times: EYES.times },
     socket: { ...SOCKET },
     loadouts: LOADOUTS,
+    look: LOOK.id,
     tip: springs.length ? springs[0].chain.at(-1) : "",
     jolt: 1,
   };
 }
 
 /** Run the proof → { verdict, report, projectDir? }. */
-export async function runProof({ repoRoot, characterId, keep = false, deps = {} }) {
+export async function runProof({ repoRoot, characterId, oldRuntime, keep = false, deps = {} }) {
+  const old = oldRuntime ? releasedRuntime(oldRuntime, "godot") : null;
+  if (old?.verdict) return { verdict: old.verdict };
   const bin =
     deps.godotBin === undefined
       ? resolveGodotBin({ root: repoRootFrom(import.meta.url) })
@@ -172,6 +192,7 @@ export async function runProof({ repoRoot, characterId, keep = false, deps = {} 
     writeFileSync(join(tamper, EXPORT, rel), flipped);
     writeFileSync(join(tamper, EXPORT, `${rel}.import`), importSidecar());
     const imported = godot(spawnFn, bin, importArgs(game));
+    if (imported.error?.code === "ETIMEDOUT") return { verdict: unverifiable(LATE) };
     if (imported.error)
       return {
         verdict: verdict({
@@ -181,6 +202,8 @@ export async function runProof({ repoRoot, characterId, keep = false, deps = {} 
       };
     const tampered = godot(spawnFn, bin, importArgs(tamper));
     const run = godot(spawnFn, bin, runArgs(game));
+    if ([tampered, run].some((r) => r.error?.code === "ETIMEDOUT"))
+      return { verdict: unverifiable(LATE) };
     const proof = parseProof(run.output);
     const errors = runErrors(`${imported.output}\n${run.output}`);
     const expect = {
@@ -197,6 +220,24 @@ export async function runProof({ repoRoot, characterId, keep = false, deps = {} 
         status: "fail",
         detail: `Godot exited ${run.exitCode ?? "with no status (timeout?)"}`,
       });
+    const start = (args) => godot(spawnFn, bin, args);
+    checks.push(await extensionsCheck({ game, pub, run: start, glb: join(exportRoot, rel) }));
+    if (old) {
+      const files = old.files;
+      expect.manifest = JSON.parse(readFileSync(join(exportRoot, "manifest.json"), "utf8"));
+      checks.push(
+        oldRuntimeCheck({
+          scratch,
+          game,
+          tag: oldRuntime,
+          files,
+          run: start,
+          runArgs,
+          expect,
+          tamper: tampered.output,
+        }),
+      );
+    }
     const failed = checks.filter((c) => c.status !== "pass");
     const report = { tool: TOOL, engineVersion, checks };
     const v = failed.length
@@ -227,14 +268,19 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   const characterId = flag("--character");
   if (!characterId) {
     console.error(
-      `usage: node .playdreams/scripts/${TOOL}.mjs --character <id> [--repo <root>] [--keep] [--report <json>]`,
+      `usage: node .playdreams/scripts/${TOOL}.mjs --character <id> [--old-runtime <tag>] [--repo <root>] [--keep] [--report <json>]`,
     );
     process.exit(1);
   }
   const harness = repoRootFrom(import.meta.url);
   loadEnvOrExit(harness); // GODOT_BIN lives in the harness project's root config
   const repoRoot = flag("--repo") ? resolve(flag("--repo")) : harness;
-  const r = await runProof({ repoRoot, characterId, keep: argv.includes("--keep") });
+  const r = await runProof({
+    repoRoot,
+    characterId,
+    oldRuntime: flag("--old-runtime"),
+    keep: argv.includes("--keep"),
+  });
   if (r.projectDir) console.log(`[${TOOL}] proof project kept at ${r.projectDir}`);
   if (flag("--report") && r.report) {
     const out = resolve(flag("--report"));

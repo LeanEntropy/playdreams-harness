@@ -12,7 +12,8 @@ import { reservationShares } from "./model-budget.mjs";
 import { StoreError } from "./sprite-studio-ids.mjs";
 import { paths } from "./sprite-studio-paths.mjs";
 
-export const EVENT_KINDS = ["reserved", "submitted", "charged", "released", "adjusted"];
+// "drawn": the generator used part of an item's reservation (generator-spend.mjs). It moves no total.
+export const EVENT_KINDS = ["reserved", "submitted", "drawn", "charged", "released", "adjusted"];
 
 // DURABLE append (C2): the row is written AND fsync'd before this returns, so an event we
 // acknowledge to a caller (a reservation, a charge) is on disk before the paid POST it guards —

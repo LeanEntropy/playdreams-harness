@@ -11,7 +11,7 @@ import { framePng, makeClip, makeScratchRepo, writeFrameFolder } from "./sprite-
 import { importClip, parseImportArgs } from "./sprite-studio-import.mjs";
 import { isTakeId, paths } from "./sprite-studio-paths.mjs";
 import { readCharacter } from "./sprite-studio-store-core.mjs";
-import { listTakes, readTakeRecord, takeFrames } from "./sprite-studio-takes.mjs";
+import { listTakes, readTakeRecord, takeFrames, writeTakeRecord } from "./sprite-studio-takes.mjs";
 
 test("a console frame folder becomes take t-001 with contiguous raw and clean copies", () => {
   const { root } = makeRepo("ss-imp-frames-");
@@ -47,6 +47,28 @@ test("a console frame folder becomes take t-001 with contiguous raw and clean co
       (f) => f.index,
     ),
     [1, 2, 3, 4, 5, 6],
+  );
+});
+
+test("the clip list carries what the Sprites toolbar filters and sorts by", () => {
+  const { root } = makeRepo("ss-imp-facts-");
+  importFixtureTake(root, { count: 2 });
+  const [imported] = listTakes(root);
+  assert.equal(imported.origin, "imported-frames");
+  assert.equal(typeof imported.createdAt, "string");
+  assert.deepEqual([imported.model, imported.actor, imported.prompt], [null, null, null]);
+  // A generated take's record is its job record: provenance names the model and the actor.
+  const { source: _s, ...rec } = readTakeRecord(root, "hero", "walk", "t-001");
+  writeTakeRecord(root, "hero", "walk", "t-001", {
+    ...rec,
+    kind: "take",
+    request: { modelId: "veo-3", prompt: "a hero walks" },
+    provenanceMeta: { modelId: "veo-3.1", actor: { type: "agent", name: "jen" } },
+  });
+  const [made] = listTakes(root);
+  assert.deepEqual(
+    [made.origin, made.model, made.actor, made.prompt],
+    ["generated-video", "veo-3.1", "agent:jen", "a hero walks"],
   );
 });
 

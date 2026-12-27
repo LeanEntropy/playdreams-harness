@@ -5,10 +5,11 @@
 // an install.
 //
 // Evidence per engine (the first hit wins):
-//   godot  GODOT_BIN, GODOT_EDITOR_PATH (relative → against the target root), then godot on PATH:
-//          each candidate must EXIST and its `--version` must run and parse → "godot-binary" (a
-//          missing or failing candidate is skipped, never read from its filename); else a concrete
-//          x.y in gameRoot/project.godot config/features → "project.godot".
+//   godot  an existing game's own x.y in gameRoot/project.godot config/features → "project.godot"
+//          (a newer Godot on this computer never moves it); else GODOT_BIN, GODOT_EDITOR_PATH
+//          (relative → against the target root), godot on PATH: one that EXISTS and whose
+//          `--version` runs and parses → "godot-binary" (never read from its filename); else the
+//          empty starter project's x.y → "project.godot".
 //   unity  gameRoot/ProjectSettings/ProjectVersion.txt m_EditorVersion → "unity-project"; else a
 //          UNITY_EDITOR that is an editor FILE (a directory is not) → "unity-editor"; else the newest
 //          Unity Hub install (unityCandidates keeps only real editor files) → "unity-hub".
@@ -25,7 +26,7 @@
 // lib/engine-version.mjs free of those imports.
 import nodeFs from "node:fs";
 import nodePath from "node:path";
-import { detectEngine } from "../engine-detect.mjs";
+import { detectEngine, isNewGameSeed } from "../engine-detect.mjs";
 import { parseGodotVersion, runGodotVersion } from "../engine-version.mjs";
 import { resolveGameRoot } from "../game-dir.mjs";
 import {
@@ -106,12 +107,14 @@ function godotCandidates({ root, env, onPath }) {
 }
 
 function detectGodot({ root, gameRoot, env, onPath, execFn, fsLike }) {
+  const p = detectProjectVersion({ engine: "godot", gameRoot, fsLike });
+  const text = p && fsLike.readFileSync(nodePath.join(gameRoot, "project.godot"), "utf8");
+  if (p && !isNewGameSeed(text)) return [p.version, p.source];
   for (const bin of godotCandidates({ root, env, onPath })) {
     if (!isFileAt(fsLike, bin)) continue;
     const v = parseGodotVersion(runGodotVersion(bin, execFn));
     if (v) return [v.majorMinor, "godot-binary"];
   }
-  const p = detectProjectVersion({ engine: "godot", gameRoot, fsLike });
   return p ? [p.version, p.source] : null;
 }
 

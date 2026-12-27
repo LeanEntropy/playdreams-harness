@@ -88,7 +88,7 @@ if (!target.searchParams.has('hud')) target.searchParams.set('hud', '0');
 
 let loadError = null;
 try {
-  await page.goto(target.toString(), { waitUntil: 'load', timeout: 60000 });
+  await page.goto(target.toString(), { waitUntil: 'load', timeout: 600000 });
 } catch (e) {
   loadError = String(e.message || e);
 }

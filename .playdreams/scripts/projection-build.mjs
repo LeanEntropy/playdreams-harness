@@ -10,7 +10,14 @@ import nodeFs from "node:fs";
 import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { syncClaudeMdFile } from "./claude-md-blocks.mjs";
+import {
+  ENGINE_MANUAL,
+  engineManual,
+  isEngineManualSource,
+  markerFor,
+} from "./lib/engine-manual.mjs";
 import { filterTrackSources, readTrack } from "./lib/engine-track.mjs";
+import { buildWorker, WORKER_FILES } from "./lib/implementer-brief.mjs";
 import { readBaseRecord } from "./lib/install-base.mjs";
 import {
   hashOf,
@@ -27,12 +34,15 @@ import {
   projectSkillProjection,
 } from "./lib/project-skills.mjs";
 import { roleModelDefaults } from "./lib/roles-derive.mjs";
+import { SIDECAR_SUFFIX } from "./lib/sidecar-write.mjs";
 import { repoRoot } from "./paths.mjs";
 
 export function canonicalToProjected(canonicalRelPath) {
   const p = canonicalRelPath.replaceAll("\\", "/");
   const local = projectSkillProjection(p);
   if (local) return local;
+  if (isEngineManualSource(p)) return ENGINE_MANUAL;
+  if (workerKind(p)) return `.claude/agents/${nodePath.posix.basename(p)}`;
   let m = p.match(/^\.playdreams\/skills\/([^/]+)\/(.+)$/);
   if (m) return `.claude/skills/${m[1]}/${m[2]}`;
   m = p.match(/^\.playdreams\/contexts\/(.+)$/);
@@ -48,8 +58,14 @@ export function canonicalToProjected(canonicalRelPath) {
   return null;
 }
 
-const markerFor = (canonicalRelPath) =>
-  `<!-- GENERATED from ${canonicalRelPath} -- do not edit here; run \`node .playdreams/scripts/projection-build.mjs\` after editing the canonical. -->`;
+// The two agents /execute-plan starts (.playdreams/workers/*.md, tool-neutral). Not personas.
+const workerKind = (rel) => Object.keys(WORKER_FILES).find((k) => WORKER_FILES[k] === rel);
+// No model line: the dispatch names the model, from the router.
+function workerAgent(kind, opts) {
+  const { head, text } = buildWorker(kind, opts);
+  const tools = head.access === "read-only" ? "tools: Read,Glob,Grep,Bash,PowerShell\n" : "";
+  return `---\nname: ${head.name}\ndescription: ${head.description}\n${tools}---\n${text}\n`;
+}
 
 export function prependMarker(content, canonicalRelPath) {
   // Match the content's EOL so the marker's line endings stay consistent with
@@ -120,7 +136,7 @@ export function detectStale(
   const expected = new Set(expectedClaudeRelPaths.map(norm));
   return existingClaudeRelPaths
     .map(norm)
-    .filter((p) => PRUNE_ROOTS.some((dir) => p.startsWith(`${dir}/`)))
+    .filter((p) => p === ENGINE_MANUAL || PRUNE_ROOTS.some((dir) => p.startsWith(`${dir}/`)))
     .filter((p) => !TMP_ARTIFACT_RE.test(p))
     .filter((p) => !expected.has(p) && isGenerated(p));
 }
@@ -151,7 +167,9 @@ function staleProjections(fsLike, root, expected) {
       const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
       const line = body.split(/\r?\n/, 1)[0];
       const source = line.match(/^<!-- GENERATED from (\.playdreams\/.+?) -- /)?.[1];
-      return Boolean(source && line === markerFor(source));
+      // The header must name the source of THIS path: a copy the user made of a generated file keeps
+      // the original's header, and is theirs.
+      return Boolean(source && line === markerFor(source) && canonicalToProjected(source) === rel);
     },
   });
 }
@@ -215,9 +233,10 @@ export function resolveProjectionProfile(fsLike = nodeFs, root = ".") {
 
 // Walk the canonical tree and return canonical rel paths for everything the
 // projection knows how to map: skills/** (files), contexts/* (files),
-// personas/*/agent.md, engines/*/skills/** + engines/*/contexts/*.
+// personas/*/agent.md, workers/*.md, engines/*/skills/** + engines/*/contexts/*.
 // `engines`: null/undefined projects every engine overlay; an array restricts
 // the engines/ walk to those engines (the cross-engine layer always projects).
+// A pending update sidecar (*.harness-new) is not a source: it waits for a merge.
 export function collectCanonicalSources(fsLike = nodeFs, root = ".", { engines = null } = {}) {
   const sources = [];
 
@@ -258,10 +277,8 @@ export function collectCanonicalSources(fsLike = nodeFs, root = ".", { engines =
 
   // One configured engine with a track.json (web): only its listed skills/agents/contexts project.
   // The project's own skills join after the filter, so a track never hides one.
-  const kept =
-    engines?.length === 1
-      ? filterTrackSources(sources, readTrack(fsLike, root, engines[0]))
-      : sources;
+  const track = engines?.length === 1 ? readTrack(fsLike, root, engines[0]) : null;
+  const kept = filterTrackSources(sources, track);
   // A named install profile (art; never the harness repo): its persona overlays, its lists only.
   const profile = resolveProjectionProfile(fsLike, root);
   const overlays =
@@ -270,9 +287,15 @@ export function collectCanonicalSources(fsLike = nodeFs, root = ".", { engines =
       : walkFiles(fsLike, root, `${profileDir(profile)}/personas`, 2).filter((f) =>
           f.endsWith("/agent.md"),
         );
+  // The workers belong to /execute-plan, which a track (web) and the art profile do not have.
+  const workers =
+    track || profile !== "full" ? [] : walkFiles(fsLike, root, ".playdreams/workers", 1);
   const narrowed = profileSources(kept, profile, readProfile(fsLike, root, profile), overlays);
   const retired = retiredPaths(fsLike, root);
-  return [...narrowed.filter((p) => !retired(p)), ...walkFiles(fsLike, root, PROJECT_SKILLS_DIR)];
+  return [
+    ...[...narrowed, ...workers].filter((p) => !retired(p)),
+    ...walkFiles(fsLike, root, PROJECT_SKILLS_DIR),
+  ].filter((p) => !p.endsWith(SIDECAR_SUFFIX));
 }
 
 // Collect candidates without following links out of the project.
@@ -286,6 +309,8 @@ export function collectExistingClaude(fsLike = nodeFs, root = ".") {
   for (const dir of PRUNE_ROOTS) {
     if (!linked(dir)) out.push(...walkFiles(fsLike, root, dir));
   }
+  if (fsLike.existsSync(nodePath.join(root, ENGINE_MANUAL)) && !linked(ENGINE_MANUAL))
+    out.push(ENGINE_MANUAL);
   return out;
 }
 
@@ -306,6 +331,7 @@ export const ClaudeCodeTarget = {
     // injected (role: dropped) BEFORE the marker is prepended, exactly as before.
     let body = content;
     const rel = canonicalRel.replaceAll("\\", "/");
+    if (workerKind(rel)) body = workerAgent(workerKind(rel), ctx);
     if (isPersonaRel(rel)) {
       const c = composePersona({ fsLike: nodeFs, root: ".", ...ctx, rel, text: content, models });
       if (!c.legacy) return claudeAgentText(c, canonicalRel);
@@ -344,6 +370,14 @@ function transformAll({ fsLike, root, sources, target, models, errors }) {
     }
   }
   return out;
+}
+
+// The engine manual (lib/engine-manual.mjs) is the one output with several sources, so it is built
+// beside the 1:1 mapping. The art profile has no common manual to import it.
+function manualOutput(fsLike, root, engines) {
+  if (resolveProjectionProfile(fsLike, root) !== "full") return [];
+  const m = engineManual({ fsLike, root, engines });
+  return m ? [[m.sources.join(", "), ENGINE_MANUAL, m.text]] : [];
 }
 
 // Write via a sibling temp file + rename, so a reader never samples a half-written projection.
@@ -419,7 +453,8 @@ export function build({
   const written = [];
   const errors = [];
   const job = { fsLike, root, sources, target, models: resolvedModels, errors };
-  for (const [canonical, projected, out] of transformAll(job)) {
+  const outputs = [...manualOutput(fsLike, root, resolvedEngines), ...transformAll(job)];
+  for (const [canonical, projected, out] of outputs) {
     const absOut = nodePath.join(root, projected);
     fsLike.mkdirSync(nodePath.dirname(absOut), { recursive: true });
     writeFileAtomic(fsLike, absOut, out);
@@ -451,7 +486,11 @@ export function buildInMemory({
   detectCollisions(sources);
   const expected = new Map();
   const job = { fsLike, root, sources, target, models: resolvedModels, errors };
-  for (const [, projected, out] of transformAll(job)) expected.set(projected, out);
+  for (const [, projected, out] of [
+    ...manualOutput(fsLike, root, resolvedEngines),
+    ...transformAll(job),
+  ])
+    expected.set(projected, out);
   // A persona that failed to compose is expected to keep its previous projection (rule 5): no
   // drift, no stale entry — the error itself is reported through `errors` (--check fails on it).
   for (const e of errors) {

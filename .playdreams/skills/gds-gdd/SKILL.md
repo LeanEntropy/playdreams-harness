@@ -95,7 +95,7 @@ harness constraint names a file path, that path wins.
 ## Create from existing code (brownfield)
 
 The workflow's Create intent assumes a new game. When the game already exists and has no usable
-GDD (`/setup-game`, `/install-to-existing-game`, `/promote`), run Create this way:
+GDD (`/setup-game`, `/promote`), run Create this way:
 
 1. **Extract first.** If `docs/index.md` from `gds-document-project` is missing or older than the
    code, run `gds-document-project` before this skill. Its extraction and its tunable-constants list

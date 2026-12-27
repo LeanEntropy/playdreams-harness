@@ -44,7 +44,7 @@ test("resolveEthosPath prefers project override when present", () => {
 
 test("buildConfig: code defaults when env is empty (no .jen/config.json needed)", () => {
   const c = buildConfig({});
-  assert.equal(c.generation.backend, "runcomfy");
+  assert.equal(c.generation.backend, "openai");
   assert.equal(c.figma.enabled, false);
   assert.equal(c.telegram.enabled, false);
   assert.equal(c.costLedger.monthlyBudgetUsd, 10);
@@ -82,8 +82,7 @@ test("buildConfig: JEN_DEFAULT_ART_TOOL wins; JEN_BACKEND still honored as a bac
 });
 
 test("loadEnvFile parses KEY=VALUE, skips comments, first value wins", async () => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
+  const { writeFileSync, rmSync } = await import("node:fs");
   const { join } = await import("node:path");
   const dir = makeTempDir("jen-env-");
   const f = join(dir, ".env");
@@ -99,8 +98,7 @@ test("loadEnvFile parses KEY=VALUE, skips comments, first value wins", async () 
 });
 
 test("loadEnvLocalWins: LOCAL .env wins over a same-named base (OS) var, empty never clobbers, file-first-wins", async () => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
+  const { writeFileSync, rmSync } = await import("node:fs");
   const { join } = await import("node:path");
   const dir = makeTempDir("jen-localwins-");
   // .env sets GODOT_BIN + BLANK=""; .env.local sets GODOT_BIN (loses file-first-wins) + ONLY_LOCAL.
@@ -128,9 +126,7 @@ test("loadEnvLocalWins: LOCAL .env wins over a same-named base (OS) var, empty n
 });
 
 test("loadEnvLocalWins: with no files on disk, base is returned unchanged (no throw)", async () => {
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
+  const { rmSync } = await import("node:fs");
   const dir = makeTempDir("jen-localwins-empty-");
   try {
     const base = { GODOT_BIN: "/os/4.6.2.exe" };

@@ -1,7 +1,7 @@
 // .playdreams/scripts/companion-registry.test.mjs
 
 import assert from "node:assert/strict";
-import { existsSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";

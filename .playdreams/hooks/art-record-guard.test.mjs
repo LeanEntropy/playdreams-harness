@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { markAsDevRepo } from "../scripts/lib/dev-repo.fixtures.test.mjs";
 import { makeTempDir, spawnEnvForTests } from "../scripts/lib/test-tmp.mjs";
 import { ACTIVE_TRACK } from "../scripts/paths.mjs";
 import { decide, jenIdentity } from "./art-record-guard.mjs";
@@ -88,7 +89,11 @@ test("reads and unrelated commands pass; harness code may name the writer API", 
   ])
     assert.equal(decide(bash(command), { root: rootWithMarker(null) }).block, false, command);
   const code = "writeVerifyRecord('capture', rec)";
+  // The harness's own repository: elsewhere no agent writes there at all (lib/harness-files.mjs).
+  const cwd = makeTempDir("pd-arg-dev-");
+  markAsDevRepo(cwd);
   const inHarness = {
+    cwd,
     tool_name: "Write",
     tool_input: { file_path: ".playdreams/scripts/x.mjs", content: code },
   };

@@ -153,7 +153,10 @@ export function createFront({
       handle(line);
     }
   };
+  let ended = false;
   const onEnd = async () => {
+    if (ended) return;
+    ended = true;
     if (buf.trim() !== "") handle(buf);
     buf = "";
     while (inflight.size) await Promise.allSettled([...inflight]);
@@ -163,6 +166,7 @@ export function createFront({
   input?.setEncoding?.("utf8");
   input?.on("data", onData);
   input?.on("end", onEnd);
+  input?.on("close", onEnd); // a broken pipe closes without an end
 
   const front = {
     handle,
@@ -172,6 +176,7 @@ export function createFront({
     close() {
       input?.off("data", onData);
       input?.off("end", onEnd);
+      input?.off("close", onEnd);
       onEnd();
     },
     done,

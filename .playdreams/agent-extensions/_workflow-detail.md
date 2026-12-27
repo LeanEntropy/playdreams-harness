@@ -33,7 +33,8 @@ dispatches spend the **same per-feature fix budget** (default 3); exhausted → 
 the returned path — there is no `screenshots/latest.png`.
 
 **Owner overrides** (never the agent's; `self-unlock-guard` denies the CLI verbs, a review
-rejection's removal, the `setFixBudget`/`clearRejection` imports and any agent write to `.env`):
+rejection's removal, `--unverified`, the `setFixBudget`/`clearRejection`/`recordUnverified` imports
+and any agent write to `.env`):
 - **Fix budget.** Art Studio Settings > Owner controls (project default + the active feature's
   own), or `PLAYDREAMS_FIX_BUDGET=<n>` in the project's `.env`. In effect: the feature's own, else
   the `.env` value, else the Settings default, else 3 (`fix-budget.mjs`). A tool may only LOWER it.
@@ -41,6 +42,9 @@ rejection's removal, the `setFixBudget`/`clearRejection` imports and any agent w
   `PLAYDREAMS_TEMPLATE_SCAN=skip` in `.env`; recorded as `skipped-by-user`.
 - **Review rejection.** Settings > Owner controls > Clear rejection (recorded in `ownerActions`);
   otherwise only a passing re-review closes it.
+- **Close without proof.** `! node .playdreams/scripts/scope-state.mjs set-feature --status done --unverified "<reason>"`
+  (or `set-stage --to done --unverified "<reason>"`). It does not cover an open review rejection. See
+  "Turn-end gate".
 - Also as `!` commands: `! node .playdreams/scripts/scope-state-cli.mjs set-fix-budget --feature <id> --n <n>`,
   `! node .playdreams/scripts/scope-state-cli.mjs stamp-template-scan --status skipped-by-user`.
 
@@ -53,14 +57,38 @@ An offer, never a gate — contract in `_auto-routes.md`.
 
 ## Turn-end gate
 
+**The command checks first.** `set-feature --status done` and `set-stage --to done` refuse while proof is
+missing, failed or older than the code, every time, and name what to run. So: accept, run smoke, tests
+and capture, then mark done. A Godot smoke must also have recorded progress (`[SMOKE-PROGRESS]`).
+Prototypes need no proof; with no Godot program the command succeeds and says it could not verify.
+
+**Done, not verified.** Only the user may close without proof (`--unverified`, above). The ledger keeps
+their reason and what was missing (`verifyOverrides`). The turn end then warns instead of blocking,
+except that a new kind of failure (one not accepted at closing) stops the turn once per code version. The
+label shows in `/game-status`, the session summary and the release checks until full proof exists; a new
+fix round returns to the normal rules.
+
+**Limits.** The check is in the command: `setFeatureStatus` and a hand edit of the ledger are not checked.
+The block on an agent using `--unverified` is a guardrail against mistakes, not a wall; on Codex, until its
+hooks work, the recorded reason is the only protection.
+
 Ending a **production** turn that marked a feature `done`, the `verify-feature-gate` Stop hook
 blocks unless validate/boot-smoke/capture are recorded in `.playdreams/var/state/feature-verify.json`
 (smoke/tests/capture; Jen's `art` via `jen-verdict.mjs` on UI change). It skips the prototype lane,
 docs-only turns, mid-feature states and boxes without Godot.
 
+On Godot and Unity the records must also match the current code. After an edit to finished code, the
+turn is blocked once per code version, naming the checks to rerun; ending the turn again accepts it.
+
 Footage-derived builds (`referenceIntake.status == "validated"`) owe two more records: `playerDriven`
 (Play gives the player the game, never a test driver) and `artWired` (no art slot still holds
 greybox). Details: `_reference-lane.md`.
+
+**Changed scripts (Godot, a warning only).** At turn end each `.gd` file that differs from the last
+commit is checked with the write-time rules, so a script written by a shell command is seen too. The
+notice names file, line and rule for findings on new or changed lines, each once: five per turn, from
+the 50 newest changed files, with a count of the rest. A file written and committed in the same turn
+is not seen. No Git: no check. It never blocks (`hooks/changed-scripts-check.mjs`).
 
 ## Verification detail
 

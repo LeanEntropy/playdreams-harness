@@ -5,10 +5,12 @@
 // An asset key alone is not relevance. When the art direction changes, replaying the approved
 // prompt drags the new generation back toward the look that was deliberately replaced — so an
 // approval records the direction it was made under, and a mismatch drops the clause.
+
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { generate, tasteClause } from "./jen-generate.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import {
   appendApproved,
@@ -17,6 +19,8 @@ import {
   normRef,
   recordApproval,
 } from "./taste-memory.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const AD_OLD = { palette: ["#111", "#eee"], mood: "grim" };
 const AD_NEW = { palette: ["#ffb", "#0af"], mood: "sunny" };

@@ -91,8 +91,10 @@ Phaser `ease` string / CSS `cubic-bezier` mapping).
 
 - `this.add.particles(x, y, textureKey, config)` for continuous/burst emitters (impacts, trails,
   pickups); reuse an emitter instead of creating one per event when the event repeats often.
-- `this.tweens.add({...})` for one-shot feel (squash/stretch, camera shake via
-  `this.cameras.main.shake(ms, intensity)`, screen flash, UI pop-ins). Chain/stagger tweens for
+- **Impacts: `src/systems/feel.ts` of the starter** — hit freeze, a shake that fades out, squash and a
+  flash on the object, with a reduced-motion switch. Sizes, order and flash limits:
+  `../../../agent-extensions/_game-feel.md`. Not `cameras.main.flash()`: it lights the whole screen.
+- `this.tweens.add({...})` for one-shot feel (pop-up text, UI pop-ins). Chain/stagger tweens for
   combo feedback rather than hand-rolled per-frame lerps.
 - Both must be torn down on scene shutdown (see `coding-standards.md`'s dispose discipline) —
   a leaked emitter or looping tween across a restart is a common "why does this get slower after
@@ -157,3 +159,10 @@ mistakes even without a topic-specific reference).
   breaks typing. The template uses `controls`.
 - `Create.GenerateTexture` was removed in v4 — procedural textures go through
   `Graphics.generateTexture` (see the template's `src/render/textures.ts`).
+- **A turned phone can leave the canvas at its old size (Phaser 4.2.0 and earlier).** When the
+  orientation event comes before `resize`, the Scale Manager redraws with the old size and stores the
+  new one, so its own check finds nothing to do. Part of the screen stays empty and taps miss until the
+  next turn. Seen with 4.2.0 in an Android app (8 of 58 turns, `Scale.RESIZE`); 3.80 to 4.1
+  hold the same code, for every scale mode that follows its parent. Fixed in 4.2.1: update a Phaser 4
+  game (`npm install phaser@^4.2.1`). In a game that must stay on an older version, call
+  `this.scale.getParentBounds(); this.scale.refresh();` from a `window` `resize` listener, as 4.2.1 does.

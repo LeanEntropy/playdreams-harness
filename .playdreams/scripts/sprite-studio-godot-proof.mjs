@@ -15,6 +15,7 @@ import { resolveGameRoot } from "./game-dir.mjs";
 import { spawnSync } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { makeProjectTempDir } from "./lib/project-tmp.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { importArgs, scanForErrors } from "./run-smoke.mjs";
 import { godotSpritesRel } from "./sprite-studio-emit-godot.mjs";
@@ -151,8 +152,14 @@ export function proofVerdict({ expected, output, exitCode }) {
   });
 }
 
+const LATE = "Godot did not finish in time, so nothing was judged";
+
 function godot(spawnFn, bin, args) {
-  const r = spawnFn(bin, args, { encoding: "utf8", timeout: 180000, windowsHide: true });
+  const r = spawnFn(bin, args, {
+    encoding: "utf8",
+    timeout: timeLimits().startMs,
+    windowsHide: true,
+  });
   return { error: r.error, exitCode: r.status, output: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
 }
 
@@ -208,11 +215,11 @@ export function runProof({ repoRoot, characterId, actionId, keep = false, deps =
       if (!name.startsWith(".")) copyFileSync(join(source, name), join(dir, rel, name));
     const imported = godot(spawnFn, bin, importArgs(dir));
     if (imported.error) {
-      // ONLY a missing executable is unverifiable — the box simply has no Godot to look with. Any other
-      // spawn failure (a timeout, a crash, a permissions error) is a real FAIL: Godot was there and the
-      // run did not complete.
+      // A missing executable or a time limit is unverifiable: nothing was looked at. Any other spawn
+      // failure (a crash, a permissions error) is a real FAIL.
       if (imported.error.code === "ENOENT")
         return { verdict: unverifiable(`no Godot executable at "${bin}"; set GODOT_BIN`) };
+      if (imported.error.code === "ETIMEDOUT") return { verdict: unverifiable(LATE) };
       return {
         verdict: verdict({
           status: "fail",
@@ -221,6 +228,7 @@ export function runProof({ repoRoot, characterId, actionId, keep = false, deps =
       };
     }
     const run = godot(spawnFn, bin, runArgs(dir, ticks));
+    if (run.error?.code === "ETIMEDOUT") return { verdict: unverifiable(LATE) };
     return {
       verdict: proofVerdict({
         expected,

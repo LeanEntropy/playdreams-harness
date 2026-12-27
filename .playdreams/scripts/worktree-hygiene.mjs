@@ -14,7 +14,7 @@
 //
 // Owner rule: "when the work in a worktree is merged, remember to clean the worktree. Maintain code
 // and git hygiene." `list` gives every linked worktree a verdict (lib/worktree-hygiene-core.mjs):
-// `removable` = its HEAD is on the main branch, no tracked uncommitted change, not the adopted
+// `removable` = its HEAD is on the main branch, no changed and no new file, not the adopted
 // playable checkout, not locked by a live process; otherwise `keep` + the reason.
 // `--apply` touches ONLY the removable ones: `git worktree remove` (never forced — a stale lock is
 // unlocked first, so an unclean tree still refuses), `git branch -d` on the merged branch (never -D),
@@ -26,7 +26,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { isEntrypoint } from "./entrypoint.mjs";
 import { mergeLane } from "./lib/lane-merge.mjs";
-import { classifyWorktrees, runGit } from "./lib/worktree-hygiene-core.mjs";
+import { classifyWorktrees, removeWorktree, runGit } from "./lib/worktree-hygiene-core.mjs";
 import { nonEmpty, report, unverifiable, verdict } from "./verdict.mjs";
 
 const TOOL = "worktree-hygiene";
@@ -48,7 +48,7 @@ export function applyHygiene(root = ".", { cwd = process.cwd() } = {}) {
     }
     if (w.missing) done.actions.push("directory already gone — pruned");
     else {
-      const r = runGit(main, ["worktree", "remove", w.path]);
+      const r = removeWorktree(main, w.path);
       if (r.ok) done.actions.push("removed");
       else if (!existsSync(w.path)) done.actions.push("directory vanished — pruned");
       else {

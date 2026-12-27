@@ -131,11 +131,13 @@ text). Read replies for five signals and note WHERE each happened: confusion (st
 once embedded anywhere but the build's own webroot — companion-serve.mjs serves the whole PROJECT ROOT,
 not a prototype's `dist/`. The script copies `dist/` into
 `.playdreams/var/web/companion-builds/<prototypeId>/` (gitignored, reproducible — same treatment as the
-rest of `.playdreams/var/web/`), rewrites the copy's `src=`/`href=` to relative, then writes
+rest of `.playdreams/var/web/`), without its source maps, rewrites the copy's `src=`/`href=` to relative, then writes
 `sessions/<prototypeId>-playtest.session.json` (`play.src` pointing at the copy) and rebuilds the site.
 Defaults to a fresh build (drop `--no-build` to reuse an existing `dist/`); no COOP/COEP concerns —
 Phaser/three need no cross-origin isolation, and the headers companion-serve always sends are harmless
-same-origin.
+same-origin. A map inside a script or page (`build.sourcemap: "inline"`) stops both this script and
+`companion-publish.mjs`, with the file named. Publishing never deletes what is already in the bucket:
+maps from older playtests must be deleted by the user (`docs/publishing.md`, "Web playtests").
 
 ## Decision rounds (best pick + 2 alternatives)
 
@@ -214,6 +216,13 @@ companion hybrid-hosting model — reads served from R2, writes forwarded throug
 (`X-Companion-Token`, sent by `companion.js`). Anything else gets 403 — so another web page open in the
 browser cannot post to it, and a hosted R2 snapshot (no token, public host) is read-only. A reply that
 fails this way stays in the client queue and lands after a reload from the local server.
+
+**Read guard.** Reads need a loopback `Host` or, with Cloudflare on, this project's own public host;
+anything else gets 403. Secret files answer 404 like a missing file: the names the secret guard protects
+(`.playdreams/hooks/lib/secret-names.mjs`), the declared publisher file and `.git/`, whatever the
+spelling or link. **Not covered yet:** hard links, a copy
+under an unrelated name, and what a publish uploads. So never point a page at a secret, and never copy
+one under another name.
 
 ## Agent core + Game Design — always-viewable canonical docs (generated)
 

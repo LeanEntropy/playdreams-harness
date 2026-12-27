@@ -366,6 +366,15 @@ namespace PlayDreams.Characters.Editor
                 model.headOffsetRef = new CharacterCatalog.HeadOffsetRef {
                     take = (string)headRef["take"], joint = (string)headRef["joint"]
                 };
+
+            var extensions = new List<CharacterCatalog.ExtensionValues>();
+            if (entry["extensions"] is JObject extensionMap)
+                foreach (var extension in extensionMap.Properties())
+                    if (extension.Value["values"] is JObject values)
+                        extensions.Add(new CharacterCatalog.ExtensionValues {
+                            id = extension.Name, valuesJson = values.ToString(Newtonsoft.Json.Formatting.None)
+                        });
+            model.extensions = extensions.ToArray();
         }
 
         static GameObject ItemPrefab(JObject items, CharacterCatalog.LoadoutItem row, string root)

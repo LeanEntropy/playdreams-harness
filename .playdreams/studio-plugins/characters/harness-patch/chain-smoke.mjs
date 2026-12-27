@@ -23,7 +23,7 @@ export function retargetSmoke({browser,cacheDir,blender,enableCharacterJobs,capt
     const shutdown=await enableCharacterJobs(studio,{blender,allowRigDrafts:true,reviewed:[pins],pageActor:{type:"human",name:"studio-ui",via:"studio-ui"},actorForLink:()=>null});
     try {
       page.setDefaultTimeout(15000);
-      await page.addInitScript(t=>sessionStorage.setItem("ssToken",t),studio.token);
+      await page.addInitScript(t=>{ if (window===top) window.SS_PAGE = {linkToken:t}; },studio.token);
       await page.goto(origin+"/art-studio/characters?id=hope&pane=rig");
       await page.getByText("Save rig map",{exact:true}).click();
       await page.getByText("Saved for this rig").waitFor();
@@ -81,7 +81,7 @@ export function chainSmoke({browser,cacheDir,controlsFile,blender,enableCharacte
     const shutdown=await enableCharacterJobs(studio,{blender,allowRigDrafts:true,reviewed:[pins],pageActor:{type:"human",name:"studio-ui",via:"studio-ui"},actorForLink:()=>null});
     try {
       page.setDefaultTimeout(14000);
-      await page.addInitScript(t=>sessionStorage.setItem("ssToken",t),studio.token);
+      await page.addInitScript(t=>{ if (window===top) window.SS_PAGE = {linkToken:t}; },studio.token);
       await page.goto(origin+"/art-studio/characters?id=hope&pane=rig");
       const box=page.locator(".cs-strand").filter({hasText:"Edit bones and weights"}),weights=page.getByLabel("Bone weights");
       const snap=async name=>{ if (captures) await page.screenshot({path:join(captures,name+".png")}); };
@@ -247,6 +247,8 @@ export function chainSmoke({browser,cacheDir,controlsFile,blender,enableCharacte
       await box.getByLabel("Transfer selected weights").check();
       await snap("strand-fit");
       await box.locator("summary").click();
+      await page.getByText("Unsaved: Bone endpoints. Discard and close the editor?").waitFor();
+      await page.getByRole("button",{name:"Discard",exact:true}).click();
       await weights.selectOption({label:"Curl"});
       await snap("strand-before");
       await weights.selectOption("");
@@ -375,7 +377,7 @@ export function chainSmoke({browser,cacheDir,controlsFile,blender,enableCharacte
         assert(offsets.every(Number.isFinite) && Math.max(...offsets)-Math.min(...offsets)>.01);
       }
       await toggle.uncheck();
-      await page.getByText(/Mixer only/).waitFor();
+      await page.locator(".cs-transport").getByText("Animation only").waitFor();
       await clip.selectOption({index:0});
       await page.locator(".cs-tabs").getByText("Sources",{exact:true}).click();
       await page.getByText("Edit rig",{exact:true}).waitFor();

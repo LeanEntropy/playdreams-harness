@@ -51,8 +51,9 @@ export const SCHEMA_VERSION = 1;
 export const ABSENCE_LIST = ".playdreams/var/reference/absence-list.json";
 
 // Canonical, from reference-vocabulary.mjs — re-exported so callers keep one import.
-export { LIMIT_KINDS, DISPOSITIONS } from "./reference-vocabulary.mjs";
-import { LIMIT_KINDS, DISPOSITIONS } from "./reference-vocabulary.mjs";
+export { DISPOSITIONS, LIMIT_KINDS } from "./reference-vocabulary.mjs";
+
+import { DISPOSITIONS, LIMIT_KINDS } from "./reference-vocabulary.mjs";
 
 // TWO SEPARATE STATES, because conflating them is how "production halts on unresolved
 // coverage" became untrue while reading as true.
@@ -186,7 +187,8 @@ export function absenceVerdict(doc, ctx = {}) {
     } else byKind[g.limitKind]++;
     if (!DISPOSITIONS.includes(g?.disposition))
       problems.push(`${where}: disposition must be one of ${DISPOSITIONS.join(" | ")}`);
-    if (!g?.remedy) problems.push(`${where}: no remedy — a gap report that names no remedy is a complaint`);
+    if (!g?.remedy)
+      problems.push(`${where}: no remedy — a gap report that names no remedy is a complaint`);
     problems.push(...absenceRateProblems(`${g?.question ?? ""} ${g?.remedy ?? ""}`, where));
 
     // A COVERAGE gap defaults to load-bearing: fail closed. Marking one otherwise is
@@ -230,7 +232,9 @@ export function absenceVerdict(doc, ctx = {}) {
       problems.push(`${where}: has BOTH a coverageArgument and a noArgument — pick one`);
     if (!arg) continue;
     if (!arg.rule)
-      problems.push(`${where}: coverageArgument.rule missing — which of the game's OWN rules forces the camera to have seen this?`);
+      problems.push(
+        `${where}: coverageArgument.rule missing — which of the game's OWN rules forces the camera to have seen this?`,
+      );
     if (!arg.dischargingEvent)
       problems.push(
         `${where}: coverageArgument.dischargingEvent missing — which observed event discharges the argument (a cleared level, a completed run, an emptied inventory)?`,
@@ -264,7 +268,9 @@ export function absenceVerdict(doc, ctx = {}) {
       unresolvedCoverage: gaps.filter(
         (g) => g?.limitKind === "coverage" && g.loadBearing !== false && !coverageResolved(g),
       ).length,
-      scopeReductions: gaps.filter((g) => typeof g?.scopeReduction === "string" && g.scopeReduction.trim()).length,
+      scopeReductions: gaps.filter(
+        (g) => typeof g?.scopeReduction === "string" && g.scopeReduction.trim(),
+      ).length,
       coverageArguments: families.filter((f) => f?.coverageArgument).length,
       familiesWithoutArgument: families.filter((f) => f?.noArgument).length,
     },
@@ -275,7 +281,13 @@ export const TEMPLATE = {
   schemaVersion: SCHEMA_VERSION,
   sweepFps: null,
   extraction: null,
-  screens: [{ id: "gameplay", citation: { clip: null, frame: null, extraction: null, fps: null }, note: "" }],
+  screens: [
+    {
+      id: "gameplay",
+      citation: { clip: null, frame: null, extraction: null, fps: null },
+      note: "",
+    },
+  ],
   gaps: [
     {
       id: "example-gap",

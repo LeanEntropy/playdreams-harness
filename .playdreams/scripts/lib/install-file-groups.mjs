@@ -11,12 +11,15 @@
 //     the lead is held: the project keeps its current lead (the full doctrine, which still holds
 //     every rule), the new one goes to <lead>.harness-new, and the summary names the member to adopt.
 //     Members are never held by this rule.
+// A group may state the default rule by name ("rule": "members-follow-lead"). Its files must also
+// start as a whole: lib/moving-groups.mjs adds the import checks, and resolve-sidecars keeps a held
+// member waiting while its lead is unresolved. A group without a rule is not affected by either.
 // Pure; no I/O.
 
 const norm = (p) => String(p).replaceAll("\\", "/");
 // A member may hold `*` for one path segment (`.playdreams/personas/*/agent.md`), so a persona
 // added to the registry is held with the projector without a manifest edit.
-const memberMatcher = (members) => {
+export const memberMatcher = (members) => {
   const exact = new Set(members.map(norm).filter((m) => !m.includes("*")));
   const globs = members
     .map(norm)
@@ -34,6 +37,7 @@ const memberMatcher = (members) => {
 };
 
 export const LEAD_NEEDS_MEMBERS = "lead-needs-members";
+export const FOLLOW_LEAD = "members-follow-lead";
 
 /**
  * groups: the manifest's managed.groups; kept: rels kept at the project's version; staged: the
@@ -76,12 +80,17 @@ export function groupHolds({ groups, kept, staged, active = [], inScope = null }
     if (!keptN.has(lead)) continue;
     const isMember = memberMatcher(g.members);
     for (const s of staged)
-      if (isMember(norm(s.relN)))
+      if (isMember(norm(s.relN))) {
+        // Two stated-rule groups can share members (each studio entry file leads one): with both
+        // leads kept, a member waits on both.
+        const prev = g.rule === FOLLOW_LEAD ? out.get(norm(s.relN)) : undefined;
         out.set(norm(s.relN), {
-          dependsOn: [lead],
+          dependsOn: [...(prev?.dependsOn ?? []), lead],
           missing: [g.why ?? `group ${g.id}`],
-          group: g.id ?? lead,
+          group: [...(prev ? [prev.group] : []), g.id ?? lead].join("+"),
+          ...(g.rule === FOLLOW_LEAD ? { rule: FOLLOW_LEAD } : {}),
         });
+      }
   }
   return out;
 }
@@ -124,14 +133,14 @@ export function groupLines(held, prefix = "[update]") {
       continue;
     }
     if (!byGroup.has(h.group))
-      byGroup.set(h.group, { lead: h.dependsOn[0], why: h.missing[0], files: [] });
+      byGroup.set(h.group, { leads: h.dependsOn, why: h.missing[0], files: [] });
     byGroup.get(h.group).files.push(file);
   }
   return [
     ...[...byGroup].map(
       ([id, g]) =>
-        `${prefix} HELD GROUP ${id}: ${g.files.length} file(s) stay at your version because ${g.lead} does (${g.why}). ` +
-        `Fix: adopt ${g.lead}.harness-new (port your edits), then rerun the update — the group lands with it.`,
+        `${prefix} HELD GROUP ${id}: ${g.files.length} file(s) stay at your version because ${g.leads.join(", ")} ${g.leads.length > 1 ? "do" : "does"} (${g.why}). ` +
+        `Fix: adopt ${g.leads.map((l) => `${l}.harness-new`).join(", ")} (port your edits), then rerun the update — the group lands with it.`,
     ),
     ...leadLines,
   ];

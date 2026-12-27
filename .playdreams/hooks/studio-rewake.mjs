@@ -14,6 +14,11 @@
 // pushed message it never confirms turns claimable after the 60 s confirm timeout, which wakes it.
 // A lost host is waited out for HOST_LOSS_MS (the next host restores the queue).
 //
+// OFF SWITCH: PLAYDREAMS_STUDIO_WAKE=0 in the environment = never wait. A finished `claude -p` stays
+// open as long as this hook runs, and Claude Code documents no sign by which a hook could tell such a
+// session from one with a user (docs checked 2026-12-25, 2.1.358). The dedicated Jen ignores it: she
+// may inherit it from the session that opened her, and she exists to listen.
+//
 // ONE WAITER PER CLAUDE CODE PROCESS (claudePid, lib/claude-pid.mjs). /clear keeps the process and
 // its MCP server but changes the session id (probe 2026-11-22, 2.1.330: a running async Stop hook
 // survives /clear, so a pre-clear waiter and a new one would both wake for one message). So the
@@ -110,6 +115,7 @@ export function shouldPoll(
     const dir = rewakeDir(root);
     const proc = claudePid !== undefined ? claudePid : claudePidOf({ env, cacheDir: dir, isAlive });
     if (proc) writeCurrentSession(dir, proc, session, new Date(now()).toISOString(), process.pid);
+    if (env.PLAYDREAMS_STUDIO_WAKE?.trim() === "0" && !jen) return null;
     if (!registeredAsync(root, event)) return null;
     // A push-proven session still waits: a push it never confirms (a busy turn, a dropped
     // notification) turns claimable after the confirm timeout, and only this waiter wakes it then.

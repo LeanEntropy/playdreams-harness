@@ -75,6 +75,15 @@ export function isLauncher(node) {
   return false;
 }
 
+/**
+ * The given on/off attributes that are not plainly off, as `name="value"`. Anything but a written-out
+ * false counts: a reference (@bool/x, @0x7f...) can mean true, and differ from phone to phone.
+ */
+export const notOff = (attrs, names) =>
+  names
+    .filter((n) => attrs[n] !== undefined && !/^(false|0|0x0+)$/i.test(attrs[n]))
+    .map((n) => `${n}="${attrs[n]}"`);
+
 // exported: true if android:exported="true"; false if ="false"; when the attr is ABSENT it is
 // implied-true only if the node has an intent-filter (the pre-API-31 default). enabled defaults true.
 export function exportedState(node) {

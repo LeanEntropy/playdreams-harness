@@ -68,7 +68,7 @@ export function gdValue(v) {
 
 // One assertion line, with the claim id in the failure message so a red test
 // names the claim it broke rather than a line number.
-export function assertionFor(expect, tolerances = {}) {
+export function assertionFor(expect, _tolerances = {}) {
   const id = expect.claimId;
   if (expect.kind === "outcome")
     return `\tassert_eq(observed.get(${gdStr(expect.field ?? id)}), ${gdValue(expect.value)}, ${gdStr(`${id}: ${expect.field ?? "outcome"} is a rule and must match exactly`)})`;

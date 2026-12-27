@@ -168,7 +168,7 @@ const SHELL_PAGES = new Set(Object.values(SHELL_PATHS));
 
 /**
  * The pre-rename `/sprite-studio` URLs (studio-route-alias.mjs). An old SHELL PAGE asked with
- * GET/HEAD is redirected to its `/art-studio` URL, query kept (the browser keeps the `#t=`
+ * GET/HEAD is redirected to its `/art-studio` URL, query kept (the browser keeps any
  * fragment itself), and this returns true. Every other old target — API, media, shell assets,
  * near-misses — is rewritten in place to the new prefix and dispatched as if asked that way, so
  * an old page's in-flight fetches keep working. The redirect carries nothing of the caller's but

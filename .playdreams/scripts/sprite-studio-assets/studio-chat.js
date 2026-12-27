@@ -262,9 +262,10 @@ export function startChat() {
 
 ready().then((boot) => {
   if (boot && boot.ok === false) {
-    banner(boot.code === "ALREADY_USED" ? "this link was already used" : boot.error);
+    banner(boot.error);
     return noChat();
   }
+  if (boot?.warning) banner(boot.warning);
   const off = chatOffReason({
     token: sessionToken(),
     generation: generation(),

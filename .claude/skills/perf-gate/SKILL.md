@@ -48,8 +48,8 @@ node .playdreams/scripts/run-perf.mjs <projectDir> [frames] --scene res://scenes
 #    exit 2 = unverifiable (no `perf` block asserted, or no Godot on this box) — never a pass.
 ```
 
-The runner mirrors `run-smoke.mjs`: the shared import warmup first (`lib/godot-import.mjs` — own 600 s
-budget via `--import-timeout-ms`; an incomplete import is `unverifiable`, exit 2), so `class_name` scripts
+The runner mirrors `run-smoke.mjs`: the shared import warmup first (`lib/godot-import.mjs` — own time
+limit, or `--import-timeout-ms`; an incomplete import is `unverifiable`, exit 2), so `class_name` scripts
 resolve when the main scene loads, then the probe via `godot --headless --path <project> --script
 .playdreams/scripts/godot/perf_probe.gd -- <probe args>` — the probe's own args sit after `--`, so the
 engine never reads them. The probe switches to the scene with `change_scene_to_packed` and samples only
@@ -100,7 +100,7 @@ A perf gate is gamed by **lowering a design constant** (cut the spawn cap from 2
 optimizing — the budget passes, the game is worse. Two defenses:
 
 1. **Profiling evidence required.** A perf-fix is accepted only with per-subsystem timing showing what
-   got cheaper (see the *Perf honesty* bullet in `_dev-story-harness-wrapper.md`). A named-suspect guess
+   got cheaper. A named-suspect guess
    is not evidence.
 
 2. **Config-cap test pattern.** A design cap that a perf budget depends on must be **loaded from config**

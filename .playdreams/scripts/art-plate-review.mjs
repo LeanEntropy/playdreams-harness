@@ -13,13 +13,17 @@
 // the approval artifact is the real control, and it is only as good as the approver. So this sheet
 // renders the claim and the evidence at a size a person can actually judge, and stops.
 import "./lib/script-run.mjs";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { decodePng, encodePng } from "./png-codec.mjs";
 import { smoothnessVerdict } from "./art-smoothness.mjs";
+import { decodePng, encodePng } from "./png-codec.mjs";
 
-export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+export const esc = (s) =>
+  String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+  );
 const uri = (buf) => `data:image/png;base64,${buf.toString("base64")}`;
 
 /** Draw a hollow rectangle onto a decoded PNG, so the sheet can show WHICH band was taken. */
@@ -28,11 +32,20 @@ export function markBand(png, { x, y, w, h }, colour = [255, 90, 200], thickness
   const put = (px, py) => {
     if (px < 0 || py < 0 || px >= out.width || py >= out.height) return;
     const o = (py * out.width + px) * 4;
-    out.data[o] = colour[0]; out.data[o + 1] = colour[1]; out.data[o + 2] = colour[2]; out.data[o + 3] = 255;
+    out.data[o] = colour[0];
+    out.data[o + 1] = colour[1];
+    out.data[o + 2] = colour[2];
+    out.data[o + 3] = 255;
   };
   for (let t = 0; t < thickness; t++) {
-    for (let px = x; px < x + w; px++) { put(px, y + t); put(px, y + h - 1 - t); }
-    for (let py = y; py < y + h; py++) { put(x + t, py); put(x + w - 1 - t, py); }
+    for (let px = x; px < x + w; px++) {
+      put(px, y + t);
+      put(px, y + h - 1 - t);
+    }
+    for (let py = y; py < y + h; py++) {
+      put(x + t, py);
+      put(x + w - 1 - t, py);
+    }
   }
   return out;
 }
@@ -48,8 +61,13 @@ export function panel(label, note, buf, { measure = false } = {}) {
   const png = decodePng(buf);
   const v = measure ? smoothnessVerdict(png) : null;
   return {
-    label, note, uri: uri(buf), width: png.width, height: png.height,
-    sha256: createHash("sha256").update(buf).digest("hex"), verdict: v,
+    label,
+    note,
+    uri: uri(buf),
+    width: png.width,
+    height: png.height,
+    sha256: createHash("sha256").update(buf).digest("hex"),
+    verdict: v,
   };
 }
 
@@ -82,12 +100,14 @@ const STYLE = `
  }`;
 
 export function buildSheet({ title, panels, assetSha }) {
-  const cards = panels.map((p) => `<div class="card">
+  const cards = panels.map(
+    (p) => `<div class="card">
    <div class="lab">${esc(p.label)}</div>
    <div class="note">${esc(p.note)} · ${p.width}x${p.height}</div>
    <img src="${p.uri}" alt="${esc(p.label)}">
    ${verdictHtml(p.verdict)}
-  </div>`);
+  </div>`,
+  );
   return `<!doctype html>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
@@ -107,11 +127,19 @@ Replacing the asset changes the hash and the stamp goes stale — deliberately.<
 
 export function parseArgs(argv) {
   const o = {
-    asset: null, frozen: null, out: null, source: null, band: null, before: null, after: null,
+    asset: null,
+    frozen: null,
+    out: null,
+    source: null,
+    band: null,
+    before: null,
+    after: null,
     // The plate is not always the only thing in the slot family: the engine also draws a corner
     // band over it, and when THAT is what changed, a sheet showing only the plate hides the fix.
-    overlay: null, "overlay-frozen": null,
-    "before-note": "the same build before this change", "after-note": "the same build after this change",
+    overlay: null,
+    "overlay-frozen": null,
+    "before-note": "the same build before this change",
+    "after-note": "the same build after this change",
     title: "Backdrop plate — review for approval",
   };
   for (let i = 0; i < argv.length; i++) {
@@ -122,7 +150,8 @@ export function parseArgs(argv) {
     if (val === undefined) throw new Error(`--${flag} needs a value`);
     o[flag] = val;
   }
-  for (const need of ["asset", "frozen", "out"]) if (!o[need]) throw new Error(`--${need} is required`);
+  for (const need of ["asset", "frozen", "out"])
+    if (!o[need]) throw new Error(`--${need} is required`);
   if (o.band && !o.source) throw new Error("--band needs --source");
   return o;
 }
@@ -131,20 +160,49 @@ export function run(argv, log = console.log) {
   const o = parseArgs(argv);
   const assetBuf = readFileSync(o.asset);
   const panels = [
-    panel("New plate", "cut from the source frame, no resample and no fill", assetBuf, { measure: true }),
-    panel("Frozen plate it replaces", "temporal quantile with the holes filled by the plate's own median colour", readFileSync(o.frozen), { measure: true }),
+    panel("New plate", "cut from the source frame, no resample and no fill", assetBuf, {
+      measure: true,
+    }),
+    panel(
+      "Frozen plate it replaces",
+      "temporal quantile with the holes filled by the plate's own median colour",
+      readFileSync(o.frozen),
+      { measure: true },
+    ),
   ];
   if (o.source) {
     const src = decodePng(readFileSync(o.source));
     const marked = o.band ? markBand(src, parseBand(o.band)) : src;
-    panels.push(panel("Source frame", o.band ? `the marked band is what was taken (${o.band})` : "the frame the plate was cut from", encodePng(marked)));
+    panels.push(
+      panel(
+        "Source frame",
+        o.band
+          ? `the marked band is what was taken (${o.band})`
+          : "the frame the plate was cut from",
+        encodePng(marked),
+      ),
+    );
   }
   if (o["overlay-frozen"] && existsSync(o["overlay-frozen"]))
-    panels.push(panel("Corner band it replaces", "drawn at BOTH bottom corners, unflipped", readFileSync(o["overlay-frozen"])));
+    panels.push(
+      panel(
+        "Corner band it replaces",
+        "drawn at BOTH bottom corners, unflipped",
+        readFileSync(o["overlay-frozen"]),
+      ),
+    );
   if (o.overlay && existsSync(o.overlay))
-    panels.push(panel("New corner band", "derived from the plate, feathered to nothing on all sides", readFileSync(o.overlay)));
-  if (o.before && existsSync(o.before)) panels.push(panel("Build BEFORE", o["before-note"], readFileSync(o.before)));
-  if (o.after && existsSync(o.after)) panels.push(panel("Build AFTER", o["after-note"], readFileSync(o.after)));
+    panels.push(
+      panel(
+        "New corner band",
+        "derived from the plate, feathered to nothing on all sides",
+        readFileSync(o.overlay),
+      ),
+    );
+  if (o.before && existsSync(o.before))
+    panels.push(panel("Build BEFORE", o["before-note"], readFileSync(o.before)));
+  if (o.after && existsSync(o.after))
+    panels.push(panel("Build AFTER", o["after-note"], readFileSync(o.after)));
   const assetSha = createHash("sha256").update(assetBuf).digest("hex");
   const html = buildSheet({ title: o.title, panels, assetSha });
   mkdirSync(dirname(o.out), { recursive: true });

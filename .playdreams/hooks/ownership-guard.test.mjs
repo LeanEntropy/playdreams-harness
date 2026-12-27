@@ -255,7 +255,7 @@ test("TEMP: a shell write resolving under os.tmpdir() or the scratchpad is allow
   assert.equal(decide(bash(`cat > ${t}/probe.mjs <<'EOF'\nx\nEOF`), { track: "jen" }).block, false);
   assert.equal(decide(bash("cat > /tmp/probe.txt <<EOF\nx\nEOF"), { track: "dev" }).block, false);
   assert.equal(decide(bash(`cd ${t} && cat > p.txt <<EOF\nx\nEOF`), { track: "jen" }).block, false);
-  const psCmd = ps(`Set-Content -Path "${tmpdir()}\\p.txt" -Value x`);
+  const psCmd = ps(`Set-Content -Path "${join(tmpdir(), "p.txt")}" -Value x`);
   assert.equal(decide(psCmd, { track: "jen" }).block, false);
   const pad = `${OUTSIDE}/scratchpad`;
   const sp = { ...bash(`echo x > ${pad}/n.txt`), scratchpad_dir: pad };

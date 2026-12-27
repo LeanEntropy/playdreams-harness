@@ -16,7 +16,7 @@ import { createCharacter, initStore } from "./sprite-studio-store-core.mjs";
 
 const ISO = () => "2026-09-15T10:00:00.000Z";
 const RUN_STARTED = "2026-09-15T00:00:00.000Z";
-const MODEL = "veo-3.1-fast-generate-preview";
+const MODEL = "gemini-omni-1.2-flash";
 
 function makeRepo(prefix) {
   const repo = makeTempDir(prefix);

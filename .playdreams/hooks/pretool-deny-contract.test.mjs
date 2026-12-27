@@ -227,18 +227,10 @@ test("deny contract: unity-mcp-action-gate (a Unity MCP mutation on a reference 
 });
 
 test("deny contract: a multi-line reason survives JSON encoding intact", () => {
-  // The export-presets BLOCK reason is six lines; newlines must round-trip
-  // through the payload rather than splitting it into unparseable fragments.
-  const r = runDispatcher({
-    tool_name: "Write",
-    tool_input: {
-      file_path: "export_presets.cfg",
-      content:
-        '[preset.0]\nname="Android"\nexport_path="game.aab"\n[preset.0.options]\nexclude_filter="addons/*"\ngradle_build/export_format=1\n',
-    },
-  });
+  // The secret-read reason has several lines; newlines must round-trip through the payload rather
+  // than splitting it into unparseable fragments.
+  const r = runDispatcher({ tool_name: "Bash", tool_input: { command: "cat .env" } });
   const reason = assertDenyContract(r);
-  assert.match(reason, /BLOCKED \(export-presets\)/);
   assert.ok(reason.includes("\n"), "the multi-line reason must survive as one string");
 });
 
@@ -283,6 +275,19 @@ test("allow contract: an ADVISORY warning goes to stderr and leaves stdout clean
   });
   assertAllowContract(r);
   assert.match(r.stderr, /WARN \(export-presets\)/);
+});
+
+test("allow contract: a release preset that leaves addons out is a warning too", () => {
+  const r = runDispatcher({
+    tool_name: "Write",
+    tool_input: {
+      file_path: "export_presets.cfg",
+      content:
+        '[preset.0]\nname="Android"\nexport_path="game.aab"\n[preset.0.options]\nexclude_filter="addons/*"\ngradle_build/export_format=1\n',
+    },
+  });
+  assertAllowContract(r);
+  assert.match(r.stderr, /WARN \(export-presets\): .*from a RELEASE\/AAB export/);
 });
 
 test("deny contract: malformed stdin denies even when the tool is unknown", () => {

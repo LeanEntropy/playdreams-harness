@@ -35,6 +35,7 @@ import {
   UNKNOWN_PACKED_TYPE,
 } from "./asset-manifest.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
+import { isNewerPack, newerPackVerdict } from "./lib/newer-pack.mjs";
 import { repoRoot } from "./paths.mjs";
 import { declarationsOf, verifyLedgerChain } from "./placeholder-attest.mjs";
 import {
@@ -219,9 +220,7 @@ export function evaluatePlaceholders({
   };
 }
 
-// Impure wrapper: derive the manifest from the artifact (artifact binding), fall back to the labelled
-// source binding, read the ledger, evaluate. Never throws on unreadable inputs — unreadable resolves
-// through evaluate's fail-closed "manifest-unreadable" / empty-ledger (= all unknown) paths.
+// Artifact manifest, else the labelled source binding. Never throws. recordRef: its release record.
 export function placeholderVerdict({
   artifactPath = null,
   projectRoot = null,
@@ -230,6 +229,7 @@ export function placeholderVerdict({
   manifest = null,
   ledger = null,
   basePack = null,
+  recordRef = { root: projectRoot, file: artifactPath },
 } = {}) {
   let m = manifest;
   let manifestError = null;
@@ -237,6 +237,7 @@ export function placeholderVerdict({
     try {
       m = readArtifactManifest(artifactPath, { readFileFn, basePack });
     } catch (e) {
+      if (isNewerPack(e)) return newerPackVerdict(e, trackClass, recordRef);
       manifestError = String(e?.message ?? e);
     }
   }
@@ -303,5 +304,5 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       );
     if (v.items.length > 25) console.log(`  ... and ${v.items.length - 25} more`);
   }
-  process.exit(v.ok ? 0 : 1);
+  process.exit(v.notChecked && !v.allowedByUser ? 2 : v.ok ? 0 : 1);
 }

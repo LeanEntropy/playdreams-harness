@@ -7,9 +7,10 @@
 // test (characters-unity-proof-cs*.mjs); the package's own tests must pass too. Every Unity run
 // follows the unity-batch-compile.mjs evidence rules (characters-unity-proof-run.mjs): no fresh log
 // with its completion marker, or no results XML, is `unverifiable`. Only a missing Unity is
-// `unverifiable` up front; the game is never written.
+// `unverifiable` up front; the game is never written. --old-runtime then imports the same manifest once
+// more with an earlier release's package (a missing release tag is `unverifiable`).
 //
-//   node .playdreams/scripts/characters-unity-proof.mjs --character <id> [--repo <root>] [--keep] [--report <json>]
+//   node .playdreams/scripts/characters-unity-proof.mjs --character <id> [--old-runtime v1.211.0] [--repo <root>] [--keep] [--report <json>]
 import "./lib/script-run.mjs";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -17,13 +18,22 @@ import { pathToFileURL } from "node:url";
 import { installEngine } from "./characters-engine.mjs";
 import { morphKeys } from "./characters-godot-proof.mjs";
 import { EYES, HEAD } from "./characters-godot-proof-checks.mjs";
-import { FACE, LOADOUTS, publishForProof, SOCKET } from "./characters-godot-proof-publish.mjs";
+import {
+  FACE,
+  LOADOUTS,
+  LOOK,
+  publishForProof,
+  SOCKET,
+} from "./characters-godot-proof-publish.mjs";
+import { releasedRuntime } from "./characters-proof-runtime.mjs";
 import { IMPORTED, judgeChecks } from "./characters-unity-proof-checks.mjs";
 import { proofFiles, SPEC_FILE } from "./characters-unity-proof-cs.mjs";
+import { oldPackageCheck } from "./characters-unity-proof-old.mjs";
 import { quitArgs, runUnity, testArgs } from "./characters-unity-proof-run.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { unityCandidates } from "./lib/env-path-detect-editors.mjs";
 import { makeProjectTempDir } from "./lib/project-tmp.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { absent, EXIT, line, unverifiable, verdict } from "./verdict.mjs";
 
@@ -32,7 +42,6 @@ const PROJECT = "u"; // short: Unity's Library paths are long and Windows caps p
 const EXPORT = "Assets/Characters/";
 const TAMPER = "Assets/Tamper~/"; // "~": the AssetDatabase never imports it; File IO still reads it
 const MORPH_TIMES = [0.25, 0.5, 0.75, 1];
-const MINUTES = 60_000;
 
 /** The Unity editor: UNITY_EDITOR, else the newest Unity Hub install; null when none. */
 export function resolveUnityBin(env = process.env) {
@@ -70,6 +79,10 @@ function buildSpec(pub) {
     carry: LOADOUTS.carry,
     free: LOADOUTS.free,
     item: "lantern",
+    look: LOOK.id,
+    lookGlow: LOOK.first.glow,
+    lookOn: LOOK.first.on,
+    lookTone: LOOK.first.tone,
     reference: "Packages/com.playdreams.characters/Tests/EditMode/SpringReference.json",
     faceClipPath: m[FACE.greeting].faceClips?.[0]?.path ?? "",
     ids,
@@ -114,14 +127,22 @@ const stop = (step, r) =>
       });
 
 /** Run the proof → { verdict, report?, projectDir? }. */
-export async function runProof({ repoRoot, characterId, keep = false, deps = {} }) {
+export async function runProof({ repoRoot, characterId, oldRuntime, keep = false, deps = {} }) {
+  const old = oldRuntime ? releasedRuntime(oldRuntime, "unity") : null;
+  if (old?.verdict) return { verdict: old.verdict };
   const unity = deps.unityBin === undefined ? resolveUnityBin() : deps.unityBin;
   if (!unity) return { verdict: unverifiable("no Unity 6 editor; set UNITY_EDITOR") };
   const scratch = deps.scratch ?? makeProjectTempDir("cu-");
   const project = join(scratch, PROJECT);
   const logs = join(scratch, "logs");
   const run = (name, o) =>
-    runUnity({ unity, logFile: join(logs, `${name}.log`), timeoutMs: 15 * MINUTES, deps, ...o });
+    runUnity({
+      unity,
+      logFile: join(logs, `${name}.log`),
+      timeoutMs: timeLimits().totalMs,
+      deps,
+      ...o,
+    });
   try {
     mkdirSync(logs, { recursive: true });
     const created = run("create", {
@@ -166,10 +187,12 @@ export async function runProof({ repoRoot, characterId, keep = false, deps = {} 
       "-executeMethod",
       "PlayDreams.Characters.Editor.CharacterImporter.ImportBatch",
     ];
-    const imported = run("import", {
-      args: quitArgs(project, [...manifestArg, "-characterManifest", `${EXPORT}manifest.json`]),
-      lockPath: project,
-    });
+    const importOnce = (name) =>
+      run(name, {
+        args: quitArgs(project, [...manifestArg, "-characterManifest", `${EXPORT}manifest.json`]),
+        lockPath: project,
+      });
+    const imported = importOnce("import");
     if (imported.status !== "ok") return { verdict: stop("ImportBatch", imported) };
     const results = {};
     for (const mode of ["EditMode", "PlayMode"]) {
@@ -184,6 +207,16 @@ export async function runProof({ repoRoot, characterId, keep = false, deps = {} 
       imported: count ? Number(count[1]) : null,
       expected: Object.keys(pub.manifest.characters).length,
     });
+    if (old)
+      checks.push(
+        oldPackageCheck({
+          project,
+          tag: oldRuntime,
+          files: old.files,
+          run: () => importOnce("import-old"),
+          expected: Object.keys(pub.manifest.characters).length,
+        }),
+      );
     const failed = checks.filter((c) => c.status !== "pass");
     const report = { tool: TOOL, engineVersion, checks };
     const v = failed.length
@@ -214,14 +247,19 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   const characterId = flag("--character");
   if (!characterId) {
     console.error(
-      `usage: node .playdreams/scripts/${TOOL}.mjs --character <id> [--repo <root>] [--keep] [--report <json>]`,
+      `usage: node .playdreams/scripts/${TOOL}.mjs --character <id> [--old-runtime <tag>] [--repo <root>] [--keep] [--report <json>]`,
     );
     process.exit(1);
   }
   const harness = repoRootFrom(import.meta.url);
   loadEnvOrExit(harness); // UNITY_EDITOR may live in the harness project's root config
   const repoRoot = flag("--repo") ? resolve(flag("--repo")) : harness;
-  const r = await runProof({ repoRoot, characterId, keep: argv.includes("--keep") });
+  const r = await runProof({
+    repoRoot,
+    characterId,
+    oldRuntime: flag("--old-runtime"),
+    keep: argv.includes("--keep"),
+  });
   if (r.projectDir) console.log(`[${TOOL}] proof project kept at ${r.projectDir}`);
   if (flag("--report") && r.report) {
     const out = resolve(flag("--report"));

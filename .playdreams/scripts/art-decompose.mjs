@@ -22,7 +22,7 @@
 export const CHANNELS = 3;
 
 export function pixelIndex(frame, x, y) {
-  const stride = frame.channels ?? (frame.data.length / (frame.width * frame.height));
+  const stride = frame.channels ?? frame.data.length / (frame.width * frame.height);
   return (y * frame.width + x) * Math.round(stride);
 }
 
@@ -127,8 +127,10 @@ export function positionTrend(metrics, positions) {
   const fit = affineFit(positions, metrics);
   if (!fit.ok) return { decidable: false, reason: fit.reason };
   const spread = Math.sqrt(
-    metrics.reduce((a, m) => a + (m - metrics.reduce((s, v) => s + v, 0) / metrics.length) ** 2, 0) /
-      metrics.length,
+    metrics.reduce(
+      (a, m) => a + (m - metrics.reduce((s, v) => s + v, 0) / metrics.length) ** 2,
+      0,
+    ) / metrics.length,
   );
   return { decidable: true, slope: fit.a, r2: fit.r2, spread, n: fit.n };
 }

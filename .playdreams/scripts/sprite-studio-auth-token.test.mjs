@@ -6,7 +6,6 @@ import { makeTempDir } from "./lib/test-tmp.mjs";
 import {
   ensureSessionToken,
   expectedOrigins,
-  oneShotUrl,
   SECURITY_HEADERS,
   secretsMatch,
 } from "./sprite-studio-auth.mjs";
@@ -18,7 +17,6 @@ const PORT = 4178;
 // A temp store is not inside a git work tree, so the real `git check-ignore` would refuse it.
 // Same injection shape `initStore`'s tests use.
 const IGNORED = { exec: () => ({ status: 0 }) };
-const TOKEN = "t".repeat(64);
 
 function store(prefix) {
   const root = join(makeTempDir(prefix), STORE_REL);
@@ -51,8 +49,23 @@ test("the token comes from a CSPRNG, 32 bytes at a time, and leaves no staged co
   assert.deepEqual(readdirSync(paths(root).tmp), [], "no world-readable staged copy is left");
 });
 
-test("the one-shot URL puts the token in the fragment, and both loopback origins are accepted", () => {
-  assert.equal(oneShotUrl(PORT, TOKEN), `http://127.0.0.1:${PORT}/art-studio#t=${TOKEN}`);
+test("the token is staged in the secret folder when there is one, else in tmp as before", () => {
+  const root = store("ss-auth-staged-");
+  const secret = makeTempDir("ss-auth-secret-");
+  const asked = [];
+  const secretDir = (tmp) => {
+    asked.push(tmp);
+    return asked.length === 1 ? secret : null; // null: Mac, Linux, or it could not be closed
+  };
+  for (let i = 0; i < 2; i++) {
+    const token = ensureSessionToken(root, { ...IGNORED, secretDir });
+    assert.equal(readFileSync(paths(root).sessionToken, "utf8").trim(), token);
+  }
+  assert.deepEqual(asked, [paths(root).tmp, paths(root).tmp]);
+  assert.deepEqual([readdirSync(secret), readdirSync(paths(root).tmp)], [[], []]);
+});
+
+test("both loopback origins are accepted", () => {
   assert.deepEqual(expectedOrigins(PORT), [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
   assert.deepEqual(SECURITY_HEADERS, {
     "Cross-Origin-Resource-Policy": "same-origin",

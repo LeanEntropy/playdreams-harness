@@ -8,7 +8,7 @@
       "civi": ".playdreams/personas/civi/agent.md",
       "jen": ".playdreams/personas/jen/agent.md",
       "dani": ".playdreams/personas/dani/agent.md",
-      "engineering": ".playdreams/agent-extensions/_dev-story-harness-wrapper.md"
+      "engineering": ".playdreams/agent-extensions/_agent-operating-model.md"
     },
     "owners": {
       "civi": [
@@ -56,11 +56,13 @@
         "generate-template-api",
         "perf-gate",
         "reference-verification",
+        "studio-extension",
         "unity-capture",
         "unity-playmode-smoke",
         "unity-validate",
         "validate",
         "web-capture",
+        "web-release",
         "web-smoke",
         "web-validate"
       ],

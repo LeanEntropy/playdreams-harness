@@ -1,5 +1,5 @@
 ---
-description: Adopt Jen (art) to get real art for a web prototype, on request — an asset-bank pack, web CC0, or the fast gpt-image-1.5 low-quality path.
+description: Adopt Jen (art) to get real art for a web prototype, on request — an asset-bank pack, web CC0, or the fast low-quality gpt-image-2.5-flare path.
 allowed-tools: Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run *)
 ---
 !`node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run --via command --name jen`

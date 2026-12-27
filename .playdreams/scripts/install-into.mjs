@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import "./lib/script-run.mjs";
+import "./lib/update-bridge.mjs"; // stays here: during an update the new updater takes over, before the rest loads
 import { createHash } from "node:crypto";
 // Install the PlayDreams harness INTO a target project — complete + repeatable.
 // Run FROM the harness:  node .playdreams/scripts/install-into.mjs <targetDir> [opts]
@@ -38,23 +39,26 @@ import {
   setGameDir,
 } from "./game-dir.mjs";
 import { handResolvedLines } from "./lib/base-advance.mjs";
-import { fillLedgerEngineVersion } from "./lib/install-ledger-version.mjs";
+import { hashFile, isBinaryPath } from "./lib/binary-files.mjs";
 import { isEngineForeign, isProfileForeign, settleForeignCopies } from "./lib/engine-files.mjs";
-import { readTrack, trackSeedRel, trackShipsCommand, trackSource } from "./lib/engine-track.mjs";
+import { readTrack, trackSeedRel, trackSource } from "./lib/engine-track.mjs";
 import { isKnownEngine, noVersionLine, withEngineVersion } from "./lib/engine-version.mjs";
 import { resolveEngineSelection } from "./lib/engine-version-detect.mjs";
 import { execFileSync } from "./lib/env-child.mjs";
+import { sayStudio, studioReport, VERSIONS_REL } from "./lib/extension-compat.mjs";
 import { GITLEAKS_REL, gitleaksWithInstallBaseAllowlist } from "./lib/gitleaks-config.mjs";
 import { HARNESS_HOME, isHarnessHomed } from "./lib/harness-home.mjs";
 import { helperInUse, unusedHelpersNote } from "./lib/helper-seeds.mjs";
 import { createBaseApply } from "./lib/install-base-apply.mjs";
 import { flushStagedWrites } from "./lib/install-held-group.mjs";
+import { fillLedgerEngineVersion } from "./lib/install-ledger-version.mjs";
 import { isGitRepo, nextStepLines } from "./lib/install-next-steps.mjs";
 import { profilePlan, profileSource } from "./lib/install-profile.mjs";
 import { installTrialStep } from "./lib/install-sign-in.mjs";
 import { runToolsStep, toolFlags } from "./lib/install-tools-step.mjs";
 import { quarantineUnlistedKnowledge } from "./lib/knowledge-quarantine.mjs";
 import { reconcileForInstall } from "./lib/knowledge-return.mjs";
+import { forcedCommand, hiddenCommandsLine, shipsCommand } from "./lib/listed-commands.mjs";
 import { withManifestOverlay } from "./lib/manifest-overlay.mjs";
 import {
   externalAfterCopy,
@@ -64,8 +68,16 @@ import {
 import { isMcpFragment, planUserMcpMove, USER_MCP_REL } from "./lib/mcp-user.mjs";
 import { withOverlayFs } from "./lib/private-overlay.mjs";
 import { personaCommandSeeds } from "./lib/roles-derive.mjs";
+import { CONFIG_REL } from "./lib/routing-config.mjs";
+import {
+  convertRouterTable,
+  keepRouting,
+  ROUTER_REL,
+  routerConversionLines,
+} from "./lib/routing-convert.mjs";
 import { writeSidecar } from "./lib/sidecar-write.mjs";
 import { findOverlaps, overlapLines, recordOverlaps } from "./lib/skill-overlap.mjs";
+import { inBackupScope } from "./lib/update-backup.mjs";
 import { settledLines } from "./lib/update-resolved-lines.mjs";
 import { buildMcpConfig, composeMcp } from "./mcp-build.mjs";
 import {
@@ -107,10 +119,6 @@ export const SEED_IF_ABSENT = new Set([
   ".claude/commands/promote.md",
   "autoloads/screenshot.gd",
   "autoloads/game_state.gd",
-  // Each project OWNS its model-router tier map (which model runs which task). Seeded on
-  // first install, then never clobbered; update-harness writes model-router.mjs.harness-new
-  // on a diff (like .mcp.json) so the project can adopt changes deliberately.
-  ".playdreams/scripts/model-router.mjs",
 ]);
 
 // A subset of SEED_IF_ABSENT the project OWNS outright: seeded once on first install, then NEVER
@@ -414,9 +422,13 @@ export const STOCK_HASHES_PATH = ".playdreams/stock-hashes.json";
 // .playdreams/agent-extensions/ is prose projects extend locally (the dev-story wrapper is pasted
 // into every implementer dispatch); it is FILE-listed in the manifest, not a managed directory,
 // and until it joined this list an update fell through to "copy" and clobbered the local edit.
-// Deliberately OUT of scope: .playdreams/mcp-servers/ (651 vendored npm-tree paths — fork the
+// .playdreams/studio-plugins/ (the character studio) joined for the same reason. Its two entry files
+// and the code they load move as one (the character-studio groups in the manifest).
+// The data folders (economy-kb/ to ui-schemas/) are what a project tunes for its own game.
+// Deliberately OUT of scope: .playdreams/mcp-servers/ (vendored npm-tree paths — fork the
 // server instead), _bmad/ (vendored, never-edit), .playdreams/code-templates/ (pruned
-// separately), *.test.mjs (never shipped, see isExcludedPath).
+// separately), .playdreams/knowledge/ (always equals the release): an edited file there, or in any
+// other shipped path, is replaced after a backup (lib/update-backup.mjs). *.test.mjs never ships.
 export const MANAGED_HASH_SCOPES = [
   ".playdreams/scripts/",
   ".playdreams/engine-maps/",
@@ -424,8 +436,17 @@ export const MANAGED_HASH_SCOPES = [
   ".playdreams/skills/",
   ".playdreams/contexts/",
   ".playdreams/personas/",
+  ".playdreams/workers/",
   ".playdreams/engines/",
   ".playdreams/agent-extensions/",
+  ".playdreams/studio-plugins/",
+  ".playdreams/economy-kb/",
+  ".playdreams/economy-presets/",
+  ".playdreams/store-specs/",
+  ".playdreams/art-surfaces/",
+  ".playdreams/profiles/",
+  ".playdreams/procedures/",
+  ".playdreams/ui-schemas/",
   ".claude/commands/",
 ];
 // Individual managed FILES outside any scoped directory. Exact match, not prefix — a prefix
@@ -433,12 +454,13 @@ export const MANAGED_HASH_SCOPES = [
 export const MANAGED_HASH_FILES = new Set([
   ".playdreams/mcp-base.json",
   ".playdreams/harness-doctrine.md",
+  ".playdreams/genre-ids.json",
+  "tests/visual/manifest.json", // ships empty; the project lists its own captures in it
 ]);
 
-// SEED_IF_ABSENT WINS. .playdreams/scripts/model-router.mjs and ten .claude/commands/*.md are in
-// SEED_IF_ABSENT *and* under a scope prefix; without this guard they would be classified twice
-// with conflicting dispositions, breaking model-router.mjs's project-owned contract. One file,
-// one disposition — the seed branch owns these outright.
+// SEED_IF_ABSENT WINS. Ten .claude/commands/*.md are in SEED_IF_ABSENT *and* under a scope prefix;
+// without this guard they would be classified twice with conflicting dispositions. One file, one
+// disposition — the seed branch owns these outright.
 export function inManagedHashScope(rel) {
   const p = String(rel).replaceAll("\\", "/");
   if (SEED_IF_ABSENT.has(p)) return false;
@@ -455,11 +477,18 @@ export function hashContent(text) {
   return createHash("sha256").update(normalizeForHash(text)).digest("hex");
 }
 
+// The hash stock-hashes.json holds for `rel`: raw bytes for a binary (lib/binary-files.mjs), else
+// hashContent. Other modules import it from lib/managed-hash.mjs.
+function hashManaged(rel, data) {
+  return hashFile(rel, data, hashContent);
+}
+
 // "current" (already the shipped version) | "stale-stock" (an OLD shipped version,
 // untouched by the user → safe to refresh) | "customized" (user-edited → preserve).
-export function classifySeed(targetContent, currentContent, stockHashes) {
-  const t = hashContent(targetContent);
-  if (t === hashContent(currentContent)) return "current";
+// `rel` picks the hash (hashManaged): pass it, with undecoded bytes, for a file that may be binary.
+export function classifySeed(targetContent, currentContent, stockHashes, rel = "") {
+  const t = hashManaged(rel, targetContent);
+  if (t === hashManaged(rel, currentContent)) return "current";
   if (stockHashes.includes(t)) return "stale-stock";
   return "customized";
 }
@@ -564,6 +593,7 @@ export const HARNESS_GITIGNORE_LINES = [
   // project data to OS temp or the home dir, so it lands here instead.
   "**/.playdreams/var/tmp/",
   "**/.playdreams/var/cache/",
+  "**/.playdreams/var/update-backup/", // edited files an update replaced (lib/update-backup.mjs)
   // Reference frame sweeps (reference-corpus --regenerate defaults here, up to ~28 GB). The
   // root index and manifests beside them (frame-roots.json, extractions.json) stay tracked.
   "**/.playdreams/var/reference/frames/",
@@ -997,7 +1027,7 @@ function removeRetired({ fsLike, targetRoot, paths, stockHashes, report, dryRun 
         remove = children.length > 0 && results.every(Boolean);
         if (remove && !dryRun) fsLike.rmdirSync(dst);
       } else if (stat.isFile() && Array.isArray(stockHashes?.[rel])) {
-        remove = stockHashes[rel].includes(hashContent(fsLike.readFileSync(dst, "utf8")));
+        remove = stockHashes[rel].includes(hashManaged(rel, fsLike.readFileSync(dst)));
         if (remove && !dryRun) fsLike.unlinkSync(dst);
       }
     } catch (err) {
@@ -1192,7 +1222,7 @@ export function install({
     gitleaksMerged: false,
     removed: [],
     kept: [],
-    // retiredKept = a command the engine's track no longer ships, left in place because it is
+    // retiredKept = a command this project no longer gets, left in place because it is
     // customized (a stock copy is removed and listed in `removed`).
     retiredKept: [],
     // Signing credentials this project ALREADY tracks. The ignore rules this run installs cannot
@@ -1214,13 +1244,40 @@ export function install({
     mergeUnparsable: [],
     // alreadyMerged = the file already holds every upstream change since its base: kept, no sidecar.
     alreadyMerged: [],
+    // backedUp = { file, backup }: an edited file outside the managed scopes, replaced after its
+    // bytes were copied to `backup`. backupFailed = { file, error }: no copy, so not replaced.
+    backedUp: [],
+    backupFailed: [],
     // overlaid = a persona whose inline edits moved to .playdreams/var/<id>/persona.md.
     overlaid: [],
     // Sidecars the project resolved by hand and deleted since the last run: base advanced.
     handResolved: [...(base.handResolved ?? [])],
     // { file, servers }: user-added MCP servers moved out of a harness fragment (lib/mcp-user.mjs).
     mcpUserMoved: [],
+    // The project's edited TIERS table, moved to config.json `routing` (lib/routing-convert.mjs).
+    routerConversion: null,
   };
+  // A file that WAS a seed keeps its history in seed-hashes.json until stock-hashes.json has it.
+  const stockOf = (rel) => stockHashes?.[rel] ?? seedHashes[rel];
+  // FIRST, before anything is copied: the router is a normal harness file, but the model choice a
+  // project wrote into it is the project's.
+  if (!isProfileForeign(ROUTER_REL, plan.name, plan.files))
+    report.routerConversion = convertRouterTable({
+      fsLike,
+      sourceRoot,
+      targetRoot,
+      isStock: (text) =>
+        [...(stockHashes?.[ROUTER_REL] ?? []), ...(seedHashes[ROUTER_REL] ?? [])].includes(
+          hashContent(text),
+        ),
+      dryRun,
+    });
+  if (report.routerConversion?.config != null) {
+    report.refreshed.push(CONFIG_REL);
+    if (!dryRun) base.wrote(CONFIG_REL, report.routerConversion.config);
+  }
+  for (const l of routerConversionLines(report.routerConversion, { dryRun, replaced: force }))
+    console.log(l);
   // BEFORE any managed file is copied: snapshot the external MCP packages the project has in
   // mcp-servers, seed + install them into the project-owned mcp-external, then (fresh install) seed
   // mcp-external from this checkout when the project has none.
@@ -1258,21 +1315,27 @@ export function install({
     // an older install left — removed when its bytes are a stock version (current source, stock- or
     // seed-hashes), else kept. A full install withholds only the profile-owned files.
     const profileForeign = isProfileForeign(relN, plan.name, plan.files);
-    if (profileForeign || isEngineForeign(relN, targetEngine, ENGINE_OWNER_OPTS)) {
-      if (profileForeign) report.profileForeignSkipped++;
-      else report.engineForeignSkipped++;
-      const settled = settleForeignCopies({
+    const foreign =
+      profileForeign ||
+      (isEngineForeign(relN, targetEngine, ENGINE_OWNER_OPTS) &&
+        !forcedCommand(relN, targetConfig));
+    const settle = (dests) =>
+      settleForeignCopies({
         fsLike,
         targetRoot,
-        dests: isHarnessHomed(relN) ? [destOf(relN)] : [relN, destOf(relN)],
-        isStock: (text) => {
-          const h = hashContent(text);
+        dests,
+        isStock: (_text, bytes) => {
+          const h = hashManaged(relN, bytes);
           if ((seedHashes[relN] ?? []).includes(h) || (stockHashes?.[relN] ?? []).includes(h))
             return true;
-          return h === hashContent(fsLike.readFileSync(src, "utf8"));
+          return h === hashManaged(relN, fsLike.readFileSync(src));
         },
         dryRun,
       });
+    if (foreign) {
+      if (profileForeign) report.profileForeignSkipped++;
+      else report.engineForeignSkipped++;
+      const settled = settle(isHarnessHomed(relN) ? [destOf(relN)] : [relN, destOf(relN)]);
       report.engineForeignRemoved.push(...settled.removed);
       report.engineForeignKept.push(...settled.kept);
       continue;
@@ -1290,23 +1353,13 @@ export function install({
       report.excluded++;
       continue;
     }
-    // A command the track does not ship is not installed; a STOCK copy an older install left is
-    // removed (a customized one is kept and named — install never deletes the user's work).
-    if (!trackShipsCommand(track, relN)) {
+    // A command that cannot work here (lib/listed-commands.mjs) is not installed; a STOCK copy an
+    // older install left is removed, a customized one is kept and named.
+    if (!shipsCommand(relN, { track, config: targetConfig, targetRoot, fsLike })) {
       report.excluded++;
-      const dst = nodePath.join(targetRoot, relN);
-      if (!fsLike.existsSync(dst)) continue;
-      const known = [
-        hashContent(fsLike.readFileSync(src, "utf8")),
-        ...(seedHashes[relN] ?? []),
-        ...(stockHashes?.[relN] ?? []),
-      ];
-      if (!known.includes(hashContent(fsLike.readFileSync(dst, "utf8")))) {
-        report.retiredKept.push(relN);
-        continue;
-      }
-      if (!dryRun) fsLike.rmSync(dst, { force: true });
-      report.removed.push(relN);
+      const settled = settle([relN]);
+      report.removed.push(...settled.removed);
+      report.retiredKept.push(...settled.kept);
       continue;
     }
     // The track's own bytes for this seed (web: its settings, slim CLAUDE.md, composed .mcp.json).
@@ -1342,7 +1395,9 @@ export function install({
     }
     const destRel = destOf(relN);
     const dst = nodePath.join(targetRoot, destRel);
-    const recorded = base.inScope(relN);
+    // A binary never meets a merge base: nothing can merge it, so an edited one is always a sidecar.
+    const binary = isBinaryPath(relN);
+    const recorded = !binary && base.inScope(relN);
     const targetExists = fsLike.existsSync(dst);
     // A game-facing seed shifted into gameDir may ALSO exist at the root from an older
     // install. It is inert there — report it so the project can delete it; never delete it
@@ -1384,6 +1439,11 @@ export function install({
         readSrc("utf8"),
         seedStockHashes,
       );
+      if (
+        seedDisposition === "stale-stock" &&
+        base.choseOld(destRel, fsLike.readFileSync(dst, "utf8"))
+      )
+        seedDisposition = "customized";
     }
     // Managed harness code: classify before overwriting. Fail CLOSED, with two carve-outs that
     // are what keep "closed" from meaning "frozen":
@@ -1398,12 +1458,22 @@ export function install({
     let managedSourceText = null;
     if (managedScope && targetExists && !force) {
       report.managedInScope++;
-      const entry = stockHashes[relN];
-      managedTargetText = fsLike.readFileSync(dst, "utf8");
-      managedSourceText = readSrc("utf8");
+      const entry = stockOf(relN);
+      const encoding = binary ? undefined : "utf8";
+      managedTargetText = fsLike.readFileSync(dst, encoding);
+      managedSourceText = readSrc(encoding);
       managedDisposition = entry
-        ? classifySeed(managedTargetText, managedSourceText, entry)
+        ? classifySeed(managedTargetText, managedSourceText, entry, relN)
         : "unknown";
+      if (
+        managedDisposition === "stale-stock" &&
+        !binary &&
+        base.choseOld(destRel, managedTargetText)
+      )
+        managedDisposition = "customized";
+      // Its model choice is in config.json now: the file is replaced, after a backup.
+      if (relN === ROUTER_REL && report.routerConversion?.converted)
+        managedDisposition = "stale-stock";
     }
     const decision = copyDecision(rel, {
       targetExists,
@@ -1615,7 +1685,10 @@ export function install({
     }
     // A plain "copy" whose target is already byte-identical is a no-op write — count
     // it as unchanged (a refresh is by definition a real change, so it's exempt).
-    const data = readSrc();
+    const data =
+      relN === CONFIG_REL && targetExists
+        ? keepRouting(readSrc(), readMaybe(fsLike, dst))
+        : readSrc();
     const noteStock = () => {
       if (!recorded) return;
       const h = hashContent(String(data));
@@ -1629,8 +1702,17 @@ export function install({
     // Staged, not written: flushStagedWrites holds back an importer of a file kept at the
     // project's version (lib/install-held-group.mjs) and writes everything else.
     const prev = targetExists ? readMaybe(fsLike, dst) : null;
+    const edited =
+      prev != null &&
+      ((relN === ROUTER_REL && report.routerConversion !== null) ||
+        (!managedScope &&
+          stockHashes !== null &&
+          !SEED_IF_ABSENT.has(relN) &&
+          inBackupScope(relN) &&
+          classifySeed(prev, data, stockHashes[relN] ?? [], relN) === "customized"));
     staged.push({
       rel,
+      backup: edited ? prev : null,
       relN,
       destRel,
       dst,
@@ -1642,7 +1724,15 @@ export function install({
         const ph = hashContent(String(prev));
         base.note(destRel, { baseHash: ph, diskHash: ph });
       },
-      after: noteStock,
+      after: () => {
+        noteStock();
+        // The offer an earlier update left beside the router is answered: its edits are a setting now.
+        const offer = `${ROUTER_REL}.harness-new`;
+        if (relN !== ROUTER_REL || !report.routerConversion?.converted) return;
+        if (!fsLike.existsSync(nodePath.join(targetRoot, offer))) return;
+        if (!dryRun) fsLike.rmSync(nodePath.join(targetRoot, offer), { force: true });
+        report.removed.push(offer);
+      },
     });
   }
   flushStagedWrites({
@@ -1657,6 +1747,7 @@ export function install({
     groups: manifest.managed.groups,
     keptLocalSources,
     inScope: plan.files,
+    version: manifest.templateVersion,
   });
 
   // The legacy-deps bridge: old launch paths keep working until the migration finishes.
@@ -1699,8 +1790,11 @@ export function install({
       `[install] note: this project registers its own ${o.autoload} (res://${o.path}); ${o.seed} was NOT installed.\n` +
         `          Harness skills and runners use ${o.autoload}'s ${GAME_FACING_SEEDS.get(o.seed).api} — give yours that.`,
     );
-  const helpersNote = unusedHelpersNote(report.unusedHelpers);
-  if (helpersNote) console.log(helpersNote);
+  for (const note of [
+    unusedHelpersNote(report.unusedHelpers),
+    hiddenCommandsLine(report, { dryRun }),
+  ])
+    if (note) console.log(note);
 
   removeRetired({
     fsLike,
@@ -1744,6 +1838,17 @@ export function install({
       fsLike,
       version: manifest.templateVersion ?? null,
     });
+  // The project's studio extensions against the studio this release ships, and its edited studio files.
+  report.studio = studioReport({
+    root: targetRoot,
+    engine: targetEngine,
+    sourceRoot,
+    report,
+    ships:
+      !isProfileForeign(VERSIONS_REL, plan.name, plan.files) &&
+      fsLike.existsSync(nodePath.join(sourceRoot, VERSIONS_REL)),
+  });
+  if (writeSeedSidecars) sayStudio(targetRoot, report.studio);
   return report;
 }
 
@@ -2049,7 +2154,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     console.log(`[install] kept engine-foreign (customized): ${p}`);
   if (report.retiredKept.length)
     console.log(
-      `[install] note: not on the ${effectiveEngine} track, kept because you changed them: ${report.retiredKept.join(", ")}`,
+      `[install] note: not used in this project, kept because you changed them: ${report.retiredKept.join(", ")}`,
     );
   for (const line of migrationLines(report.mcpExternal, "[install]")) console.log(line);
   // D1: the project starts with its tools (what the user has, else the newest past the release age).

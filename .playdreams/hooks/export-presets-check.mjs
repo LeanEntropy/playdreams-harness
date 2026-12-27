@@ -1,21 +1,20 @@
 // Write-time export_presets.cfg lint core for pretool-dispatch (extracted to keep the dispatcher
-// under the 300-line cap). Pure: payload in, { block, warn, reason } out.
+// under the 300-line cap). Pure: payload in, { block: false, warn, reason } out.
 import { basename } from "node:path";
 import { lintExportPresets } from "../scripts/lint-export-presets.mjs";
 
 // Write-time lint for a Godot export_presets.cfg: a broad addons exclude
 // (exclude_filter="addons/*" etc.) strips autoload scripts + .gdextension +
 // extension_list.cfg out of the packed PCK/AAB — a silent dead feature on device
-// (Wave-2 D3 defect). BLOCK it in a release/AAB preset, advisory-WARN otherwise.
+// (Wave-2 D3 defect). It is always a WARNING: no finding keeps a platform from being set up or
+// built, and one preset must not hold up the others in the same file.
 // Detection lives in the unit-tested scripts/lint-export-presets.mjs; this only
-// shapes the message and maps level -> block/warn. Never throws — the module
-// fails open, and a non-cfg path returns allow immediately.
+// shapes the message. Never throws — the module fails open, and a non-cfg path returns allow
+// immediately.
 function exportPresetsReason(finding, level) {
   const where = finding.preset ? ` in ${finding.preset}` : "";
-  const head =
-    level === "block"
-      ? `BLOCKED (export-presets): exclude_filter "${finding.excludeFilter}"${where} broadly excludes addons/ from a RELEASE/AAB export.`
-      : `WARN (export-presets): exclude_filter "${finding.excludeFilter}"${where} broadly excludes addons/.`;
+  const from = level === "block" ? " from a RELEASE/AAB export" : "";
+  const head = `WARN (export-presets): exclude_filter "${finding.excludeFilter}"${where} broadly excludes addons/${from}.`;
   return [
     head,
     "  It strips autoloaded addon scripts, .gdextension descriptors, and .godot/extension_list.cfg out of the packed PCK/AAB.",
@@ -34,6 +33,5 @@ export function exportPresetsLint(payload) {
   if (!content) return { block: false };
   const { level, findings } = lintExportPresets(content);
   if (level === "ok" || findings.length === 0) return { block: false };
-  const reason = exportPresetsReason(findings[0], level);
-  return level === "block" ? { block: true, reason } : { block: false, warn: true, reason };
+  return { block: false, warn: true, reason: exportPresetsReason(findings[0], level) };
 }

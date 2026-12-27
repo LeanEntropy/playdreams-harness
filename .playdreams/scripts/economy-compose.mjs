@@ -6,7 +6,7 @@
 import "./lib/script-run.mjs";
 import nodeFs from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import {
   auditChannel,
   auditIntent,

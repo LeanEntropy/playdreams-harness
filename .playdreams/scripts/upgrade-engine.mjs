@@ -1,34 +1,37 @@
-// Backs /upgrade-engine [version] [--downgrade]: VERIFY a Godot version in this project, then promote
+// Backs /upgrade-engine [version] [--downgrade] [--fix-record]: VERIFY a Godot version in this project, then promote
 // it. It refuses a version below the floor, one the active binary (.env GODOT_BIN) is not, and one
 // below any per-project pin unless --downgrade is given. It runs import → boot smoke → GUT FIRST and
 // only on a full pass reconciles the per-project pins (all-or-none; lowering them only with
 // --downgrade) and records .playdreams/var/state/engine-verified.json, which clears the "untested"
 // label for THIS project. A failed check writes nothing. It never edits a harness file. The manual
 // checklist (binary, templates, restart) stays: a script cannot install those.
+// --fix-record is the one path without checks: the game's file and the binary already agree, only the
+// harness's record is wrong (lib/engine-record.mjs). --accept-failing <test> (repeatable): failing tests
+// the user accepted by name; the names are recorded with the verification (lib/gut-accept.mjs).
 import "./lib/script-run.mjs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkTargetTemplates, reconcileVersionStores } from "./engine-reconcile.mjs";
-import { parseGodotVersion, resolveEngineVersion } from "./engine-version.mjs";
+import { binProblem, parseGodotVersion, resolveEngineVersion } from "./engine-version.mjs";
+import { fixRecord as correctRecord, wrongRecord } from "./lib/engine-record.mjs";
 import { classifyVersion, invalidVersionMessage, recordVerified } from "./lib/engine-version.mjs";
 import { spawnSync } from "./lib/env-child.mjs";
 import { resolveGameRoot } from "./lib/game-dir-config.mjs";
+import { failureReport, judgeSuite } from "./lib/gut-accept.mjs";
 
-// A user-supplied version is a bare "major.minor" ("4.7") — no status suffix. Default it to the
-// initial ".stable" release (the export-templates dir name). Fall back to the full parser for a
+// A user-supplied version is a bare "4.7" or "4.7.1" — no status suffix. Default it to the ".stable" release (the export-templates dir name). Fall back to the full parser for a
 // fully-qualified string ("4.6.2.stable").
 export function coerceVersion(version) {
   const bare = String(version ?? "")
     .trim()
-    .match(/^(\d+)\.(\d+)$/);
-  if (bare)
-    return {
-      majorMinor: `${bare[1]}.${bare[2]}`,
-      patch: null,
-      status: "stable",
-      full: `${bare[1]}.${bare[2]}.stable`,
-    };
+    .match(/^(\d+)\.(\d+)(?:\.(\d+))?$/);
+  if (bare) {
+    const majorMinor = `${bare[1]}.${bare[2]}`;
+    const patch = Number(bare[3]) ? bare[3] : null; // Godot calls 4.7.0 just "4.7"
+    const full = `${majorMinor}${patch ? `.${patch}` : ""}.stable`;
+    return { majorMinor, patch, status: "stable", full };
+  }
   return parseGodotVersion(version);
 }
 
@@ -40,10 +43,31 @@ export const GODOT_CHECKS = Object.freeze([
 ]);
 const NO_SUITE = "no GUT suite (tests/ + addons/gut/)";
 
-function defaultRunCheck(root, args) {
-  const r = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8" });
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
-  return { ok: r.status === 0, tail: out.trimEnd().split(/\r?\n/).slice(-20).join("\n") };
+// A check's JSON verdict as lines a person can read: why, the engine errors, the end of the output.
+function readable({ status, note, reason, errors, output, tail }) {
+  const end = String(output ?? tail ?? "")
+    .trimEnd()
+    .split(/\r?\n/)
+    .slice(-8);
+  const why = [status && `status: ${status}`, note ?? reason, ...(errors ?? []).slice(0, 8)];
+  return [...why, ...end].filter(Boolean).join("\n");
+}
+
+// A suite's output can be many MB (the 1 MB default would kill the check): it comes back whole in
+// `result` (the check's one JSON line), and only a short tail is ever printed.
+export function defaultRunCheck(root, args) {
+  const o = { cwd: root, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 };
+  const r = spawnSync(process.execPath, args, o);
+  let result = null;
+  try {
+    result = JSON.parse(r.stdout);
+  } catch {
+    /* no JSON verdict: the tail says what happened */
+  }
+  const said = result ? readable(result) : (r.stdout ?? "");
+  const out = `${r.stderr ?? ""}${said}${r.error ? `\n${r.error.message}` : ""}`;
+  const tail = out.trimEnd().split(/\r?\n/).slice(-20).join("\n").slice(-4000);
+  return { ok: r.status === 0, tail, result };
 }
 
 const hasSuite = (root) => {
@@ -80,18 +104,31 @@ export function planUpgrade({
     `  2. Install the ${full} export templates${templatesOk ? " — FOUND [V]" : ` — MISSING (expected under ${templatesDir ?? "(unresolved)"}/${full}).`}`,
   );
   out.push("  3. Restart Claude Code (the bundled MCP reloads GODOT_BIN only on restart).");
+  out.push(
+    `  4. Play the game and check it on ${majorMinor}: the checks above do not see everything.`,
+  );
   return out.join("\n");
 }
 
-// argv → { version, downgrade }. A version is the one positional; --downgrade is the only flag.
+const FLAGS = "--downgrade, --fix-record, --accept-failing <test>, --accept-errors";
+// argv → { version, downgrade, and fixRecord / acceptFailing / acceptErrors when given }.
 export function parseArgs(argv) {
   const out = { version: undefined, downgrade: false };
-  for (const a of argv) {
+  const bad = (m) => new Error(`[upgrade-engine] ${m}`);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
     if (a === "--downgrade") out.downgrade = true;
-    else if (a.startsWith("--"))
-      throw new Error(`[upgrade-engine] unknown flag "${a}" (only --downgrade)`);
+    else if (a === "--fix-record") out.fixRecord = true;
+    else if (a === "--accept-errors") out.acceptErrors = true;
+    else if (a === "--accept-failing") {
+      const name = argv[++i];
+      if (!name || name.startsWith("--")) throw bad("--accept-failing needs a test name");
+      out.acceptFailing = [...(out.acceptFailing ?? []), name];
+    } else if (a.startsWith("--")) throw bad(`unknown flag "${a}" (known: ${FLAGS})`);
     else out.version ??= a;
   }
+  if (out.fixRecord && out.version)
+    throw bad("--fix-record takes no version: it uses the one the game's files are on");
   return out;
 }
 
@@ -99,39 +136,49 @@ export function runUpgrade({
   root = ".",
   version,
   downgrade = false,
+  fixRecord = false,
+  acceptFailing = [],
+  acceptErrors = false,
   active = () => resolveEngineVersion({ root }),
+  problem = () => binProblem({ root }),
   runCheck = defaultRunCheck,
   now,
 } = {}) {
+  const stop = (m) => ({ ok: false, verified: [], message: `[upgrade-engine] ${m}` });
+  if (fixRecord) {
+    const installed = active()?.majorMinor;
+    if (!installed) return stop(problem() ?? "no Godot program found");
+    const r = correctRecord({ root, installed });
+    return { ok: r.ok, verified: [], message: `[upgrade-engine] ${r.message}` };
+  }
   let bin = version ? undefined : active();
   const target = version ? coerceVersion(version) : bin;
   if (!target)
-    return {
-      ok: false,
-      verified: [],
-      message:
-        "[upgrade-engine] could not resolve a target version — pass the version you will use (/upgrade-engine <version>) or set GODOT_BIN in .env.",
-    };
-  const { majorMinor, full } = target;
+    return stop(
+      `could not resolve a target version — pass the version you will use (/upgrade-engine <version>) or set GODOT_BIN in .env. ${(version ? null : problem()) ?? ""}`.trim(),
+    );
+  const { majorMinor } = target;
   const cls = classifyVersion("godot", majorMinor, { root });
   if (cls === "invalid" || cls === "below-floor")
-    return {
-      ok: false,
-      verified: [],
-      message: `[upgrade-engine] ${invalidVersionMessage("godot", majorMinor)}`,
-    };
+    return stop(invalidVersionMessage("godot", majorMinor));
   if (bin === undefined) bin = active();
-  if (bin?.majorMinor !== majorMinor)
-    return {
-      ok: false,
-      verified: [],
-      message: `[upgrade-engine] the active Godot binary is ${bin?.majorMinor ?? "not found"} — point .env GODOT_BIN at a ${majorMinor} build first, then rerun /upgrade-engine ${majorMinor}.`,
-    };
+  if (!bin) return stop(`the Godot program was not found: ${problem() ?? "check GODOT_BIN"}`);
+  const patchOff = version && target.patch && target.patch !== bin.patch;
+  if (bin.majorMinor !== majorMinor || patchOff) {
+    const is = patchOff ? bin.full.replace(/\.stable$/, "") : bin.majorMinor;
+    return stop(
+      `the active Godot binary is ${is} — point .env GODOT_BIN at a ${patchOff ? version : majorMinor} build first, then rerun /upgrade-engine ${patchOff ? version : majorMinor}.`,
+    );
+  }
+  const { full } = bin; // the program's own version, patch included: that names its templates dir
   // Preflight the stores WITHOUT writing: a lower target needs the explicit --downgrade, and a store
   // that cannot be read stops here — before any check runs.
   const pre = reconcileVersionStores({ root, majorMinor, allowDowngrade: downgrade, dryRun: true });
-  const stop = (m) => ({ ok: false, verified: [], message: `[upgrade-engine] ${m}` });
   if (pre.refused || pre.failed) return stop(pre.refused || pre.failed);
+  if (pre.older && wrongRecord({ root, installed: majorMinor }))
+    return stop(
+      `the game's files are on ${majorMinor} already; only the harness's record says ${pre.older.project}. Correct the record without any checks: /upgrade-engine --fix-record.`,
+    );
   if (pre.older)
     return stop(
       `${majorMinor} is older than the project (${pre.older.project}) — a downgrade is deliberate: rerun /upgrade-engine ${majorMinor} --downgrade.`,
@@ -141,17 +188,33 @@ export function runUpgrade({
   const verification = [];
   const verified = [];
   let failed = null;
+  let accepted = null;
+  const command = `/upgrade-engine ${majorMinor}${downgrade ? " --downgrade" : ""}`;
   for (const c of GODOT_CHECKS) {
     if (failed) verification.push({ id: c.id, status: "not run", note: "" });
     else if (c.needsSuite && !suite)
       verification.push({ id: c.id, status: "skipped", note: NO_SUITE });
     else {
-      const r = runCheck(root, c.args);
-      if (r.ok) {
+      const r = runCheck(root, [...c.args, ...(bin.bin ? ["--godot-bin", bin.bin] : [])]);
+      const j =
+        c.id === "gut" && !r.ok
+          ? judgeSuite(r.result, { accept: acceptFailing, acceptErrors })
+          : null;
+      if (j?.ok) {
+        accepted = { tests: j.tests.map((t) => t.id), errors: j.errors };
+        const n = accepted.tests.length;
+        verified.push(c.id);
+        verification.push({
+          id: c.id,
+          status: `pass, with ${n} failure${n > 1 ? "s" : ""} the user accepted`,
+          note: accepted.tests.join(", "),
+        });
+      } else if (r.ok) {
         verified.push(c.id);
         verification.push({ id: c.id, status: "pass", note: "" });
       } else {
-        failed = { id: c.id, tail: r.tail ?? "" };
+        const total = r.result?.collected?.tests;
+        failed = { id: c.id, tail: j ? failureReport(j, { total, command }) : (r.tail ?? "") };
         verification.push({ id: c.id, status: "fail", note: "" });
       }
     }
@@ -164,7 +227,8 @@ export function runUpgrade({
     return stop(
       `checks passed but the stores were not written: ${rec.refused || rec.failed || "a store moved ahead meanwhile"}`,
     );
-  if (!failed) recordVerified(root, "godot", majorMinor, verified, now ? { now } : {});
+  const extra = accepted ? { accepted } : {};
+  if (!failed) recordVerified(root, "godot", majorMinor, verified, { extra, ...(now && { now }) });
   const plan = planUpgrade({
     majorMinor,
     full,
@@ -173,8 +237,12 @@ export function runUpgrade({
     templatesDir: t.dir,
     verification,
   });
+  const recordOnly = failed && wrongRecord({ root, installed: majorMinor });
+  const hint = recordOnly
+    ? `\nThe game's files are on ${majorMinor} already, only the record says ${recordOnly.record}: /upgrade-engine --fix-record corrects it without checks.`
+    : "";
   const head = failed
-    ? `[upgrade-engine] ${majorMinor} stays untested: the ${failed.id} check failed.\n${failed.tail}`
+    ? `[upgrade-engine] ${majorMinor} stays untested: the ${failed.id} check failed.\n${failed.tail}${hint}`
     : `[upgrade-engine] ${majorMinor} verified in this project (${verified.join(", ")}) — recorded in engine-verified.json.`;
   return { ok: !failed, verified: failed ? [] : verified, message: `${head}\n${plan}` };
 }

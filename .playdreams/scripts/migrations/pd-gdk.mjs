@@ -26,7 +26,7 @@ import {
 } from "../lib/mcp-renamed.mjs";
 import { reconnectLine } from "../lib/pd-key-login.mjs";
 import { escapesDir } from "../lib/win-cmd.mjs";
-import { codeOf, composedBase, fixFor, probeFromBase } from "./pd-gdk-probe.mjs";
+import { codeOf, composedBase, fixFor, noKey, probeFromBase } from "./pd-gdk-probe.mjs";
 
 export { MIGRATIONS_REL };
 
@@ -210,7 +210,8 @@ export async function probeAndComplete(
   root,
   { probe = probeFromBase, refresh = refreshCatalogue, env = process.env } = {},
 ) {
-  if (readMigrations(root)[STATE_KEY] === "done") return { state: "done", lines: [] };
+  const known = readMigrations(root);
+  if (known[STATE_KEY] === "done") return { state: "done", lines: [] };
   let v;
   try {
     v = await probe(root, env);
@@ -231,10 +232,13 @@ export async function probeAndComplete(
   const reason = codeOf(v);
   const status = v?.status === "fail" ? "fail" : "unverifiable";
   const pending = Array.isArray(v?.pending) ? { pending: v.pending } : {};
-  writeMigrations(root, {
-    [STATE_KEY]: "pending",
-    [PROBE_KEY]: { status, at, reason, ...pending },
-  });
+  // Still no key: nothing was asked, so the record and its time stay. An update changes no file.
+  const same = known[STATE_KEY] === "pending" && known[PROBE_KEY]?.reason === reason;
+  if (!(noKey(v) && same))
+    writeMigrations(root, {
+      [STATE_KEY]: "pending",
+      [PROBE_KEY]: { status, at, reason, ...pending },
+    });
   const detail = v?.reason && v.reason !== reason ? ` (${v.reason})` : "";
   return {
     state: "pending",

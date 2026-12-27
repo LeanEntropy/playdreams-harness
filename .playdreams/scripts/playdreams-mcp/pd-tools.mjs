@@ -65,6 +65,7 @@ export function pdTools({
   getOverCapRefs = () => [],
   getWake = () => null,
   getJen = () => null,
+  getPaidJobs = () => null,
   env = process.env,
 } = {}) {
   return [
@@ -93,6 +94,10 @@ export function pdTools({
         try {
           refs = getOverCapRefs() ?? [];
         } catch {}
+        let paid = null; // paid jobs with an unknown outcome (sprite-studio-paid-report.mjs)
+        try {
+          paid = getPaidJobs();
+        } catch {}
         let wake = null;
         let jen = null;
         try {
@@ -102,6 +107,7 @@ export function pdTools({
         return {
           ...trash,
           ...(refs.length ? { refsOverCap: refs } : {}),
+          ...(paid ? { unsettledPaidJobs: paid } : {}),
           ...(wake ? { wake } : {}),
           ...(jen ? { jen } : {}),
           role: host.role,

@@ -19,6 +19,7 @@
 import nodeFs from "node:fs";
 import nodePath from "node:path";
 import { unifiedPrefixOf } from "./mcp-renamed.mjs";
+import { hasExtensions } from "./studio-extension-folders.mjs";
 
 export const CAPABILITIES_REL = ".playdreams/personas/capabilities.json";
 export const CATALOGUE_REL = ".playdreams/scripts/playdreams-mcp/pinned-catalogue.json";
@@ -68,10 +69,25 @@ function hasCharacters(root, fsLike) {
 
 /** A group a grant expands to only when the named project fact is true. */
 export const FACT_GROUPS = Object.freeze({ char: "characters" });
+/** The same for one tool, on top of its group's fact (char-tools-gate.mjs charToolListed). */
+const FACT_TOOLS = Object.freeze({
+  char_extensions: "extensions",
+  char_extension_preview: "pictures",
+});
+
+function engineAt(root, fsLike) {
+  try {
+    return readJson(fsLike, root, ".playdreams/config.json").engine;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The expansion inputs `{ capabilities, catalogue, local, facts }`; throws naming a bad file.
  * `facts.characters`: the root holds character data (never throws; false when unreadable).
+ * `facts.extensions`: true when a studio extension is installed for the root's engine, else absent.
+ * `facts.pictures`: the same, in an engine that draws the studio's pictures (Unity, Godot).
  */
 export function readToolInputs({ fsLike = nodeFs, root = "." } = {}) {
   const capabilities = readJson(fsLike, root, CAPABILITIES_REL);
@@ -81,11 +97,17 @@ export function readToolInputs({ fsLike = nodeFs, root = "." } = {}) {
   const local = readJson(fsLike, root, LOCAL_TOOLS_REL).tools;
   if (!Array.isArray(catalogue)) throw new Error(`${CATALOGUE_REL} needs a tools array`);
   if (!Array.isArray(local)) throw new Error(`${LOCAL_TOOLS_REL} needs a tools array`);
+  const engine = engineAt(root, fsLike);
+  const extensions = hasExtensions(root, engine, { fs: fsLike });
   return {
     capabilities,
     catalogue,
     local,
-    facts: { characters: hasCharacters(root, fsLike) },
+    facts: {
+      characters: hasCharacters(root, fsLike),
+      ...(extensions ? { extensions } : {}),
+      ...(extensions && /^(unity|godot)$/.test(engine) ? { pictures: true } : {}),
+    },
   };
 }
 
@@ -164,7 +186,8 @@ export function validateCapabilities(doc, inputs = {}) {
 // Also session-to-session notes and hand-offs: main sessions only (a dispatched agent uses SendMessage).
 export const MAIN_SESSION_ONLY = /^(?:studio_jen_|studio_route$|chat_send$)/;
 
-const factOn = (facts, n) => !FACT_GROUPS[groupOf(n)] || facts?.[FACT_GROUPS[groupOf(n)]] === true;
+const factOn = (facts, n) =>
+  [FACT_GROUPS[groupOf(n)], FACT_TOOLS[n]].every((fact) => !fact || facts?.[fact] === true);
 
 function expandGrant(g, known, facts) {
   const unifiedOf = (groups, readOnly) =>

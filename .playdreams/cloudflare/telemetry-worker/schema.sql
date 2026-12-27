@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS events (
   event_id   TEXT,                      -- client-stamped row id (NULL from pre-0.6 clients)
   project_id TEXT DEFAULT '',           -- random per-project UUID; `project` is the label (the projectId itself for name-free clients)
   n          INTEGER NOT NULL DEFAULT 1, -- identical events the client coalesced into this row (migration 013)
-  account_id TEXT DEFAULT ''            -- pd-auth userId of the uploading PD key, '' for none (migration 016)
+  account_id TEXT DEFAULT '',           -- pd-auth userId of the uploading PD key, '' for none (migration 016)
+  key_id     TEXT DEFAULT ''            -- pd-auth key id (8 hex of the key's SHA-256), '' for a legacy key (016)
 );
 -- Every index is a D1 row written per insert (src/write-cost.js), so events keeps only the dedup key;
 -- the owner reports scan (migration 013 dropped the other 9 indexes).
@@ -37,7 +38,8 @@ CREATE TABLE IF NOT EXISTS insights (
   event_id    TEXT,
   project_id  TEXT DEFAULT '',
   attachment  TEXT DEFAULT '',          -- skill-nomination JSON, re-checked on ingest (migration 009)
-  account_id  TEXT DEFAULT ''
+  account_id  TEXT DEFAULT '',
+  key_id      TEXT DEFAULT ''
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_insights_event_id ON insights(event_id);
 CREATE INDEX IF NOT EXISTS idx_insights_cat ON insights(category);
@@ -74,7 +76,8 @@ CREATE TABLE IF NOT EXISTS aux (
   ingested TEXT NOT NULL DEFAULT (datetime('now')),
   event_id   TEXT,
   project_id TEXT DEFAULT '',
-  account_id TEXT DEFAULT ''
+  account_id TEXT DEFAULT '',
+  key_id     TEXT DEFAULT ''
 );
 -- The dedup key, and the re-send lookup of the /report repair view (src/repair.js AUX_VIEW; dropped
 -- by 013, restored by 015: without it that view rescans aux per legacy row).

@@ -73,7 +73,7 @@ function fold(code) {
 // and the deleters / dynamic loaders that reach os without `os.` (importlib.import_module('os')
 // .remove, `from os import remove`, Ruby File.delete, Deno.removeSync).
 export const WRITE_CAPABLE =
-  /write|append|rename|copy|cp\(|rm|unlink|remove|delete|open\w*\(|spawn|exec|fork|child_process|eval|Function|import\(|import_module|importlib|\[['"`]|process\.binding|system|popen|subprocess|os\.|shutil|replace|link|truncate|chmod|chown|touch|mkdir|getattr|__import__|_load|getBuiltinModule|Worker|vm\.|dump/;
+  /write|append|rename|copy|cp\(|rm|unlink|remove|delete|open\w*\(|spawn|exec|fork|child_process|eval|Function|import\(|import_module|importlib|\[['"`]|process\.binding|system|popen|subprocess|os\.|shutil|replace|link|truncate|chmod|chown|touch|mkdir|getattr|__import__|_load|getBuiltinModule|Worker|vm\.|dump|[=(,]\s*open\s*(?!\()/;
 export const writeCapable = (code) => WRITE_CAPABLE.test(String(code ?? ""));
 
 export function interpreterScripts(cmd) {
@@ -83,6 +83,12 @@ export function interpreterScripts(cmd) {
   for (const m of cmd.matchAll(STDIN_SCRIPT)) out.push(fold(m[3]));
   return out;
 }
+
+/** The command without its inline scripts, and those scripts. */
+export const splitScripts = (cmd) => ({
+  rest: String(cmd).replace(ONE_LINER, " _ ").replace(STDIN_SCRIPT, " _\n"),
+  scripts: interpreterScripts(String(cmd)),
+});
 
 export function interpreterWriteTargets(cmd) {
   const targets = [];

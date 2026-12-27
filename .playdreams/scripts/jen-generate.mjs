@@ -6,10 +6,15 @@ import {
   estimateCostDetailed,
   providerFor,
 } from "./cost-ledger.mjs";
+import { admitSpend, imageCount, trackBilling } from "./generator-spend.mjs";
 import { writeImage } from "./image-bytes.mjs";
 import { assertModelRequest, profileFor, promptingFor } from "./image-model-profiles.mjs";
-import { DEFAULT_OPENAI_IMAGE_MODEL } from "./jen-config.mjs";
+import { DEFAULT_OPENAI_IMAGE_MODEL, PRICING } from "./jen-config.mjs";
 import { geminiImagePart, shapeGeminiRequest } from "./jen-generate-gemini.mjs";
+// The alpha rules live in ONE module (transparency.mjs) because they only work while they agree:
+// which models deliver alpha, which formats carry it, which asset types want it, what defeats the
+// request, and whether it actually arrived.
+import { desloppify } from "./lib/desloppify.mjs";
 import { canvasMismatch } from "./lib/edit-canvas.mjs";
 import { googleActualUsd } from "./lib/google-image-pricing.mjs";
 import { liveAttribution as _liveAttribution, attributionFields } from "./lib/persona-rev.mjs";
@@ -24,7 +29,13 @@ import {
   validateAssetType,
 } from "./prompt-recipes.mjs";
 import { appendRun as _appendRun } from "./run-log.mjs";
-import { assertRunComfyRefs, isRunComfyEditModel, runcomfyEditBody } from "./runcomfy-models.mjs";
+import {
+  assertRunComfyRefs,
+  isRunComfyEditModel,
+  RUNCOMFY_GPT_IMAGE_2,
+  runcomfyEditBody,
+  runcomfyGptBody,
+} from "./runcomfy-models.mjs";
 import {
   ACCEPT_RECEIPT_ENV,
   classifyRunComfyResult,
@@ -37,9 +48,6 @@ import {
   readArtDirectionFingerprint,
 } from "./taste-memory.mjs";
 import { appendEvent as _appendEvent } from "./telemetry.mjs";
-// The alpha rules live in ONE module (transparency.mjs) because they only work while they agree:
-// which models deliver alpha, which formats carry it, which asset types want it, what defeats the
-// request, and whether it actually arrived.
 import {
   alphaStrategyFor,
   assertAlphaCapableFormat,
@@ -49,27 +57,7 @@ import {
   warnBackdropLanguage,
 } from "./transparency.mjs";
 
-const SLOP =
-  /\b(8k|4k|hyper-?real(istic)?|photoreal(istic)?|masterpiece|ultra[- ]?detailed|trending on artstation|cinematic lighting|ray[- ]?traced)\b/gi;
-const ARTIST = /\bby [A-Z][a-z]+ [A-Z][a-z]+\b/g;
-
-export function desloppify(prompt, artDirection = {}) {
-  let p = String(prompt).replace(SLOP, "").replace(ARTIST, "");
-  p = p
-    .replace(/\s*,\s*,/g, ",")
-    .replace(/\s{2,}/g, " ")
-    .replace(/(,\s*)+$/g, "")
-    .trim();
-  // palette is authorable as an array OR as art-direction.json's named-color object
-  // (feltTop/tileFace/...). Normalize to an array of values before slicing — passing
-  // the object straight used to crash with ".slice is not a function" pre-API.
-  const pal = artDirection.palette ?? [];
-  const palette = (Array.isArray(pal) ? pal : Object.values(pal)).slice(0, 4).join(", ");
-  const additions = [];
-  if (palette && !p.includes(palette)) additions.push(`palette: ${palette}`);
-  if (!/64px/i.test(p)) additions.push("readable at 64px");
-  return additions.length ? `${p}, ${additions.join(", ")}` : p;
-}
+export { desloppify };
 
 // Per-family prompt shaping. The natural-language families (gpt-image-2, flux) share the desloppify
 // base (strip slop + inject palette + readability) PLUS a bounded style descriptor + asset-type recipe
@@ -229,10 +217,13 @@ export function shapeRequest(req) {
   if (backend === "runcomfy") {
     const preset = SIZE_TO_RUNCOMFY[req.size] ?? "square_hd";
     const edit = isRunComfyEditModel(req.model);
+    const gpt = req.model === RUNCOMFY_GPT_IMAGE_2.id;
     const body = edit
       ? runcomfyEditBody(req, preset)
-      : { prompt: req.prompt, image_size: preset, output_format: "png" };
-    if (req.seed != null && !edit) body.seed = req.seed;
+      : gpt
+        ? runcomfyGptBody(req)
+        : { prompt: req.prompt, image_size: preset, output_format: "png" };
+    if (req.seed != null && !edit && !gpt) body.seed = req.seed;
     return {
       url: `${req.apiBase ?? "https://model-api.runcomfy.net/v1"}/models/${req.model}`,
       body,
@@ -240,7 +231,7 @@ export function shapeRequest(req) {
     };
   }
   if (backend === "openai") {
-    const op = req.refs && req.refs.length ? "edits" : "generations";
+    const op = req.refs?.length ? "edits" : "generations";
     const model = req.model ?? DEFAULT_OPENAI_IMAGE_MODEL;
     // Fail this request, not the process: the prompt for THIS model must be able to carry the art
     // direction. Two cheap lookups; the error names the model and what is missing.
@@ -443,7 +434,10 @@ async function runGemini(req, prompt, deps) {
   });
   const json = await jsonOrThrow(res, "Gemini image generation");
   const { data: b64, text: t } = geminiImagePart(json, req.perception);
-  if (!b64) throw new Error(`Gemini returned no image${t ? ` (text: ${t.slice(0, 120)})` : ""}`);
+  if (!b64) {
+    const e = new Error(`Gemini returned no image${t ? ` (text: ${t.slice(0, 120)})` : ""}`);
+    throw Object.assign(e, { usage: json?.usageMetadata ?? null }); // billed all the same
+  }
   const rawBytes = Buffer.from(b64, "base64");
   let bytes = rawBytes;
   // Native alpha (Nano Banana 3): verify it arrived, clear the profile's haze floor and crop the
@@ -482,7 +476,7 @@ async function runComfyUiLocal(req, prompt, deps) {
   while (Date.now() - start < timeoutMs) {
     const histRes = await _fetch(`${host}/history/${promptId}`);
     const hist = await jsonOrThrow(histRes, "ComfyUI history");
-    if (hist && hist[promptId]) {
+    if (hist?.[promptId]) {
       history = hist[promptId];
       break;
     }
@@ -491,7 +485,7 @@ async function runComfyUiLocal(req, prompt, deps) {
   if (!history) throw new Error(`ComfyUI prompt ${promptId} timed out after ${timeoutMs}ms`);
   let img;
   for (const node of Object.values(history.outputs ?? {})) {
-    if (node.images && node.images.length) {
+    if (node.images?.length) {
       img = node.images[0];
       break;
     }
@@ -508,6 +502,9 @@ async function runComfyUiLocal(req, prompt, deps) {
   const { path } = await writeImage(writeFile, req.outPath, rawBytes);
   return { imagePath: path, requestId: promptId, rawBytes };
 }
+
+// Tells a stubbed network (tests) from the real one; generator-spend.mjs uses it.
+const NATIVE_FETCH = globalThis.fetch;
 
 export async function generate(req, deps = {}) {
   const {
@@ -552,13 +549,14 @@ export async function generate(req, deps = {}) {
         model: req.model,
       });
   const provider = providerFor(req.backend);
+  const n = imageCount({ provider, n: req.n });
   // null when nothing can price it — recorded as UNKNOWN, never as $0 (see estimateCostDetailed).
   const { estCostUsd, basis: costBasis } = estimateCostDetailed({
     provider,
     model: req.model,
     size: req.size,
     quality: req.quality,
-    n: req.n ?? 1,
+    n,
     pricing: req.pricing ?? {},
     declaredUnitCostUsd: req.declaredUnitCostUsd,
     refCount: req.refs?.length ?? 0,
@@ -600,7 +598,17 @@ export async function generate(req, deps = {}) {
   // caller's own onAccepted.
   const onAccepted =
     deps.onAccepted ?? (process.env[ACCEPT_RECEIPT_ENV] === "1" ? emitAcceptedLine : undefined);
-  const liveDeps = { fetch: _fetch, writeFile, sleep, now, clock, onAccepted };
+  // THE CAP: nothing below reaches a paid provider unless the owner's limits admit it. Throws.
+  const { model, size, quality, perception } = req;
+  const settle = admitSpend(
+    { provider, model, size, quality, n, refCount: req.refs?.length ?? 0, perception },
+    { stubbed: _fetch !== NATIVE_FETCH },
+  );
+  const billing = trackBilling(_fetch);
+  const liveDeps = { fetch: billing.fetch, writeFile, sleep, now, clock, onAccepted };
+  // Google reports what it billed (usageMetadata): record that, not the quote.
+  const billedUsd = (usage) =>
+    provider === "google" ? googleActualUsd(PRICING[req.model], usage) : null;
   // One `art-iter` event per live attempt (plan 1.6): iteration depth per asset, centrally
   // countable. Best-effort — telemetry never fails a generation.
   const artIter = (outcome, extra = {}) => {
@@ -638,18 +646,23 @@ export async function generate(req, deps = {}) {
     if (mismatch)
       console.error(`[jen-generate] early reject (canvas-mismatch): ${mismatch.reason}`);
   } catch (err) {
-    // A failed generation is not billed — record estCostUsd for the audit trail but stamp
-    // actualCostUsd:0 so phantom failures don't inflate the monthly budget gate (costOf prefers actual).
+    // Only a failure the provider certainly did not bill costs $0 (trackBilling has the rule). Any
+    // other keeps its estimate, or the figure the provider reported.
+    const billed = billing.seen.status === "released" ? 0 : billedUsd(err.usage);
+    settle({
+      status: billed > 0 ? "charged" : billing.seen.status,
+      ...(billed > 0 ? { usd: billed } : {}),
+    });
     appendCost({
       provider,
       model: req.model,
       operation: "generate",
       size: req.size,
       quality: req.quality,
-      n: req.n ?? 1,
-      hadRefs: !!(req.refs && req.refs.length),
+      n,
+      hadRefs: !!req.refs?.length,
       estCostUsd,
-      actualCostUsd: 0,
+      ...(billed != null ? { actualCostUsd: billed } : {}),
       payloadRef: req.outPath ?? "",
       costBasis,
       outcome: "fail",
@@ -670,17 +683,16 @@ export async function generate(req, deps = {}) {
     throw err;
   }
 
-  // Google reports what it billed (usageMetadata): record that, not the quote.
-  const actualCostUsd =
-    provider === "google" ? googleActualUsd((req.pricing ?? {})[req.model], out?.usage) : null;
+  const actualCostUsd = billedUsd(out?.usage);
+  settle({ status: "charged", usd: actualCostUsd ?? undefined });
   const costRow = appendCost({
     provider,
     model: req.model,
     operation: "generate",
     size: req.size,
     quality: req.quality,
-    n: req.n ?? 1,
-    hadRefs: !!(req.refs && req.refs.length),
+    n,
+    hadRefs: !!req.refs?.length,
     estCostUsd,
     ...(actualCostUsd != null ? { actualCostUsd } : {}),
     payloadRef: imagePath,

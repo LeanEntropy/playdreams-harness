@@ -1,5 +1,5 @@
 // @policy-test skip: ^REACHABILITY \(b\)
-// REACHABILITY: every hook the harness ships is wired from .claude/settings.json after an
+// REACHABILITY: every hook that settings.json names is wired from .claude/settings.json after an
 // install — on a stock seed AND on a customized one. settings.json is a copy-if-absent seed, so
 // before the hook merge a customized copy (every real project) silently missed any hook entry
 // added after its install. Real fs, real install(), no mocks: a mock fs cannot prove wiring.
@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { install } from "./install-into.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { hookFileOf, SETTINGS_REL } from "./settings-hooks-merge.mjs";
 
@@ -41,6 +42,10 @@ function stockEntrypoints() {
   return [...files].sort();
 }
 
+// The cut-down source with every entrypoint; that a full install delivers each shipped hook file is in
+// install-customization-smoke.test.mjs.
+const source = () => smallSource(...stockEntrypoints().map((f) => `.playdreams/hooks/${f}`));
+
 const missingWiring = (target) => [...wiring(stock())].filter((k) => !wiring(target).has(k));
 
 test("REACHABILITY: every hook entrypoint the stock settings.json references exists on disk", (t) => {
@@ -54,7 +59,7 @@ test("REACHABILITY: every hook entrypoint the stock settings.json references exi
 test("REACHABILITY (a): a stock seed — every shipped hook is wired after install", (t) => {
   if (!isHarnessRepo) return t.skip("installed project — needs the harness tree");
   const proj = makeTempDir("pd-reach-stock-");
-  const report = install({ sourceRoot: REPO_ROOT, targetRoot: proj, includeCodeTemplates: false });
+  const report = install({ sourceRoot: source(), targetRoot: proj, includeCodeTemplates: false });
   assert.ok(report.copied.includes(SETTINGS_REL), "first install seeds settings.json");
   assert.equal(report.settingsHooks, null, "a freshly seeded file has nothing to merge");
   assert.deepEqual(missingWiring(readJson(proj, SETTINGS_REL)), []);
@@ -65,7 +70,7 @@ test("REACHABILITY (a): a stock seed — every shipped hook is wired after insta
 test("REACHABILITY (b): a customized seed — update merges the wiring, keeps the user's file", (t) => {
   if (!isHarnessRepo) return t.skip("installed project — needs the harness tree");
   const proj = makeTempDir("pd-reach-custom-");
-  install({ sourceRoot: REPO_ROOT, targetRoot: proj, includeCodeTemplates: false });
+  install({ sourceRoot: source(), targetRoot: proj, includeCodeTemplates: false });
   const path = join(proj, SETTINGS_REL);
 
   // Customize like a real project: user env + permissions + a user hook; reorder Stop before
@@ -99,7 +104,7 @@ test("REACHABILITY (b): a customized seed — update merges the wiring, keeps th
   assert.ok(missingWiring(custom).length > 0, "the fixture is really missing wiring");
 
   // The update (install() over an existing tree).
-  const report = install({ sourceRoot: REPO_ROOT, targetRoot: proj, includeCodeTemplates: false });
+  const report = install({ sourceRoot: source(), targetRoot: proj, includeCodeTemplates: false });
   // Upstream did not change since the recorded merge base, so the user's file is kept (keptLocal).
   assert.ok(report.keptLocal.includes(SETTINGS_REL), "the user's file is kept against its base");
   assert.equal(report.settingsHooks?.status, "merged");
@@ -131,14 +136,14 @@ test("REACHABILITY (b): a customized seed — update merges the wiring, keeps th
 
   // Second update: nothing to do, and the file is byte-stable.
   const bytes = readFileSync(path, "utf8");
-  const again = install({ sourceRoot: REPO_ROOT, targetRoot: proj, includeCodeTemplates: false });
+  const again = install({ sourceRoot: source(), targetRoot: proj, includeCodeTemplates: false });
   assert.equal(again.settingsHooks?.status, "in-sync");
   assert.equal(readFileSync(path, "utf8"), bytes);
 
   // --dry-run on a drifted file reports without writing.
-  writeFileSync(path, bytes.replace('"timeout": 10000', '"timeout": 5000'));
+  writeFileSync(path, bytes.replace('"timeout": 30', '"timeout": 5000'));
   const dry = install({
-    sourceRoot: REPO_ROOT,
+    sourceRoot: source(),
     targetRoot: proj,
     includeCodeTemplates: false,
     dryRun: true,

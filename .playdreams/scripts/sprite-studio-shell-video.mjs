@@ -10,7 +10,7 @@ export const embed = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 // never carries its own pricing. Injected only where the modal lives (the Sprites route).
 export function videoDataScript(route, video) {
   if (route !== "studio") return "";
-  // Every registered provider's models (Wan 2.2 on RunComfy and Alibaba Cloud, Veo), each with its
+  // Every registered provider's models (Wan 2.2 on RunComfy and Alibaba Cloud, Omni), each with its
   // key presence (never a value) and the default flagged: Wan 2.2 on the resolved provider.
   const models = videoModelTable(video ?? {}).map(
     ({ model: m, providerId, keyEnv, keyPresent, isDefault }) => ({

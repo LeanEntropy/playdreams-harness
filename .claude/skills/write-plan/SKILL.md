@@ -7,7 +7,7 @@ description: Create detailed implementation plan before coding. Use when you hav
 
 # Write Plan
 
-Create a detailed implementation plan using the superpowers writing-plans skill.
+Write a detailed implementation plan that `/execute-plan` can run task by task.
 
 ## Template-first (before planning a build)
 
@@ -34,12 +34,8 @@ open decision → ask nothing.
 
 When this skill is invoked:
 
-1. Use the Skill tool to invoke `superpowers:writing-plans` with any arguments the user provided
-2. AFTER the plan file is generated, post-process it:
-   - Replace ANY reference to `superpowers:executing-plans` with `/execute-plan`
-   - Replace ANY reference to `superpowers:execute-plan` with `/execute-plan`
-   - Remove any instructions about "separate sessions" or "parallel sessions"
-   - Add this note at the top of the plan: `> Execute using /execute-plan (subagent-driven development)`
+1. Read `.claude/engine-manual.md`: the plan's test and check commands are the ones it names.
+2. Write the plan to `docs/plans/<date>-<feature>.md` in the format below.
 3. Lint the finished plan — run it, don't eyeball it:
 
 ```
@@ -59,11 +55,77 @@ reason; use the two-step stub-skeleton red below. **`baseline-without-command`**
 recorded test baseline with no command in its section cannot be re-measured. **`new-flag-taken`** — a
 line that says "new flag" and names `` `<cli>[.mjs] --flag` `` in an inline code span, where that
 harness CLI already has `--flag` (scripts-index key flags or a `--flag` literal in its source). Write
-new flags in exactly that form so the lint can check them. **`gut-assert-arity`** — a GUT `assert_*`
-call in a `gdscript`/`gd` block with an argument count GUT 9.6 rejects at parse time (`assert_eq_deep`
-takes 2, not 3). Fix the plan; never waive
-the check. Exit 2 (`unverifiable`, `SKIPPED` on stderr) means Biome was not found and the code blocks
+new flags in exactly that form so the lint can check them. The engine manual names any
+engine-specific plan rules. Fix the plan; never waive the check. Exit 2 (`unverifiable`, `SKIPPED` on stderr) means Biome was not found and the code blocks
 were NOT linted — that is not a pass.
+
+## Plan format
+
+`/execute-plan` hands each task to a fresh subagent that sees only that task plus **Global
+Constraints** and **Interface Contracts**, so a task is complete on its own: exact file paths, exact
+names, no "as in Task 1", no "handle edge cases". Keep the headings as they are; `plan-extract.mjs`
+finds them. One task = one behaviour with its own failing test. Write real code where the exact text
+matters. `<ext>`, `<test command>` and `<compile check>` stand for this engine's values.
+
+<!-- plan-example -->
+````markdown
+# Coin score — implementation plan
+
+> Execute using /execute-plan (subagent-driven development)
+
+## Goal
+
+Picking up a coin adds its value to the score, and the score label shows the new total.
+
+## Global Constraints
+
+- All game code goes under the project's game folder.
+- Coin values come from `docs/balancing.csv`; no numbers in code.
+
+## Interface Contracts
+
+### ScoreCounter
+- Properties: total: int (read only, starts at 0)
+- Methods: add(value: int) -> int (the new total; a value below 0 changes nothing)
+- Signals: total_changed(total: int)
+
+## Tasks
+
+### Task 1: Count the score
+
+FEATURE: coin-score
+
+**Files:** `scripts/score_counter.<ext>` (new), `tests/score_counter_test.<ext>` (new)
+
+1. Write `ScoreCounter` as a stub: `add` returns -1.
+2. Write the failing tests: `add(5)` then `add(3)` returns 8; `add(-1)` returns the old total, 8.
+3. Run the check. Expected red: both tests fail on their assertions (-1 is not 8).
+4. Write `add`: ignore a value below 0, add the rest to `total`, send `total_changed`, return `total`.
+5. Run the check again, then `<compile check>`. Expected: both tests pass, zero errors.
+
+**Check:** `<test command> tests/score_counter_test.<ext>`
+
+### Task 2: Show the score
+
+FEATURE: coin-score
+
+**Files:** `scripts/coin_pickup.<ext>` (edit), `scripts/score_label.<ext>` (edit),
+`tests/coin_pickup_test.<ext>` (new)
+
+1. Write the failing test: after one pickup of a coin worth 5, `ScoreCounter.total` is 5 and the
+   label reads "5".
+2. Run the check. Expected red: the total is still 0.
+3. In the pickup handler, call `ScoreCounter.add` with the coin's value from the balancing sheet. In
+   the label, show the number that `total_changed` sends.
+4. Run the check again. Expected: the test passes. Then the start check and a capture of the label.
+
+**Check:** `<test command> tests/coin_pickup_test.<ext>`
+
+## Out of scope
+
+- Saving the best score: a later plan.
+- `CLAUDE.md:1` — the feature adds no project rule.
+````
 
 ## Out of scope section (required when the plan excludes files)
 
@@ -87,7 +149,7 @@ The plan MUST include an `## Interface Contracts` section before any implementat
 ```
 ## Interface Contracts
 
-### ClassName (class_name ClassName, extends Node2D)
+### ClassName (its base type)
 - Properties: property_name: Type
 - Methods: method_name(param: Type) -> ReturnType
 - Signals: signal_name(param: Type)
@@ -122,7 +184,7 @@ All implementation tasks MUST use ONLY the APIs defined in this section.
 - Read the asset or scene before stating a property of it (a prop's footprint class was asserted, never read). (I046)
 - Measure a numeric threshold on the real data before writing it into a test. (I062)
 - Put STOP-and-ask preconditions (editor open, contested shared files) at step 1, before anything is dirtied. (I097)
-- Never `assert_eq` floats derived by different arithmetic (96*0.4 vs 128*0.3 differ by one ulp); use an epsilon. (I101)
+- Never assert exact equality on floats derived by different arithmetic (96*0.4 vs 128*0.3 differ by one ulp); use an epsilon. (I101)
 - A red check naming "the longest / the largest" computes the winner, never hardcodes one candidate's label. (I110)
 - Dry-run every "no X remains" grep against the post-edit file; anchor it so history prose and numeric constants cannot match. (I112)
 - Prove a test's precondition holds under the contract it reads (a setup that fogged every neighbourhood made "set is non-empty" impossible). (I121)
@@ -131,7 +193,6 @@ All implementation tasks MUST use ONLY the APIs defined in this section.
 - Give edited code as the whole resulting function, not fragments, so redeclarations are visible and lintable. (I148)
 - Verify a code COMMENT against the code before a plan step rests on it. (I168)
 - An expected gate number ships with the script that reproduces it; never paste a simulated rate. (I203)
-- Godot: nodes collected from `child_entered_tree` may free themselves across an `await`; check `is_instance_valid` before touching them. (I230)
 - Read a helper's contract before asserting on its output (an unfiltered `shots_in` can never count zero). (I231)
 - Run the plan's verbatim tests against its verbatim code before handing it to /execute-plan. (I312)
 - A task's narrow test list includes every test that compares the touched producer's output whole, and every test that enumerates a data file the task edits — grep for both; quote a ruling verbatim, never paraphrase it from a sibling. (A29)

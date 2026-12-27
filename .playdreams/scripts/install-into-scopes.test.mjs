@@ -5,7 +5,7 @@
 // existing mechanism, not a second one: the directory joins MANAGED_HASH_SCOPES, so
 // gen-stock-hashes.mjs enumerates it, install() classifies it, and resolve-sidecars.mjs walks it.
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { shippedInScopePaths } from "./gen-stock-hashes.mjs";
@@ -17,6 +17,17 @@ import {
   SEED_HASHES_PATH,
   STOCK_HASHES_PATH,
 } from "./install-into.mjs";
+import { isHarnessRepo, REPO_ROOT } from "./install-into-testkit.mjs";
+import { hashManaged } from "./lib/managed-hash.mjs";
+import {
+  digest,
+  get,
+  put,
+  STUDIO,
+  studioSource,
+  text,
+  treeBytes,
+} from "./lib/studio-protect-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 const EXT = ".playdreams/agent-extensions/_dev-story-harness-wrapper.md";
@@ -103,4 +114,81 @@ test("gen-stock-hashes enumerates the file-listed agent-extensions surface throu
   }
   const paths = shippedInScopePaths({ root, manifest });
   assert.deepEqual(paths, [EXT, ".playdreams/agent-extensions/_telemetry.md"]);
+});
+
+// --- studio-plugins/ (the character studio): an edit used to be overwritten with no sidecar ---
+
+const MAIN = `${STUDIO}/client/main.js`;
+const NEWER = (t) => `${t}\n// newer release\n`;
+
+function studioUpdate(prepare, edits = { "client/main.js": NEWER, "client/tint.js": NEWER }) {
+  const v1 = studioSource();
+  const v2 = studioSource({ edits, version: "1.1.0", previous: [v1] });
+  const target = makeTempDir("studio-target-");
+  install({ sourceRoot: v1, targetRoot: target });
+  prepare?.(target);
+  const before = treeBytes(target, STUDIO);
+  const report = install({ sourceRoot: v2, targetRoot: target });
+  return { v1, v2, target, before, report };
+}
+
+test("an edited studio file is never overwritten: kept with a sidecar, the unedited one refreshed", () => {
+  // Both sides changed the first line, so the known base cannot merge them.
+  const top = (line) => (t) => `${line}\n${t}`;
+  const { v2, target, before, report } = studioUpdate(
+    (root) => put(root, MAIN, top("// mine")(text(root, MAIN))),
+    { "client/main.js": top("// theirs"), "client/tint.js": NEWER },
+  );
+  assert.equal(digest(get(target, MAIN)), before[MAIN], "the edit survives");
+  assert.deepEqual(get(target, `${MAIN}.harness-new`), get(v2, MAIN), "incoming saved alongside");
+  assert.deepEqual(report.customizedManaged, [MAIN]);
+  const tint = `${STUDIO}/client/tint.js`;
+  assert.deepEqual(get(target, tint), get(v2, tint), "unedited, older release: refreshed");
+  assert.ok(!existsSync(join(target, `${tint}.harness-new`)));
+});
+
+test("an edited studio file with no known base is kept with a sidecar", () => {
+  // The first update from a release whose installer recorded nothing about this folder.
+  const { target, before, report } = studioUpdate((root) => {
+    put(root, MAIN, `// mine\n${text(root, MAIN)}`);
+    put(root, ".playdreams/install-base/manifest.json", JSON.stringify({ files: {} }));
+  });
+  assert.equal(digest(get(target, MAIN)), before[MAIN]);
+  assert.ok(existsSync(join(target, `${MAIN}.harness-new`)));
+  assert.deepEqual(report.customizedManaged, [MAIN]);
+});
+
+test("a new client file that needs an export the kept file lacks is held back with it", () => {
+  const { target, before, report } = studioUpdate(
+    (root) => put(root, MAIN, `// mine\n${text(root, MAIN)}`),
+    {
+      "client/main.js": (t) => `// theirs\n${t}\nexport const mountExtensions = () => {};\n`,
+      "client/fixture-new.js": () =>
+        'import { mountExtensions } from "./main.js";\nmountExtensions();\n',
+    },
+  );
+  const ext = `${STUDIO}/client/fixture-new.js`;
+  assert.equal(digest(get(target, MAIN)), before[MAIN]);
+  assert.ok(!existsSync(join(target, ext)), "never beside a main.js that cannot serve it");
+  assert.ok(existsSync(join(target, `${ext}.harness-new`)));
+  assert.deepEqual(
+    report.heldWithDependency.map((h) => h.file),
+    [ext],
+  );
+});
+
+test("every shipped studio plugin file has a stock hash of its current bytes", (t) => {
+  if (!isHarnessRepo) return t.skip("installed project");
+  const shipped = shippedInScopePaths({ root: REPO_ROOT }).filter((p) =>
+    p.startsWith(`${STUDIO}/`),
+  );
+  assert.ok(shipped.length > 150, `expected the whole folder, got ${shipped.length}`);
+  for (const kind of [".glb", ".png", ".js", ".mjs", ".json", ".py", ".cs"])
+    assert.ok(
+      shipped.some((p) => p.endsWith(kind)),
+      `no ${kind} file`,
+    );
+  const map = JSON.parse(readFileSync(join(REPO_ROOT, STOCK_HASHES_PATH), "utf8"));
+  const missing = shipped.filter((p) => !map[p]?.includes(hashManaged(p, get(REPO_ROOT, p))));
+  assert.deepEqual(missing, [], "run: node .playdreams/scripts/gen-stock-hashes.mjs");
 });

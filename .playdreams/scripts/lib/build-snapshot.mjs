@@ -55,6 +55,22 @@ export function parsePorcelainZ(out) {
   return paths;
 }
 
+/**
+ * The commit that `dir` is at, or null when that does not say what a build there was made from: no git,
+ * or changes that are not committed. The built app files themselves are no such change.
+ */
+export function cleanCommit(dir, git = defaultGit(dir)) {
+  try {
+    const head = git(["rev-parse", "HEAD"]).trim();
+    const changed = parsePorcelainZ(
+      git(["status", "--porcelain", "-z", "--untracked-files=all", "--", "."]),
+    ).filter((p) => !isBuildProduct(p) && !/\.(aab|apk|idsig)$/i.test(p));
+    return SHA_RE.test(head) && !changed.length ? head : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Pure: the digest over (path, sha) pairs, order-independent. */
 export function digestOf(files) {
   const lines = [...files]

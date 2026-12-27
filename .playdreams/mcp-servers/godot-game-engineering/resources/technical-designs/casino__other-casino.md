@@ -343,11 +343,16 @@ func take_damage(amount: int, bullet: Bullet) -> void:
     else:
         health_bar.value = health
 
+var _flashed_at: int = -1000
+
 func _flash_white() -> void:
-    sprite.modulate = Color.WHITE
+    # modulate multiplies, so white shows nothing: brighten. At most 3 flashes a second.
+    if Time.get_ticks_msec() - _flashed_at < 334:
+        return
+    _flashed_at = Time.get_ticks_msec()
+    sprite.modulate = Color(3, 3, 3)
     var tween = create_tween()
     tween.tween_property(sprite, "modulate", Color.WHITE, 0.1)
-    tween.tween_property(sprite, "modulate", Color(1, 1, 1, 1), 0.1)
 
 func _die(bullet: Bullet) -> void:
     killed.emit(self, bullet)

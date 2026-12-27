@@ -105,7 +105,11 @@ test("NEGATIVE P1-1: a binary lane without an explicit artifact is refused, neve
   const play = fastfileContent("play");
   assert.match(play, /aab = File\.expand_path\(o\[:aab\]\.to_s, ROOT\)/);
   assert.match(play, /"--artifact", aab\]/);
-  assert.match(play, /aab: aab,/, "supply gets the same absolute path the approval hashed");
+  assert.match(
+    play,
+    /aab: approved,/,
+    "supply gets the copy of exactly the file the approval hashed",
+  );
   assert.doesNotMatch(play, /aab: o\[:aab\]/);
 });
 

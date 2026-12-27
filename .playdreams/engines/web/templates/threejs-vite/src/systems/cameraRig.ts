@@ -1,17 +1,22 @@
 // Third-person chase camera. Smoothly follows a ground target with a fixed
 // up-and-behind offset (framerate-independent exponential smoothing), plus a
-// decaying camera shake for impact juice. Shake is a time-based wobble (no
+// camera shake that fades out, for impact juice. Shake is a time-based wobble (no
 // Math.random), so it is view-only and never perturbs the deterministic sim.
 // Adapted from the LeanEntropy/threejs-phaser-game-skills fork (MIT).
 
 import * as THREE from "three";
 import { TUNING } from "../config/tuning";
+import { reducedMotion } from "../core/motion";
+
+export type HitSize = keyof typeof TUNING.feel;
 
 export class CameraRig {
   private readonly offset: THREE.Vector3;
   private readonly desired = new THREE.Vector3();
   private readonly shakeVec = new THREE.Vector3();
-  private shakeMag = 0;
+  private shakeSize = 0;
+  private shakeSeconds = 1;
+  private shakeAge = 0;
   private shakeTime = 0;
   private posed = false;
 
@@ -23,6 +28,7 @@ export class CameraRig {
   snapTo(target: THREE.Vector3): void {
     this.desired.copy(target).add(this.offset);
     this.camera.position.copy(this.desired);
+    this.stopShake();
     this.camera.lookAt(target);
   }
 
@@ -34,33 +40,49 @@ export class CameraRig {
    */
   pose(pos: THREE.Vector3, look: THREE.Vector3): void {
     this.posed = true;
-    this.shakeMag = 0;
+    this.stopShake();
     this.camera.position.copy(pos);
     this.camera.lookAt(look);
   }
 
-  addShake(magnitude: number): void {
-    this.shakeMag = Math.max(this.shakeMag, magnitude);
+  /** Shake for one impact. Shakes never add up, and a small one never cuts off a big one. */
+  shake(size: HitSize): void {
+    const hit = TUNING.feel[size];
+    if (reducedMotion() || hit.shake < this.shakeSize * this.fade()) {
+      return;
+    }
+    this.shakeSize = hit.shake;
+    this.shakeSeconds = hit.seconds;
+    this.shakeAge = 0;
+  }
+
+  private fade(): number {
+    return Math.max(0, 1 - this.shakeAge / this.shakeSeconds) ** 2;
+  }
+
+  private stopShake(): void {
+    this.shakeSize = 0;
+    this.shakeVec.set(0, 0, 0);
   }
 
   update(dt: number, target: THREE.Vector3): void {
     if (this.posed) {
       return;
     }
+    this.camera.position.sub(this.shakeVec); // follow from the resting place, not the shaken one
     this.desired.copy(target).add(this.offset);
     const factor = 1 - Math.exp(-dt / Math.max(0.001, TUNING.camera.lag));
     this.camera.position.lerp(this.desired, factor);
 
-    if (this.shakeMag > 0.0001) {
-      this.shakeTime += dt;
-      this.shakeVec.set(
-        Math.sin(this.shakeTime * 91) * this.shakeMag,
-        Math.cos(this.shakeTime * 77) * this.shakeMag * 0.6,
-        Math.sin(this.shakeTime * 63) * this.shakeMag,
-      );
-      this.camera.position.add(this.shakeVec);
-      this.shakeMag = Math.max(0, this.shakeMag - dt * 1.6);
-    }
+    this.shakeTime += dt;
+    this.shakeAge += dt;
+    const reach = this.shakeSize * this.fade();
+    this.shakeVec.set(
+      Math.sin(this.shakeTime * 91) * reach,
+      Math.cos(this.shakeTime * 77) * reach * 0.6,
+      Math.sin(this.shakeTime * 63) * reach,
+    );
+    this.camera.position.add(this.shakeVec);
 
     this.camera.lookAt(target);
   }

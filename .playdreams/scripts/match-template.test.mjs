@@ -15,7 +15,7 @@ import {
   scoreTemplates,
   signInNote,
 } from "./match-template.mjs";
-import { loadState, saveState, STATE_PATH } from "./scope-state.mjs";
+import { loadState, STATE_PATH, saveState } from "./scope-state.mjs";
 
 test("recordNone refuses even a weak match and leaves the ledger untouched", () => {
   const root = makeTempDir("tmpl-match-");

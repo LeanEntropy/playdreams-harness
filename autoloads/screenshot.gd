@@ -28,7 +28,7 @@ const DRAW_TIMEOUT_MS := 10000
 ## here are the hitch pair (feature_markers.gd). `feature_event(name)` prints the event markers.
 ##
 ## CAPTURE TIMING. `--capture-after-frames` counts RENDER frames, but forced-state code usually
-## advances on REAL time (`get_tree().create_timer(...)`). Off-screen the window runs far above
+## advances on REAL time (`get_tree().create_timer(...)`). A hidden window can run far above
 ## 60fps, so a modest frame count elapses BEFORE the state is applied and the shot silently shows
 ## the PRE-forced state — a non-blank, passing, WRONG screenshot. Two additions:
 ##   `--capture-on-ready` (+ `--capture-ready-timeout=<seconds>`, default 20): wait until the game
@@ -102,14 +102,26 @@ func _ready() -> void:
 		else:
 			_auto_capture(label, after_frames, after_seconds)
 
-## Resize the window to the requested capture size. A size TALLER than the screen goes borderless
-## first: the OS clamps a titled window to the desktop height (macOS — I045/I114), and a clamped
-## window would save a wrong-size PNG.
+## Beyond any screen. Windows accepts it for a running window; as a START position it is pulled back.
+const OFF_SCREEN := Vector2i(-32000, -32000)
+
+## Resize the window to the requested capture size. The OS clamps a titled window to the desktop
+## height (I045/I114), and a clamped window would save a wrong-size PNG, so a size TALLER than the
+## screen lifts that limit first. On Windows by the window's own maximum size: going borderless there
+## makes Godot SHOW the window the capture runner started hidden (seen on 4.8). Elsewhere borderless.
 func _apply_capture_size(capture_size: Vector2i) -> void:
 	var window := get_window()
+	# A project that starts maximised or fullscreen shows its window whatever the runner asks for, and
+	# keeps the screen's size: back to a normal window, moved where no screen is.
+	if OS.get_name() == "Windows" and window.mode != Window.MODE_WINDOWED:
+		window.mode = Window.MODE_WINDOWED
+		window.position = OFF_SCREEN
 	var screen_size: Vector2i = DisplayServer.screen_get_size(window.current_screen)
 	if capture_size.y > screen_size.y:
-		window.borderless = true
+		if OS.get_name() == "Windows":
+			window.max_size = capture_size
+		else:
+			window.borderless = true
 	window.size = capture_size
 
 ## Block until mark_ready() fires. Returns false (after an error marker and a quit) past the

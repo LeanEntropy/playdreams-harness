@@ -9,9 +9,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isEngineForeign } from "./engine-files.mjs";
 import { readTrack } from "./engine-track.mjs";
 import { existingGameNextStep, nextStepLines, startCommandFor } from "./install-next-steps.mjs";
 import { NO_TRIAL_LINE, TRIAL_LINE } from "./install-sign-in.mjs";
+import { shipsCommand } from "./listed-commands.mjs";
 import { doneLines, renderReportMd } from "./onboard-output.mjs";
 import { reconnectLine } from "./pd-key-login.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
@@ -39,9 +41,16 @@ function shipped(engine) {
   if (track)
     return new Set([...track.commands.map((c) => c.replace(/\.md$/, "")), ...track.skills]);
   return new Set(
-    fs.readdirSync(path.join(ROOT, ".claude/commands")).map((f) => f.replace(/\.md$/, "")),
+    fs
+      .readdirSync(path.join(ROOT, ".claude/commands"))
+      .filter((f) => lists(engine, `.claude/commands/${f}`))
+      .map((f) => f.replace(/\.md$/, "")),
   );
 }
+
+/** Does a game project of `engine` (no track) list this command? */
+const lists = (engine, rel) =>
+  !isEngineForeign(rel, engine) && shipsCommand(rel, { targetRoot: path.join(ROOT, "no-game") });
 
 function assertShips(engine, text, where) {
   const have = shipped(engine);
@@ -93,6 +102,29 @@ for (const engine of ["godot", "unity", "web"]) {
     assertShips(engine, `${TRIAL_LINE}\n${NO_TRIAL_LINE}`, "trial lines");
   });
 }
+
+test("no command or shared skill sends a game project to a command it does not list", () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+  const commands = fs
+    .readdirSync(path.join(ROOT, ".claude/commands"))
+    .map((f) => `.claude/commands/${f}`);
+  const skills = fs
+    .readdirSync(path.join(ROOT, ".playdreams/skills"))
+    .map((d) => `.playdreams/skills/${d}/SKILL.md`)
+    .filter((rel) => fs.existsSync(path.join(ROOT, rel)));
+  for (const engine of ["godot", "unity"]) {
+    const hidden = commands
+      .filter((rel) => !lists(engine, rel))
+      .map((rel) => path.basename(rel, ".md"));
+    assert.equal(hidden.length, engine === "godot" ? 2 : 3);
+    for (const rel of [...commands.filter((c) => lists(engine, c)), ...skills])
+      assert.deepEqual(
+        commandsIn(read(rel)).filter((c) => hidden.includes(c)),
+        [],
+        `${rel} (${engine})`,
+      );
+  }
+});
 
 test("art profile: every printed next-step command is one the profile ships", () => {
   assertShips("art", nextStepLines({ profile: "art" }).join("\n"), "nextStepLines art");

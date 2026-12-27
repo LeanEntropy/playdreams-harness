@@ -126,6 +126,8 @@ test("jen-fetch-web.mjs's import closure is exactly the pinned set", () => {
     "lib/env-worktree.mjs",
     "lib/game-dir-config.mjs",
     "lib/git-ceiling.mjs",
+    // The sidecar repair behind `jen-import-presets --repair`: node builtins only.
+    "lib/import-sidecar.mjs",
     "lib/memory-lock.mjs",
     // The script-run telemetry stamp: imports node builtins only, and loads the telemetry graph
     // solely when jen-fetch-web is itself the process entry.

@@ -50,11 +50,12 @@ import { spawn } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { DEFAULT_IMPORT_TIMEOUT_MS, importFailure, runGodotImport } from "./lib/godot-import.mjs";
 import { guardRunnerCli } from "./lib/runner-cli.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { FIDELITY_INVARIANTS, FIDELITY_RESULT } from "./paths.mjs";
 import { scanForErrors } from "./run-smoke.mjs";
 import { absent, report, unverifiable, verdict } from "./verdict.mjs";
 
-export const DEFAULT_TIMEOUT_MS = 300000;
+export const DEFAULT_TIMEOUT_MS = 3 * timeLimits().startMs; // it plays the game, not only starts it
 // Engines whose declaration shape is defined but whose launcher is not written yet. Named
 // explicitly so a Unity project gets a reason, not silence.
 export const CONTRACT_ONLY_ENGINES = Object.freeze({
@@ -141,12 +142,13 @@ export function runGodotProbe({
 export function decideRun({ run, invariants }) {
   if (!run.ok) {
     // No engine, or an import that never completed: the probe never ran over a playable project.
-    const noToolchain = run.status === "godot_missing" || run.status === "import_unverifiable";
+    // A time limit says nothing about the game either.
+    const noToolchain = ["godot_missing", "import_unverifiable", "timeout"].includes(run.status);
     return {
       evaluation: null,
       verdict: noToolchain
         ? unverifiable(
-            `the fidelity probe could not run: ${run.status} — ${run.note ?? "no engine binary on this box"}, so no invariant was asserted`,
+            `the fidelity probe could not run: ${run.status} — ${run.note ?? (run.status === "timeout" ? "it did not finish in time" : "no engine binary on this box")}, so no invariant was asserted`,
             { of: invariants.length, unit: UNIT },
           )
         : verdict({

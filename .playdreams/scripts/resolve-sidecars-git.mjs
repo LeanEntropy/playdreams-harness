@@ -85,7 +85,8 @@ const ADDED_UPSTREAM = Symbol("added-upstream");
 
 // Route 2: the upstream harness at the commit the project last installed. fetchState memoizes the
 // one --depth 1 fetch that makes that commit reachable in an otherwise shallow cache clone.
-function fromUpstream({ gitRunner, dir, commit, rel, fetchState, theirs, stockHashes }) {
+function fromUpstream({ gitRunner, dir, commit, srcRel, fetchState, theirs, stockHashes, ...o }) {
+  const rel = srcRel ?? o.rel;
   if (!commit || !dir) return null;
   if (!fetchState.done) {
     fetchState.done = true;

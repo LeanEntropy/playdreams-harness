@@ -86,7 +86,7 @@ export function acceptFile(project, file, reason, { now = () => new Date() } = {
 /** The problem with one placed file, or null when it is an honest, unchanged capture. */
 export function fileProblem(entry, currentSha) {
   if (entry?.accepted && entry.accepted.sha256 === currentSha) return null;
-  if (!entry || !entry.sha256)
+  if (!entry?.sha256)
     return "no provenance record (placed before provenance, or copied in by hand)";
   if (entry.sha256 !== currentSha) return "bytes changed after place";
   const p = entry.provenance;

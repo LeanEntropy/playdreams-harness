@@ -4,7 +4,8 @@
 // here — the Generate stage renders its controls from each info's `modes` and `conditioning`, never
 // from a hardcoded model id, so a new model appears with no UI change. Mirrors the image side's
 // sprite-studio-backends catalogue: a registry adds no provider code and no second pricing table.
-import * as veo from "./veo.mjs";
+import * as omni from "./omni.mjs";
+import { retiredProvider } from "./retired-models.mjs";
 import * as wan from "./wan.mjs";
 import * as wanDashscope from "./wan-dashscope.mjs";
 import { resolveWanProvider } from "./wan-select.mjs";
@@ -14,14 +15,14 @@ import { resolveWanProvider } from "./wan-select.mjs";
 export const PROVIDERS = {
   [wan.info.providerId]: wan,
   [wanDashscope.info.providerId]: wanDashscope,
-  [veo.info.providerId]: veo,
+  [omni.info.providerId]: omni,
 };
 
 /** providerId -> its secretsPresent key in the resolved Jen config (presence only, never a value). */
 export const PROVIDER_SECRET = Object.freeze({
   [wan.info.providerId]: "runcomfy",
   [wanDashscope.info.providerId]: "dashscope",
-  [veo.info.providerId]: "google",
+  [omni.info.providerId]: "google",
 });
 
 /** The adapter module for a providerId, or undefined if none is registered. */
@@ -57,6 +58,13 @@ export function videoModelTable({ secretsPresent, setting } = {}) {
 export function providerForModel(modelId) {
   return Object.values(PROVIDERS).find((p) => p.info.models.some((m) => m.id === modelId));
 }
+
+/**
+ * The adapter that can answer for a stored take: the one that offers its model, else a stand-in that
+ * says why the job can't be collected. Never another model's adapter: a job number means nothing
+ * there.
+ */
+export const providerForRecord = (modelId) => providerForModel(modelId) ?? retiredProvider(modelId);
 
 /**
  * The real transport ctx for a provider, from a loadJenConfig() result. The key is read from the

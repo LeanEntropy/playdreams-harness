@@ -45,6 +45,9 @@ export const MANIFEST_FIELDS = Object.freeze([
   "locale",
   "groups",
   "changelogSha256",
+  "fromTrack",
+  "storeInfoSha256",
+  "requirements",
 ]);
 const BASE_FIELD_COUNT = 10;
 // What a listing push does with the store's screenshots. null: the operation sends none.
@@ -67,10 +70,20 @@ export const OPERATIONS = Object.freeze([
   "lane:repair_screenshots",
   "lane:deploy",
   "lane:deploy+submit",
+  // Not an upload: the owner accepts what the first version code of an app commits them to
+  // (lib/version-code.mjs).
+  "first-version-code",
+  // Not an upload: this build may go to this track without the checks in `requirements`
+  // (lib/release-exception-approval.mjs).
+  "release-exception",
 ]);
 
+const EXCEPTED = /^\w+(:failed)?(,\w+(:failed)?)*$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const str = (v) => (v === undefined || v === null || v === "" ? null : String(v));
+
+/** What fastlane accepts as a rollout: above 0, at most 1. */
+export const rolloutOk = (v) => Number(v) > 0 && Number(v) <= 1;
 
 /** The fields in canonical order and shape. Throws on an unknown store or operation. Pure. */
 export function normalizeFields(f = {}) {
@@ -80,13 +93,25 @@ export function normalizeFields(f = {}) {
     throw new Error(`release manifest: store must be play|apple, got ${out.store}`);
   if (!OPERATIONS.includes(out.operation))
     throw new Error(`release manifest: unknown operation ${out.operation}`);
-  for (const k of ["binarySha256", "bundleSha256", "changelogSha256"]) {
-    if (out[k] !== null) out[k] = out[k].toLowerCase();
+  for (const k of ["binarySha256", "bundleSha256", "changelogSha256", "storeInfoSha256"]) {
+    // The release records write a file's hash as sha256:<hex>; the id is over the hex alone.
+    if (out[k] !== null) out[k] = out[k].toLowerCase().replace(/^sha256:/, "");
     if (out[k] !== null && !HEX64.test(out[k]))
       throw new Error(`release manifest: ${k} must be a sha256 hex digest`);
   }
+  const exception = out.operation === "release-exception";
+  if (exception ? !EXCEPTED.test(out.requirements ?? "") : out.requirements !== null)
+    throw new Error("release manifest: an exception, and nothing else, names the checks it covers");
+  if (exception) out.requirements = [...new Set(out.requirements.split(","))].sort().join(",");
+  if (/^(binary|promote|lane:deploy|release-exc)/.test(out.operation) && out.binarySha256 === null)
+    throw new Error(`release manifest: ${out.operation} needs the hash of the file`);
+  if (out.rollout !== null && !rolloutOk(out.rollout))
+    throw new Error(`release manifest: rollout must be above 0 and at most 1, got ${out.rollout}`);
   if (out.rollout !== null) out.rollout = String(Number(out.rollout));
-  if (out.versionCode !== null) out.versionCode = String(Number(out.versionCode));
+  // Anything but a plain whole number stays the text it is: 1.20 is another build than 1.2, and a very
+  // long number would be rounded to its neighbour.
+  if (/^\d+$/.test(out.versionCode ?? "") && Number.isSafeInteger(Number(out.versionCode)))
+    out.versionCode = String(Number(out.versionCode));
   if (out.screenshots !== null && !SCREENSHOT_POLICIES.includes(out.screenshots))
     throw new Error(
       `release manifest: screenshots must be skip|upload|replace, got ${out.screenshots}`,
@@ -175,6 +200,8 @@ export function uploadOperation(o) {
   const { store, mode, hasBinary, publishMetadata, releaseNotesOnly, submit, testflight } = o;
   if (releaseNotesOnly) return "notes";
   if (store === "apple") {
+    if (testflight && (submit || publishMetadata))
+      throw new Error("release manifest: a TestFlight upload never submits or publishes a listing");
     if (testflight) return "testflight";
     const base = hasBinary ? "binary" : null;
     const parts = [base, publishMetadata || !base ? "listing" : null, submit ? "submit" : null];
@@ -187,15 +214,20 @@ export function uploadOperation(o) {
 /** One line a person can read before approving. Pure. */
 export function manifestSummary(m) {
   const f = m?.fields ?? {};
+  const sendsPlayBuild = f.store === "play" && /^(binary|promote|lane:deploy)/.test(f.operation);
+  const submitsBuild = f.operation === "listing+submit" ? f.versionCode : null;
   const short = (h) => (h ? `${h.slice(0, 12)}…` : "none");
   return (
     `${f.operation} → ${f.store} ${f.app ?? "(no app id)"} track ${f.track}` +
+    `${f.fromTrack ? ` from ${f.fromTrack}` : ""}` +
     `${f.versionCode ? ` versionCode ${f.versionCode}` : ""}` +
     `${f.appVersion ? ` version ${f.appVersion}` : ""}` +
-    `${f.rollout ? ` rollout ${f.rollout}` : ""}` +
+    `${f.rollout ? ` rollout ${f.rollout}` : sendsPlayBuild ? " rollout to everyone on the track" : ""}` +
+    `${submitsBuild ? ` · submits build ${submitsBuild} from App Store Connect, not checked by PlayDreams` : ""}` +
     `${f.screenshots ? ` · screenshots ${f.screenshots === "replace" ? "REPLACE (deletes the store's copies)" : f.screenshots}` : ""}` +
     `${f.locale ? ` · locale ${f.locale}` : ""}${f.groups ? ` · groups ${f.groups}` : ""}` +
     ` · binary ${short(f.binarySha256)}` +
-    ` · listing ${short(f.bundleSha256)} · account ${f.account ?? "none"}`
+    `${f.storeInfoSha256 ? ` with AppStoreInfo.plist ${short(f.storeInfoSha256)}` : ""}` +
+    ` · listing ${short(f.bundleSha256)} · account ${f.account ?? "NOT NAMED"}`
   );
 }

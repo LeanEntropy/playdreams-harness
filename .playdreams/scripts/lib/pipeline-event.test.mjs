@@ -160,6 +160,7 @@ const PIPELINES = [
   "export-android",
   "export-ios",
   "export-smoke",
+  "export-windows",
   "store-deploy",
   "run-web-smoke",
   "run-web-capture",

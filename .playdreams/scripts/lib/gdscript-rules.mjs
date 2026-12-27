@@ -3,7 +3,7 @@
 // validate_project. Pure apart from the two loaders, which take an injectable fs.
 //
 // Behaviour (ported from validation-service.ts / validation-scoping.ts): comments are stripped
-// with a naive `#.*`, each rule is tested once per line (at most one finding per rule per line),
+// (a `#` inside a string starts none), each rule is tested once per line (at most one finding per rule per line),
 // `# validate-allow: <id>` acknowledges a rule on its line or, in the leading comment header,
 // file-wide; `scope: "web"` rules are skipped only for a known non-web target set; path_pattern /
 // exclude_path_pattern scope by path; threshold rules report once above their limit; load(CONST)
@@ -12,6 +12,7 @@
 // warning, and the path plays no part.
 import * as nodeFs from "node:fs";
 import { dirname, join } from "node:path";
+import { stripGdComments } from "./gdscript-comments.mjs";
 
 export const RULES_REL = join(
   ".playdreams",
@@ -96,7 +97,7 @@ function collectAcks(code) {
 export function checkGdscript(code, { rules, path, targets, autoloads, ignoreAcks = false } = {}) {
   const list = Array.isArray(rules) ? rules : Array.isArray(rules?.rules) ? rules.rules : [];
   const src = typeof code === "string" ? code : "";
-  const lines = src.replace(/#.*/g, "").split("\n");
+  const lines = stripGdComments(src).split("\n");
   const constNames = new Set();
   for (const line of lines) {
     const m = CONST_STRING_RE.exec(line);

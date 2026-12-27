@@ -124,21 +124,25 @@ test("extractArgs builds an ARGUMENT ARRAY — a path with spaces needs no quoti
 
 test("windowExtractArgs SEEKS: -ss/-t come BEFORE -i, never after", () => {
   const args = windowExtractArgs({
-    video: "C:\Users\me\My Videos\boss clip.mp4",
+    video: "C:\\Users\\me\\My Videos\\boss clip.mp4",
     startS: 9,
     durationS: 14.8,
     fps: 6,
     width: 360,
-    outDir: "C:\out dir",
+    outDir: "C:\\out dir",
   });
   const ss = args.indexOf("-ss");
   const t = args.indexOf("-t");
   const i = args.indexOf("-i");
   assert.ok(ss !== -1 && t !== -1 && i !== -1);
-  assert.ok(ss < i && t < i, "after -i ffmpeg DECODES and discards the head of the clip instead of seeking");
+  assert.ok(
+    ss < i && t < i,
+    "after -i ffmpeg DECODES and discards the head of the clip instead of seeking",
+  );
   assert.equal(args[ss + 1], "9");
   assert.equal(args[t + 1], "14.8");
-  assert.equal(args[i + 1], "C:\Users\me\My Videos\boss clip.mp4");
+  assert.equal(args[i + 1], "C:\\Users\\me\\My Videos\\boss clip.mp4");
+  assert.equal(args.at(-1), join("C:\\out dir", "w_%05d.png"));
   assert.ok(
     args.every((a) => !a.includes('"')),
     "never pre-quoted — execFileSync passes them verbatim",
@@ -159,7 +163,13 @@ test("windowExtractArgs scales to an EVEN height, and omits scale when no width 
     "fps=6,scale=360:-2",
     "-2 keeps the aspect and lands on an even height; odd heights are rejected by yuv420 and half the scaler paths",
   );
-  const native = windowExtractArgs({ video: "v.mp4", startS: 0, durationS: 1, fps: 6, outDir: "out" });
+  const native = windowExtractArgs({
+    video: "v.mp4",
+    startS: 0,
+    durationS: 1,
+    fps: 6,
+    outDir: "out",
+  });
   assert.equal(native[native.indexOf("-vf") + 1], "fps=6");
   assert.match(scaled.at(-1), /w_%05d\.png$/);
 });

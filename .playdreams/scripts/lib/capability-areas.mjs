@@ -95,6 +95,7 @@ export function areaOf(rel) {
 }
 
 const GENERATED = new Set([
+  "tests/visual/manifest.json", // the project's own capture list
   ".playdreams/agent-extensions/scripts-index.md",
   ".playdreams/agent-extensions/scripts-index.json",
 ]);

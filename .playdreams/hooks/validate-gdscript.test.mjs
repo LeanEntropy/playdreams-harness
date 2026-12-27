@@ -631,3 +631,10 @@ test("waiver: a GoPeak script carrying a security ack is recorded", () => {
   assert.equal(d.block, false);
   assert.deepEqual(p.events.at(-1).waived, ["security/os-kill"]);
 });
+
+test("boot transition: a colour code hides no call after it; a real comment still does", () => {
+  const found = (line) => detectBootSceneTransition(`func _ready():\n\t${line}\n`);
+  const go = 'get_tree().change_scene_to_file("res://a.tscn")';
+  assert.deepEqual(found(`var c = "#ff0000"; ${go}`), [{ line: 2 }]);
+  assert.deepEqual(found(`var c = "#ff0000" # ${go}`), []);
+});

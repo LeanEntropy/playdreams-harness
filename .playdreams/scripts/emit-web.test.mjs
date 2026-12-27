@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildPreviewHtml, emitWebUi } from "./emit-web.mjs";
+import { activeEngineMap, resolveScreen } from "./ui-resolve.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FX = join(HERE, "__fixtures__", "emit-web");
@@ -295,4 +296,22 @@ test("buildPreviewHtml is deterministic regardless of input order", () => {
     { screen: "b", html: "<p>B</p>" },
   ]);
   assert.equal(a, b);
+});
+
+test("the example in the web-ui-generation skill builds a screen with every element in its place", () => {
+  const skill = readFileSync(
+    join(HERE, "..", "engines", "web", "skills", "web-ui-generation", "SKILL.md"),
+    "utf8",
+  );
+  const [tokens, template, instance] = [...skill.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) =>
+    JSON.parse(m[1]),
+  );
+  const engineMap = activeEngineMap("web");
+  const { uiSpec } = resolveScreen({ tokens, template, instance, engineMap });
+  const { html } = emitWebUi(uiSpec);
+  assert.match(html, />Paused</);
+  for (const { id } of template.elements) {
+    const style = html.match(new RegExp(`data-id="${id}"[^>]*style="([^"]*)"`))?.[1] ?? "";
+    assert.match(style, /left: [1-9]\d*px; top: [1-9]\d*px; width: \d+px; height: \d+px/, id);
+  }
 });

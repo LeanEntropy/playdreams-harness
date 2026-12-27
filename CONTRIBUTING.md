@@ -33,6 +33,15 @@ node --test .playdreams/scripts/<file>.test.mjs   # one file, while you work
 npm test                                          # the whole suite, before you open the PR
 ```
 
+**Working with Claude Code?** In a clone of this repo or of your fork, Claude may change the
+scripts and hooks in `.playdreams/` and run both commands above. Two things to know:
+
+- **Keep the clone for the harness only.** Start a game, switch the engine or run
+  `/update-playdreams-harness` in it, and it counts as a game: Claude can't change those files there any
+  more. Update with `git pull`, and try your change in a separate game folder.
+- **Clone with Git, and keep the name `playdreams-harness` for your fork.** A `.zip` or a renamed fork
+  counts as a game too. There, edit in your own editor.
+
 Add or update tests for what you change. Lint and format with Biome, not ESLint/Prettier:
 `npm install` once, then `npm run lint` (or `npm run lint:fix`).
 

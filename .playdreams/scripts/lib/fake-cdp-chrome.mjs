@@ -1,9 +1,7 @@
-// A fake headless Chrome for tests (never a real browser): `spawnFn` writes DevToolsActivePort into
-// the --user-data-dir it is given, and `connectFn` answers the CDP calls launchPage and a capture
+// A fake headless Chrome for tests (never a real browser): `spawnFn` stands in for
+// its process, and `connectFn` answers the CDP calls launchPage and a capture
 // make, with `png` as the screenshot. `calls` records every method; `profiles` every profile dir.
 // A plain module, NOT a *.test.mjs.
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 
 export function fakeChrome({ png, evaluate = true } = {}) {
   const calls = [];
@@ -14,7 +12,6 @@ export function fakeChrome({ png, evaluate = true } = {}) {
       .find((a) => a.startsWith("--user-data-dir="))
       ?.slice("--user-data-dir=".length);
     profiles.push(dir);
-    writeFileSync(join(dir, "DevToolsActivePort"), "9\n/devtools/browser/fake\n");
     const child = { killed: false, kill: () => (child.killed = true), on() {} };
     children.push(child);
     return child;
@@ -26,7 +23,7 @@ export function fakeChrome({ png, evaluate = true } = {}) {
     if (method === "Page.captureScreenshot") return { data: Buffer.from(png).toString("base64") };
     return {};
   };
-  const connectFn = async () => {
+  const connectFn = () => {
     let onText = () => {};
     return {
       onText: (cb) => {

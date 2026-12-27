@@ -76,6 +76,18 @@ export function writeRewriteInput(updatedInput, stream = process.stdout) {
   stream.write(JSON.stringify(rewriteInputPayload(updatedInput)));
 }
 
+// A WARNING on a call that goes ahead. Claude Code shows nobody the stderr of a hook that exits 0, so
+// the note goes in the JSON: `systemMessage` to the user, `additionalContext` to the agent. No
+// `permissionDecision`, for the reason above: the session's own permission flow still decides.
+export function noticePayload(notice, updatedInput) {
+  const hookSpecificOutput = { hookEventName: "PreToolUse", additionalContext: notice };
+  if (updatedInput) hookSpecificOutput.updatedInput = updatedInput;
+  return { systemMessage: notice, hookSpecificOutput };
+}
+export function writeNotice(notice, updatedInput, stream = process.stdout) {
+  stream.write(JSON.stringify(noticePayload(notice, updatedInput)));
+}
+
 // Best-effort telemetry for any hook-gate outcome. `action` is "block" for a real denial,
 // "standdown" when the loop guard suppressed a block, "not-evaluated" when an installation
 // mismatch meant the gate never ran. The last two matter because stderr is NOT durable: a

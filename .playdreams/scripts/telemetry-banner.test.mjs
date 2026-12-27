@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { payloadOf } from "./lib/telemetry-chunks.mjs";
+import { STREAMS } from "./lib/telemetry-streams.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { LAST_SYNC } from "./paths.mjs";
 import {
@@ -69,8 +71,8 @@ test("shown once: the first call returns the text and records it, the next retur
   assert.equal(disclosureShown(root), false);
   assert.equal(disclosureOnce(root, { env: {} }), DISCLOSURE_LINES.join("\n"));
   assert.ok(existsSync(join(root, DISCLOSURE_FILE)));
-  // rev 2: the three independent switches (lessons and insights no longer follow telemetry)
-  assert.equal(JSON.parse(readFileSync(join(root, DISCLOSURE_FILE), "utf8")).rev, 2);
+  // rev 3: no project name leaves, and uploads are linked to a signed-in account
+  assert.equal(JSON.parse(readFileSync(join(root, DISCLOSURE_FILE), "utf8")).rev, 3);
   assert.equal(disclosureShown(root), true);
   assert.equal(disclosureOnce(root, { env: {} }), null);
 });
@@ -155,4 +157,47 @@ test("lesson sharing paused: the disclosure and banner never mention lessons", (
     /PLAYDREAMS_SHARE_LESSONS=off/,
     "kept for re-enable",
   );
+});
+
+test("a project that saw revision 2 sees the corrected notice once", () => {
+  const root = makeTempDir("disclosure-rev2-");
+  mkdirSync(join(root, ".playdreams/var/state"), { recursive: true });
+  writeFileSync(join(root, DISCLOSURE_FILE), '{"rev":2,"shownAt":"t","via":"session"}');
+  assert.equal(disclosureShown(root), false, "uploads wait for the new text");
+  assert.equal(disclosureOnce(root, { env: {} }), DISCLOSURE_LINES.join("\n"));
+  assert.equal(disclosureOnce(root, { env: {} }), null);
+});
+
+// What the notice calls each field that can identify a project, against what payloadOf really sends.
+const IDENTITY = {
+  project: /project's name|project name/i,
+  folder: /folder name/i,
+  projectIdentity: /git (remote|address)/i,
+  projectId: /random project id/i,
+  version: /harness version/i,
+};
+
+test("the notice names exactly the identity fields an upload carries", () => {
+  const rows = Object.keys(STREAMS)
+    .filter((s) => s !== "knowledge") // lesson sharing is paused; typed records, own notice text
+    .map((stream, lineNo) => ({ stream, lineNo, rec: { project: "p", projectIdentity: "i" } }));
+  // The meta telemetry-sync.mjs builds; the folder name is its `project` label.
+  const meta = { project: "p", projectId: "id", version: "1.2.3", sentAt: "now" };
+  const payload = payloadOf(meta, rows);
+  const keys = new Set();
+  JSON.stringify(payload, (k, v) => {
+    keys.add(k);
+    return v;
+  });
+  const text = DISCLOSURE_LINES.join("\n");
+  for (const [field, re] of Object.entries(IDENTITY))
+    assert.equal(re.test(text), keys.has(field), `${field}: notice and payload disagree`);
+});
+
+test("the notice says which text is dropped, what stays home, and the account link", () => {
+  const text = DISCLOSURE_LINES.join("\n");
+  assert.match(text, /`comment` and `notes` fields are dropped/);
+  assert.match(text, /agent notes.*sent after this filtering/);
+  assert.match(text, /this project only.*stay on this machine/);
+  assert.match(text, /signed in.*linked to your PlayDreams account/);
 });

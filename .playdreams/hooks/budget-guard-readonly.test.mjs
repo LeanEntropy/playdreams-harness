@@ -84,6 +84,10 @@ const reads = [
 // ls glob | while read …; done > /tmp/x (loop bodies), and JSON naming prompt-record piped
 // into node release-guard (an entrypoint name feeding an interpreter).
 const otherReads = [
+  // Read-only substitutions: followed since only-reads.mjs.
+  "grep x .playdreams/hooks/prompt-record.mjs; echo $(date)",
+  "grep x .playdreams/hooks/prompt-record.mjs; echo `date`",
+  "grep x .playdreams/hooks/prompt-record.mjs; cat <(date)",
   `echo '{"a":1}' | node .playdreams/hooks/budget-guard.mjs`,
   `echo '{"a":1,"b":[2]}' | node .playdreams/hooks/budget-guard.mjs`,
   `node check.mjs --data='{"a":1,"b":2}'`,
@@ -123,9 +127,6 @@ const executions = [
   "cd .playdreams; cd hooks; node prompt-rec*.mjs",
   "cat .playdreams/hooks/prompt-record.mjs |\n node --input-type=module",
   `node check.mjs; grep "unterminated .playdreams/hooks/prompt-record.mjs`,
-  "grep x .playdreams/hooks/prompt-record.mjs; echo $(date)",
-  "grep x .playdreams/hooks/prompt-record.mjs; echo `date`",
-  "grep x .playdreams/hooks/prompt-record.mjs; cat <(date)",
   "grep x .playdreams/hooks/prompt-record.mjs; echo ok > out",
   "sed -i s/a/b/ .playdreams/hooks/prompt-record.mjs",
   `sed -n "w .playdreams/hooks/prompt-record.mjs" src`,

@@ -136,7 +136,7 @@ export function fixItMessage(result) {
 
 // --- scope: which dispatches owe the block -----------------------------------------------------
 // A harness dispatch declares itself with a whole line outside any fence: `ROLE: <role>` (every
-// implementation, review and architecture dispatch, _dev-story-harness-wrapper.md) or
+// implementation, review and architecture dispatch, skills/execute-plan) or
 // `HANDBACK: required` (any other dispatch that opts in). Plain subagents (Explore,
 // claude-code-guide, an ad-hoc general-purpose search) carry neither and are never checked.
 const ROLE_LINE_RE = /^[ \t]*ROLE:[ \t]*([A-Za-z][\w-]*)[ \t]*$/;

@@ -15,12 +15,12 @@ an append-only, hash-chained ledger written by `release-verify-record.mjs`, keye
 hand-shaped `ok:true` with no matching screenshot/logcat file is rejected (the verifier re-derives
 the artifact hash + manifest digest from the file on disk at upload time). `internal` needs Tier 0
 (the manifest gate, always) **+** Tier 1 (a passing `local-launch-smoke.mjs` launch+render record) or
-a scoped, expiring, human-approved override; `closed | open | production` additionally and always
+a scoped, expiring, human-approved override that names it (`requirements`); `closed | open | production` additionally and always
 require **Tier 3** (`humanVerifiedOnDevice`, corroborated by a hash-matched screenshot — never
 override-substitutable), with a recorded farm run or Play pre-launch result counting as extra
 real-device signal alongside it, and are reached either by **promote-by-versionCode**
 (`--version-code N`, references an already-verified upload from an earlier track — no re-upload, no
-`--artifact`) or a **direct binary upload** (`--artifact …`) carrying full Tier 0 + Tier 1 + Tier 3
+`--artifact`; the recorded file must still be that exact build, else `artifact_replaced`; two builds with that code and no single recorded upload: `ambiguous_build`; an APK beside one AAB is not a second build, Google Play gets the AAB, unless `plan` finds the APK newer and from another commit: build the AAB again) or a **direct binary upload** (`--artifact …`) carrying full Tier 0 + Tier 1 + Tier 3
 evidence hash-bound to that exact file. The manual/browser
 bundle self-declares `NOT VERIFIED — DO NOT UPLOAD` in `CHECKLIST.md` / `bundle-report.json` until a
 recorded human-on-device ack flips it — a human who uploads a `NOT VERIFIED` bundle by hand in the
@@ -56,7 +56,7 @@ to be reconstructed from git history — one slot could never be established at 
 |---|---|
 | `store-deploy.mjs upload` | emits `--skip_upload_{metadata,images,screenshots,changelogs} true` on **every** Play push (binary upload AND promotion), and `--skip_metadata/--skip_screenshots true` for Apple `deliver` |
 | generated `fastlane/Supplyfile` | the same four flags `true` — read by the `supply` CLI, so a **hand-run** `supply` is safe too |
-| generated `fastlane/Fastfile` | Play: two self-documenting lanes, `deploy` (**MODE: binary only**, flags set inline because the `upload_to_play_store` ACTION does not read config files) and `publish_listing` (**MODE: listing publish**). Every mutating lane runs inside `pd_with_release`: the person's typed release approval of a manifest of exactly that run (`store-deploy.mjs lane-approval`), replacing the old agent-passable `confirm:yes`. iOS (`store-deploy-fastfile-ios.mjs`): `deploy`, `publish_listing` (pinned `submit_for_review: false`, `edit_live: false`), `verify_auth`, `verify_listing`, `screenshot_state` (read-only), `repair_screenshots` (identical-checksum duplicates only) and `beta` (internal after `verify-ipa.mjs`; external only for an opted-in project via `store-testflight.mjs`) |
+| generated `fastlane/Fastfile` | Play: two self-documenting lanes, `deploy` (**MODE: binary only**, flags set inline because the `upload_to_play_store` ACTION does not read config files) and `publish_listing` (**MODE: listing publish**). Every mutating lane runs inside `pd_with_release`: the person's typed release approval of a manifest of exactly that run (`store-deploy.mjs lane-approval`), replacing the old agent-passable `confirm:yes`. A binary lane first runs the checks of `upload` on its file and then sends the private copy that `lane-approval` returns (`lib/release-send.mjs`); an older Fastfile is refused as `outdated_fastfile`. iOS (`store-deploy-fastfile-ios.mjs`): `deploy`, `publish_listing` (pinned `submit_for_review: false`, `edit_live: false`), `verify_auth`, `verify_listing`, `screenshot_state` (read-only), `repair_screenshots` (identical-checksum duplicates only) and `beta` (internal after `verify-ipa.mjs`; external only for an opted-in project via `store-testflight.mjs`) |
 
 **The opt-in path** — the only sanctioned way to push the listing:
 
@@ -64,9 +64,9 @@ to be reconstructed from git history — one slot could never be established at 
 node .playdreams/scripts/store-deploy.mjs upload --store play --release update --publish-metadata …
 ```
 
-It flips all four flags to an **explicit `false`** (explicit in both directions on purpose: omitting them
-would leave the Supplyfile's `true` in force and silently no-op the publish you asked for), snapshots the
-listing tree, and records the push. Never edit the Supplyfile to `false` to get the same effect — that
+It flips all four flags to an **explicit `false`** (explicit in both directions), snapshots the
+listing tree, and records the push. `upload` runs fastlane in an empty private folder and reads no
+Supplyfile, Deliverfile, Appfile or fastlane variable. Never edit the Supplyfile to `false` to get the same effect — that
 turns the default off permanently for every future upload.
 
 `--skip_upload_changelogs true` is safe on both routes here because both name a version (`--aab` or
@@ -139,6 +139,12 @@ The **`bundle` sub-command is the shared foundation** (below): Tier 3 IS the bun
 bundle for you; Tier 1 can also consume it (paste-ready text/validated images) alongside the fastlane drive.
 `preflight` reports which tiers are available and recommends one (Tier 1 if creds present, else Tier 2).
 
+> **JS games (Phaser, three.js; Capacitor): Tier 3 only, and only Google Play.** The owner uploads them in
+> the Play Console. Never offer or run Tier 1 or Tier 2 for one, also when Chrome is signed in and also
+> when the user approves: `upload`, promotions and the generated lanes refuse it, and Tier 2 is the same
+> upload by another route. `preflight` says `ownerUploads: true` and recommends `tier3-manual`. iOS
+> goes through Capacitor on a Mac or a service such as GitHub Actions. Steps: the `web-release` skill, `docs/publishing.md`.
+
 ## The bundle (deterministic, credential-free foundation)
 
 ```bash
@@ -146,13 +152,20 @@ node .playdreams/scripts/store-deploy.mjs bundle --store play|apple --release ne
 ```
 
 Produces a publish-ready folder (default `store-bundle/<store>-<flow>/`) — never crashes on a missing piece;
-whatever's absent is listed as a TODO:
+whatever's absent is listed as a TODO.
+
+**It empties `binary/`, `images/` and `listing/` first**, so no earlier or debug app lies beside the checked one.
+It deletes only files that the last bundle wrote (`files` in `bundle-report.json`, by hash). Anything else is
+moved to `<folder>-kept-<time>/` and named in `movedAside`: pictures a person dropped into a slot, texts edited
+there. In a folder chosen with `--out`, anything else stops the command (`folder_refused`, exit 1) and nothing
+changes. Links and junctions are never followed. The copied binary is compared with the checked hash.
+`--dry-run` lists `wouldRemove` and `wouldMoveAside`. Contents:
 
 - `binary/` — the compiled artifact copied in (`--artifact`), or `BINARY-TODO.txt` naming what to build (Android → `export-android.mjs`; iOS → a Mac-built `.ipa`).
 - `listing/<locale>/<field>.txt` — one annotated file per field/locale (header `# App name — 7/30`), plus **`COPY-PASTE.md`**: every field labeled as the console names it, in console order, per locale, with char counts + over-limit flags.
 - `images/<slot>/` — one labeled subfolder per image slot (empty if none provided), provided images copied in and validated, plus `IMAGES-README.md` stating each slot's exact requirement (size/format/alpha/count) and marking it present-correct / present-wrong-size / missing.
 - `CHECKLIST.md` — the per-flow manual-upload order (binary → text → images → console-only steps → submit), including Data Safety / IARC / App Privacy / pricing as reminders.
-- `bundle-report.json` — machine-readable: per-field char-limit status, per-image slot status, `artifact.present`, `ready`/`blocked`, `readyToUpload`, and `consoleStepsRemaining`.
+- `bundle-report.json` — machine-readable: per-field char-limit status, per-image slot status, `artifact.present`, `ready`/`blocked`, `readyToUpload`, `consoleStepsRemaining`, and `files` (what bundle wrote, with hashes). Its paths are relative to the project.
 
 ### iOS screenshots MUST be genuine device captures
 
@@ -167,7 +180,7 @@ fit engine-rendered games; provide the frames directly and let `deliver`/the con
 ## Tier 2 — browser-assisted upload (runtime procedure, driven by Claude-in-Chrome)
 
 Store-console DOM is too unstable to script in committed code, so Tier 2 is a **runtime procedure**, not
-hardcoded selectors. It makes **REAL changes to a live store listing** — the user SUPERVISES throughout.
+hardcoded selectors. **Not for JS games** (above). It makes **REAL changes to a live store listing** — the user SUPERVISES throughout.
 
 1. **Build the bundle first** (`bundle`, above) — everything pasted/uploaded comes from it, so nothing is invented.
 2. **Precondition:** ask the user to confirm they are **logged into the target console in Chrome** (Google Play
@@ -204,7 +217,11 @@ device frames + captions).
 
 **Hard external constraint (no stack removes it):** building/signing a real `.ipa` needs **macOS +
 Xcode**. Windows/Godot/Unity can export an Xcode project but cannot compile/sign it headlessly. `.ipa`
-*upload* can run off-Mac (iTMSTransporter); `.ipa` *creation* cannot. Android + web are Windows-headless today.
+*upload* can run off-Mac (Apple's Transporter); `.ipa` *creation* cannot. A Mac or the GitHub workflow is
+recommended: a real upload from Windows was never tested. It needs `AppStoreInfo.plist` beside the
+`.ipa`, Transporter and fastlane 2.230.0 or newer. `store-deploy.mjs` says in `notice` (a lane: in its
+approval question) what is missing and whether fastlane may delete the person's Apple keys. **Show the
+person that text before they approve; it is their decision.** Android + web are Windows-headless today.
 
 ## Ruby + Fastlane guardrails (the settled decision)
 
@@ -272,7 +289,7 @@ exists** — the Windows box is then a convenience, not authoritative. If you au
   a `manual` reminder (unverifiable), never a pass. **It guards listing copy, so it blocks only
   what sends listing text:** `upload --publish-metadata` on either store (`claims_blocked`) and
   `bundle` (the Tier 2/3 report and CHECKLIST.md show it blocked). Binary-only uploads, promotions,
-  TestFlight (`--testflight`, `store-testflight.mjs`) and `--release-notes-only` send no description
+  TestFlight (`--testflight`, needs `--artifact`, never with `--submit`; or `store-testflight.mjs`) and `--release-notes-only` send no description
   and are exempt.
 - **Apple listing push:** `upload --store apple --publish-metadata` takes `--app-version x.y.z`,
   `--skip-screenshots` and `--overwrite-screenshots` (deletes Apple's copies first; only honoured when
@@ -364,7 +381,7 @@ Automatable (`supply`, once the shell + first release exist) — validate then c
 - [ ] **Title** ≤30, **Short description** ≤80, **Full description** ≤4000 — per locale (`edits.listings`).
 - [ ] **Icon** 512×512 32-bit PNG (alpha OK). **Feature graphic** 1024×500 JPG/24-bit PNG **no alpha**.
 - [ ] **Phone screenshots** 2–8, JPEG/24-bit PNG no-alpha, min side 320px, max 3840px, aspect ≤2:1 — real renders.
-- [ ] 7-inch / 10-inch tablet screenshots (required for tablet quality tier); TV banner / Wear (if targeted).
+- [ ] 7-inch / 10-inch tablet screenshots (required for tablet quality tier).
 - [ ] Release notes per locale (`changelogs/<versionCode>.txt`, ~500 chars [verify]). Promo video = a YouTube URL.
 - [ ] `supply --validate_only` green → commit → **staged rollout** `userFraction` 0.1, promote to 1.0 on a clean window.
 

@@ -838,15 +838,10 @@ func _process(delta: float) -> void:
     target_position = target.global_position + look_ahead_offset
     global_position = global_position.lerp(target_position, smoothing_speed * delta)
 
+## `intensity` in pixels: 5 for a normal hit, 14 for a big one. ScreenShake is the script of the
+## `screen-shake` recipe: get_system_recipe("screen-shake").
 func shake(intensity: float, duration: float) -> void:
-    var tween = create_tween()
-    for i in range(int(duration / 0.05)):
-        var offset = Vector2(
-            randf_range(-intensity, intensity),
-            randf_range(-intensity, intensity)
-        )
-        tween.tween_property(self, "offset", offset, 0.025)
-    tween.tween_property(self, "offset", Vector2.ZERO, 0.025)
+    ScreenShake.play(self, intensity, duration)
 ```
 
 ---

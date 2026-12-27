@@ -1,5 +1,6 @@
 // The Wan adapter's RunComfy HTTP plumbing — transport, auth, typed errors and secret scrubbing —
 // split from wan.mjs to keep each file under the line cap. Internal: wan.mjs is the contract.
+import { goneFrom } from "./provider-error.mjs";
 import { ProviderError } from "./wan-modes.mjs";
 
 export const RUNCOMFY_API_BASE = "https://model-api.runcomfy.net/v1";
@@ -93,7 +94,7 @@ export async function httpError(res, what, ctx) {
           ? "RESOURCE_EXHAUSTED"
           : "HTTP_ERROR";
   const hint = code === "AUTH" ? " (check RUNCOMFY_TOKEN and its spares)" : "";
-  return new ProviderError(
+  const e = new ProviderError(
     code,
     scrub(
       `RunComfy ${what} failed: HTTP ${res.status}${hint} ${String(detail).slice(0, 300)}`.trim(),
@@ -101,6 +102,7 @@ export async function httpError(res, what, ctx) {
     ),
     { httpStatus: res.status, retryable: res.status === 429 || res.status >= 500 },
   );
+  return Object.assign(e, { gone: goneFrom(res.status, what, j?._rawText === undefined) });
 }
 
 export async function getJson(ctx, path, what, key) {

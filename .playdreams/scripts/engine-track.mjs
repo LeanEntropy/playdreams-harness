@@ -21,16 +21,11 @@ import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveGameRoot } from "./game-dir.mjs";
 import { hashContent, SEED_HASHES_PATH, STOCK_HASHES_PATH } from "./install-into.mjs";
-import {
-  readTrack,
-  slimClaudeMd,
-  trackSeedRel,
-  trackShipsCommand,
-  trackSource,
-} from "./lib/engine-track.mjs";
+import { readTrack, slimClaudeMd, trackSeedRel, trackSource } from "./lib/engine-track.mjs";
 import { withEngineVersion } from "./lib/engine-version.mjs";
 import { resolveWriteVersion } from "./lib/engine-version-detect.mjs";
 import { execFileSync } from "./lib/env-child.mjs";
+import { shipsCommand } from "./lib/listed-commands.mjs";
 import { repoRoot } from "./paths.mjs";
 import { mergeSettingsHooksFile, renderSettingsHooksReport } from "./settings-hooks-merge.mjs";
 
@@ -110,7 +105,7 @@ export function applyTrack({ fsLike = nodeFs, root, engine, dryRun = false }) {
   for (const name of present) {
     const rel = `.claude/commands/${name}`;
     const text = fsLike.readFileSync(P(rel), "utf8");
-    if (!trackShipsCommand(track, rel)) {
+    if (!shipsCommand(rel, { track, config: cfg, targetRoot: root, fsLike })) {
       if (!isStock(rel, text))
         lines.push(`[track] kept ${rel} (customized; not on the ${engine} track)`);
       else {

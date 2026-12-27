@@ -35,7 +35,7 @@ export function structuralDiff(r) {
   if (r.owner === "template") d.template = r.template;
   else d.screen = r.screen;
   if (r.op === "add") {
-    if (!r.element || !r.element.id || !r.element.node)
+    if (!r.element?.id || !r.element.node)
       return { ok: false, reason: "add reading needs element {id, node, ...}" };
     d.element = r.element;
     if (r.parent != null) d.parent = r.parent;

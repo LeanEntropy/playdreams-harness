@@ -146,6 +146,8 @@ export function parseDeclaredModules(gradleFiles) {
   const out = [];
   for (const f of gradleFiles || []) {
     const t = f.text || "";
+    // settings.gradle only gives the plugin its version (Godot 4.8 does). It declares no pack.
+    if (/(^|[\\/])settings\.gradle(\.kts)?$/.test(f.relPath ?? "")) continue;
     if (/['"]com\.android\.asset-pack['"]/.test(t)) {
       const nm = /packName\s*=\s*"([^"]+)"/.exec(t);
       out.push({ name: nm ? nm[1] : moduleDir(f.relPath), kind: "asset-pack" });

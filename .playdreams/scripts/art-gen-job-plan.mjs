@@ -12,7 +12,7 @@ import { declaresPrice, itemPrice, perceptionQuote, probePrice } from "./art-gen
 import { intentWarnings, markReuse } from "./art-gen-reuse.mjs";
 import { blobPath, freezePlan } from "./art-plan-store.mjs";
 import { versionRef } from "./art-version-source.mjs";
-import { canonicalModelId } from "./image-model-profiles.mjs";
+import { withBackend } from "./image-backend-choice.mjs";
 import { enforceCharacterBaseline } from "./jen-character-sheet.mjs";
 import {
   characterSheetNames,
@@ -21,7 +21,7 @@ import {
 } from "./jen-generate-guards.mjs";
 import { ASSET_TYPES, REF_ROLES } from "./prompt-recipes.mjs";
 import { parseEstimateBody } from "./sprite-studio-api-image-body.mjs";
-import { IMAGE_MODELS, modelEntry } from "./sprite-studio-backends.mjs";
+import { DEFAULT_MODEL, modelEntry } from "./sprite-studio-backends.mjs";
 import { StoreError } from "./sprite-studio-ids.mjs";
 import { readArtDirection } from "./sprite-studio-image-plan.mjs";
 import { resolveBackground } from "./transparency.mjs";
@@ -102,13 +102,11 @@ function expand(args) {
   return Array.from({ length: n }, (_, i) => ({ ...base, out: suffixOut(base.out, i, n) }));
 }
 
-function normalize(repoRoot, it, i) {
+function normalize(repoRoot, it, i, cfg) {
   const tag = it.label || `item ${i + 1}`;
   if (!String(it.prompt ?? "").trim()) bad("BAD_FIELD", `${tag}: a prompt is required`);
-  const backend =
-    it.backend ?? IMAGE_MODELS.find((m) => m.id === canonicalModelId(it.model))?.backend;
   const shape = parseEstimateBody(
-    pick({ ...it, backend, count: 1 }, ["backend", "model", "size", "quality", "count"]),
+    pick({ ...withBackend(it, cfg), count: 1 }, ["backend", "model", "size", "quality", "count"]),
   );
   if (it.outputFormat && it.outputFormat !== "png")
     bad(
@@ -158,7 +156,11 @@ function guard(repoRoot, items) {
 function checkRefs(it, derived) {
   const entry = modelEntry(it.backend, it.model);
   const n = it.refs.length + (derived ? 1 : 0);
-  if (n && entry && !entry.refCapable) bad("BAD_FIELD", `${it.model} takes no reference images`);
+  if (n && entry && !entry.refCapable)
+    bad(
+      "BAD_FIELD",
+      `${it.model} on ${it.backend} takes no reference images; name a model that does, e.g. --model ${DEFAULT_MODEL}`,
+    );
   if (entry?.maxRefs && n > entry.maxRefs)
     bad("BAD_FIELD", `${it.model} accepts at most ${entry.maxRefs} reference images (got ${n})`);
   if (entry?.refsRequired && !n)
@@ -173,7 +175,7 @@ export function prepareJob(args, { repoRoot, cfg = {}, studioRoot }) {
     bad("BAD_FIELD", `a job holds 1-${MAX_JOB_ITEMS} images (got ${raw.length})`);
   const items = guard(
     repoRoot,
-    raw.map((it, i) => normalize(repoRoot, it, i)),
+    raw.map((it, i) => normalize(repoRoot, it, i, cfg)),
   );
   const priced = items.map((it) => {
     const derived = Boolean(it.layer && it.layer.role !== "composite") || args.fromImageId != null;
@@ -204,11 +206,13 @@ export function jobQuote(args, deps) {
     usd: Number(items.reduce((s, i) => s + i.usd + i.probeUsd, 0).toFixed(6)),
     ...(warnings.length ? { warnings } : {}),
     ...(probeUsd ? { probeUsd } : {}),
+    backend: [...new Set(items.map((i) => i.backend))].join("+"),
     model: models.length === 1 ? models[0] : models.join("+"),
     count: items.length,
     declaredPrice: declaresPrice(items),
     items: items.map((i) => ({
       label: i.label,
+      backend: i.backend,
       model: i.model,
       usd: i.usd,
       layer: i.layer?.name,

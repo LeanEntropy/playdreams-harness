@@ -60,6 +60,7 @@
       "floor": "2.4.1",
       "advisory": "GHSA-v24g-v3px-jxv7"
     },
+    "optOut": "The editor bridge is optional: to go without it, set \"editorBridge\": \"none\" in .playdreams/config.json",
     "extraDeps": {
       "ws": "8.18.3"
     },

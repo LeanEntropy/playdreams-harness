@@ -6,6 +6,12 @@
 // else THROWS — an unknown layout is never guessed (fail-closed; the caller falls back to the
 // labelled source binding). Cross-checked against Godot 4.6 engine source
 // (core/io/file_access_pack.{h,cpp}, core/io/pck_packer.cpp).
+// v4 (Godot 4.7+) is v3 plus a salt that only an ENCRYPTED sparse directory uses, and encrypted
+// directories are refused here anyway (checked against the 4.8 source and real 4.8 web and Windows
+// packs). A format newer than that throws an error callers report as "not checked" (lib/newer-pack.mjs).
+import { newerPackError } from "./lib/newer-pack.mjs";
+
+const NEWEST_FORMAT = 4;
 const MAGIC = 0x43504447; // "GDPC" as uint32 LE
 
 // pack-level flags (header offset 20)
@@ -26,7 +32,8 @@ export function readPckHeader(buf, base = 0) {
   if (buf.length < base + 104 || buf.readUInt32LE(base) !== MAGIC)
     throw new Error(`not a PCK at offset ${base} (bad GDPC magic)`);
   const version = buf.readUInt32LE(base + 4);
-  if (version < 2 || version > 3)
+  if (version > NEWEST_FORMAT) throw newerPackError(version, NEWEST_FORMAT);
+  if (version < 2)
     throw new Error(`unsupported pack format version ${version} — refusing to guess the layout`);
   const h = {
     base,

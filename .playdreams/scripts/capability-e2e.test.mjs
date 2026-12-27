@@ -112,7 +112,7 @@ test("art-studio extension reaches the collector, anonymous and apart from ident
     body.insights[0].suggestion,
     /^Bakes 2D sprite sheets.* \[cap r=[0-9a-f]{16} v=1 i=1 files=3 added=2 size=S engine=godot\]$/,
   );
-  assert.equal(body.project, "");
+  assert.equal("project" in body, false, "no project name, not even an empty one (payloadOf)");
   assert.equal(body.projectId, "");
   // no code, file name, path, line or 8-word run of a member leaves
   const raw = caps[0].body.toLowerCase();

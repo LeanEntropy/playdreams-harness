@@ -243,6 +243,28 @@ test("stopNotice: idleMs null (first prompt ever) -> shows", async () => {
   assert.equal(await stopNotice(root, stopOpts()), noticeText(plain));
 });
 
+// The first turn can end while a first install's detached finishing steps still run.
+test("stopNotice: a fresh install's steps are silent while running; a failure is told, not as an update", async () => {
+  const notice = async (previousVersion, stamp) => {
+    const root = fresh();
+    const put = (rel, v) => writeFileSync(join(root, ".playdreams", rel), JSON.stringify(v));
+    put("harness-version.json", { version: "1.2.0", commit: "c2", previousVersion });
+    if (stamp) put("var/state/post-steps.json", stamp);
+    writeStamp(root, { idleMs: null });
+    return stopNotice(root, stopOpts({ pending: undefined }));
+  };
+  const failed = { commit: "c2", ok: false };
+  assert.equal(await notice(null), null, "still running");
+  assert.equal(await notice(null, { commit: "c2", ok: true }), null, "done");
+  const text = await notice(null, failed);
+  assert.match(text, /setup not finished/);
+  assert.match(text, /post-update\.mjs$/);
+  assert.doesNotMatch(text, /harness update|post-update steps/i);
+  // An updated project keeps its line, running or failed.
+  assert.equal(await notice("1.1.0"), MIGRATION_LINE);
+  assert.equal(await notice("1.1.0", failed), MIGRATION_LINE);
+});
+
 test("stopNotice: canShow false -> null, day not written, activity recorded", async () => {
   const root = fresh();
   writeStamp(root, { idleMs: 5_000_000 });

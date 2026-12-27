@@ -34,6 +34,13 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  inlineMapMessage,
+  isMapFile,
+  leftOutLine,
+  mapsIn,
+  withoutMapLink,
+} from "./lib/source-maps.mjs";
 import { COMPANION_DIR, VAR_DIR } from "./paths.mjs";
 import { buildSite, notifyText, notifyUrl } from "./render-companion-site.mjs";
 import { buildDist } from "./web-run-util.mjs";
@@ -57,19 +64,25 @@ export function rewriteRootAssetPaths(html) {
   return String(html ?? "").replace(/(\s(?:src|href)=")\/(?!\/)/g, "$1./");
 }
 
+// The copy is for testers, so it carries no source code: map files stay in dist/, and a script's last
+// line no longer names one.
 function copyDirRecursive(srcDir, destDir) {
   mkdirSync(destDir, { recursive: true });
   for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
     const s = path.join(srcDir, entry.name);
     const d = path.join(destDir, entry.name);
     if (entry.isDirectory()) copyDirRecursive(s, d);
+    else if (isMapFile(s)) console.error(`[web-playtest] ${leftOutLine(s)}`);
+    else if (/\.(?:[cm]?js|css)$/i.test(entry.name))
+      writeFileSync(d, withoutMapLink(readFileSync(s)));
     else copyFileSync(s, d);
   }
 }
 
 // Copy `<prototypeDir>/dist/` into the companion build location for
 // `prototypeId`, rewriting the copy's index.html in place. Throws if dist/
-// wasn't built. Returns the absolute paths of the copy dir + its index.html.
+// wasn't built, or if a file in it holds its own source map. Returns the
+// absolute paths of the copy dir + its index.html.
 export function publishBuildAssets(prototypeDir, prototypeId, root = HARNESS_ROOT) {
   const distDir = path.join(prototypeDir, "dist");
   const distIndex = path.join(distDir, "index.html");
@@ -78,6 +91,8 @@ export function publishBuildAssets(prototypeDir, prototypeId, root = HARNESS_ROO
       `no dist/index.html in ${prototypeDir} — build the prototype first (npm run build), or drop --no-build`,
     );
   }
+  const inline = mapsIn(distDir).find((f) => !isMapFile(path.join(distDir, f)));
+  if (inline) throw new Error(inlineMapMessage(path.join(distDir, inline)));
   const destDir = buildDirFor(prototypeId, root);
   rmSync(destDir, { recursive: true, force: true }); // drop any stale prior copy
   copyDirRecursive(distDir, destDir);
@@ -133,7 +148,7 @@ export function buildPlaytestSession({
       ...(Number.isFinite(width) ? { width } : {}),
       ...(Number.isFinite(height) ? { height } : {}),
     },
-    questions: questions && questions.length ? questions : defaultQuestions(),
+    questions: questions?.length ? questions : defaultQuestions(),
     group: group ?? prototypeId,
   };
 }

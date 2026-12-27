@@ -5,9 +5,8 @@
 //
 // WHAT IT DOES WITH A FINDING. Testing with research-derived assets is allowed; RELEASING them is
 // not. So: every copy is added to a managed .gitignore block (teardown-gitignore.mjs) so it is not
-// committed, the finding is recorded for the SessionStart warning, and only the production/release
-// paths (export-android --release, export-ios, store-deploy bundle|upload) REFUSE — through
-// exportLeakCheck(..., { release: true }). Debug exports and export-smoke only warn.
+// committed, the finding is recorded for the SessionStart warning, and only store-deploy
+// bundle|upload REFUSES, through exportLeakCheck(..., { release: true }). Every build only warns.
 //
 //   node .playdreams/scripts/teardown-leak-guard.mjs [--manifest <m.json>[,<m2.json>]]
 //        [--repo <dir>] [--ship-dir <dir>] [--config <leak-guard.config.json>] [--fast] [--json]
@@ -212,8 +211,8 @@ export function runLeakGuard(
 }
 
 /**
- * For export/store scripts: null when clean, else { block, message }. `release: true` (a production
- * or store path) BLOCKS — including when the check cannot run; otherwise it is a warning only.
+ * For export/store scripts: null when clean, else { block, message }. `release: true` (a store
+ * upload) BLOCKS — including when the check cannot run; otherwise it is a warning only.
  */
 export function exportLeakCheck(repo, { release = false, ...deps } = {}) {
   if (!teardownPresent(repo)) return null;
@@ -223,9 +222,20 @@ export function exportLeakCheck(repo, { release = false, ...deps } = {}) {
   if (release && r.verdict.status !== "pass" && r.verdict.status !== "unverifiable")
     return {
       block: true,
-      message: `teardown leak check could not run (${r.verdict.reason ?? r.verdict.status}) — the release is REFUSED until it does.`,
+      message: `teardown leak check could not run (${r.verdict.reason ?? r.verdict.status}) — the upload is REFUSED until it does.`,
     };
   return null;
+}
+
+/** For a build: the finding as one line, or null. It never stops the build. */
+export function buildLeakWarning(repo, check = exportLeakCheck) {
+  try {
+    const leak = check(repo);
+    if (!leak) return null;
+    return `material from a studied game is in the project, see node .playdreams/scripts/teardown-leak-guard.mjs: ${leak.message.split("\n")[1]?.trim() ?? leak.message}`;
+  } catch (e) {
+    return `the check for material from a studied game could not run: ${e?.message ?? e}`;
+  }
 }
 
 function arg(argv, name) {

@@ -7,7 +7,9 @@
 // backdrop closes it; a click on the image does not. It is a role="dialog" aria-modal element that
 // takes focus, returns focus to what opened it, and stops the page scrolling behind it. Its
 // stylesheet is studio-lightbox.css; studio-layout.test.mjs allows overlay styles for
-// `.ss-lightbox` and nothing else. `doc` and `load` are test seams.
+// `.ss-lightbox` and nothing else. `doc` and `load` are test seams. Opened from a page's detail
+// preview with a `step` (gridStepper), ArrowLeft / ArrowRight show the previous / next image of
+// that page's grid, selecting it as a click would; it stops at the ends.
 import { mediaBlobUrl } from "./ss-common.js";
 
 export const LIGHTBOX_CLASS = "ss-lightbox";
@@ -15,7 +17,7 @@ export const NOSCROLL_CLASS = "ss-noscroll";
 export const MIN_ZOOM = 1; // fit
 export const MAX_ZOOM = 8;
 const STEP = 1.25;
-let shown = null; // { box, img, opener, onKey, doc, view: { scale, x, y }, drag }
+let shown = null; // { box, img, opener, onKey, doc, load, step, url, view: { scale, x, y }, drag }
 
 /** The open lightbox's zoom and pan ({ scale, x, y }), or null. */
 export const lightboxView = () => (shown ? { ...shown.view } : null);
@@ -79,8 +81,39 @@ function wireZoom(s) {
   for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, stop);
 }
 
+// Show `url` in the open dialog: the authenticated fetch, ignored if another image took its place.
+function fill(s, url) {
+  s.url = url;
+  s.load(url).then(
+    (u) => {
+      if (shown === s && s.url === url) s.img.src = u;
+    },
+    () => {
+      if (shown === s && s.url === url) s.img.alt = "the image failed to load";
+    },
+  );
+}
+
+const typing = (t) => !!(t?.isContentEditable || t?.closest?.("input, textarea, select, [contenteditable]"));
+
+// ArrowLeft / ArrowRight: the page's step picks the neighbour (and selects it) or returns null at an end.
+function browse(s, e) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || typing(e.target)) return false;
+  const next = s.step(e.key === "ArrowLeft" ? -1 : 1);
+  if (!next) return true;
+  if (next.opener) s.opener = next.opener; // closing focuses the last image's tile
+  s.img.alt = next.alt ?? "";
+  s.img.removeAttribute?.("src");
+  zoomTo(s, MIN_ZOOM);
+  s.doc.defaultView?.dispatchEvent?.(new CustomEvent("ss:lightbox-close", { detail: { box: s.box } }));
+  s.box.querySelector?.(".ss-lb-toolbar")?.remove();
+  emitOpen(s.doc, s.box, next.url);
+  fill(s, next.url);
+  return true;
+}
+
 /** Open `url` (a media URL) full screen. → the dialog element. */
-export function openLightbox(url, { opener = null, alt = "", doc = globalThis.document, load = mediaBlobUrl } = {}) {
+export function openLightbox(url, { opener = null, alt = "", doc = globalThis.document, load = mediaBlobUrl, step = null } = {}) {
   closeLightbox();
   const box = doc.createElement("div");
   box.className = LIGHTBOX_CLASS;
@@ -100,7 +133,7 @@ export function openLightbox(url, { opener = null, alt = "", doc = globalThis.do
   box.addEventListener("click", (e) => {
     if (e.target === box || e.target === close) closeLightbox();
   });
-  const s = { box, img, opener, doc, view: { scale: MIN_ZOOM, x: 0, y: 0 }, drag: null };
+  const s = { box, img, opener, doc, load, step, url, view: { scale: MIN_ZOOM, x: 0, y: 0 }, drag: null };
   s.onKey = (e) => {
     const k = e.key;
     if (k === "Escape") {
@@ -111,7 +144,7 @@ export function openLightbox(url, { opener = null, alt = "", doc = globalThis.do
     if (k === "+" || k === "=") zoomTo(s, s.view.scale * STEP);
     else if (k === "-" || k === "_") zoomTo(s, s.view.scale / STEP);
     else if (k === "0") zoomTo(s, MIN_ZOOM);
-    else return;
+    else if (!(s.step && (k === "ArrowLeft" || k === "ArrowRight") && browse(s, e))) return;
     e.preventDefault();
   };
   doc.addEventListener("keydown", s.onKey, true);
@@ -123,14 +156,7 @@ export function openLightbox(url, { opener = null, alt = "", doc = globalThis.do
   paint(s);
   // A studio plugin may add controls to the open image (lib/studio-plugins.mjs): `toolbar` is its slot.
   emitOpen(doc, box, url);
-  load(url).then(
-    (u) => {
-      if (shown?.box === box) img.src = u;
-    },
-    () => {
-      img.alt = "the image failed to load";
-    },
-  );
+  fill(s, url);
   return box;
 }
 
@@ -147,10 +173,12 @@ function emitOpen(doc, box, url) {
 const target = (e) => e.target?.closest?.("[data-full]") ?? null;
 const labelOf = (el) => el.alt ?? el.getAttribute?.("aria-label") ?? el.attrs?.["aria-label"] ?? "";
 
-/** Make every `[data-full]` (an image or a reference button) inside `scope` open the lightbox. */
-export function wireLightbox(scope, opts = {}) {
+/** Make every `[data-full]` (an image or a reference button) inside `scope` open the lightbox.
+ * `step` browses only when the opener sits inside `stepFrom` (the detail preview, not a reference). */
+export function wireLightbox(scope, { stepFrom = "", step = null, ...opts } = {}) {
   if (!scope) return;
-  const open = (el) => openLightbox(el.dataset.full, { ...opts, opener: el, alt: labelOf(el) });
+  const browsing = (el) => (step && stepFrom && el.closest?.(stepFrom) ? step : null);
+  const open = (el) => openLightbox(el.dataset.full, { ...opts, opener: el, alt: labelOf(el), step: browsing(el) });
   scope.addEventListener("click", (e) => {
     const el = target(e);
     if (!el) return;
@@ -163,4 +191,23 @@ export function wireLightbox(scope, opts = {}) {
     e.preventDefault();
     open(el);
   });
+}
+
+/** A lightbox `step` over a page grid's tiles in their on-screen order (the active filter and sort):
+ * from the selected tile, the next one in `dir` whose urlOf is a URL (others are skipped); it is
+ * scrolled into view and selected, as a click would. Null at an end: no wrap. */
+export function gridStepper({ grid, tiles, attr, current, select, urlOf }) {
+  return (dir) => {
+    const list = [...grid.querySelectorAll(tiles)];
+    const at = list.findIndex((t) => t.dataset[attr] === current());
+    if (at < 0) return null;
+    for (let i = at + dir; i >= 0 && i < list.length; i += dir) {
+      const url = urlOf(list[i]);
+      if (!url) continue;
+      list[i].scrollIntoView?.({ block: "nearest" });
+      select([list[i].dataset[attr]]);
+      return { url, opener: list[i], alt: list[i].getAttribute?.("title") ?? "" };
+    }
+    return null;
+  };
 }

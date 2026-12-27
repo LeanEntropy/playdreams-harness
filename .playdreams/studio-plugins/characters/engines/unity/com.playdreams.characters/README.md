@@ -23,6 +23,7 @@ A schemaVersion 2 manifest can also set these fields. Each one stays empty when 
 | `defaultLoadout` | `defaultLoadout` | string |
 | `springs` | `springs` | `Spring[]`: `chain`, `stiffness`, `damping`, `gravity`, `radius`, `colliders` |
 | `faceClips` | `faceClips` | `FaceClip[]`: `name`, `dur`, `path`, `sha256` |
+| `extensions` | `extensions` | `ExtensionValues[]`: `id`, `valuesJson` |
 | `eyeAtlasFile` / `headOffsetRef` | `eyeAtlas` / `headOffset` | `{path, sha256}` / `{take, joint}` |
 
 A carried item gets its `prefab` only when `manifest.json` `items[item].rev` equals the loadout's
@@ -68,6 +69,32 @@ that is not one parent line.
 Each joint's local +Y must run along its segment, as the studio's draft writer exports it.
 `FromManifest` measures each joint's length in the bound pose: a joint reaches the next chain bone,
 and the last joint reaches its first child, or repeats the previous length.
+
+## Game look settings
+
+Settings that were saved in the studio for the game's own effects arrive in `entry.extensions`. An
+effect implements `ICharacterExtension` on a component of the character's prefab. The game applies the
+values when it spawns the character, and again whenever they change:
+
+```csharp
+foreach (var effect in character.GetComponentsInChildren<ICharacterExtension>()) {
+    string json = entry.ValuesJson(effect.ExtensionId);   // null: nothing was published
+    if (json != null) effect.Apply(json, 0f);
+}
+```
+
+After every publish, run **Import Character Manifest** again. A prefab that uses an earlier model keeps
+it until you change it.
+
+### Pictures in the studio
+
+With the editor open, the studio can show the character's own prefab: `CharacterPreview` places a copy in
+a temporary preview scene, calls `Apply`, samples the clip and draws one picture. It saves nothing. The
+copy lives in Edit mode, so `Awake` and `Start` do not run before `Apply`.
+
+`Apply` may change the objects of the character it is on, and use a `MaterialPropertyBlock`. It must not
+change `sharedMaterial`, assets, static state or the open scene, because closing the preview does not undo
+that. When an asset or an open scene did change, the studio shows no picture and names what changed.
 
 ## Unit mapping
 

@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// build-verify — no distribution build ships with failing feature checks or unresolved accepted work,
-// and every build records exactly what it was verified against.
+// build-verify — every build records exactly what it was verified against, and no build with failing
+// feature checks or unresolved accepted work is uploaded to a store.
 //
 //   node .playdreams/scripts/build-verify.mjs check [--version <v>] [--project <dir>] [--root <dir>] [--json]
 //   node .playdreams/scripts/build-verify.mjs show --artifact <path> [--root <dir>]
 //
-// export-android.mjs and export-ios.mjs call preExport() before the Godot export and postExport()
-// after it. A DISTRIBUTION build is a release-mode AAB, or the iOS export (always release-mode, the
-// IPA's source); every other build is DIAGNOSTIC — never blocked, always labelled. preExport runs the
-// verification (lib/build-verify-core.mjs) on a snapshot of the game dir (lib/build-snapshot.mjs); a
-// distribution build that fails is REFUSED before Godot starts and the refusal is recorded.
-// postExport re-snapshots (the digest must not have moved during the export), hashes the artifact
-// and appends the record to <main checkout>/.playdreams/var/state/build-verify.jsonl under the lock.
+// The exporters call exportGate(), which snapshots the game dir (lib/build-snapshot.mjs) before the
+// build and does the rest after it: a build never waits for a check and is never stopped by one.
+// A DISTRIBUTION build is a release-mode AAB, or the iOS export (always release-mode, the IPA's
+// source); every other build is DIAGNOSTIC. The checks (lib/build-verify-core.mjs) run on the game as
+// it was built (the digest must not have moved), a failure is a warning, and postExport hashes the
+// artifact and appends the record to <main checkout>/.playdreams/var/state/build-verify.jsonl under the lock.
 // release-policy.mjs's `featureVerify` row then requires that record (label `distribution`) for the
 // artifact's sha256; slack-deliver.mjs prefixes a delivery of a failing build with DIAGNOSTIC BUILD.
 // `check` runs the same verification without exporting or recording (exit 0 pass · 1 fail).
@@ -21,6 +20,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isEntrypoint } from "./entrypoint.mjs";
 import { resolveProjectEngine } from "./game-dir.mjs";
+import { snapshot } from "./lib/build-snapshot.mjs";
 import { artifactSha, postExport, preExport, TAG } from "./lib/build-verify-run.mjs";
 import { buildRecordForArtifact, readBuildRecords } from "./lib/build-verify-store.mjs";
 import { loadEnvInto } from "./lib/env-layers.mjs";
@@ -48,18 +48,20 @@ export function presetVersion(presetsText, name) {
 }
 
 /**
- * The export scripts' hook. Verifies before Godot runs and returns { refused, post(artifact) }.
- * A verifier ERROR refuses a distribution build (fail-closed) and only warns on a diagnostic one.
+ * The export scripts' hook, called before the build. → { post(artifact) }, called after it, which runs
+ * the checks, files the record and returns { record, failures }: one line per failed check. A check
+ * that cannot run is a failure of its own. Neither call throws.
  */
 export async function exportGate(o) {
-  const { log = console.log, err = console.error } = o;
+  const { log = console.log } = o;
   const root = harnessRoot(o.repoRoot);
   const engine = resolveProjectEngine(root) ?? "godot";
-  const skip = { refused: false, post: () => ({ blocked: false, record: null }) };
   if (engine !== "godot") {
     log(`${TAG} not run: ${engine} has no feature-check runner (Godot only)`);
-    return skip;
+    return { post: async () => ({ record: null, failures: [] }) };
   }
+  const startedAt = new Date().toISOString();
+  let before = null;
   let release = o.release ?? null;
   try {
     release ??= presetVersion(
@@ -67,35 +69,36 @@ export async function exportGate(o) {
       o.preset,
     );
   } catch {}
-  let pre;
   try {
-    pre = await preExport({ ...o, root, projectDir: o.project, release, deps: o.deps });
-  } catch (e) {
-    (o.distribution ? err : log)(`${TAG} verifier errored: ${String(e?.message ?? e)}`);
-    return o.distribution ? { refused: true, post: null } : skip;
-  }
-  for (const l of pre.lines) (pre.refused ? err : log)(l);
-  if (pre.refused) return { refused: true, post: null };
+    before = snapshot(o.project, o.deps).snapshotDigest;
+  } catch {} // post() meets the same problem and reports it
   return {
-    refused: false,
-    post: (artifactPath) => {
+    post: async (artifactPath) => {
       try {
-        const r = postExport(pre.state, { artifactPath });
-        for (const l of r.lines) (r.blocked ? err : log)(l);
-        return r;
+        const now = o.deps?.now?.() ?? startedAt;
+        const opts = { ...o, root, projectDir: o.project, release, startedAt: now };
+        const { state } = await preExport(opts);
+        if (before && before !== state.snap.snapshotDigest)
+          state.body.failures.push("the game changed while it was being built");
+        const r = postExport(state, { artifactPath });
+        const failed = new Set(r.record.failures);
+        for (const l of r.lines) if (!failed.has(l.split("[X] ")[1])) log(l);
+        return { record: r.record, failures: r.record.failures };
       } catch (e) {
-        (o.distribution ? err : log)(
-          `${TAG} post-export verify errored: ${String(e?.message ?? e)}`,
-        );
-        return { blocked: !!o.distribution, record: null };
+        const why = `the feature checks could not run: ${String(e?.message ?? e)}`;
+        return { record: null, failures: [why] };
       }
     },
   };
 }
 
 /** export-ios: always a distribution build (the IPA's source); the release is the short version. */
-export const iosGate = (repoRoot, project, preset, shortVersion) =>
-  exportGate({ repoRoot, project, preset, release: shortVersion ?? null, distribution: true });
+export const iosGate = (repoRoot, project, preset, shortVersion, godotBin, more) =>
+  exportGate({
+    ...{ repoRoot, project, preset, godotBin, ...more },
+    release: shortVersion ?? null,
+    distribution: true,
+  });
 
 function parse(argv) {
   const [cmd, ...rest] = argv;

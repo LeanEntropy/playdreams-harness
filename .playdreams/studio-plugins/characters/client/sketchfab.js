@@ -19,6 +19,9 @@ export function sketchfab(stage,apiFetch) {
     <button data-action="char_sketchfab_search" type="submit">Search</button><button data-local type="button">Close</button></form>
     <small>Search sends your query to Sketchfab and loads public thumbnails. Preview only. Imports are disabled.</small>
     <div role="status"></div><div class="cs-embed"></div><section></section>`;
+  // With a studio extension in the project, the page may show no other site (sprite-studio-shell.mjs).
+  const outside=document.documentElement.dataset.frames==="none";
+  if (outside) dialog.querySelector("small").textContent+=" This project has studio extensions, so a model opens on Sketchfab in a new tab.";
   stage.append(dialog);
   const form=dialog.querySelector("form"), input=form.querySelector("input");
   const status=dialog.querySelector("[role=status]"), results=dialog.querySelector("section"), preview=dialog.querySelector(".cs-embed");
@@ -50,6 +53,12 @@ export function sketchfab(stage,apiFetch) {
         add("small",(m.author||"Unknown creator")+" · "+m.licence);
         add("small",["faces","vertices","clips"].map(k=>(m[k]?.toLocaleString()??"?")+" "+k).join(" · "));
         add("small",m.hints.length ? "Tags · "+m.hints.join(", ") : "Rig and morphs unverified");
+        if (outside) {
+          const link=add("button","Open on Sketchfab");
+          link.title="Opens the model's Sketchfab page in a new tab";
+          link.onclick=()=>window.open(m.url,"_blank","noopener,noreferrer");
+          continue;
+        }
         add("button","Preview in 3D").onclick=()=>{
           const frame=document.createElement("iframe");
           frame.title=m.name+" on Sketchfab";

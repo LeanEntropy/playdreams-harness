@@ -12,7 +12,6 @@ import "./lib/script-run.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEntrypoint } from "./entrypoint.mjs";
-import { openBrowser } from "./playdreams-mcp/browser-open.mjs";
 import { projectRoot } from "./playdreams-mcp/config.mjs";
 import { createLinkClient } from "./playdreams-mcp/link-client.mjs";
 import { createStudioApp } from "./playdreams-mcp/studio-app.mjs";
@@ -29,6 +28,7 @@ import {
   writeHostFile,
 } from "./playdreams-mcp/studio-host.mjs";
 import { readBranch } from "./playdreams-mcp/studio-runtime.mjs";
+import { openStudioTab } from "./playdreams-mcp/studio-tab-open.mjs";
 import { KEYS_SECTIONS } from "./playdreams-mcp/studio-tools.mjs";
 import { TABS } from "./sprite-studio-assets/studio-reducer.js";
 import { studioRunRoot } from "./sprite-studio-paths.mjs";
@@ -110,14 +110,19 @@ async function serveHost(root, home, lock, o) {
     },
     fs,
   );
-  await app.invoke("studio_open", openArgs(route, section, cwd), { via: "mcp" });
-  log(`The studio is open in your browser (port ${app.port}). Ctrl+C to stop.`);
-  log("A Claude Code or Codex session started in this project joins it and answers its chat.");
   const close = async () => {
     await app.close();
     await removeHostFile(dir, lock.nonce, fs);
     await lock.release();
   };
+  try {
+    await app.invoke("studio_open", openArgs(route, section, cwd), { via: "mcp" });
+  } catch (e) {
+    await close(); // else it would keep serving a studio that nobody can see
+    throw e;
+  }
+  log(`The studio is open in your browser (port ${app.port}). Ctrl+C to stop.`);
+  log("A Claude Code or Codex session started in this project joins it and answers its chat.");
   return { role: "host", port: app.port, generation: lock.nonce, app, close };
 }
 
@@ -166,7 +171,7 @@ async function reuseHost(root, host, { linkId, route, section, cwd, log, fetchIm
  * is used only when this process becomes the host; a reused host opens with its own.
  */
 export async function openStudio(o = {}) {
-  const { root = projectRoot(), section, opener = openBrowser } = o;
+  const { root = projectRoot(), section, opener = openStudioTab } = o;
   const route = o.route ?? (section ? "keys" : "gallery");
   const { log = (s) => console.log(s), fs = nodeFs, fetchImpl = fetch, net } = o;
   const cwd = o.cwd ?? process.cwd();

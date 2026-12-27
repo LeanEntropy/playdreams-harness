@@ -191,7 +191,7 @@ test("gitignoreWithHarnessSection tops up an existing block instead of no-opping
   assert.equal(gitignoreWithHarnessSection(out), out, "still idempotent");
 });
 
-test("readEngineGitignoreFragment: unity covers the MCP credential; empty for others; comments stripped", () => {
+test("readEngineGitignoreFragment: unity covers the MCP credential; web only release output; empty for others; comments stripped", () => {
   const unity = readEngineGitignoreFragment({ readFileSync }, REPO_ROOT, "unity");
   assert.ok(unity.length > 0, "unity ships a gitignore fragment");
   assert.ok(
@@ -206,7 +206,12 @@ test("readEngineGitignoreFragment: unity covers the MCP credential; empty for ot
   assert.ok(!unity.some((l) => l.startsWith("#")), "comment lines are stripped from the rules");
   // No fragment for the other engines / unknown → nothing appended.
   assert.deepEqual(readEngineGitignoreFragment({ readFileSync }, REPO_ROOT, "godot"), []);
-  assert.deepEqual(readEngineGitignoreFragment({ readFileSync }, REPO_ROOT, "web"), []);
+  // Web: the output of JS game releases, and nothing else.
+  assert.deepEqual(readEngineGitignoreFragment({ readFileSync }, REPO_ROOT, "web"), [
+    "/release/*/builds/",
+    "/release/*/mobile/www/",
+    "/release/*/store-bundle/",
+  ]);
   assert.deepEqual(readEngineGitignoreFragment({ readFileSync }, REPO_ROOT, undefined), []);
 });
 

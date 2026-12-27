@@ -88,7 +88,25 @@
 // (blender-glb.mjs, re-import check) and the Blender process-safety rules.
 // Re-pinned 2026-12-17: /update-playdreams-harness says release signing is off until a key is pinned.
 // Re-pinned 2026-12-17: art-investigate offers two tiling routes (jen-make-tileable.mjs or the seam fix).
+// The jen agent, ui-concept-generation and video-to-frames-import for the art tooling redo (openai is
+// the default image backend, art-gen is the one route to paid images — 2026-12-23).
+// Re-pinned 2026-12-23: settings.json (char_extensions is read-only, so it skips the actor stamp).
+// Re-pinned 2026-12-24: a fresh godot .mcp.json has no editor bridge (the shipped config.json says
+// `editorBridge: "none"`); the unity pin is unchanged.
+// Re-pinned 2026-12-24: execute-plan proves a feature before it marks it done (Phase 2 2.1).
+// Re-pinned 2026-12-24 (Phase 2, 2.4a): /install-to-existing-game and /test-existing-game no longer
+// install, /upgrade-engine only on godot; setup-game, start-from-reference, gds-gdd and
+// reference-game-intake stop naming them.
+// Re-pinned 2026-12-24: the jen agent's role hash follows its web variant's priced image model, and
+// capture-screenshot says how a capture window stays hidden.
 // Regenerate it only for a deliberate production change:
+// Re-pinned 2026-12-24: engine rules moved to .claude/engine-manual.md, own plan format (2.3, 2.8).
+// Re-pinned 2026-12-25 (Phase 3 B1): the unity engine manual and unity-validate name unity-test.mjs.
+// Re-pinned 2026-12-25: /new-game and /start-from-reference offer the windows target (Phase 3 B3).
+// Re-pinned 2026-12-25: the update command adopts .harness-new scripts and hooks one per command.
+// Re-pinned 2026-12-26: /upgrade-engine says that the user decides, and asks to play the game after.
+// Re-pinned 2026-12-26: /upgrade-engine has --fix-record and accepts known failing tests by name.
+// Re-pinned 2026-12-27: the description of the update command says what it does today.
 // UPDATE_GOLDEN=1 node --test .playdreams/scripts/engine-track-golden.test.mjs
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -97,6 +115,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { installFresh, surfaceHashes } from "./engine-track-fixture.mjs";
 import { overlayProjected } from "./lib/manifest-overlay.mjs";
+import { installDifferences } from "./lib/prepared-project-testkit.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, "__fixtures__", "engine-track", "production-golden.json");
@@ -140,29 +159,32 @@ const INTENDED = {
   // jen agent: art_star + art_set_source join its tool line, phrases trimmed for the size ratchet;
   // art_extract joins it and the extraction-cutout offer is added (2026-12-09); the deps marker
   // follows ART_ETHOS.md's concept-as-build-target rule (E4, 2026-12-17)
-  ".claude/agents/jen.md": "0d52ebe4a0bdf7976ccc9a8ae76c95d6bbfb6d1a57b299d4de71c51cf8da5ad7",
+  ".claude/agents/jen.md": "313944f86a8028b828f49be99374fddc718e0091178a0040f38d8f26d19fe4b0",
   // settings: the studio-session SessionStart hook (permission record, Jen brief) (2026-12-10);
-  // the PreToolUse matcher routes char_ write tools to the actor stamp (characters Task 7, 2026-12-20)
-  ".claude/settings.json": "5d2de6bd40d0ec523a68766d046941614b0e4730eecb30302b1d0bb2788dd3fa",
+  // the PreToolUse matcher routes char_ write tools to the actor stamp (characters Task 7, 2026-12-20);
+  // hook limits in seconds and onFailure "block" on PreToolUse (Phase 1 1.7b, 2026-12-24);
+  // the log-knowledge filters name .claude/engine-manual.md (Phase 2 2.3, 2026-12-24);
+  // update-recover.mjs takes a cut-off update back at session start (2026-12-26)
+  ".claude/settings.json": "e259953d8f5733e75d937488b4e34ce13ed8886e373e0afe40405203810b7fae",
+  // game-status: keep the "done, not verified" label (Phase 2 2.1, 2026-12-24)
   ".claude/commands/game-status.md":
-    "b8af2f5c46f121a665cb02c4e57f39c1782019290678f07b8d38db5ebf4af7fb",
-  ".claude/commands/install-to-existing-game.md":
-    "52fec04ce1bd343041c94e0d75d8e7b20d0bab9bf8de1651e33e35ec1de778a5",
+    "92b790dd678785d941e7ef9669e9372845a285486388db33ab1217f8559aa896",
   // new-game records empty scans through the matcher instead of writing the ledger directly; a
   // skipped-by-user scan is the user's to record with `!` (safety-and-control final fix-up, M5).
   // No default engine version (2026-12-20 plan Task 3): godot's version comes from the binary.
+  // The reference route is no longer called Godot-only (2026-12-24).
   ".claude/commands/new-game.md":
-    "91dc7b8a1ddaa92086fd3e6e7531e76fe9c24b1e40e803a4578b13c766283b7d",
+    "e0d223edefe4d1049a38520168584f2f8971c65f46455ea3a40bdab6739c30fc",
   // Reference intake also records empty scans through the matcher and asks the user to record a skip
   // with `!` (M5).
   ".claude/commands/start-from-reference.md":
-    "4423cce0e26d3c08c08ceb8ab56082491edbb3b335f6d3e32defeac26b4ae1e1",
+    "bb084324c5690e6bcbb700ce67b74352c9acc8af144d3b511afc05d1823a08d2",
   // promote: step 1 runs the advisory play-contract check (GAME.md item D, 2026-12-17)
   ".claude/commands/promote.md": "71b3da93bfe335e5ed595c85d0595a3f1a2adb6439ca91b5d24e385816c2831d",
   // setup-game: step 6 omits --version unless detection gave a concrete one (engine re-review F2,
   // 2026-12-15)
   ".claude/commands/setup-game.md":
-    "08fcc9af0fbea22166a1c1036c07c615d424b2dcdf0b09e1c55b61d7c59bb72a",
+    "7ee29f67244d06fe380abbfd2568bd03fc8d75cdb1ca284451bb0ab204a2063a",
   // select-engine: no default engine version (2026-12-20 plan Task 3): step 2 runs
   // engine-version.mjs --engine, uses a detected version, else asks "Which <Engine> version will
   // you use?" and suggests the latest release; the gate goes through scope-state-cli resolve-engine.
@@ -170,11 +192,6 @@ const INTENDED = {
   // stops), the Unity pointer is unnumbered, and the switch/gate neutral line is relayed once.
   ".claude/commands/select-engine.md":
     "48ad56845f54f2f0f3557752c449b0367002deabb9f5761d4005f61c7d495e7b",
-  // upgrade-engine: verifies a version (import, boot smoke, GUT) before promoting it, never edits
-  // harness files (forward engine versions plan Task 6, 2026-12-15); verify-before-write + --downgrade
-  // (review fixes M2, 2026-12-15); no default engine version (2026-12-20 plan Task 3)
-  ".claude/commands/upgrade-engine.md":
-    "b6fd867e37812c0c3cb280ff2fbcaf5740525ce37452bf2814737eaa7658a487",
   ".claude/commands/playdreams-keys.md":
     "a0bec4b2f29da4e48170c977be080adc5e689071142874d5be34db57767a4b54",
   // art-studio is new: /art-studio opens the studio and Jen's dedicated session, the listener only
@@ -182,9 +199,11 @@ const INTENDED = {
   ".claude/commands/art-studio.md":
     "e914e628f5df14f0a58de6d2ff7ffca03c6f47043b6fab193fb5dbaaa137a4fa",
   // Signed updates explain source selection, tag fallback and user-only overrides; signing is off
-  // until a key is pinned (signing dormant, 2026-12-17).
+  // until a key is pinned (signing dormant, 2026-12-17). Model choices written into model-router.mjs
+  // move to the `routing` setting, so only .mcp.json is never auto-resolved (Phase 2 2.5, 2026-12-24).
+  // One command, questions with answers, and undo (2026-12-26).
   ".claude/commands/update-playdreams-harness.md":
-    "073b7d595e445f331a60d3e8e6cf41c9c0411cc6a1f4fb77014e26035921d17c",
+    "8ad9eb97c57969da4f1b05e695becc907861d41c6cb8f9cd4a1b97f0c6209855",
 };
 
 // Surfaces generated by the optional private add-ons (lib/manifest-overlay.mjs `projected`) are left
@@ -195,8 +214,23 @@ const corePin = (hashes) =>
     Object.entries(hashes).filter(([k]) => !PROJECTED.some((p) => k === p || k.startsWith(p))),
   );
 
+// The one full install of each engine is also the one that is compared file by file with the checkout.
+const GODOT_ONLY = [
+  ...["autoloads/", ".claude/commands/upgrade-engine.md", ".playdreams/code-templates/"],
+  ...[".playdreams/engines/godot/", ".playdreams/mcp-servers/godot-game-engineering/"],
+];
+const WITHHELD = {
+  godot: [".playdreams/engines/unity/", ".playdreams/engines/web/"],
+  unity: [...GODOT_ONLY, ".playdreams/engines/web/"],
+};
+// Pinned by the golden hashes instead, or written by the fixture.
+const MADE = [
+  ...[".claude/agents/", ".claude/contexts/", ".claude/skills/", ".claude/engine-manual.md"],
+  ...[".mcp.json", ".playdreams/config.json"],
+];
+
 for (const engine of ["godot", "unity"]) {
-  test(`production golden: a fresh ${engine} install is byte-identical to main`, () => {
+  test(`production golden: a fresh ${engine} install is byte-identical to main`, async () => {
     const target = installFresh(engine);
     try {
       const got = corePin(surfaceHashes(target));
@@ -209,6 +243,14 @@ for (const engine of ["godot", "unity"]) {
       }
       const want = { ...JSON.parse(fs.readFileSync(FIXTURE, "utf8"))[engine], ...INTENDED };
       assert.deepEqual(got, want);
+      assert.deepEqual(
+        await installDifferences(target, { withheld: WITHHELD[engine], made: MADE }),
+        {
+          missing: [],
+          extra: [],
+          wrong: [],
+        },
+      );
     } finally {
       fs.rmSync(target, { recursive: true, force: true });
     }

@@ -190,9 +190,12 @@ test("I7: a provider terminal failure with UNKNOWN billing lands unresolved, res
   assert.equal(decision.action, "manual-reconciliation");
 });
 
-test("a local TIMEOUT leaves billingStatus unknown with the reservation RETAINED and best-effort cancel", async () => {
+test("an OVERDUE take keeps its reservation, is not cancelled, and is still collected when done", async () => {
   const root = store("ss-take-timeout-");
-  const provider = stubProvider(); // stays running forever
+  let made = false;
+  const provider = stubProvider({
+    poll: () => (made ? succeededNoFigure() : { state: "running", billing: { status: "unknown" } }),
+  });
   await submitted(root, provider);
   const late = Date.parse(ISO()) + 16 * 60_000;
   const out = await advanceTake(root, IDS, deps(provider, { now: () => late }));
@@ -205,13 +208,17 @@ test("a local TIMEOUT leaves billingStatus unknown with the reservation RETAINED
     PRICE,
     "the reservation is retained and still counts against the cap",
   );
-  assert.equal(provider.calls.cancel.length, 1, "a best-effort cancel was attempted");
+  assert.equal(provider.calls.cancel.length, 0, "a paid job is left to finish");
   const totals = replayLedger(readEvents(root));
   assert.equal(totals.chargedUsd, 0);
   assert.equal(totals.unknownUsd, PRICE);
+  made = true;
+  const end = await advanceTake(root, IDS, deps(provider, { now: () => late + 60_000 }));
+  assert.equal(end.jobState, "succeeded");
+  assert.equal(replayLedger(readEvents(root)).chargedUsd, PRICE);
 });
 
-test("a DOWNLOAD failure never resolves to zero — it retries then times out to unknown, reservation RETAINED", async () => {
+test("a DOWNLOAD failure never resolves to zero — it is tried again however late, reservation RETAINED", async () => {
   const root = store("ss-take-dlfail-");
   const provider = stubProvider({
     poll: succeededNoFigure,
@@ -225,8 +232,10 @@ test("a DOWNLOAD failure never resolves to zero — it retries then times out to
   assert.equal(out.rescheduled, true);
   assert.equal(readTakeJob(root, IDS).billingStatus, "unknown");
   out = await advanceTake(root, IDS, deps(provider, { now: () => base + 16 * 60_000 }));
-  assert.equal(out.jobState, "timed-out-unknown");
+  assert.equal(out.rescheduled, true);
   const rec = readTakeJob(root, IDS);
+  assert.equal(rec.jobState, "downloading");
+  assert.equal(rec.pollError, "download stalled");
   assert.equal(rec.billingStatus, "unknown");
   assert.equal(rec.reservedUsd, PRICE);
   assert.equal(

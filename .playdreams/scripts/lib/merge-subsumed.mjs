@@ -47,6 +47,16 @@ function pinned(i, step, base, toOurs, toTheirs, nOurs, nTheirs) {
   }
 }
 
+// A line upstream deleted that ours still holds, more often than theirs does: the project moved it, so
+// the deletion never happened here.
+function survivor(ours, theirs, hs) {
+  const count = (lines, l) => lines.filter((x) => x.trim() === l).length;
+  return hs
+    .flatMap((h) => h.del)
+    .filter((l) => !trivial(l))
+    .find((l) => count(ours, l.trim()) > count(theirs, l.trim()));
+}
+
 const same = (a, b) => a.length === b.length && a.every((l, i) => l === b[i]);
 
 /**
@@ -89,6 +99,9 @@ export function containsTheirs({ ours, base, theirs }) {
     prevHi = hi;
     prevHiBase = hiBase;
   }
+  const moved = survivor(o, t, hs);
+  if (moved)
+    return { ok: false, why: `upstream deleted a line your file still has: ${moved.trim()}` };
   return { ok: true, why: `already contains all ${hs.length} upstream hunk(s)`, hunks: hs.length };
 }
 

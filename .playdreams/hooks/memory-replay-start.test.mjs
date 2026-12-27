@@ -18,8 +18,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { run as contractCli } from "../scripts/feature-contract.mjs";
+import { BRIEF_ENV, briefOpen } from "../scripts/lib/implementer-brief.mjs";
 import { personaIds } from "../scripts/lib/roles.mjs";
-import { makeTempDir } from "../scripts/lib/test-tmp.mjs";
+import { makeTempDir, spawnEnvForTests } from "../scripts/lib/test-tmp.mjs";
 import { gatherSources } from "../scripts/memory-replay.mjs";
 import { decide } from "./memory-replay-gate.mjs";
 import {
@@ -158,13 +160,13 @@ test("the entrypoint writes the SubagentStart additionalContext payload (and sta
   assert.equal(run("not json"), "");
 });
 
-test("a feature-contract context rides the pending entry: after a persona's memory, alone for any other type", () => {
+test("a feature-contract context rides the pending entry: before a persona's memory, alone for any other type", () => {
   const root = fixtureRoot();
   const ctx = "=== FEATURE CONTRACT (test) ===";
   recordPending(dispatchOf("civi", "x"), { root, context: [ctx] });
   const c = start("civi", root);
   assert.equal(c.agent, "civi");
-  assert.equal(c.additionalContext, `${gatherSources("civi", { root, now: NOW }).block}\n\n${ctx}`);
+  assert.equal(c.additionalContext, `${ctx}\n\n${gatherSources("civi", { root, now: NOW }).block}`);
   recordPending(dispatchOf("general-purpose", "x"), { root, context: [ctx] });
   assert.deepEqual(start("general-purpose", root), { agent: null, additionalContext: ctx });
   const lost = recordPending(dispatchOf("general-purpose", "x", { session_id: "" }), {
@@ -194,6 +196,97 @@ test("A/B swap: two different queued contracts are never delivered by guess", ()
   for (const p of [a, b])
     assert.equal(existsSync(join(root, PINS_DIR, `${p.tool_use_id}.json`)), false, "no false pin");
   assert.equal(existsSync(join(root, PENDING_DIR, "s1", "general-purpose")), false, "all claimed");
+});
+
+// The notice is the child's only way back to its instructions, so its commands are taken from the
+// text and run: a renamed script, subcommand or flag fails here.
+const REPO = fileURLToPath(new URL("../..", import.meta.url));
+const noteCommands = () => [...AMBIGUOUS_NOTE.matchAll(/`node ([^`]+)`/g)].map((m) => m[1]);
+function runNoted(command, cwd) {
+  const [script, ...args] = command.split(" ");
+  return execFileSync(process.execPath, [join(REPO, script), ...args], {
+    cwd,
+    encoding: "utf8",
+    windowsHide: true,
+    env: { ...spawnEnvForTests(), HARNESS_TELEMETRY: "0", [BRIEF_ENV]: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+function addContract(root, id, words) {
+  mkdirSync(join(root, "docs/features"), { recursive: true });
+  const cli = (...args) => {
+    const r = contractCli(args, { cwd: root });
+    assert.equal(r.code, 0, r.err);
+    return r.out;
+  };
+  const src = ["--date", "2026-10-01", "--source", "thread:a"];
+  const prov = ["--provenance", "restated", "--note", "test fixture"];
+  cli("add", "--feature", id, "--quote", words, ...src, ...prov);
+  cli("clause", "--feature", id, "--rule", "R1", "--expect", words);
+  return cli("render", id);
+}
+
+test("two features started together: the notice's own command gives each child its contract", () => {
+  const root = fixtureRoot();
+  const words = { "F-ALPHA": "The door opens left.", "F-BETA": "The lamp stays lit." };
+  const prompts = Object.keys(words).map((id) => `ROLE: impl\nFEATURE: ${id}\n`);
+  prompts.forEach((prompt, i) => {
+    const id = Object.keys(words)[i];
+    const context = [addContract(root, id, words[id])];
+    recordPending(dispatchOf("general-purpose", prompt), { root, now: Date.now() + i, context });
+  });
+  const render = noteCommands().filter((c) => c.includes("<ID>"));
+  assert.equal(render.length, 1, "one contract command, its ID left to the child");
+  for (const prompt of prompts) {
+    const note = start("general-purpose", root).additionalContext;
+    assert.ok(note.startsWith(AMBIGUOUS_NOTE), "instructions first, memory after");
+    for (const w of Object.values(words)) assert.ok(!note.includes(w), "no contract by guess");
+    assert.doesNotMatch(note, /F-ALPHA|F-BETA/, "the notice never names a feature");
+    const id = /^FEATURE: (\S+)$/m.exec(prompt)[1];
+    const out = runNoted(render[0].replace("<ID>", id), root);
+    for (const [other, w] of Object.entries(words))
+      assert.equal(out.includes(w), other === id, `${id}: ${other}'s words`);
+  }
+});
+
+test("the generated agents: each start gets its own contract; two at once are told to fetch only that", () => {
+  const root = fixtureRoot();
+  const t0 = Date.now();
+  const send = (type, prompt, ctx, i) => {
+    const d = dispatchOf(type, prompt);
+    recordPending(d, { root, now: t0 + i, context: ctx ? [ctx] : [] });
+    return d;
+  };
+  // An implementer, a reviewer and a research child started together.
+  send("pd-implementer", "ROLE: impl\nFEATURE: A", "CONTRACT-A", 0);
+  send("pd-reviewer", "ROLE: impl\nAUTHORED-BY: opus\nFEATURE: B", "CONTRACT-B", 1);
+  send("general-purpose", "find it", "", 2);
+  assert.match(start("pd-reviewer", root).additionalContext, /^CONTRACT-B/);
+  assert.match(start("pd-implementer", root).additionalContext, /^CONTRACT-A/);
+  assert.deepEqual(start("general-purpose", root), { agent: null });
+  // Two of one type with different contracts: no guess, and no command for a brief they already have.
+  send("pd-implementer", "ROLE: impl\nFEATURE: A", "CONTRACT-A", 3);
+  send("pd-implementer", "ROLE: impl\nFEATURE: B", "CONTRACT-B", 4);
+  for (let i = 0; i < 2; i++) {
+    const note = start("pd-implementer", root).additionalContext;
+    assert.match(note, /feature-contract\.mjs render <ID>/);
+    assert.doesNotMatch(note, /implementer-brief\.mjs|CONTRACT-/);
+  }
+  // A start that was cancelled leaves nothing for the next one.
+  const cancelled = send("pd-implementer", "ROLE: impl\nFEATURE: A", "CONTRACT-A", 5);
+  assert.equal(dropPending(cancelled, { root }), true);
+  send("pd-implementer", "ROLE: impl\nFEATURE: B", "CONTRACT-B", 6);
+  assert.match(start("pd-implementer", root).additionalContext, /^CONTRACT-B/);
+});
+
+test("the notice's brief commands print the implementer and the reviewer brief", () => {
+  for (const marker of ["`ROLE: impl`", "`BRIEF: reviewer`", "`FEATURE: <ID>`"])
+    assert.ok(AMBIGUOUS_NOTE.includes(marker), marker);
+  const briefs = noteCommands().filter((c) => !c.includes("<ID>"));
+  const outs = briefs.map((c) => [c.includes("--kind reviewer"), runNoted(c, REPO)]);
+  assert.deepEqual(outs.map(([rev]) => rev).sort(), [false, true]);
+  for (const [rev, out] of outs)
+    assert.ok(out.startsWith(briefOpen(rev ? "reviewer" : "implementer")));
 });
 
 test("A/B with identical entries still deliver (either pairing is correct)", () => {

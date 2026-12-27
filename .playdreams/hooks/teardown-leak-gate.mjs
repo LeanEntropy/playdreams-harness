@@ -4,16 +4,15 @@
  *   decide(payload)   PreToolUse on Bash/PowerShell. On a `git commit`, whenever this project holds
  *                     teardown material, run the leak scan (scripts/teardown-leak-guard.mjs): every
  *                     research-derived copy is added to the managed .gitignore block, and the agent
- *                     gets a warning to relay — "allowed for testing, will block any production/
- *                     release build", plus the exact `git rm --cached` for a file already tracked.
+ *                     gets a warning to relay — "allowed for testing and in builds, refused at
+ *                     any store upload", plus the exact `git rm --cached` for a file already tracked.
  *   runStopGate(opts) Stop. The same scan at turn end; its warning goes to the user as a
  *                     systemMessage, never a block.
  *
  * THE POLICY (owner decision): testing with research-derived assets is allowed; RELEASING them is
  * not. Commits are protected by .gitignore (the teardown directory itself is gitignored; copies found
- * in the game are ignored on detection), not by denying the commit. The only hard refusals are the
- * production/release paths — export-android --release, export-ios, store-deploy bundle|upload — via
- * exportLeakCheck(..., { release: true }). The SessionStart banner repeats the warning while a
+ * in the game are ignored on detection), not by denying the commit. A build only warns. The one hard
+ * refusal is store-deploy bundle|upload, via exportLeakCheck(..., { release: true }). The SessionStart banner repeats the warning while a
  * finding is open.
  *
  * Inert, at zero cost, without a teardown: the scan (two git spawns) runs only when a teardown

@@ -115,6 +115,24 @@ test("beginLease claims the lease on the image's own record", () => {
   assert.equal(readJobRecord(root, "i-001").lease.owner, "crq_1");
 });
 
+test("beginLease renews only a claim it still holds, never one that was freed or taken", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1_000 });
+  const root = store("ss-jobs-renew-");
+  const lease = () => readJobRecord(root, "i-001").lease;
+  const begin = () => beginLease(root, "i-001", { owner: "a", ttlMs: 100, heartbeatMs: 20 });
+  createJobRecord(root, { itemId: "i-001", kind: "image", now: NOW });
+  begin();
+  t.mock.timers.tick(20);
+  assert.deepEqual(lease(), { owner: "a", expiresAt: 1_120 }, "still held: extended");
+  releaseLease(root, "i-001"); // another host finished the job and freed it
+  t.mock.timers.tick(20);
+  assert.equal(lease(), null, "freed: not taken back");
+  begin();
+  patchJobRecord(root, "i-001", { lease: { owner: "b", expiresAt: 1 } });
+  t.mock.timers.tick(20);
+  assert.equal(lease().owner, "b", "another host's claim, even an expired one, is left alone");
+});
+
 test("a non-canonical item id never becomes a job filename", () => {
   const root = store("ss-jobs-badid-");
   for (const bad of ["i-12", "../x", "i-001/../evil"])

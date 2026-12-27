@@ -111,8 +111,8 @@ test("inferModelBackend: a gpt-image-* model with no backend goes to openai", ()
 
 test("inferModelBackend: an explicit backend that cannot serve a gpt-image model is refused", () => {
   assert.throws(
-    () => inferModelBackend([{ model: "gpt-image-2", backend: "runcomfy" }]),
-    /gpt-image-2 is an OpenAI model.*--backend runcomfy/,
+    () => inferModelBackend([{ model: "gpt-image-2.5-flare", backend: "runcomfy" }]),
+    /gpt-image-2\.5-flare is an OpenAI model.*--backend runcomfy/,
   );
 });
 

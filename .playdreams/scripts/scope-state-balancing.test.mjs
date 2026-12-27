@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { balancingRequired, balancingSheet, initState, setBalancingRequired } from "./scope-state.mjs";
+import {
+  balancingRequired,
+  balancingSheet,
+  initState,
+  setBalancingRequired,
+} from "./scope-state.mjs";
 
 const now = () => "2026-09-19T00:00:00.000Z";
 

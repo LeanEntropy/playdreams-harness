@@ -3,7 +3,7 @@ import "./lib/script-run.mjs";
 import { createServer, request as httpRequest } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isPrivatePath, PRIVATE_PREFIXES } from "./companion-private-path.mjs";
+import { isPrivatePath, isProtectedTarget, PRIVATE_PREFIXES } from "./companion-private-path.mjs";
 import { baseDomain, lookup } from "./companion-registry.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
@@ -41,6 +41,7 @@ export function subdomainFromRequest(headers, base = null) {
 export {
   hasRootDesignator,
   isPrivatePath,
+  isProtectedTarget,
   normalizeTarget,
   PRIVATE_PREFIXES,
 } from "./companion-private-path.mjs";
@@ -54,7 +55,7 @@ export function createRouter({
     // Enforced in the trusted routing table: before subdomain lookup, before proxying,
     // before a byte of the request body is read. The body is never piped upstream because
     // this returns without ever calling cReq.pipe.
-    if (isPrivatePath(cReq.url, privatePrefixes)) {
+    if (isPrivatePath(cReq.url, privatePrefixes) || isProtectedTarget(cReq.url)) {
       cRes.writeHead(404, {
         "Content-Type": "text/plain",
         "X-Content-Type-Options": "nosniff",

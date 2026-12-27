@@ -82,15 +82,29 @@ test("an unknown or wrong-engine bridge is a compose error, never a silent defau
   assert.throws(() => composeWith({ ...realConfig, editorBridge: "nope" }), /no adapter/);
 });
 
-test("absent setting composes exactly the checked-in .mcp.json (existing projects unchanged)", () => {
-  const { editorBridge, ...noSetting } = realConfig;
-  assert.equal(editorBridge, undefined, "the repo config keeps the default");
+// New projects copy this config; an existing one keeps its own, where absent still means the default.
+const { editorBridge: shippedBridge, ...noSetting } = realConfig;
+
+test('the shipped config says "none" and composes exactly the checked-in .mcp.json', () => {
+  assert.equal(shippedBridge, "none");
   const want = JSON.parse(nodeFs.readFileSync(nodePath.join(REPO, ".mcp.json"), "utf8"));
-  assert.deepEqual(composeWith(noSetting), want);
+  assert.deepEqual(composeWith(realConfig), want);
+});
+
+test("a Godot config without the setting still gets the default bridge (existing projects unchanged)", () => {
+  assert.ok(DEFAULT_SERVER in composeWith({ ...noSetting, engine: "godot" }).mcpServers);
+});
+
+test('the shipped "none" leaves Unity and web as they were: the same servers, Unity\'s own included', () => {
+  for (const engine of ["unity", "web"]) {
+    const out = composeWith({ ...realConfig, engine });
+    assert.deepEqual(out, composeWith({ ...noSetting, engine }), engine);
+    assert.equal("unity" in out.mcpServers, engine === "unity", engine);
+  }
 });
 
 test('editorBridge "none" composes no bridge and nothing else changes', () => {
-  const withDefault = composeWith(realConfig).mcpServers;
+  const withDefault = composeWith(noSetting).mcpServers;
   const none = composeWith({ ...realConfig, editorBridge: "none" }).mcpServers;
   assert.ok(DEFAULT_SERVER in withDefault);
   assert.ok(!(DEFAULT_SERVER in none));

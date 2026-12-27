@@ -72,7 +72,7 @@ test("a warning is not a runtime error", () => {
 
 // FIRES: "no Godot on this box" and "the probe ran and produced nothing" have opposite remedies.
 // Collapsing them into one code is how a missing toolchain reads as a broken game (or vice versa).
-test("a missing engine binary is unverifiable; a probe that failed for any other reason is a fail", () => {
+test("a missing engine binary or a time limit is unverifiable; a probe that crashed is a fail", () => {
   const missing = decideRun({
     run: { ok: false, status: "godot_missing" },
     invariants: INVARIANTS,
@@ -80,7 +80,10 @@ test("a missing engine binary is unverifiable; a probe that failed for any other
   assert.equal(missing.verdict.status, "unverifiable");
   assert.equal(missing.verdict.of, 1);
   const timeout = decideRun({ run: { ok: false, status: "timeout" }, invariants: INVARIANTS });
-  assert.equal(timeout.verdict.status, "fail");
+  assert.equal(timeout.verdict.status, "unverifiable");
+  assert.match(timeout.verdict.reason, /did not finish in time/);
+  const crashed = decideRun({ run: { ok: false, status: "crashed" }, invariants: INVARIANTS });
+  assert.equal(crashed.verdict.status, "fail");
 });
 
 test("godotProbeArgs builds a scene run and a script run, and carries extra args", () => {

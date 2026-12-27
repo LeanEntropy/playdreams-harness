@@ -1,13 +1,29 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import {
+  CEILING,
+  detailProfile,
+  FLOOR,
+  PATCH,
+  patchDetail,
+  smoothnessVerdict,
+} from "./art-smoothness.mjs";
 import { decodePng } from "./png-codec.mjs";
-import { FLOOR, CEILING, PATCH, patchDetail, detailProfile, smoothnessVerdict } from "./art-smoothness.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FROZEN = join(HERE, "..", "..", "harness-dev", "fixtures", "remediation-2026-08-09", "backdrop", "backdrop-image.png");
+const FROZEN = join(
+  HERE,
+  "..",
+  "..",
+  "harness-dev",
+  "fixtures",
+  "remediation-2026-08-09",
+  "backdrop",
+  "backdrop-image.png",
+);
 
 /** A plate that is a smooth gradient plus per-pixel grain — what a real capture looks like. */
 function grainy(w, h, amp = 1.5, seed = 1) {
@@ -33,7 +49,10 @@ function withFlatFill(png, x0, y0, w, h) {
   for (let y = y0; y < y0 + h; y++)
     for (let x = x0; x < x0 + w; x++) {
       const o = (y * out.width + x) * 4;
-      out.data[o] = 34; out.data[o + 1] = 62; out.data[o + 2] = 40; out.data[o + 3] = 255;
+      out.data[o] = 34;
+      out.data[o + 1] = 62;
+      out.data[o + 2] = 40;
+      out.data[o + 3] = 255;
     }
   return out;
 }
@@ -88,5 +107,9 @@ test("THE BAND IS THE ONE MEASURED, and it is stated where it came from", () => 
   assert.equal(PATCH, 200);
   const src = readFileSync(join(HERE, "art-smoothness.mjs"), "utf8");
   assert.match(src, /195 bare 200x200/, "the floor must carry its sample size");
-  assert.match(src, /those patches simply CONTAINED TILES/, "the correction to §B.1 must stay recorded");
+  assert.match(
+    src,
+    /those patches simply CONTAINED TILES/,
+    "the correction to §B.1 must stay recorded",
+  );
 });

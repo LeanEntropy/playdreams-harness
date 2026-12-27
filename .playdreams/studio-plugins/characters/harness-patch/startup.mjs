@@ -9,7 +9,7 @@ import { readJson } from "../server/node-compat.mjs";
 import { makeTempDir } from "../../../scripts/lib/test-tmp.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
@@ -28,11 +28,14 @@ test("real MCP startup lists every character action and serves the Characters de
       recursive:true, filter: path => !/^\.env|^node_modules$|^dist$|\.(pem|key)$/i.test(basename(path)),
     });
   }
-  writeFileSync(join(pd, "config.json"), JSON.stringify({engine:"web"}));
+  writeFileSync(join(pd, "config.json"), JSON.stringify({engine:"godot"}));
   // The char_ tools are listed only for a project with a character, the Sketchfab two only with
-  // the key in the project .env: seed the CC0 fox and a fake key so all 17 are listed.
+  // the key in the project .env, char_extensions only with a studio extension, and
+  // char_extension_preview only in Unity and Godot: seed all of them.
   cpSync(join(import.meta.dirname, "../fixtures/fox"), join(root, "art/characters/fox"), {recursive:true});
   writeFileSync(join(root, [".", "env"].join("")), "SKETCHFAB_API_KEY=fake-token-for-smoke\n");
+  mkdirSync(join(pd, "studio-extensions/local-coat"), {recursive:true});
+  writeFileSync(join(pd, "studio-extensions/local-coat/extension.json"), "{}");
   execFileSync("git", ["init", "--quiet"], {cwd:root});
   writeFileSync(join(root, ".gitignore"), "**/.playdreams/var/jen/sprite-studio/\n**/.playdreams/var/state/\n");
   const child = spawn(process.execPath, [".playdreams/scripts/playdreams-mcp/server.mjs"], {

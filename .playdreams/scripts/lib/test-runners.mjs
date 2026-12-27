@@ -6,6 +6,8 @@
 //   node --test <files>     — evidence through lib/node-test-evidence-reporter.mjs (added by us)
 //   Godot + GUT             — `... -s addons/gut/gut_cmdln.gd ... -gexit`; evidence through GUT's JUnit
 //                             XML (`-gjunit_xml_file=`, added by us)
+//   Unity, editor closed    — `node .../unity-test.mjs --project <dir> --mode <mode> ...`; evidence
+//                             through its results file (`--results`, added by us)
 // RED: every named file ran >= 1 case and has >= 1 case failing on an ASSERTION; no infrastructure
 //      failure (a file that did not load, a missing binary, no report, zero cases).
 // GREEN: exit 0, no failing case in a named file, and every case recorded at the red ran and PASSED.
@@ -15,12 +17,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { basename, isAbsolute, join, relative } from "node:path";
 import { STATE_DIR } from "../paths.mjs";
 import { spawnSync } from "./env-child.mjs";
+import { timeLimits } from "./time-limits.mjs";
+import { linkCases, parseUnityResults, UNITY_TEST_TIMEOUT_MS } from "./unity-test-evidence.mjs";
 
 const TAIL = 1500;
 const REPORTER = new URL("./node-test-evidence-reporter.mjs", import.meta.url).href;
 
-/** Run argv with no shell. -> { code, tail } (code null = could not start / timed out). */
-export function runCommand(argv, { cwd = process.cwd(), timeoutMs = 600_000 } = {}) {
+/** Run argv with no shell. -> { code, tail } (code null = no start / timed out). `show` prints it all. */
+export function runCommand(argv, opts = {}) {
+  const { cwd = process.cwd(), timeoutMs = timeLimits().totalMs, show = false } = opts;
   // A run nested under another `node --test` inherits NODE_TEST_CONTEXT and would stream its results
   // to that parent instead of our reporter — the child runs as a top-level test run.
   const { NODE_TEST_CONTEXT: _nested, ...env } = process.env;
@@ -32,6 +37,7 @@ export function runCommand(argv, { cwd = process.cwd(), timeoutMs = 600_000 } = 
     timeout: timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
   });
+  if (show) for (const s of ["stdout", "stderr"]) process[s].write(r[s] ?? "");
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? `\n${r.error.message}` : ""}`;
   return { code: r.error ? null : r.status, tail: out.slice(-TAIL) };
 }
@@ -39,7 +45,21 @@ export function runCommand(argv, { cwd = process.cwd(), timeoutMs = 600_000 } = 
 const isNodeBin = (a) =>
   a === process.execPath || /^node(?:\.exe)?$/i.test(basename(String(a ?? "")));
 
-/** -> { id, build(outFile) -> argv } | { unsupported: reason } */
+/** Does this engine have a runner that EVERY feature must use? Not Unity: unity-test.mjs came later, so
+ * a feature opts in when it is enrolled (test-first-store.mjs noRunnerNote). An unknown engine reads as
+ * true, so the rule never drops by accident. */
+export const hasRunner = (engine) => engine !== "unity";
+
+const isUnityTest = (argv) =>
+  isNodeBin(argv[0]) && /(?:^|[\\/])unity-test\.mjs$/.test(String(argv[1] ?? ""));
+
+// unity-test.mjs has its own time limit; this one only has to be longer.
+function unityTimeout(argv) {
+  const own = Number(argv[argv.indexOf("--timeout-ms") + 1]);
+  return (argv.includes("--timeout-ms") && own > 0 ? own : UNITY_TEST_TIMEOUT_MS) + 300_000;
+}
+
+/** -> { id, build(outFile) -> argv, timeoutMs? } | { unsupported: reason } */
 export function runnerFor(argv) {
   if (!argv?.length) return { unsupported: "no test command" };
   if (isNodeBin(argv[0]) && argv.includes("--test")) {
@@ -49,12 +69,22 @@ export function runnerFor(argv) {
       };
     return {
       id: "node-test",
-      build: (out) => [
+      build: (out, show) => [
         argv[0],
+        ...(show ? ["--test-reporter=spec", "--test-reporter-destination=stdout"] : []),
         `--test-reporter=${REPORTER}`,
         `--test-reporter-destination=${out}`,
         ...argv.slice(1),
       ],
+    };
+  }
+  if (isUnityTest(argv)) {
+    if (argv.some((a) => /^--results(?:=|$)/.test(String(a))))
+      return { unsupported: "drop --results: test-first adds its own results file" };
+    return {
+      id: "unity-test",
+      build: (out) => [...argv, "--results", out],
+      timeoutMs: unityTimeout(argv),
     };
   }
   if (argv.some((a) => /gut_cmdln\.gd$/.test(String(a)))) {
@@ -66,7 +96,8 @@ export function runnerFor(argv) {
   return {
     unsupported:
       `unsupported test runner (${basename(String(argv[0]))}) — test-first needs runner evidence: ` +
-      "use `node --test <files>` or Godot + GUT (`-s addons/gut/gut_cmdln.gd -gtest=<file> -gexit`)",
+      "use `node --test <files>`, Godot + GUT (`-s addons/gut/gut_cmdln.gd -gtest=<file> -gexit`) or " +
+      "Unity (`node .playdreams/scripts/unity-test.mjs --project <dir> --mode EditMode --filter <class>`)",
   };
 }
 
@@ -139,19 +170,48 @@ function attribute(raw, { cwd, tests, runner }) {
   return out;
 }
 
+// A Unity report names classes, not files: link each case through the class its file declares. Without
+// a report, unity-test.mjs's own last line says why.
+function unityEvidence(text, res, { cwd, tests }) {
+  if (text == null) {
+    const why = String(res.tail ?? "")
+      .match(/^\[unity-test\] .*$/gm)
+      ?.at(-1);
+    return { cases: null, problem: why ? `no test result: ${why}` : null };
+  }
+  const cases = parseUnityResults(text);
+  if (!cases) return { cases: null, problem: "the Unity results file is damaged or incomplete" };
+  const files = [];
+  for (const file of tests)
+    try {
+      files.push({ file, text: readFileSync(join(cwd, file), "utf8") });
+    } catch {
+      return { cases: null, problem: `test file not found: ${file}` };
+    }
+  const linked = linkCases(cases, files);
+  return { cases: linked.cases ?? null, problem: linked.problem ?? null };
+}
+
+const OUT_FILE = { gut: "junit.xml", "unity-test": "results.xml" };
+
 /**
  * Run argv through its adapter. -> { runner, code, tail, cases } with cases null when no report was
- * produced; { unsupported } for a runner with no adapter. The report file lives under var/state.
+ * produced; { unsupported } for a runner with no adapter; `problem` says why a Unity run is no evidence.
+ * The report file lives under var/state. `show` also prints the runner's own output.
  */
-export function runWithEvidence(argv, { cwd, root, tests, run = runCommand }) {
+export function runWithEvidence(argv, { cwd, root, tests, run = runCommand, show = false }) {
   const r = runnerFor(argv);
   if (r.unsupported) return { unsupported: r.unsupported, code: null, tail: "", cases: null };
   const dir = join(root, STATE_DIR, "test-first", "runs");
   mkdirSync(dir, { recursive: true });
   const tmp = mkdtempSync(join(dir, "run-"));
-  const out = join(tmp, r.id === "gut" ? "junit.xml" : "cases.jsonl");
+  const out = join(tmp, OUT_FILE[r.id] ?? "cases.jsonl");
   try {
-    const res = run(r.build(out), { cwd });
+    const res = run(r.build(out, show), {
+      cwd,
+      show,
+      ...(r.timeoutMs ? { timeoutMs: r.timeoutMs } : {}),
+    });
     // A project .gutconfig.json with junit_xml_timestamp renames the report junit_<unix time>.xml.
     const stamped =
       r.id === "gut" ? readdirSync(tmp).filter((f) => /^junit_[\d.]+\.xml$/.test(f)) : [];
@@ -159,6 +219,13 @@ export function runWithEvidence(argv, { cwd, root, tests, run = runCommand }) {
     try {
       text = readFileSync(stamped.length === 1 ? join(tmp, stamped[0]) : out, "utf8");
     } catch {}
+    if (r.id === "unity-test")
+      return {
+        runner: r.id,
+        code: res.code,
+        tail: res.tail,
+        ...unityEvidence(text, res, { cwd, tests }),
+      };
     const raw = text == null ? null : r.id === "gut" ? parseGutJunit(text) : parseNodeLines(text);
     const cases = raw && attribute(raw, { cwd, tests, runner: r.id });
     return { runner: r.id, code: res.code, tail: res.tail, cases };
@@ -167,10 +234,11 @@ export function runWithEvidence(argv, { cwd, root, tests, run = runCommand }) {
   }
 }
 
-// Problems that make ANY run unusable as evidence.
-function baseProblems(ev, tests) {
+/** Problems that make ANY run unusable as evidence ([] = usable). */
+export function evidenceProblems(ev, tests) {
   if (ev.unsupported) return [ev.unsupported];
   if (ev.code === null) return [`the test command did not run: ${String(ev.tail ?? "").trim()}`];
+  if (ev.problem) return [ev.problem];
   if (!Array.isArray(ev.cases))
     return [
       "the runner produced no case report — an infrastructure failure, not a test result" +
@@ -196,7 +264,7 @@ const keyOf = (c) => `${c.file}::${c.name}`;
 
 /** Why this run is not a valid RED for `tests` ([] = it is). */
 export function redProblems(ev, tests) {
-  const base = baseProblems(ev, tests);
+  const base = evidenceProblems(ev, tests);
   if (base.length) return base;
   if (!ev.cases.some((c) => c.status === "fail"))
     return [
@@ -214,7 +282,7 @@ export function redProblems(ev, tests) {
 
 /** Why this run is not GREEN for `tests` against the cases recorded at red ([] = it is). */
 export function greenProblems(ev, tests, redCases) {
-  const base = baseProblems(ev, tests);
+  const base = evidenceProblems(ev, tests);
   if (base.length) return base;
   const out = [];
   if (ev.code !== 0) out.push(`the command exited ${ev.code}`);

@@ -1,5 +1,7 @@
 import { eyeAtlasPlayback, eyeAtlasPixels } from "./eye-atlas.js";
 import { bakedHeadMotion,bakedMorphClip,morphTake } from "./head-offset.js";
+import { fitDistance,viewDirection } from "./views.js";
+import { skinnedBox } from "./skinned-box.js";
 import { webcam } from "./webcam.js";
 const pair=(...names)=>names.flatMap(n=>[n+"Left",n+"Right"]);
 export const groups={
@@ -201,7 +203,7 @@ export function facePane(T,options,panel) {
   return active=>(editing?showEditor:showTake)(active);
 }
 
-function faceControls(T,{canvas,label:report,library,clips=[],offset,associations,model,camera,controls,draw,box,size,signal},panel,morph) {
+function faceControls(T,{canvas,label:report,library,edits,clips=[],offset,associations,model,camera,controls,draw,box,size,front=0,signal},panel,morph) {
   panel.replaceChildren();
   const targets=bindings(model),rows=[];
   const names=Object.values(groups).flat();
@@ -230,7 +232,13 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
     motion=bakedHeadMotion(offset,baked,joint,associations);
     if (!motion) add(panel,"small","Head motion unavailable. Check the take and joint mapping.");
   }
-  let closeView,angle=0;
+  // Counted, so a save clears only the edits it sent. Buttons lock during a save, sliders do not.
+  const counts={"face-timeline":0,"face-expression":0};
+  const editNames={"face-timeline":"Face timeline","face-expression":"Face expression"};
+  const touch=key=>{ counts[key]++; edits.set(key,editNames[key],true); };
+  const settled=(key,count=counts[key])=>{ if (counts[key]===count) edits.set(key,editNames[key],false); };
+  const slider=()=>touch("face-expression");
+  let closeView,angle=0,stash;
   function gameTarget() {
     return joint?joint.getWorldPosition(new T.Vector3()):box.getCenter(new T.Vector3());
   }
@@ -242,7 +250,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
       controls.target.copy(gameTarget());
       camera.fov=55;
       camera.updateProjectionMatrix();
-      camera.position.setFromSphericalCoords(chase?Math.hypot(17,4.3):6.3,Math.PI/2-pitch,Math.PI-angle).add(controls.target);
+      camera.position.setFromSphericalCoords(chase?Math.hypot(17,4.3):6.3,Math.PI/2-pitch,Math.PI-angle-front).add(controls.target);
       controls.update();
       draw();
       return;
@@ -260,11 +268,16 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
       else target.y=box.max.y-size.y*.14;
       const span=size.y*(joint ? .22 : .34);
       extent=new T.Vector3(span,span,span);
+      const bounds=joint && skinnedBox(T,model,joint);
+      if (bounds) {
+        bounds.getCenter(target);
+        bounds.getSize(extent);
+      }
     }
-    const width=Math.abs(Math.cos(angle))*extent.x+Math.sin(angle)*extent.z;
-    const depth=Math.sin(angle)*extent.x+Math.abs(Math.cos(angle))*extent.z;
-    const distance=depth/2+.61*Math.max(width/camera.aspect,extent.y)/Math.tan(camera.fov*Math.PI/360);
-    camera.position.set(Math.sin(angle),0,-Math.cos(angle)).multiplyScalar(Math.max(.05,distance)).add(target);
+    // The caption takes the top 46 px, so a low stage needs more air than a tall one.
+    const margin=Math.max(1.22,Math.min(2,1/(1-2*46/(canvas.clientHeight || Infinity))));
+    const distance=fitDistance({size:extent.toArray(),angle:angle+front,fov:camera.fov,aspect:camera.aspect,margin});
+    camera.position.fromArray(viewDirection("front",angle+front)).multiplyScalar(Math.max(.05,distance)).add(target);
     controls.update();
     draw();
   }
@@ -353,6 +366,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
       input.title=[low.join(", "),high.join(", ")].join("  to  ");
       input.oninput=()=>{
         const w=input.valueAsNumber;
+        slider();
         for (const name of low) byName.get(name).set(Math.max(0,-w));
         for (const name of high) byName.get(name).set(Math.max(0,w));
         refresh(w<0?low:w>0?high:[]);
@@ -382,12 +396,12 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
     const input=axes[key]=add(label,"input");
     Object.assign(input,{type:"range",min:-45,max:45,step:.1,value:0});
     input.setAttribute("aria-label",title);
-    input.oninput=()=>{ rotate(); refresh(activeNames); };
+    input.oninput=()=>{ slider(); rotate(); refresh(activeNames); };
   }
   const reset=add(panel,"button","Zero sliders");
   if (baked) reset.remove();
   reset.disabled=!count && !joint;
-  reset.onclick=()=>{ clearSelection(); applyPose({weights:{},head:{}}); };
+  reset.onclick=()=>{ settled("face-expression"); clearSelection(); applyPose({weights:{},head:{}}); };
   if (!morph) for (const [title,list] of Object.entries(groups)) {
     const group=add(panel,"details");
     const available=list.filter(name=>targets.has(name)).length;
@@ -405,7 +419,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
         value.textContent=input.valueAsNumber.toFixed(2);
         if (apply) for (const {weights,index} of entries) weights[index]=input.valueAsNumber;
       }
-      input.oninput=()=>{ set(input.valueAsNumber); refresh([name]); };
+      input.oninput=()=>{ slider(); set(input.valueAsNumber); refresh([name]); };
       rows.push({set,entries});
       byName.set(name,{set,input});
     }
@@ -426,6 +440,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
     menu.onchange=()=>{
       const pose=options[menu.selectedIndex-1];
       if (pose) {
+        settled("face-expression");
         clearSelection();
         applyPose({...pose,head:{}});
       }
@@ -473,6 +488,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
           button.setAttribute("aria-label",pose.name+" · "+label);
           button.onclick=()=>{
             votes.set(pose.name,label);
+            edits.set("face-ratings","Expression ratings",true);
             update();
           };
           return button;
@@ -505,6 +521,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
         link.download="expression-review.csv";
         link.href=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/csv"}));
         link.click();
+        edits.set("face-ratings","Expression ratings",false);
         setTimeout(()=>URL.revokeObjectURL(link.href),1000);
       };
       endReview=add(actions,"button","Back to editing").onclick=()=>{
@@ -538,7 +555,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
     for (const option of duration.options) option.disabled=+option.value<last;
     summary.textContent="Face timeline / "+duration.value+" s"+(cues.capture?" / recorded scores":"");
   }
-  duration.onchange=()=>{ stopPreview(); syncDuration(); seek(); };
+  duration.onchange=()=>{ touch("face-timeline"); stopPreview(); syncDuration(); seek(); };
   syncDuration();
   const layers=add(timeline,"div");
   layers.hidden=!count && !lids;
@@ -564,6 +581,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
       if (index>=0) track.splice(index,1);
       if (insert) track.push({time,name:read()});
       track.sort((a,b)=>a.time-b.time);
+      touch("face-timeline");
       render();
     }
     set.onclick=()=>change(true);
@@ -580,6 +598,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
     add(eyes.row,"button","Auto-blink").onclick=()=>{
       cues.blinks.splice(0,cues.blinks.length,...autoBlinks(seed,+duration.value));
       seed+=1009;
+      touch("face-timeline");
       eyes.render();
     };
   } else {
@@ -686,10 +705,13 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
       }
       sync();
       clearSelection();
+      settled("face-expression"); // the keys now set the sliders
     }
     draw();
   }
   function edit(insert) {
+    touch("face-timeline");
+    if (insert) settled("face-expression");
     const time=cursor.valueAsNumber,pose=currentPose();
     stopPreview();
     const i=keys.findIndex(k=>k.time===time);
@@ -746,6 +768,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
       apiFetch,generation:data.generation,signal,duration,apply(take) {
         stopPreview();
         cues.capture=take;
+        touch("face-timeline");
         cursor.value=0;
         seek();
       }});
@@ -768,36 +791,55 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
         keys:keys.length?keys:[{time:0,...currentPose()}],
         visemes:cues.visemes.map(c=>[c.time,c.name]),blinks:cues.blinks.map(c=>c.time)};
       load.disabled=save.disabled=true;
+      const sent=counts["face-timeline"];
       try {
         data=await apiFetch(url,{method:"POST",generation:data.generation,body});
         list();
         menu.selectedIndex=data.clips.length-1;
         name.value="";
+        settled("face-timeline",sent);
         status.textContent="Saved "+body.name+". Loading replaces the face tracks.";
       } catch { status.textContent="Save failed. Use a new name or reload to check the library."; }
       finally { save.disabled=false; load.disabled=!data.clips.length; }
     };
-    load.onclick=async()=>{
+    const tracks=["face-timeline","face-expression"];
+    load.onclick=()=>{
+      const unsaved=tracks.filter(edits.has),key=menu.value;
+      edits.leave(()=>read(key,unsaved),"load "+menu.selectedOptions[0].text,tracks);
+    };
+    async function read(key,unsaved) {
+      const before=tracks.map(k=>counts[k]);
+      const restore=()=>{ for (const k of unsaved) edits.set(k,editNames[k],true); };
       load.disabled=save.disabled=true;
       try {
-        const take=await apiFetch(url+"&clip="+menu.value);
+        const take=await apiFetch(url+"&clip="+key);
         if (!saved || signal.aborted) return;
-        stopPreview();
-        stopCamera?.();
-        duration.value=take.clip.dur;
-        cues.capture=take.clip.capture;
-        keys.splice(0,keys.length,...take.keys);
-        cues.visemes.splice(0,cues.visemes.length,...take.clip.visemes.map(([time,name])=>({time,name})));
-        cues.blinks.splice(0,cues.blinks.length,...take.clip.blinks.map(time=>({time,name:"Blink"})));
-        renderKeys();
-        mouth.render(false);
-        eyes.render(false);
-        cursor.value=0;
-        seek();
-        status.textContent="Loaded "+take.clip.name+".";
-      } catch { status.textContent="Could not load this clip."; }
-      finally { load.disabled=save.disabled=false; }
-    };
+        // Edits made while the clip loaded are newer than the answer to the question.
+        if (tracks.every((k,i)=>counts[k]===before[i])) return replace(take);
+        restore();
+        edits.leave(()=>replace(take),"load "+take.clip.name,tracks);
+      } catch {
+        status.textContent="Could not load this clip.";
+        restore();
+      } finally { load.disabled=save.disabled=false; }
+    }
+    function replace(take) {
+      if (!saved || signal.aborted) return;
+      stopPreview();
+      stopCamera?.();
+      duration.value=take.clip.dur;
+      cues.capture=take.clip.capture;
+      keys.splice(0,keys.length,...take.keys);
+      cues.visemes.splice(0,cues.visemes.length,...take.clip.visemes.map(([time,name])=>({time,name})));
+      cues.blinks.splice(0,cues.blinks.length,...take.clip.blinks.map(time=>({time,name:"Blink"})));
+      renderKeys();
+      mouth.render(false);
+      eyes.render(false);
+      cursor.value=0;
+      seek();
+      for (const k of tracks) settled(k);
+      status.textContent="Loaded "+take.clip.name+".";
+    }
   }
   async function openLibrary() {
     if (baked || loaded || !library || !(count || joint || lids)) return;
@@ -838,7 +880,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
         button.style.cssText="display:grid;flex:0 1 76px;overflow-wrap:anywhere;margin:3px 0;text-align:center";
         add(button,"div",row.pose.name).style.width="64px";
         button.title=row.pose.tags.join(", ");
-        button.onclick=()=>{ select(row); applyPose(row.pose); };
+        button.onclick=()=>{ settled("face-expression"); select(row); applyPose(row.pose); };
       }
       select(null);
       if (data.poses.length<2) return;
@@ -852,17 +894,18 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
         return input;
       }
       const a=source("Pose A",0),b=source("Pose B",1);
-      const label=add(mix,"label","Mix"),amount=add(label,"span"),slider=add(label,"input");
-      Object.assign(slider,{type:"range",min:0,max:100,value:0});
-      slider.setAttribute("aria-label","Mix poses");
+      const label=add(mix,"label","Mix"),amount=add(label,"span"),amountInput=add(label,"input");
+      Object.assign(amountInput,{type:"range",min:0,max:100,value:0});
+      amountInput.setAttribute("aria-label","Mix poses");
       const method=add(mix,"select");
       method.setAttribute("aria-label","Mix method");
       for (const title of ["Blend A to B","Add B to A"]) add(method,"option",title);
-      a.onchange=b.onchange=method.onchange=slider.oninput=()=>{
+      a.onchange=b.onchange=method.onchange=amountInput.oninput=()=>{
+        settled("face-expression");
         select(null);
-        amount.textContent=slider.value+"%";
+        amount.textContent=amountInput.value+"%";
         applyPose(mixPoses(data.poses[a.selectedIndex].pose,data.poses[b.selectedIndex].pose,
-          slider.valueAsNumber/100,method.selectedIndex===1));
+          amountInput.valueAsNumber/100,method.selectedIndex===1));
       };
     }
     async function persist(replace) {
@@ -872,6 +915,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
         status.textContent="Choose a unique name."; return;
       }
       save.disabled=update.disabled=true;
+      const sent=counts["face-expression"];
       try {
         const tile=document.createElement("canvas"),s=Math.min(canvas.width,canvas.height);
         tile.width=tile.height=128;
@@ -879,6 +923,7 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
         tile.getContext("2d").drawImage(canvas,(canvas.width-s)/2,(canvas.height-s)/2,s,s,0,0,128,128);
         const image=tile.toDataURL("image/jpeg",.8);
         data=await apiFetch(url,{method:"POST",generation:data.generation,body:{previous:data.previous,pose,image,replace}});
+        settled("face-expression",sent);
         render();
         select(data.poses.find(p=>p.pose.name===pose.name));
         editor.open=false;
@@ -906,8 +951,11 @@ function faceControls(T,{canvas,label:report,library,clips=[],offset,association
       activeNames=[];
       show("Texture");
       frame(0);
+      if (stash) applyPose(stash);
+      stash=null;
     } else {
       endReview?.();
+      if (!baked && edits.has("face-expression")) stash=currentPose(); // back on the sliders on return
       stopCamera?.();
       restoreCloseView();
       stopPreview();

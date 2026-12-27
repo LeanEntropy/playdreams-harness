@@ -19,7 +19,12 @@ import {
 
 const SCRIPT = fileURLToPath(new URL("./reference-spans.mjs", import.meta.url));
 const fixture = (name) =>
-  JSON.parse(readFileSync(new URL(`./__fixtures__/temporal-enumeration/${name}.json`, import.meta.url), "utf8"));
+  JSON.parse(
+    readFileSync(
+      new URL(`./__fixtures__/temporal-enumeration/${name}.json`, import.meta.url),
+      "utf8",
+    ),
+  );
 const BAD = fixture("spans-bad");
 const GOOD = fixture("spans-good");
 const forId = (v, id) => v.problems.filter((s) => s.includes(id)).join("\n");
@@ -38,7 +43,10 @@ test("SPAN S1: the colliding intake spelling is refused", () => {
 });
 
 test("SPAN S2: a span with no clip is a range of integers, not a stretch of footage", () => {
-  assert.match(forId(spansVerdict(BAD), "level-859-clear"), /frame indices are not comparable across clips/);
+  assert.match(
+    forId(spansVerdict(BAD), "level-859-clear"),
+    /frame indices are not comparable across clips/,
+  );
 });
 
 test("SPAN S3: a one-frame span is the bare-frame citation arriving as the cure", () => {
@@ -87,30 +95,67 @@ test("SPAN: every entry in the frozen BAD registry is refused, and the GOOD one 
   const good = spansVerdict(GOOD);
   assert.deepEqual(good.problems, []);
   assert.equal(good.counts.total, 4);
-  assert.deepEqual(good.ids, ["level-860-clear", "level-855-clear", "level-859-clear", "tower-rotation-sweep"]);
+  assert.deepEqual(good.ids, [
+    "level-860-clear",
+    "level-855-clear",
+    "level-859-clear",
+    "tower-rotation-sweep",
+  ]);
 });
 
 // ── the id shape ─────────────────────────────────────────────────────────────
 test("SPAN: the id shape admits a name and refuses a number", () => {
   for (const ok of ["level-860-clear", "wave-3-spawn", "boss-phase-two", "clip01-level-855"])
     assert.ok(SPAN_ID_RE.test(ok), ok);
-  for (const bad of ["span04", "04-span", "Level-860-Clear", "level 860 clear", "level_860_clear", "level860", ""])
+  for (const bad of [
+    "span04",
+    "04-span",
+    "Level-860-Clear",
+    "level 860 clear",
+    "level_860_clear",
+    "level860",
+    "",
+  ])
     assert.ok(!SPAN_ID_RE.test(bad), bad);
 });
 
 // ── the join a citing record runs ────────────────────────────────────────────
 test("SPAN: the fit check reports WHY, never a bare boolean", () => {
   const span = GOOD.spans.find((s) => s.id === "level-860-clear");
-  const inside = { spanRef: "level-860-clear", span, clip: "clip-01", fps: 29.629, min: 3622, max: 6965 };
+  const inside = {
+    spanRef: "level-860-clear",
+    span,
+    clip: "clip-01",
+    fps: 29.629,
+    min: 3622,
+    max: 6965,
+  };
   assert.deepEqual(spanFitProblems(inside, "(M-1)"), []);
-  assert.match(spanFitProblems({ ...inside, span: undefined }, "(M-1)").join("\n"), /is not in the span registry/);
-  assert.match(spanFitProblems({ ...inside, clip: "clip-06" }, "(M-1)").join("\n"), /not comparable across clips/);
-  assert.match(spanFitProblems({ ...inside, fps: 60 }, "(M-1)").join("\n"), /f_03622 is not the same instant in both/);
-  assert.match(spanFitProblems({ ...inside, max: 9999 }, "(M-1)").join("\n"), /falls outside span "level-860-clear"/);
-  assert.match(spanFitProblems({ ...inside, min: 1 }, "(M-1)").join("\n"), /falls outside span "level-860-clear"/);
+  assert.match(
+    spanFitProblems({ ...inside, span: undefined }, "(M-1)").join("\n"),
+    /is not in the span registry/,
+  );
+  assert.match(
+    spanFitProblems({ ...inside, clip: "clip-06" }, "(M-1)").join("\n"),
+    /not comparable across clips/,
+  );
+  assert.match(
+    spanFitProblems({ ...inside, fps: 60 }, "(M-1)").join("\n"),
+    /f_03622 is not the same instant in both/,
+  );
+  assert.match(
+    spanFitProblems({ ...inside, max: 9999 }, "(M-1)").join("\n"),
+    /falls outside span "level-860-clear"/,
+  );
+  assert.match(
+    spanFitProblems({ ...inside, min: 1 }, "(M-1)").join("\n"),
+    /falls outside span "level-860-clear"/,
+  );
   // A span whose OWN bounds do not resolve cannot vouch for anything that cites it.
   assert.match(
-    spanFitProblems({ ...inside, span: { ...span, fromFrame: "nonsense.png" } }, "(M-1)").join("\n"),
+    spanFitProblems({ ...inside, span: { ...span, fromFrame: "nonsense.png" } }, "(M-1)").join(
+      "\n",
+    ),
     /whose own bounds do not resolve/,
   );
 });
@@ -132,7 +177,10 @@ test("SPAN: an ABSENT registry is the normal starting state, not a failure", () 
   // An honest answer that is expensive to give gets laundered into the flattering one. A project
   // with no registry must not be told it has failed something.
   const dir = makeTempDir("spans-");
-  const r = spawnSync(process.execPath, [SCRIPT, "--file", join(dir, "nothing.json")], { windowsHide: true, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [SCRIPT, "--file", join(dir, "nothing.json")], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.equal(r.status, 0);
   assert.match(r.stdout, /no span registry/);
   assert.equal(loadSpans(join(dir, "nothing.json")), null);
@@ -144,10 +192,16 @@ test("SPAN: the CLI fires on the bad registry and passes on the good one", () =>
   const good = join(dir, "good.json");
   writeFileSync(bad, JSON.stringify(BAD));
   writeFileSync(good, JSON.stringify(GOOD));
-  const fired = spawnSync(process.execPath, [SCRIPT, "--file", bad], { windowsHide: true, encoding: "utf8" });
+  const fired = spawnSync(process.execPath, [SCRIPT, "--file", bad], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.equal(fired.status, 1);
   assert.match(fired.stderr, /problem\(s\) in/);
-  const passed = spawnSync(process.execPath, [SCRIPT, "--file", good], { windowsHide: true, encoding: "utf8" });
+  const passed = spawnSync(process.execPath, [SCRIPT, "--file", good], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.equal(passed.status, 0, passed.stderr);
   assert.match(passed.stdout, /level-860-clear/);
   // The ceiling, printed with the verdict: a resolvable span is not thereby the RIGHT span.
@@ -169,10 +223,17 @@ test("SPAN: --resolve prints the window, and --used-by reports the citation shap
       ],
     }),
   );
-  const resolved = spawnSync(process.execPath, [SCRIPT, "--file", good, "--resolve", "level-860-clear"], { windowsHide: true, encoding: "utf8" });
+  const resolved = spawnSync(
+    process.execPath,
+    [SCRIPT, "--file", good, "--resolve", "level-860-clear"],
+    { windowsHide: true, encoding: "utf8" },
+  );
   assert.equal(resolved.status, 0);
   assert.match(resolved.stdout, /"min": 3622/);
-  const used = spawnSync(process.execPath, [SCRIPT, "--file", good, "--used-by", meas], { windowsHide: true, encoding: "utf8" });
+  const used = spawnSync(process.execPath, [SCRIPT, "--file", good, "--used-by", meas], {
+    windowsHide: true,
+    encoding: "utf8",
+  });
   assert.equal(used.status, 0);
   // THE NUMBER THIS REGISTRY WAS BUILT FROM, re-runnable rather than remembered.
   assert.match(used.stdout, /citing a span: 2 \| citing a bare frame only: 1/);

@@ -167,7 +167,7 @@ test("build record carries the trace as information; gaps do not fail the build"
     deps,
     distribution: true,
   });
-  assert.equal(p.refused, false, p.lines.join("\n"));
+  assert.equal(p.state.body.ok, true, p.lines.join("\n"));
   const aab = path.join(makeTempDir("pd-trace-out-"), "release.aab");
   writeFileSync(aab, "aab");
   const { record } = postExport(p.state, { artifactPath: aab });

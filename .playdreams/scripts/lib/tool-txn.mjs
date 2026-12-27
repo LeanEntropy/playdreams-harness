@@ -37,7 +37,10 @@ export const txnDir = (root, id) => nodePath.join(root, TXN_DIR, id);
 /** A fresh journal for `plan`, written before any work. */
 export function createTxn(root, plan, { now = Date.now(), fs = nodeFs } = {}) {
   const stamp = new Date(now).toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
-  const id = `${stamp}-${String(plan.tool).replace(/[^A-Za-z0-9]+/g, "_")}-${process.pid}`;
+  const first = `${stamp}-${String(plan.tool).replace(/[^A-Za-z0-9]+/g, "_")}-${process.pid}`;
+  // Never reuse an id: a second update within the same second would restage over the active tree.
+  let id = first;
+  for (let n = 2; fs.existsSync(txnPath(root, id)); n++) id = `${first}-${n}`;
   if (!ID.test(id)) throw new Error(`bad transaction id ${id}`);
   const j = {
     schema: 1,

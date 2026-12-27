@@ -948,16 +948,10 @@ func _clamp_to_bounds(pos: Vector2) -> Vector2:
 	pos.y = clampf(pos.y, room_bounds.position.y + half_vp.y, room_bounds.end.y - half_vp.y)
 	return pos
 
+## `intensity` in pixels: 5 for a normal hit, 14 for a big one. ScreenShake is the script of the
+## `screen-shake` recipe: get_system_recipe("screen-shake").
 func shake(intensity: float, duration: float) -> void:
-	var tween: Tween = create_tween()
-	var steps: int = int(duration / 0.04)
-	for i in range(steps):
-		var rand_offset: Vector2 = Vector2(
-			randf_range(-intensity, intensity),
-			randf_range(-intensity, intensity)
-		)
-		tween.tween_property(self, "offset", rand_offset, 0.02)
-	tween.tween_property(self, "offset", Vector2.ZERO, 0.02)
+	ScreenShake.play(self, intensity, duration)
 
 func _on_room_loaded(_room_id: String) -> void:
 	var room: Node2D = TransitionManager.current_room

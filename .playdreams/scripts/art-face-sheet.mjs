@@ -15,24 +15,32 @@
 // art-crop-audit.mjs --manifest refuses to pass without one — a manifest edited after signing
 // changes the hash and the stamp reads STALE.
 import "./lib/script-run.mjs";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export const SUIT_LABEL = {
-  DOTS: "Dots", BAMBOO: "Bamboo", CHARACTERS: "Characters",
-  WIND: "Wind", DRAGON: "Dragon", SEASON: "Season", FLOWER: "Flower",
+  DOTS: "Dots",
+  BAMBOO: "Bamboo",
+  CHARACTERS: "Characters",
+  WIND: "Wind",
+  DRAGON: "Dragon",
+  SEASON: "Season",
+  FLOWER: "Flower",
 };
 
-export const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+export const esc = (s) =>
+  String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const uri = (p) => `data:image/png;base64,${readFileSync(p).toString("base64")}`;
 
 /** The one-line evidence behind a slot's claim — board citation, tray fallback, or nothing. */
 export function citation(f) {
   if (f.board)
-    return `${f.board.clip} frame ${f.board.frame} @ ${f.board.rect.x},${f.board.rect.y} ` +
+    return (
+      `${f.board.clip} frame ${f.board.frame} @ ${f.board.rect.x},${f.board.rect.y} ` +
       `${f.board.rect.w}x${f.board.rect.h} · cluster ${f.board.cluster}` +
-      (f.board.instances ? ` (${f.board.instances} instances)` : "");
+      (f.board.instances ? ` (${f.board.instances} instances)` : "")
+    );
   if (f.tray) return `tray census cell ${f.tray.cell} — no board-scale representative`;
   return "never filmed";
 }
@@ -76,12 +84,14 @@ export function buildSheet({ manifest, sha, assetsDir, cropsDir, title }) {
   const t = tallies(manifest.faces);
   const rows = manifest.faces.map((f) => {
     const facePath = join(assetsDir, `${manifest.family}_${String(f.index).padStart(2, "0")}.png`);
-    const cropPath = cropsDir && f.rep !== undefined
-      ? join(cropsDir, `face_${String(f.rep).padStart(2, "0")}.png`)
-      : null;
-    const crop = cropPath && existsSync(cropPath)
-      ? `<img src="${uri(cropPath)}">`
-      : `<div class="nocrop">no crop</div>`;
+    const cropPath =
+      cropsDir && f.rep !== undefined
+        ? join(cropsDir, `face_${String(f.rep).padStart(2, "0")}.png`)
+        : null;
+    const crop =
+      cropPath && existsSync(cropPath)
+        ? `<img src="${uri(cropPath)}">`
+        : `<div class="nocrop">no crop</div>`;
     return `<tr>
   <td class="idx">${f.index}</td>
   <td><div class="tile">${crop}</div><div class="cap">source</div></td>
@@ -117,7 +127,13 @@ ${rows.join("\n")}
 }
 
 export function parseArgs(argv) {
-  const o = { identity: null, assets: null, out: null, crops: null, title: "Tile-face identity — naming sheet for approval" };
+  const o = {
+    identity: null,
+    assets: null,
+    out: null,
+    crops: null,
+    title: "Tile-face identity — naming sheet for approval",
+  };
   for (let i = 0; i < argv.length; i++) {
     const [flag, inline] = argv[i].startsWith("--") ? argv[i].slice(2).split("=") : [null, null];
     if (!flag) throw new Error(`unexpected argument "${argv[i]}"`);
@@ -136,7 +152,13 @@ export function run(argv, log = console.log) {
   const raw = readFileSync(o.identity);
   const manifest = JSON.parse(raw.toString("utf8"));
   const sha = createHash("sha256").update(raw).digest("hex");
-  const html = buildSheet({ manifest, sha, assetsDir: o.assets, cropsDir: o.crops, title: o.title });
+  const html = buildSheet({
+    manifest,
+    sha,
+    assetsDir: o.assets,
+    cropsDir: o.crops,
+    title: o.title,
+  });
   mkdirSync(dirname(o.out), { recursive: true });
   writeFileSync(o.out, html);
   log(`wrote ${o.out} (${Math.round(html.length / 1024)} KB) · manifest sha256 ${sha}`);

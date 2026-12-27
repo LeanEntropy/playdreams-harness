@@ -182,7 +182,9 @@ export function gradeEntity(derived, target) {
 // different hat.
 export function gradeAssetCoverage(realAssets, targetSlots) {
   const rows = realAssets.map((asset) => {
-    const matches = targetSlots.filter((s) => s.accepts === "image" && (s.assetIds ?? []).includes(asset.id));
+    const matches = targetSlots.filter(
+      (s) => s.accepts === "image" && (s.assetIds ?? []).includes(asset.id),
+    );
     return {
       asset: asset.id,
       file: asset.file,
@@ -202,7 +204,10 @@ export function gradeAssetCoverage(realAssets, targetSlots) {
 export function gradeReport(derivedDoc, targetDoc) {
   const targets = new Map((targetDoc?.entities ?? []).map((e) => [e.id, e]));
   const entities = (derivedDoc?.entities ?? []).map((d) => gradeEntity(d, targets.get(d.id)));
-  const coverage = gradeAssetCoverage(targetDoc?.realAssets ?? [], (targetDoc?.entities ?? []).flatMap((e) => e.slots ?? []));
+  const coverage = gradeAssetCoverage(
+    targetDoc?.realAssets ?? [],
+    (targetDoc?.entities ?? []).flatMap((e) => e.slots ?? []),
+  );
   return {
     schemaVersion: 1,
     derivedFrom: derivedDoc?.video ?? null,

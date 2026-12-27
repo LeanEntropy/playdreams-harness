@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { runBalancingGate } from "./gdd-balancing-gate.mjs";
+import { test } from "node:test";
 import { BASE_HEADER } from "../scripts/balancing-validate.mjs";
 import { makeTempDir } from "../scripts/lib/test-tmp.mjs";
+import { runBalancingGate } from "./gdd-balancing-gate.mjs";
 
 const VALID = `${BASE_HEADER.join(",")}\nmovement,speed,5,tiles,int,\n`;
 
@@ -104,7 +104,10 @@ test("existing sheet via config.balancingSheet pointer => skip", () => {
 });
 
 test("a pointer to a MISSING file falls through to the canonical check (blocks when none)", () => {
-  const cwd = project({ state: { lane: "production", balancing: { required: true, sheet: "nope.csv" } }, gdd: true });
+  const cwd = project({
+    state: { lane: "production", balancing: { required: true, sheet: "nope.csv" } },
+    gdd: true,
+  });
   const r = runBalancingGate({ cwd });
   assert.equal(r.block, true);
 });

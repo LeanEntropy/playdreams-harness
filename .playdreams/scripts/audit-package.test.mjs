@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { EXIT } from "./audit-package.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
+import { storedZip } from "./lib/zip-testkit.mjs";
 import { evaluateReleasePolicy } from "./release-policy.mjs";
 import { latestRecordFor, readRecords, releasePathFor } from "./release-verify-core.mjs";
 import { recordPackageAudit } from "./release-verify-record.mjs";
@@ -469,6 +470,11 @@ test("detectMinify: code-shrink vs resource-shrink signals", () => {
   });
 });
 
+test("settings.gradle, which only names the asset-pack plugin's version, declares no pack", () => {
+  const text = "pluginManagement { plugins { id 'com.android.asset-pack' version '8.6.1' } }";
+  assert.deepEqual(parseDeclaredModules([{ relPath: "android/build/settings.gradle", text }]), []);
+});
+
 test("parseDeclaredModules + detectAabModules classify packs vs features", () => {
   const declared = parseDeclaredModules([
     {
@@ -714,39 +720,6 @@ test("a vacuous PASS can no longer supersede a genuine FAIL in the merged chain"
 
 // ── UNITY BRANCH (B17) — the Unity AAB is audited by dex + lib presence, without project.godot ─────
 
-// Minimal STORED-only ZIP writer with real local headers, so readAabEntriesBytes can extract bytes.
-function storedZip(entries) {
-  const locals = [];
-  const centrals = [];
-  let off = 0;
-  for (const [n, data] of Object.entries(entries)) {
-    const name = Buffer.from(n);
-    const bytes = Buffer.from(data);
-    const lh = Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50, 0);
-    lh.writeUInt32LE(bytes.length, 18);
-    lh.writeUInt32LE(bytes.length, 22);
-    lh.writeUInt16LE(name.length, 26);
-    const ch = Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50, 0);
-    ch.writeUInt32LE(bytes.length, 20);
-    ch.writeUInt32LE(bytes.length, 24);
-    ch.writeUInt16LE(name.length, 28);
-    ch.writeUInt32LE(off, 42);
-    centrals.push(Buffer.concat([ch, name]));
-    locals.push(Buffer.concat([lh, name, bytes]));
-    off += locals.at(-1).length;
-  }
-  const cd = Buffer.concat(centrals);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(centrals.length, 8);
-  eocd.writeUInt16LE(centrals.length, 10);
-  eocd.writeUInt32LE(cd.length, 12);
-  eocd.writeUInt32LE(off, 16);
-  return Buffer.concat([...locals, cd, eocd]);
-}
-
 const UNITY_ENTRIES = {
   "base/manifest/AndroidManifest.xml": "\u0008proto com.android.vending.BILLING",
   "base/dex/classes.dex": "dex\n035 Lcom/android/billingclient/api/BillingClient;",
@@ -786,6 +759,16 @@ test("UNITY: a stripped native lib / IL2CPP runtime / player data / dex each FAI
   const noDex = unityAudit(without("base/dex/classes.dex"));
   assert.equal(noDex.ok, false);
   assert.ok(noDex.missing.some((m) => m.type === "dex"));
+});
+
+test("UNITY: a GameActivity bundle has libgame.so in place of libmain.so; one of them must be there", () => {
+  const swapped = Object.fromEntries(
+    Object.entries(UNITY_ENTRIES).map(([n, v]) => [n.replace("libmain.so", "libgame.so"), v]),
+  );
+  assert.equal(unityAudit(swapped).status, "pass");
+  const none = unityAudit(without("base/lib/arm64-v8a/libmain.so"));
+  assert.equal(none.status, "fail");
+  assert.match(none.missing[0].item, /arm64-v8a\/libmain\.so\|libgame\.so/);
 });
 
 test("UNITY: BILLING declared but the billing client stripped from the dex FAILS", () => {

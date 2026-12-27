@@ -47,11 +47,17 @@ test("a flat slot cannot receive a 9-slice asset", () => {
 });
 
 test("an extra target slot is a note, never a failure", () => {
-  const f = gradePieces([{ id: "a", assetKind: "plain-sprite" }], [
-    { id: "a", accepts: "image" },
-    { id: "spare", accepts: "image" },
-  ]);
-  assert.deepEqual(f.map((x) => [x.kind, x.severity]), [["extra-slot", "note"]]);
+  const f = gradePieces(
+    [{ id: "a", assetKind: "plain-sprite" }],
+    [
+      { id: "a", accepts: "image" },
+      { id: "spare", accepts: "image" },
+    ],
+  );
+  assert.deepEqual(
+    f.map((x) => [x.kind, x.severity]),
+    [["extra-slot", "note"]],
+  );
 });
 
 test("gradeLayering compares only the shared pieces, in order", () => {

@@ -65,6 +65,24 @@ test("open spawns GODOT_BIN -e --path <gameDir>, detached and hidden, and leases
   assert.equal(r.port, 6505, "unset config keeps the default");
 });
 
+test("another Godot than the game's: the result carries a warning; the same version none", async () => {
+  const root = project({ engine: "godot", gameDir: "." });
+  writeFileSync(
+    join(root, "project.godot"),
+    'config/features=PackedStringArray("4.7", "Mobile")\n',
+  );
+  const open = (majorMinor) =>
+    openEditor({
+      ...base,
+      root,
+      spawnFn: spy().fn,
+      probe: free,
+      versionFn: () => ({ majorMinor }),
+    });
+  assert.match((await open("4.8")).warning, /game is on Godot 4\.7.*is Godot 4\.8/);
+  assert.equal((await open("4.7")).warning, undefined);
+});
+
 test("a forced collision (injected derive) refuses with the fix and spawns nothing", async () => {
   const root = project({ engine: "godot", editorBridgePort: "derived" });
   const s = spy();

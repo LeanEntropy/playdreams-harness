@@ -143,9 +143,9 @@ What that adds up to:
   embedded), no `MinimumOSVersion`, no `ITSAppUsesNonExemptEncryption` (every TestFlight build then
   waits on a manual export-compliance answer before testers can install it).
 - A check that **could not run** is reported `unasserted`, never counted as a pass.
-- **`export-ios.mjs` blocks by default.** There is no report-only mode and no `--check` flag to
-  forget — the pipeline this generalizes ran its own preflight without its `--check` flag, so a
-  genuine blocker printed and the job went green anyway.
+- **`export-ios.mjs` warns and goes on.** Its findings are written down, and `verify-ipa.mjs` refuses
+  the finished `.ipa` because of them, before the upload. Only a missing tool or template, and a
+  password or key inside the game, stop the export.
 - **The build that reaches TestFlight is unverified on device.** Install it and look. The CI job
   stays **internal-only**. External TestFlight is a **per-project opt-in**, default off:
   `"release": { "ios": { "testflightExternal": true } }` in `.playdreams/config.json` (exact boolean).
@@ -165,7 +165,8 @@ What that adds up to:
   every condition, so a direct `fastlane ios beta external:true` cannot skip them. App Store
   submission is deliberately **not** automated: do it by hand in App Store Connect.
 - **`preflight-ios.mjs` checks the source first, on any OS.** The workflow runs it right after
-  checkout. It **blocks by default** (exit 1 on any blocker, 2 on bad arguments). It checks the
+  checkout. By hand it exits 1 on any blocker, 2 on bad arguments. The workflow passes
+  `--before-build`: blockers are warnings, the build goes on and `verify-ipa.mjs` refuses. It checks the
   preset (every `export-ios` blocker, App Store export method, iOS ≥ 15, no committed team id), icon
   files, privacy declarations, AdMob ids (no test publisher, units under the app's publisher, test
   flag off) and the CI secret **names** (never values). `--distribution external` is the default.

@@ -66,9 +66,9 @@ test("provider confirms the cancel (ok:true) -> released, cancelled, providerCon
 
 test("provider CANNOT cancel (ok:false) -> reservation RETAINED, unknown, providerConfirmed:false", async () => {
   const root = store("ss-cancel-unconfirmed-");
-  // The Veo default: cannot cancel an in-flight generation.
+  // The Omni default: cannot cancel an in-flight generation.
   const provider = stubProvider({
-    cancel: () => ({ ok: false, reason: "Veo cannot cancel an in-flight generation" }),
+    cancel: () => ({ ok: false, reason: "the provider cannot cancel an in-flight generation" }),
   });
   await running(root, provider);
 
@@ -213,7 +213,7 @@ test("cancelling a downloading (post-success) take is refused and retains the re
   );
 });
 
-test("cancelling a timed-out-unknown take is refused (reconcile owns it) and never releases", async () => {
+test("an overdue take can be cancelled; without the provider's word nothing is released", async () => {
   const root = store("ss-cancel-timedout-");
   const provider = stubProvider(); // stays running -> local timeout
   await submitted(root, provider);
@@ -222,9 +222,9 @@ test("cancelling a timed-out-unknown take is refused (reconcile owns it) and nev
   assert.equal(readTakeJob(root, IDS).jobState, "timed-out-unknown");
 
   const out = await cancelTake(root, IDS, cancelDeps(provider));
-  assert.equal(out.requested, false);
-  assert.match(out.reason, /reconcile/);
+  assert.deepEqual([out.requested, out.providerConfirmed], [true, false]);
   const rec = readTakeJob(root, IDS);
+  assert.equal(rec.jobState, "timed-out-unknown", "still open");
   assert.equal(rec.billingStatus, "unknown", "still unknown, never zeroed");
   assert.equal(rec.reservedUsd, PRICE, "reservation retained");
 });

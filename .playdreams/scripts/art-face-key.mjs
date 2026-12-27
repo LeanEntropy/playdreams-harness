@@ -35,9 +35,12 @@
 import "./lib/script-run.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { decodePng, encodePng } from "./png-codec.mjs";
-import { isCream } from "./footage-unoccluded-sweep.mjs";
 import { drawGlyph } from "./art-face-draw.mjs";
+import { resample } from "./art-face-resample.mjs";
+import { isCream } from "./footage-unoccluded-sweep.mjs";
+import { decodePng, encodePng } from "./png-codec.mjs";
+
+export { resample };
 
 export const CANVAS_W = 112; // Enums.TILE_WIDTH  — the slot's canvas
 export const CANVAS_H = 136; // Enums.TILE_HEIGHT
@@ -71,11 +74,17 @@ export const HIGHLIGHT_MARGIN = 6; // luminance units above the crop's mean crea
 
 /** Mean RGB of every cream pixel in an RGBA buffer. Throws when the crop holds no tile face. */
 export function creamMean(data, w, h) {
-  let r = 0, g = 0, b = 0, n = 0;
+  let r = 0,
+    g = 0,
+    b = 0,
+    n = 0;
   for (let i = 0; i < w * h; i++) {
     const o = i * 4;
     if (!isCream(data, o)) continue;
-    r += data[o]; g += data[o + 1]; b += data[o + 2]; n += 1;
+    r += data[o];
+    g += data[o + 1];
+    b += data[o + 2];
+    n += 1;
   }
   if (n === 0) throw new Error("no cream pixel in the crop — this is not a tile face");
   return { r: r / n, g: g / n, b: b / n, n };
@@ -95,11 +104,18 @@ export function floodOutside(data, w, h) {
     outside[i] = 1;
     stack.push(i);
   };
-  for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
-  for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+  for (let x = 0; x < w; x++) {
+    push(x, 0);
+    push(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    push(0, y);
+    push(w - 1, y);
+  }
   while (stack.length) {
     const i = stack.pop();
-    const x = i % w, y = (i / w) | 0;
+    const x = i % w,
+      y = (i / w) | 0;
     if (x > 0) push(x - 1, y);
     if (x < w - 1) push(x + 1, y);
     if (y > 0) push(x, y - 1);
@@ -113,7 +129,8 @@ export const clamp8 = (v) => Math.max(0, Math.min(255, Math.round(v)));
 
 /** Separable box maximum — the local pure-ink distance each coverage estimate divides by. */
 export function localMax(src, w, h, r) {
-  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  const tmp = new Float32Array(w * h),
+    out = new Float32Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       let m = 0;
@@ -141,7 +158,9 @@ export function keyFace(png) {
   const dist = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) {
     const o = i * 4;
-    const dr = data[o] - mean.r, dg = data[o + 1] - mean.g, db = data[o + 2] - mean.b;
+    const dr = data[o] - mean.r,
+      dg = data[o + 1] - mean.g,
+      db = data[o + 2] - mean.b;
     dist[i] = Math.sqrt(dr * dr + dg * dg + db * db);
   }
   const core = localMax(dist, w, h, COVER_RADIUS);
@@ -149,7 +168,8 @@ export function keyFace(png) {
   let ink = 0;
   for (let i = 0; i < w * h; i++) {
     const o = i * 4;
-    const x = i % w, y = (i / w) | 0;
+    const x = i % w,
+      y = (i / w) | 0;
     const d = dist[i];
     let a = 0;
     if (core[i] >= MIN_CORE_DIST && d > ALPHA_LO)
@@ -173,38 +193,6 @@ export function keyFace(png) {
   return { width: w, height: h, data: out, inkPixels: ink, cream: mean };
 }
 
-/** Bilinear resample of RGBA, done PREMULTIPLIED so a transparent pixel's RGB never bleeds in. */
-export function resample(png, W, H) {
-  const { width: w, height: h, data } = png;
-  const out = new Uint8Array(W * H * 4);
-  const sx = w / W, sy = h / H;
-  for (let y = 0; y < H; y++) {
-    const fy = Math.min(h - 1, Math.max(0, (y + 0.5) * sy - 0.5));
-    const y0 = Math.floor(fy), y1 = Math.min(h - 1, y0 + 1), ty = fy - y0;
-    for (let x = 0; x < W; x++) {
-      const fx = Math.min(w - 1, Math.max(0, (x + 0.5) * sx - 0.5));
-      const x0 = Math.floor(fx), x1 = Math.min(w - 1, x0 + 1), tx = fx - x0;
-      let r = 0, g = 0, b = 0, a = 0;
-      for (const [px, py, wt] of [
-        [x0, y0, (1 - tx) * (1 - ty)], [x1, y0, tx * (1 - ty)],
-        [x0, y1, (1 - tx) * ty], [x1, y1, tx * ty],
-      ]) {
-        const o = (py * w + px) * 4;
-        const al = data[o + 3] / 255;
-        r += data[o] * al * wt; g += data[o + 1] * al * wt; b += data[o + 2] * al * wt;
-        a += data[o + 3] * wt;
-      }
-      const o = (y * W + x) * 4;
-      const al = a / 255;
-      out[o] = al > 0 ? Math.min(255, Math.round(r / al)) : 0;
-      out[o + 1] = al > 0 ? Math.min(255, Math.round(g / al)) : 0;
-      out[o + 2] = al > 0 ? Math.min(255, Math.round(b / al)) : 0;
-      out[o + 3] = Math.round(a);
-    }
-  }
-  return { width: W, height: H, data: out };
-}
-
 /** The whole rung-1 path for one face: read the swept crop, key it, land it on the slot canvas. */
 export function faceFromCrop(buf, W = CANVAS_W, H = CANVAS_H) {
   const keyed = keyFace(decodePng(buf));
@@ -225,7 +213,8 @@ export function parseArgs(argv) {
     else if (flag === "canvas") {
       const m = /^(\d+)x(\d+)$/.exec(val);
       if (!m) throw new Error(`--canvas wants WxH, got "${val}"`);
-      o.w = Number(m[1]); o.h = Number(m[2]);
+      o.w = Number(m[1]);
+      o.h = Number(m[2]);
     } else throw new Error(`unknown flag --${flag}`);
   }
   for (const need of ["faces", "identity", "out"])
@@ -255,10 +244,15 @@ export async function run(argv, log = console.log) {
     rows.push({ index: e.index, file, rung: e.rung, inkPixels: img.inkPixels ?? null });
   }
   log(`wrote ${rows.length} faces into ${opts.out}`);
-  log(`  extracted: ${rows.filter((r) => r.rung === "extract").length} | drawn: ${rows.filter((r) => r.rung === "procedural").length}`);
+  log(
+    `  extracted: ${rows.filter((r) => r.rung === "extract").length} | drawn: ${rows.filter((r) => r.rung === "procedural").length}`,
+  );
   if (opts.report) {
     mkdirSync(dirname(opts.report), { recursive: true });
-    writeFileSync(opts.report, `${JSON.stringify({ canvas: `${opts.w}x${opts.h}`, rows }, null, 1)}\n`);
+    writeFileSync(
+      opts.report,
+      `${JSON.stringify({ canvas: `${opts.w}x${opts.h}`, rows }, null, 1)}\n`,
+    );
     log(`wrote ${opts.report}`);
   }
   return rows;

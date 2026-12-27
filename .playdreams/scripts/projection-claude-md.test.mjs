@@ -10,7 +10,7 @@ import { TIERS } from "./model-router.mjs";
 const HERE = nodePath.dirname(fileURLToPath(import.meta.url));
 
 // Load a COPY of claude-md-blocks.mjs next to a synthetic model-router.mjs. This is the
-// mixed-version case: model-router.mjs is PROJECT-OWNED (SEED_IF_ABSENT), so an update can drop a
+// mixed-version case: a project that edited model-router.mjs keeps its file, so an update can drop a
 // refreshed stock claude-md-blocks.mjs beside a project's OLD/customized router.
 async function loadBlocksAgainstRouter(routerSource) {
   const dir = makeTempDir("pd-router-mix-");

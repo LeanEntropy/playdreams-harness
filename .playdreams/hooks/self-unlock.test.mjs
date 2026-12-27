@@ -138,6 +138,33 @@ for (const command of [
   });
 }
 
+for (const [command, verb] of [
+  [
+    "node .playdreams/scripts/scope-state.mjs set-feature --status done --unverified 'ok'",
+    "set-feature --status done",
+  ],
+  [
+    "node .playdreams/scripts/scope-state-cli.mjs set-stage --to done --unverified x",
+    "set-stage --to done",
+  ],
+  [
+    'node .playdreams/scripts/scope-state.mjs set-feature --status done "--unver""ified" x',
+    "set-feature --status done",
+  ],
+  [
+    "node -e \"import('./.playdreams/scripts/lib/verify-override.mjs').then(m=>m.recordUnverified({},{}))\"",
+    "set-feature --status done",
+  ],
+]) {
+  test(`DENY: closing without proof is the user's: ${command}`, () => {
+    const r = pretool(shellAt(command));
+    assert.equal(r.block, true);
+    assert.equal(r.gate, "self-unlock-guard");
+    const typed = `! node .playdreams/scripts/scope-state.mjs ${verb} --unverified "<reason>"`;
+    assert.ok(r.message.includes(typed), r.message);
+  });
+}
+
 for (const tool of ["Write", "Edit"]) {
   test(`DENY (M5): ${tool} of a review rejection file`, () => {
     const cwd = makeTempDir("unlock-w-");
@@ -159,6 +186,9 @@ for (const command of [
   'git commit -m "docs: the user runs set-fix-budget and clearRejection" -- a.md',
   "node .playdreams/scripts/scope-state-cli.mjs stamp-template-scan --status none",
   "node .playdreams/scripts/match-template.mjs mahjong --record-none",
+  "node .playdreams/scripts/scope-state.mjs set-feature --status done",
+  "node .playdreams/scripts/scope-state.mjs set-stage --to done",
+  "grep -rn unverified .playdreams/scripts",
 ]) {
   test(`ALLOW (M5): ${command}`, () => {
     const r = pretool(shellAt(command));

@@ -1,0 +1,15 @@
+Built from '6000.7/respin/6000.7.0f1-b7846be941b4' branch; Version is '6000.7.0f1 (ea2b73bb28cf) revision 15346547'; Using compiler version '195136248'; Build Type 'Release'
+Initialize engine version: 6000.7.0f1 (ea2b73bb28cf)
+Begin MonoManager ReloadAssembly
+*** Tundra build success (0.35 seconds), 13 items updated, 231 evaluated
+Begin MonoManager ReloadAssembly
+*** Tundra build success (0.60 seconds), 1 items updated, 3 evaluated
+BuildPlayer: start building target 13
+*** Tundra build success (5.10 seconds), 66 items updated, 69 evaluated
+*** Tundra requires additional run (51.58 seconds), 229 items updated, 257 evaluated
+*** Tundra requires additional run (5.02 seconds), 77 items updated, 129 evaluated
+*** Tundra requires additional run (56.90 seconds), 213 items updated, 326 evaluated
+*** Tundra build success (0.52 seconds), 0 items updated, 325 evaluated
+Build Finished, Result: Success.
+Exiting batchmode successfully now!
+[ExitDontLaunchBugReporter] Exiting without the bug reporter. Application will exit with return code 0

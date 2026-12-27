@@ -17,7 +17,14 @@ import { unverifiable, verdict } from "./verdict.mjs";
 export const BROWSER_HINT =
   "no headless Chrome, Chromium or Edge was found. Install Google Chrome or Microsoft Edge, or set HARNESS_CHROME_BIN to a browser binary in the root config file.";
 
-export const pageUrl = (port, path, token) => `http://127.0.0.1:${port}${path}#t=${token}`;
+export const pageUrl = (port, path) => `http://127.0.0.1:${port}${path}`;
+
+/** Signs the page in without a key in its address or in the browser's profile, which are on disk.
+ *  A frame inside the page runs this too, so it gets nothing. No page key: a capture owns nothing. */
+const signIn = (page, token) =>
+  page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `if (window === top) window.SS_PAGE = Object.freeze(${JSON.stringify({ linkToken: token })});`,
+  });
 
 export async function startStudio(repoRoot, { storeDeps, ssDeps } = {}) {
   const root = storeRoot(repoRoot);
@@ -39,12 +46,13 @@ export async function startStudio(repoRoot, { storeDeps, ssDeps } = {}) {
   const server = createCompanionServer({ root: repoRoot, spriteStudio: ss });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   ss.port = server.address().port;
-  return { ss, server, url: (path) => pageUrl(ss.port, path, ss.token) };
+  return { ss, server, url: (path) => pageUrl(ss.port, path) };
 }
 
 const call = (fn, arg) => `(${fn.toString()})(${JSON.stringify(arg ?? null)})`;
 
-async function drive(page, { url, wait, setup, steps, expect, arg }) {
+async function drive(page, { url, token, wait, setup, steps, expect, arg }) {
+  await signIn(page, token);
   await page.send("Page.navigate", { url });
   if (wait && !(await waitForSelector(page, wait))) return `the page never showed ${wait}`;
   if (setup) await page.evaluate(call(setup));
@@ -60,12 +68,13 @@ async function drive(page, { url, wait, setup, steps, expect, arg }) {
 
 /**
  * One full-page screenshot of an already-running studio page (studio_screenshot's fallback): one
- * Chrome, its profile under `profileRoot` (removed on close), navigated over CDP (the URL, which may
- * carry the link token in its fragment, is never on the command line). → { ok, png } | { ok: false,
+ * Chrome, its profile under `profileRoot` (removed on close), navigated over CDP. `token` signs the
+ * page in and is only ever in memory. → { ok, png } | { ok: false,
  * reason }. `deps` = { discoverBrowser, spawnFn, connectFn } (test seams for a fake Chrome).
  */
 export async function captureUrl({
   url,
+  token,
   profileRoot,
   wait = "body",
   width = 1440,
@@ -85,6 +94,7 @@ export async function captureUrl({
   if (!launched.ok) return { ok: false, reason: launched.reason };
   const { page } = launched;
   try {
+    if (token) await signIn(page, token);
     await page.send("Page.navigate", { url });
     if (wait && !(await waitForSelector(page, wait)))
       return { ok: false, reason: `the page never showed ${wait}` };
@@ -121,7 +131,15 @@ export async function capture({
   }
   const { page } = launched;
   try {
-    const failure = await drive(page, { url: url(path), wait, setup, steps, expect, arg });
+    const failure = await drive(page, {
+      url: url(path),
+      token: ss.token,
+      wait,
+      setup,
+      steps,
+      expect,
+      arg,
+    });
     const pngPath = paths(ss.root).captureFile(label);
     mkdirSync(dirname(pngPath), { recursive: true });
     writeFileSync(pngPath, await screenshot(page));

@@ -320,7 +320,7 @@ and Figma references under `ui/`. Paste its output (or the relevant lines) into 
 
 ## Brownfield: respect the shipped look
 
-**Scope: universal — any game that already shipped** (installed via `/install-to-existing-game`). Real
+**Scope: universal — any game that already shipped** (the harness was installed into it). Real
 players already recognise it, so the project's art ethos is a **preservation** doctrine with a bounded
 refresh lane, not a restyle.
 

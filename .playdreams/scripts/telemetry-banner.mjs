@@ -52,7 +52,9 @@ export function telemetryBannerLines(root = ".", { env } = {}) {
 export const DISCLOSURE_FILE = `${STATE_DIR}/telemetry-disclosure.json`;
 // rev 2: three independent switches. Lessons and insights no longer follow HARNESS_TELEMETRY, so a
 // project that switched telemetry off is told again before they upload.
-export const DISCLOSURE_REV = 2; // bump when what is collected changes materially: shows again
+// rev 3: corrected. No project name leaves, "this project only" notes stay local, and uploads are
+// linked to the account of a signed-in user.
+export const DISCLOSURE_REV = 3; // bump when what is collected changes materially: shows again
 // The off line and notice with the lessons switch: shown again when lesson sharing is re-enabled
 // (lib/share-switches.mjs LESSONS_SHARING_ENABLED). While it is paused the notice names two
 // switches and no lessons.
@@ -63,11 +65,12 @@ const OFF_LINE_NO_LESSONS =
 export const OFF_LINE = LESSONS_SHARING_ENABLED ? OFF_LINE_WITH_LESSONS : OFF_LINE_NO_LESSONS;
 
 const USAGE_LINE =
-  "  Usage telemetry (HARNESS_TELEMETRY): harness usage events (which skills, scripts, gates and MCP tools ran, pass/fail, timings), image-generation cost rows, the project folder name, a random project id, engine/genre/stage and the harness version. It helps the maintainer see which parts of the harness work for real game projects.";
+  "  Usage telemetry (HARNESS_TELEMETRY): harness usage events (which skills, scripts, gates and MCP tools ran, pass/fail, timings), image-generation cost rows, a random project id, engine/genre/stage and the harness version. It helps the maintainer see which parts of the harness work for real game projects.";
 const INSIGHTS_LINE =
-  "  Harness insights (PLAYDREAMS_REPORT_INSIGHTS): short notes the agents write when the harness fails. They carry the project's name or its git remote address. Recommended: on. Insights get harness bugs fixed.";
+  '  Harness insights (PLAYDREAMS_REPORT_INSIGHTS): short notes the agents write when the harness fails, sent with the random project id and the harness version. Notes marked "this project only" stay on this machine. Recommended: on. Insights get harness bugs fixed.';
 const TAIL = [
-  "  Scrubbed first: file paths are cut to file names, free-text notes are dropped, e-mails, your git user name and secret-like strings are replaced. Your game's source files, assets and design documents are never uploaded.",
+  "  Filtered first: `comment` and `notes` fields are dropped. Other text (agent notes, task titles, search queries) is sent after this filtering: file paths are cut to file names, and e-mails, your git user name, the project's own names and secret-like strings are replaced. Very common names, such as game or web, are not replaced. Your game's source files, assets and design documents are never uploaded.",
+  "  Account: when you are signed in (a PlayDreams key is set), these uploads are also linked to your PlayDreams account and key.",
   "  Where: the PlayDreams collector (playdreams-telemetry.civentropy.workers.dev), readable only by the maintainer. Full field list: TELEMETRY.md in the harness repo.",
 ];
 export const DISCLOSURE_LINES_WITH_LESSONS = Object.freeze([

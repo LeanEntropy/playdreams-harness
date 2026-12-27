@@ -1,11 +1,12 @@
 // Headless Chrome over the DevTools protocol on Node 20: the binary comes from store-image-baker's
-// discoverBrowser, the socket from sprite-studio-ws.mjs. One browser socket, one flattened page.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+// discoverBrowser. One connection, one flattened page. The connection is a pair of pipes that only this
+// process and its Chrome have: a DevTools port would let any program on the computer read the page, and
+// with it the studio's session key.
+import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { spawn } from "./lib/env-child.mjs";
 import { makeProjectTempDir } from "./lib/project-tmp.mjs";
-import { connectWebSocket } from "./sprite-studio-ws.mjs";
 
 export function cdpChromeArgs({ browser, userDataDir, width, height }) {
   const args = browser.kind === "chrome-headless-shell" ? [] : ["--headless=new"];
@@ -16,7 +17,7 @@ export function cdpChromeArgs({ browser, userDataDir, width, height }) {
     "--no-default-browser-check",
     "--hide-scrollbars",
     "--force-device-scale-factor=1",
-    "--remote-debugging-port=0",
+    "--remote-debugging-pipe",
     `--user-data-dir=${userDataDir}`,
     `--window-size=${width},${height}`,
     "about:blank",
@@ -24,27 +25,30 @@ export function cdpChromeArgs({ browser, userDataDir, width, height }) {
   return args;
 }
 
-export function parseDevToolsActivePort(text) {
-  const [portLine, path] = String(text).split(/\r?\n/);
-  const port = Number(portLine);
-  if (
-    !Number.isInteger(port) ||
-    port < 1 ||
-    port > 65535 ||
-    !path?.startsWith("/devtools/browser/")
-  )
-    return null;
-  return { port, path };
-}
-
-async function waitForActivePort(file, timeoutMs) {
-  const end = Date.now() + timeoutMs;
-  while (Date.now() < end) {
-    const parsed = existsSync(file) ? parseDevToolsActivePort(readFileSync(file, "utf8")) : null;
-    if (parsed) return parsed;
-    await sleep(50);
-  }
-  return null;
+/** DevTools messages over the child's own pipes 3 and 4, each ended by a zero byte. */
+function pipeConnection(child) {
+  const [, , , write, read] = child.stdio;
+  write.on("error", () => {}); // it ended: `onEnd` says so
+  let rest = [];
+  return {
+    send: (text) => write.write(`${text}\0`),
+    onText(heard) {
+      read.on("data", (chunk) => {
+        for (let end = chunk.indexOf(0); end >= 0; end = chunk.indexOf(0)) {
+          const text = Buffer.concat([...rest, chunk.subarray(0, end)]).toString("utf8");
+          rest = [];
+          chunk = chunk.subarray(end + 1);
+          heard(text);
+        }
+        if (chunk.length) rest.push(chunk);
+      });
+    },
+    onEnd: (ended) => {
+      child.on("error", ended);
+      child.on("exit", ended);
+    },
+    close: () => write.end(),
+  };
 }
 
 // `profileRoot` keeps the Chrome profile inside the project (the studio passes
@@ -56,13 +60,13 @@ export async function launchPage({
   timeoutMs = 20000,
   profileRoot,
   spawnFn = spawn,
-  connectFn = connectWebSocket,
+  connectFn = pipeConnection,
 }) {
   const userDataDir = profileRoot
     ? mkdtempSync(join(profileRoot, "p-"))
     : makeProjectTempDir("ss-cdp-");
   const child = spawnFn(browser.path, cdpChromeArgs({ browser, userDataDir, width, height }), {
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
     windowsHide: true,
   });
   const cleanup = () => {
@@ -73,21 +77,16 @@ export async function launchPage({
       // Windows can hold the profile briefly after the kill; a leftover temp dir is harmless.
     }
   };
-  const endpoint = await waitForActivePort(join(userDataDir, "DevToolsActivePort"), timeoutMs);
-  if (!endpoint) {
-    cleanup();
-    return { ok: false, reason: `${browser.kind} did not open a DevTools port` };
-  }
-  let ws;
-  try {
-    ws = await connectFn(`ws://127.0.0.1:${endpoint.port}${endpoint.path}`);
-  } catch (e) {
-    cleanup();
-    return { ok: false, reason: `the DevTools socket did not open: ${e.message}` };
-  }
+  const chrome = connectFn(child);
   let nextId = 1;
+  let ended = false;
   const waiting = new Map();
-  ws.onText((text) => {
+  chrome.onEnd?.(() => {
+    ended = true;
+    for (const w of waiting.values()) w.reject(new Error(`${browser.kind} ended`));
+    waiting.clear();
+  });
+  chrome.onText((text) => {
     const msg = JSON.parse(text);
     const w = waiting.get(msg.id);
     if (!w) return;
@@ -97,11 +96,27 @@ export async function launchPage({
   });
   const send = (method, params = {}, sessionId = null) =>
     new Promise((resolve, reject) => {
+      if (ended) return reject(new Error(`${browser.kind} ended`));
       const id = nextId++;
       waiting.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+      chrome.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
-  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  let targetId;
+  let timer;
+  try {
+    const late = new Promise((_, no) => {
+      timer = setTimeout(no, timeoutMs, new Error("no answer"));
+    });
+    ({ targetId } = await Promise.race([
+      send("Target.createTarget", { url: "about:blank" }),
+      late,
+    ]));
+  } catch (e) {
+    cleanup();
+    return { ok: false, reason: `${browser.kind} did not start: ${e.message}` };
+  } finally {
+    clearTimeout(timer);
+  }
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   const page = {
     send: (method, params) => send(method, params, sessionId),
@@ -118,10 +133,11 @@ export async function launchPage({
       return r.result.value;
     },
     close() {
-      ws.close();
+      chrome.close();
       cleanup();
     },
   };
+  await page.send("Page.enable"); // without it Chrome skips addScriptToEvaluateOnNewDocument, the sign-in
   await page.send("Emulation.setDeviceMetricsOverride", {
     width,
     height,

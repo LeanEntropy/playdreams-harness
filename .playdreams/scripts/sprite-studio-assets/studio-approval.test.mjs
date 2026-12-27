@@ -86,6 +86,18 @@ test("a character publish card names the character, revision, destination and ex
   assert.match(text, /eye atlas/);
 });
 
+test("a publish with extension values lists every one, as the server worded it", () => {
+  const line = "Wet coat: Wetness 0.4, Fur length 0.06";
+  const plan = { v: 1, action: "char_publish", id: "fox", rev: "r1-x", profile: "web-three" };
+  const text = lines(
+    render(
+      publishCard({ ...plan, destination: "public", includes: { sockets: 0, extensions: [line] } }),
+    ),
+  );
+  assert.ok(text.includes(line), text.join("\n"));
+  assert.doesNotMatch(text.join("\n"), /no extras/);
+});
+
 test("a publish with no extras says so, and plan text stays text", () => {
   const card = render(
     publishCard({

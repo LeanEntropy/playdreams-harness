@@ -1,13 +1,22 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { test } from "node:test";
+import {
+  BADGE_RED,
+  dropBorderTouching,
+  dropSpeckle,
+  KEEP_DIST,
+  keyIcon,
+  modalColour,
+  normaliseToInk,
+  parseArgs,
+  parseRect,
+  run,
+  trimToInk,
+} from "./art-icon-cut.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { decodePng, encodePng } from "./png-codec.mjs";
-import {
-  KEEP_DIST, BADGE_RED, parseRect, modalColour, dropBorderTouching, dropSpeckle, keyIcon,
-  trimToInk, normaliseToInk, parseArgs, run,
-} from "./art-icon-cut.mjs";
 
 const DISC = [157, 97, 49]; //   the measured bottom-bar disc
 const GOLD = [240, 208, 112]; // the glyph
@@ -24,17 +33,30 @@ function button(w = 48, h = 48, { badge = true, rim = true, bridge = true } = {}
   const put = (x, y, c) => data.set([...c, 255], (y * w + x) * 4);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const dx = x / (w - 1) - 0.5, dy = y / (h - 1) - 0.5;
+      const dx = x / (w - 1) - 0.5,
+        dy = y / (h - 1) - 0.5;
       const g = 1 - 0.12 * Math.sqrt(dx * dx + dy * dy) * 2; // the disc's own gradient
-      put(x, y, DISC.map((v) => Math.round(v * g)));
+      put(
+        x,
+        y,
+        DISC.map((v) => Math.round(v * g)),
+      );
     }
-  if (rim) for (let x = 0; x < w; x++) { put(x, h - 1, [60, 34, 14]); put(x, h - 2, [66, 38, 16]); }
+  if (rim)
+    for (let x = 0; x < w; x++) {
+      put(x, h - 1, [60, 34, 14]);
+      put(x, h - 2, [66, 38, 16]);
+    }
   // THE BRIDGE the real disc's radial gradient makes: a column of pixels at partial key strength
   // running from the rim to the glyph. Without it a flood through "any alpha > 0" has nothing to
   // walk along and the test that pins the conduct threshold would be vacuous.
   if (bridge)
     for (let y = h - 3; y >= 14; y--)
-      put(24, y, DISC.map((v, i) => Math.round(v + (SHADOW[i] - v) * 0.25)));
+      put(
+        24,
+        y,
+        DISC.map((v, i) => Math.round(v + (SHADOW[i] - v) * 0.25)),
+      );
   for (let y = 14; y < h - 14; y++) for (let x = 12; x < w - 12; x++) put(x, y, GOLD);
   for (let x = 12; x < w - 12; x++) put(x, h - 14, SHADOW);
   // Inset by 2 px so it does NOT touch the border: the hue rule has to be what removes it, not the
@@ -49,7 +71,10 @@ test("THE MODAL COLOUR IS THE DISC, not the glyph — the disc is most of the bo
   const m = modalColour(button());
   const toDisc = Math.hypot(m.r - DISC[0], m.g - DISC[1], m.b - DISC[2]);
   const toGold = Math.hypot(m.r - GOLD[0], m.g - GOLD[1], m.b - GOLD[2]);
-  assert.ok(toDisc < toGold / 4, `modal ${m.r.toFixed(0)},${m.g.toFixed(0)},${m.b.toFixed(0)} — disc ${toDisc.toFixed(0)} vs gold ${toGold.toFixed(0)}`);
+  assert.ok(
+    toDisc < toGold / 4,
+    `modal ${m.r.toFixed(0)},${m.g.toFixed(0)},${m.b.toFixed(0)} — disc ${toDisc.toFixed(0)} vs gold ${toGold.toFixed(0)}`,
+  );
 });
 
 test("THE GLYPH SURVIVES AND THE DISC DOES NOT", () => {
@@ -67,12 +92,18 @@ test("THE BADGE IS DROPPED BY HUE, because distance cannot tell it from the glyp
   // Both sit about the same distance from the disc — that is the whole reason for the hue rule.
   const dBadge = Math.hypot(BADGE[0] - DISC[0], BADGE[1] - DISC[1], BADGE[2] - DISC[2]);
   const dShadow = Math.hypot(SHADOW[0] - DISC[0], SHADOW[1] - DISC[1], SHADOW[2] - DISC[2]);
-  assert.ok(Math.abs(dBadge - dShadow) < 25, `badge ${dBadge.toFixed(0)} vs shadow ${dShadow.toFixed(0)}`);
+  assert.ok(
+    Math.abs(dBadge - dShadow) < 25,
+    `badge ${dBadge.toFixed(0)} vs shadow ${dShadow.toFixed(0)}`,
+  );
   const k = keyIcon(button(), { x: 0, y: 0, w: 48, h: 48 });
   assert.equal(alphaAt(k, 42, 4), 0, "the badge corner must be gone");
   // With the hue rule switched off it survives, so the rule is doing the work.
   const loose = keyIcon(button(), { x: 0, y: 0, w: 48, h: 48 }, { badgeRed: 250 });
-  assert.ok(alphaAt(loose, 42, 4) > 0, "without the hue rule the badge is kept — the test would be vacuous");
+  assert.ok(
+    alphaAt(loose, 42, 4) > 0,
+    "without the hue rule the badge is kept — the test would be vacuous",
+  );
 });
 
 test("THE DISC'S OWN RIM IS DROPPED because the border reaches it and never reaches the glyph", () => {
@@ -86,10 +117,13 @@ test("THE BORDER FLOOD CONDUCTS ONLY THROUGH SOLID PIXELS", () => {
   // between them — which is what the disc's radial gradient leaves after the distance key.
   // Flooding through "any alpha > 0" walks that bridge and takes the glyph with the rim; measured
   // on the real frame, the bulb came out completely empty.
-  const w = 30, h = 30;
+  const w = 30,
+    h = 30;
   const build = () => {
     const data = new Uint8Array(w * h * 4);
-    const setA = (x, y, a) => { data[(y * w + x) * 4 + 3] = a; };
+    const setA = (x, y, a) => {
+      data[(y * w + x) * 4 + 3] = a;
+    };
     for (let x = 0; x < w; x++) setA(x, h - 1, 255); //           the rim, on the border
     for (let y = 10; y < 20; y++) for (let x = 10; x < 20; x++) setA(x, y, 255); // the glyph
     for (let y = 20; y < h - 1; y++) setA(15, y, 100); //         the faint bridge
@@ -108,15 +142,26 @@ test("THE BORDER FLOOD CONDUCTS ONLY THROUGH SOLID PIXELS", () => {
 
   const naive = build();
   dropBorderTouching(naive, { conduct: 1 });
-  assert.equal(alphaAt(naive, 15, 15), 0, "conducting through anything walks the bridge into the glyph");
-  assert.ok(count(naive) < count(real), "which is strictly more destructive — the threshold is load-bearing");
+  assert.equal(
+    alphaAt(naive, 15, 15),
+    0,
+    "conducting through anything walks the bridge into the glyph",
+  );
+  assert.ok(
+    count(naive) < count(real),
+    "which is strictly more destructive — the threshold is load-bearing",
+  );
 });
 
 test("SPECKLE IS DROPPED BY A FRACTION OF THE LARGEST PART, so a two-part glyph survives", () => {
   // The shuffle glyph is TWO arrows of ~50% each; an absolute floor tuned to one icon eats a part
   // of another.
-  const w = 40, h = 40, data = new Uint8Array(w * h * 4);
-  const set = (x, y) => { data[(y * w + x) * 4 + 3] = 255; };
+  const w = 40,
+    h = 40,
+    data = new Uint8Array(w * h * 4);
+  const set = (x, y) => {
+    data[(y * w + x) * 4 + 3] = 255;
+  };
   for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) set(x, y); // part A, 100 px
   for (let y = 25; y < 35; y++) for (let x = 5; x < 15; x++) set(x, y); // part B, 100 px
   set(38, 38); // one speck
@@ -154,7 +199,8 @@ test("parseRect AND THE CLI REFUSE ANYTHING THEY CANNOT ACT ON", () => {
 
 test("THE CLI WRITES A KEYED ICON with the defaults it documents", () => {
   const dir = makeTempDir("icon-cut-");
-  const src = join(dir, "frame.png"), out = join(dir, "icon.png");
+  const src = join(dir, "frame.png"),
+    out = join(dir, "icon.png");
   writeFileSync(src, encodePng(button(48, 48)));
   const r = run(["--frame", src, "--band", "0,0,48,48", "--trim", "--out", out], () => {});
   const img = decodePng(readFileSync(out));
@@ -168,8 +214,11 @@ test("--trim-only NORMALISES AN ALREADY-KEYED FILE without re-keying it", () => 
   // A TextureRect centres the FILE, so asymmetric padding moves the glyph off its disc. Measured on
   // the icons this build shipped: the chevron's ink sat 4.6 px above its file's centre in a 46 px
   // file — 10% of the disc.
-  const w = 30, h = 30, data = new Uint8Array(w * h * 4);
-  for (let y = 4; y < 12; y++) for (let x = 6; x < 16; x++) data.set([240, 208, 112, 255], (y * w + x) * 4);
+  const w = 30,
+    h = 30,
+    data = new Uint8Array(w * h * 4);
+  for (let y = 4; y < 12; y++)
+    for (let x = 6; x < 16; x++) data.set([240, 208, 112, 255], (y * w + x) * 4);
   const out = normaliseToInk({ width: w, height: h, data });
   assert.deepEqual([out.width, out.height], [10, 8]);
   assert.deepEqual(out.trimmedFrom, { x: 6, y: 4 });
@@ -177,9 +226,13 @@ test("--trim-only NORMALISES AN ALREADY-KEYED FILE without re-keying it", () => 
   assert.equal(data[(4 * w + 6) * 4 + 3], 255);
 
   const dir = makeTempDir("icon-trim-");
-  const src = join(dir, "in.png"), dst = join(dir, "out.png");
+  const src = join(dir, "in.png"),
+    dst = join(dir, "out.png");
   writeFileSync(src, encodePng({ width: w, height: h, data }));
   const r = run(["--frame", src, "--trim-only", "--out", dst], () => {});
   assert.deepEqual([r.width, r.height], [10, 8]);
-  assert.throws(() => parseArgs(["--frame", "f", "--band", "0,0,1,1", "--trim-only", "--out", "o"]), /takes no --band/);
+  assert.throws(
+    () => parseArgs(["--frame", "f", "--band", "0,0,1,1", "--trim-only", "--out", "o"]),
+    /takes no --band/,
+  );
 });

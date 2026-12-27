@@ -2,13 +2,13 @@
 // an injected clock. No real session, terminal or process: links are registered records.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createApprovals } from "./approvals.mjs";
 import { actorFor } from "./art-actor.mjs";
+import { channelFrame } from "./channel.mjs";
 import { restoreMessages, snapshotOf } from "./chat-files.mjs";
 import { capRead, MAX_NOTE_BYTES } from "./chat-peer.mjs";
 import { createTaint, PEER_RULE, TAINT_MS } from "./chat-provenance.mjs";
 import { createChatStore } from "./chat-store.mjs";
-import { channelFrame } from "./channel.mjs";
-import { createApprovals } from "./approvals.mjs";
 import { INSTRUCTIONS } from "./jsonrpc-stdio.mjs";
 import { createLinkHub } from "./link-hub.mjs";
 
@@ -37,7 +37,14 @@ function setup({ alive = () => true, records = null, promptAt } = {}) {
   });
   store = createChatStore({ hub, hostLinkId: "lnk_main", now, files, isAlive: alive, promptAt });
   const link = (linkId, claudePid, o = {}) =>
-    hub.register({ linkId, pid: claudePid, claudePid, client: "claude-code", channel: false, ...o });
+    hub.register({
+      linkId,
+      pid: claudePid,
+      claudePid,
+      client: "claude-code",
+      channel: false,
+      ...o,
+    });
   return { clock, hub, store, log, link };
 }
 
@@ -64,7 +71,8 @@ test("the page stamps origin artist; a peer note is origin agent and never answe
   );
   for (const op of ["reply", "ask"])
     assert.throws(
-      () => store[op]("lnk_jen", { chatId: note.chatId, text: "ok", question: "q", options: ["a"] }),
+      () =>
+        store[op]("lnk_jen", { chatId: note.chatId, text: "ok", question: "q", options: ["a"] }),
       { code: "NOT_ARTIST_CHAT" },
     );
   assert.equal(store.owns("lnk_jen", note.chatId), false, "never an art-actor live chat");
@@ -87,7 +95,12 @@ test("taint: a read peer note turns the link's cap off until an artist claim, a 
   approvals.setCap({ linkId: "lnk_jen", usd: 5 });
   assert.equal(approvals.getCap("lnk_jen").usd, 0, "the cap reads as 0 while tainted");
   const entry = { quote: async () => ({ usd: 0.1 }), schema: {} };
-  const r = await approvals.check({ entry, name: "art_generate_image", args: {}, meta: { linkId: "lnk_jen" } });
+  const r = await approvals.check({
+    entry,
+    name: "art_generate_image",
+    args: {},
+    meta: { linkId: "lnk_jen" },
+  });
   assert.equal(r.status, "needs_confirmation", "no auto-approve");
   const art = store.accept({ tabId: "t", text: "hi" });
   store.touch("lnk_jen", art.chatId);
@@ -115,7 +128,10 @@ test("first answer wins; a retry posts nothing; follow-ups from the answerer sti
     chatId: m.chatId,
   });
   assert.equal(store.reply("lnk_main", { chatId: m.chatId, text: "hi" }).duplicate, true);
-  assert.equal(store.reply("lnk_main", { chatId: m.chatId, text: "and more" }).duplicate, undefined);
+  assert.equal(
+    store.reply("lnk_main", { chatId: m.chatId, text: "and more" }).duplicate,
+    undefined,
+  );
   const answered = log.filter((r) => r.chatId === m.chatId && r.state === "answered");
   assert.equal(answered.length, 1, "one answered record");
   assert.equal(answered[0].answeredBy, "lnk_main", "the answerer is in the same record");
@@ -149,7 +165,11 @@ test("a claim whose session closed is re-routed (owner-gone); its late reply is 
 test("restore: v1 is artist, a v2 record without a valid origin is quarantined", () => {
   const base = { chatId: "chat_a", text: "t", state: "claimed", targetLinkId: "lnk_a" };
   const got = restoreMessages(
-    [base, { ...base, chatId: "chat_b", v: 2, origin: "nope" }, { ...base, chatId: "chat_c", v: 2, origin: "agent" }],
+    [
+      base,
+      { ...base, chatId: "chat_b", v: 2, origin: "nope" },
+      { ...base, chatId: "chat_c", v: 2, origin: "agent" },
+    ],
     { now: 0, holdMs: 1 },
   );
   assert.deepEqual(
@@ -196,11 +216,21 @@ test("chat_send limits: a live recipient only, 8 KB, secrets redacted, reply_to 
   assert.equal(s.redacted, true);
   assert.doesNotMatch(store.get(s.chatId).text, /abcdefghijklmnop/);
   const art = store.accept({ tabId: "t", text: "hi" });
-  assert.throws(() => store.send("lnk_jen", { to: "orchestrator", text: "r", replyTo: art.chatId }), {
-    code: "BAD_REPLY_TO",
-  });
-  assert.equal(store.send("lnk_jen", { to: "orchestrator", text: "r", replyTo: s.chatId }).to, "orchestrator");
-  assert.equal(store.read("lnk_jen", { peer: false }).peer, undefined, "a listener never claims notes");
+  assert.throws(
+    () => store.send("lnk_jen", { to: "orchestrator", text: "r", replyTo: art.chatId }),
+    {
+      code: "BAD_REPLY_TO",
+    },
+  );
+  assert.equal(
+    store.send("lnk_jen", { to: "orchestrator", text: "r", replyTo: s.chatId }).to,
+    "orchestrator",
+  );
+  assert.equal(
+    store.read("lnk_jen", { peer: false }).peer,
+    undefined,
+    "a listener never claims notes",
+  );
 });
 
 test("studio_route: only the current target, only before a push attempt or claim, artist only", () => {

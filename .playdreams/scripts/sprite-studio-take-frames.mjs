@@ -25,7 +25,7 @@ export const FRAME_SCHEMA = Object.freeze({
   },
   endImage: {
     ...FRAME,
-    description: "end frame; only models whose conditioning includes start+end",
+    description: "end frame (Gemini Omni only)",
   },
 });
 

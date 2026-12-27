@@ -24,7 +24,10 @@ test("dilateRejected grows the rejected set by the radius, in both axes", () => 
     assert.equal(r1[p], 0, `pixel ${p} touches the rejection and must be rejected`);
   assert.equal(r1[0], 1, "a corner two steps away survives at radius 1");
   assert.equal(dilateRejected(m, 5, 5, 2)[0], 0, "at radius 2 it does not");
-  assert.equal(r1.reduce((a, b) => a + b, 0), 25 - 9);
+  assert.equal(
+    r1.reduce((a, b) => a + b, 0),
+    25 - 9,
+  );
 });
 
 test("dilation clamps at the edges instead of wrapping to the other side", () => {
@@ -68,15 +71,24 @@ test("subtractRegions rejects everything inside a known UI box", () => {
   const out = subtractRegions(m, 5, 5, [{ x: 1, y: 1, w: 2, h: 2 }]);
   for (const p of [6, 7, 11, 12]) assert.equal(out[p], 0);
   assert.equal(out[0], 1, "outside the box is untouched");
-  assert.equal(out.reduce((a, b) => a + b, 0), 21);
+  assert.equal(
+    out.reduce((a, b) => a + b, 0),
+    21,
+  );
 });
 
 test("the margin widens the box, because resolved regions carry rounding error", () => {
   const m = new Uint8Array(25).fill(1);
   const tight = subtractRegions(m, 5, 5, [{ x: 2, y: 2, w: 1, h: 1 }]);
   const wide = subtractRegions(m, 5, 5, [{ x: 2, y: 2, w: 1, h: 1 }], 1);
-  assert.equal(tight.reduce((a, b) => a + b, 0), 24);
-  assert.equal(wide.reduce((a, b) => a + b, 0), 25 - 9);
+  assert.equal(
+    tight.reduce((a, b) => a + b, 0),
+    24,
+  );
+  assert.equal(
+    wide.reduce((a, b) => a + b, 0),
+    25 - 9,
+  );
 });
 
 test("a box hanging off the edge clips instead of wrapping or throwing", () => {

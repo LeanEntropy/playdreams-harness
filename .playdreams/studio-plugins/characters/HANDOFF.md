@@ -1,27 +1,28 @@
-# 3D Character Studio v0.169.0
+# 3D Character Studio v0.170.0
 
 This is a stock Art Studio tab in PlayDreams, after Sprites. It includes the Face editor, browser modules, server routes, MCP handlers, schemas, headless Blender scripts, the Godot and Unity runtime, fixtures and tests. Character data and job state stay in the project.
 
 ## What to explore
 
-Choose a library model to open the viewer. Overview covers model details, outfits and hand loadouts. Animation covers playback, blending and events. Face previews available shapes and supports expressions, clips and local capture. Parts handles labels, selections and change requests. Rig covers skeleton mapping, weights, edits and spring previews. Sources traces revisions. Export checks the target profile and publishes to the game. Settings shows the destination, the local jobs toggle and the parts palette.
+Choose a library model to open the viewer. Overview covers model details, outfits and hand loadouts. Animation covers playback, blending and events. Face previews available shapes and supports expressions, clips and local capture. Parts handles labels, selections and change requests. Rig covers skeleton mapping, weights, edits and spring previews. Sources traces revisions. Export checks the target profile and publishes to the game. Game look appears in a project with a studio extension and holds the settings of the game's own effects. Settings shows the destination, the local jobs toggle and the parts palette.
 
 Bones, sockets and items rotate with a Blender-style gizmo. It has red, green and blue axis rings, a white view ring and a trackball. Press R to rotate, then X, Y or Z to lock an axis.
 
-The 18 tools are grouped below. See [MCP](mcp/README.md) for the contracts.
+The 20 tools are grouped below. See [MCP](mcp/README.md) for the contracts.
 
 - Library and lineage use `char_list`, `char_show`, `char_validate` and `char_lineage`.
 - Drafts and jobs use `char_draft`, `char_job`, `char_job_status`, `char_job_cancel` and `char_job_review`.
 - Selections and requests use `char_select`, `char_request` and `char_request_status`.
 - Face uses `char_face_info`, `char_face_pose` and `char_face_clip`.
 - Publishing uses `char_publish`. It waits for the owner's approval card in the studio.
+- Game look uses `char_extensions` and, in Unity and Godot projects, `char_extension_preview`. They are listed only when the project has a studio extension.
 - External sourcing uses `char_sketchfab_search` and `char_sketchfab_import`. They are listed only when the project's `.env` holds `SKETCHFAB_API_KEY`. Downloads stay behind approval.
 
 Every page write has a matching `char_` tool. Jen holds the `char` grant, and each write records her as the actor.
 
 ## Engines
 
-Publishing writes a v2 manifest. It carries sockets, loadouts, items, springs and face data. Install the engine runtime into the game with `node .playdreams/scripts/characters-engine.mjs install`. It copies the Godot addon or the Unity package. `check` reports whether the installed copy is current.
+Publishing writes a v2 manifest. It carries sockets, loadouts, items, springs, face data and the saved values of studio extensions. Install the engine runtime into the game with `node .playdreams/scripts/characters-engine.mjs install`. It copies the Godot addon or the Unity package. `check` reports whether the installed copy is current.
 
 The engine proofs publish a character into a scratch project and drive it in the real engine:
 
@@ -29,6 +30,8 @@ The engine proofs publish a character into a scratch project and drive it in the
 - Unity: `node .playdreams/scripts/characters-unity-proof.mjs --character <id>`. It finds Unity through `UNITY_EDITOR` or Unity Hub.
 
 Both proofs passed every check: Godot 4.8 (10 checks) and Unity 6000.7 (10 checks, with the package's own EditMode and PlayMode tests). See [INTEGRATION.md](INTEGRATION.md#engine-runtime-and-proofs).
+
+The proofs also cover extension values. With `--old-runtime v1.211.0` they import the same manifest with that release's runtime.
 
 ## Tests
 
@@ -39,7 +42,7 @@ node --test .playdreams/studio-plugins/characters/tests/
 node .playdreams/studio-plugins/characters/pack.mjs
 ```
 
-`plugin.json` pins every executable file by SHA-256. When you change one, update its pin to the hash of the committed LF bytes. The harness covers the folder through its stock hashes.
+`plugin.json` pins every executable file by SHA-256. When you change one, update its pin to the hash of the committed LF bytes. The pins are a release check (`tests/index.test.mjs`), not a startup check. The harness protects the folder through its stock hashes: an update keeps an edited file and saves the new version as `<file>.harness-new`.
 
 ## Recommendations for the harness devs
 

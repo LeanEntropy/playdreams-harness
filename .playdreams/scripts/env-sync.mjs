@@ -73,7 +73,11 @@ export function parseTemplateKeys(text) {
     entries.push({ key, optional: !active, comment: doc.join("\n") });
   }
   const seen = new Set();
-  return entries.filter((e) => (seen.has(e.key) ? false : (seen.add(e.key), true)));
+  return entries.filter((e) => {
+    if (seen.has(e.key)) return false;
+    seen.add(e.key);
+    return true;
+  });
 }
 
 // Template entries that are NEW: neither already declared in .env nor previously seen. `declaredKeys`

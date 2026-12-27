@@ -39,6 +39,14 @@ test("a neutral claim from main goes to engineering with the project engine", ()
   );
 });
 
+test("a neutral claim from a generated agent goes to engineering", () => {
+  for (const subagentType of ["pd-implementer", "pd-reviewer"])
+    assert.deepEqual(
+      attribute({ source: "dispatch", subagentType, claim: NEUTRAL, projectEngine: "godot" }),
+      { role: "engineering", engine: "godot" },
+    );
+});
+
 test("no known engine drops an engineering line", () => {
   assert.deepEqual(attribute({ source: "main", claim: NEUTRAL, projectEngine: "" }), {
     drop: "no-engine",

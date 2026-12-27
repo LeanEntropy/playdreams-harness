@@ -7,14 +7,15 @@
 // the stage + single-writer tables.
 import nodeFs from "node:fs";
 import nodePath from "node:path";
-// NAMESPACE import, deliberately. model-router.mjs is PROJECT-OWNED (SEED_IF_ABSENT): a project
-// may customize it, and an update then drops this refreshed STOCK module beside that project's
-// OLD router. A named import of an export the old router lacks is a SyntaxError at LOAD time —
+// NAMESPACE import, deliberately. A project that edited model-router.mjs beyond its table keeps its
+// file, and an update then drops this refreshed STOCK module beside that project's OLD router. A named import of an export the old router lacks is a SyntaxError at LOAD time —
 // which takes down projection-build.mjs (it imports this file), and the turn-end
 // projection-drift-gate hook fails OPEN on a crash. A missing export must degrade, not detonate.
 import * as router from "./model-router.mjs";
 
-const TIERS = router.TIERS ?? {};
+const familyOf = router.familyOf ?? (() => null);
+// The project's table: its `routing` setting over the shipped one (an older router has no setting).
+const tiersOf = (root) => router.tiersFor?.(root) ?? router.TIERS ?? {};
 const DEFAULT_REVIEW_TIER = router.DEFAULT_REVIEW_TIER ?? "opus";
 
 // Can this project's router actually ENFORCE the reviewer floor? The footnote below states a
@@ -33,7 +34,7 @@ export function routerHasFloorApi(ns = router) {
 const ROUTING_RE =
   /(<!-- GENERATED:model-routing[^>]*-->)([\s\S]*?)(<!-- \/GENERATED:model-routing -->)/;
 
-export function renderRoutingTable(tiers = TIERS) {
+export function renderRoutingTable(tiers = tiersOf()) {
   const byModel = {};
   for (const [task, model] of Object.entries(tiers)) {
     if (!byModel[model]) byModel[model] = [];
@@ -43,9 +44,14 @@ export function renderRoutingTable(tiers = TIERS) {
     sonnet: " (escalate hard bugs/major refactors → opus via `modelFor(t,{escalate:true})`)",
   };
   const rows = ["| Task type | Model |", "|-----------|-------|"];
-  for (const model of ["opus", "sonnet", "haiku"]) {
-    if (byModel[model]?.length)
-      rows.push(`| ${byModel[model].join(", ")} | **${model}**${note[model] ?? ""} |`);
+  // The tiers in a fixed order, then any other model the project's setting names.
+  const tierOrder = ["opus", "fable", "sonnet", "haiku"];
+  const others = Object.keys(byModel).filter((m) => !tierOrder.includes(m));
+  for (const model of [...tierOrder, ...others]) {
+    if (!byModel[model]) continue;
+    const ranked = tierOrder.includes(model) || familyOf(model);
+    const mark = note[model] ?? (ranked ? "" : " (rank not checked)");
+    rows.push(`| ${byModel[model].join(", ")} | **${model}**${mark} |`);
   }
   // The reviewer floor is a rule, not a row — render it under the table so the routing doc
   // can never say "review → sonnet" while the router resolves it against the author. Omitted
@@ -70,7 +76,7 @@ export function renderRoutingTable(tiers = TIERS) {
 
 // Replace the marked region's body with the rendered table (EOL-preserving).
 // Content without the markers passes through unchanged.
-export function syncClaudeMdBlocks(content, tiers = TIERS) {
+export function syncClaudeMdBlocks(content, tiers = tiersOf()) {
   const m = content.match(ROUTING_RE);
   if (!m) return content;
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
@@ -82,7 +88,7 @@ export function syncClaudeMdFile(root, { write }) {
   const abs = nodePath.join(root, "CLAUDE.md");
   if (!nodeFs.existsSync(abs)) return { changed: false };
   const cur = nodeFs.readFileSync(abs, "utf8");
-  const next = syncClaudeMdBlocks(cur);
+  const next = syncClaudeMdBlocks(cur, tiersOf(root));
   if (next === cur) return { changed: false };
   if (write) {
     nodeFs.writeFileSync(abs, next);

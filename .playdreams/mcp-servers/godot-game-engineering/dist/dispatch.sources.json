@@ -3,6 +3,7 @@
   "esbuild": "0.28.0",
   "entry": "dispatch.ts",
   "inputs": [
+    "../../scripts/lib/gdscript-comments.mjs",
     "../../scripts/lib/gdscript-rules.mjs",
     "../../scripts/lib/private-overlay.mjs",
     "_deps/addon-library/addon-loader.ts",
@@ -34,9 +35,10 @@
     "validation-service.ts"
   ],
   "sharedInputs": [
+    "../../scripts/lib/gdscript-comments.mjs",
     "../../scripts/lib/gdscript-rules.mjs",
     "../../scripts/lib/private-overlay.mjs"
   ],
-  "sourcesSha256": "1f534f2af096ed76bd249bfef80d36d0dedfaf983b47e72ed8616648c6811e51",
-  "bundleSha256": "de73952a6f0ed9ab2e2a428fba0bd6db18b461acf8b6353d5ba12b3d441d225f"
+  "sourcesSha256": "5eb8daaf2be3a7109dcb7c008ec185a4ca48fb3de3a60d4007ac6922a00631bb",
+  "bundleSha256": "2671a1741fea13a71b9ab23cac175ff33b5875a21d075aed23619ade78048285"
 }

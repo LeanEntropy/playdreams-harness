@@ -60,6 +60,20 @@ test("dragging the Z ring rotates; Esc restores the start quaternion exactly", (
   assert.deepEqual(log.at(-1),["cancel"]);
 });
 
+test("a rotation keeps Space and the arrows from moving the clip", () => {
+  const { g, dom, win, target } = setup();
+  const press = key => { let stopped=false; win.fire("keydown",{ key,preventDefault(){},stopImmediatePropagation(){ stopped=true; } }); return stopped; };
+  assert.equal(press(" "),false,"without one they pass through");
+  dom.fire("pointerdown",at(0.6,0));
+  dom.fire("pointermove",at(0,0.6));
+  const during=target.quaternion.toArray();
+  for (const key of [" ","ArrowLeft","ArrowRight"]) assert.equal(press(key),true,key);
+  assert.equal(g.active,true);
+  assert.deepEqual(target.quaternion.toArray(),during);
+  win.fire("keydown",{ key:"Escape" });
+  assert.equal(press("ArrowLeft"),false);
+});
+
 test("release commits; typed angle and right-click cancel; dispose removes every listener", () => {
   const { g, dom, win, target, start, log } = setup();
   dom.fire("pointerdown",at(0,0.6));

@@ -8,7 +8,9 @@ import { mintTicket, readTicket } from "./art-gallery-stream.mjs";
 import { foldEvents, readEvents, registryPaths } from "./art-registry.mjs";
 import { requestTarget } from "./art-write-root.mjs";
 import { characterBlenderRunner, recoverStages } from "./characters-blender.mjs";
+import { oldGodotImporter } from "./characters-engine.mjs";
 import { characterGameRoot, exportConfig, gameFence } from "./characters-export-roots.mjs";
+import { extensionHost } from "./characters-extensions-host.mjs";
 import { createStudioJobs, loadSqlite, mcpJobActor } from "./characters-jobs.mjs";
 import { stampedAppend } from "./characters-lineage.mjs";
 import { readCharacterSettings, writeCharacterSettings } from "./characters-settings.mjs";
@@ -36,6 +38,8 @@ function readContext(repoRoot) {
     writeSettings: (patch) => writeCharacterSettings(repoRoot, patch),
     // Every publish install path must lie inside the configured game dir.
     contain: gameFence(characterGameRoot(repoRoot)),
+    extensions: extensionHost(repoRoot, engine),
+    oldGodotImporter: () => oldGodotImporter(repoRoot),
   };
 }
 export const projectRoutes = new Map();
@@ -214,7 +218,11 @@ for (const { path } of plugins) {
     projectRoutes.set(`${method} plugin/${manifest.id}/${leaf}`, async (req, cfg, query) => {
       // Settings turn local Blender jobs on: owner-only, so the page key, not the shared token.
       const key = typeof cfg.pageKey === "function" ? cfg.pageKey() : cfg.pageKey;
-      if (route === "POST settings" && !secretsMatch(req.headers?.[PAGE_KEY_HEADER], key))
+      // An import changes the game's files, so that is only ever the user's own click too.
+      if (
+        (route === "POST settings" || route === "POST extension-import") &&
+        !secretsMatch(req.headers?.[PAGE_KEY_HEADER], key)
+      )
         return { ok: false, status: 403, code: "BAD_PAGE_KEY", error: "needs the page key" };
       if (
         (route === "POST draft" ||
@@ -222,6 +230,9 @@ for (const { path } of plugins) {
           route === "POST face-clips" ||
           route === "POST poses" ||
           route === "POST events" ||
+          route === "POST extension-values" ||
+          route === "POST extension-preview" ||
+          route === "POST extension-import" ||
           route === "POST rig-map" ||
           route === "POST sockets" ||
           route === "POST elements" ||
@@ -229,6 +240,7 @@ for (const { path } of plugins) {
           route === "POST requests" ||
           route === "POST settings" ||
           route === "POST publish" ||
+          route === "POST publish-plan" ||
           route.startsWith("POST job")) &&
         cfg.projectLive?.() === true &&
         req.headers["x-pd-generation"] === String(cfg.projectGeneration)
@@ -239,7 +251,7 @@ for (const { path } of plugins) {
         if (verb === method && name === leaf) read = handler;
       };
       register({
-        ...(route === "POST publish"
+        ...(route === "POST publish" || route === "POST publish-plan"
           ? {
               ...publishing(requestContext(cfg)),
               approvePublish: (r, p) => approvePagePublish(cfg, r, p),

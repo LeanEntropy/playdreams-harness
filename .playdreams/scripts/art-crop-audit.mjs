@@ -42,7 +42,7 @@ export const FOREIGN_CLASSES = [
   {
     id: "tile-body",
     why: "the cream tile face the glyph is printed on — Body is its own Sprite2D with its own texture",
-    test: (r, g, b, mx, mn) => mn >= 180 && mx - mn <= 40,
+    test: (_r, _g, _b, mx, mn) => mn >= 180 && mx - mn <= 40,
   },
   {
     id: "drop-shadow",

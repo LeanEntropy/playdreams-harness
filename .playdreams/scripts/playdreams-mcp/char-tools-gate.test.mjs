@@ -71,6 +71,49 @@ test("the key in the project .env lists the 2 Sketchfab tools, with or without c
   assert.equal(charNames(withProjectFacts({ engine: "web" }, both)).length, 18);
 });
 
+test("char_extensions and char_draft's extension kind are listed only with a studio extension", () => {
+  const root = project({ character: true });
+  const defs = (engine) => {
+    const facts = projectFacts(root, { osEnv: {}, engine });
+    const list = listLocalTools(withProjectFacts({ engine }, facts), { git: false });
+    return {
+      names: list.map((t) => t.name).filter((n) => n.startsWith("char_")),
+      draft: list.find((t) => t.name === "char_draft").inputSchema.properties,
+    };
+  };
+  const before = defs("web");
+  assert.equal(before.names.includes("char_extensions"), false);
+  assert.equal(before.draft.kind.enum.includes("extension"), false);
+  assert.deepEqual(
+    ["extension", "values"].filter((k) => k in before.draft.payload.properties),
+    [],
+  );
+  const dir = join(root, ".playdreams", "studio-extensions", "local-wet-coat");
+  mkdirSync(dir, { recursive: true });
+  assert.deepEqual(defs("web"), before, "a folder with no extension.json is no extension");
+  writeFileSync(join(dir, "extension.json"), "{}");
+  const after = defs("web");
+  assert.deepEqual(
+    after.names.filter((n) => !before.names.includes(n)),
+    ["char_extensions"],
+  );
+  assert.ok(after.draft.kind.enum.includes("extension"));
+  assert.ok(!before.names.includes("char_extension_preview"));
+  assert.ok(after.draft.payload.properties.extension && after.draft.payload.properties.values);
+});
+
+test("char_extension_preview is listed only where an engine draws the picture", () => {
+  const facts = { characters: true, extensions: true };
+  const listed = (engine, more) =>
+    charToolListed("char_extension_preview", withProjectFacts({ engine }, { ...facts, ...more }));
+  assert.deepEqual(
+    ["unity", "godot", "web", undefined].map((e) => listed(e)),
+    [true, true, false, false],
+  );
+  assert.equal(listed("unity", { extensions: undefined }), false);
+  assert.equal(listed("unity", { characters: false }), false);
+});
+
 test("the key from the OS environment, or blank in .env, does not count", () => {
   assert.equal(hasSketchfabKey(project(), { osEnv: { [SKETCHFAB_KEY]: "os-value" } }), false);
   assert.equal(hasSketchfabKey(project({ key: "" }), { osEnv: {} }), false);

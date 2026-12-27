@@ -57,8 +57,7 @@ export function mailboxTools({ runtime, root = null }) {
     },
     {
       name: "studio_route",
-      description:
-        "Hand an artist message you have not opened to another session.",
+      description: "Hand an artist message you have not opened to another session.",
       inputSchema: {
         type: "object",
         properties: { chat_id: { type: "string" }, to: TO },

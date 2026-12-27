@@ -63,7 +63,7 @@ export function featureDistance(a, b) {
 export function meanLuma(f) {
   let s = 0;
   for (let i = 0; i < f.length; i += 3) s += 0.299 * f[i] + 0.587 * f[i + 1] + 0.114 * f[i + 2];
-  return (s / (f.length / 3)) || 0;
+  return s / (f.length / 3) || 0;
 }
 
 // Online nearest-centroid clustering. Each frame joins the closest cluster within

@@ -84,11 +84,17 @@ test("a slot may be promoted on an art claim, and REFUSED on a refused one", () 
     accepts: "image",
     assetKind: "plain-sprite",
   };
-  const good = validateSlot({ ...base, measuredFrom: ["ART-TILE-PIECES", "ART-TILE-TILE-BODY-GEOM"] }, { claimIndex });
+  const good = validateSlot(
+    { ...base, measuredFrom: ["ART-TILE-PIECES", "ART-TILE-TILE-BODY-GEOM"] },
+    { claimIndex },
+  );
   assert.deepEqual(good.errors, []);
   assert.equal(good.ok, true);
 
-  const onRefusal = validateSlot({ ...base, measuredFrom: ["ART-TILE-STATE-SELECTED"] }, { claimIndex });
+  const onRefusal = validateSlot(
+    { ...base, measuredFrom: ["ART-TILE-STATE-SELECTED"] },
+    { claimIndex },
+  );
   assert.equal(onRefusal.ok, false);
   assert.ok(onRefusal.errors.some((e) => /REFUSED/.test(e)));
 

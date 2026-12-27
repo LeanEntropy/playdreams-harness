@@ -4,7 +4,7 @@
 
 **A game development harness for Claude Code, supporting Unity, Godot and Web (Phaser/Three.js/clean JS). Simplifies and empowers game development: tools, agents and workflows that help small teams and solo creators build commercial games.**
 
-[![release](https://img.shields.io/github/v/release/LeanEntropy/playdreams-harness?label=release&color=0a7bbb)](https://github.com/LeanEntropy/playdreams-harness/releases) [![license](https://img.shields.io/badge/license-Apache--2.0-0a7bbb)](#license) [![built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-D97757?logo=anthropic&logoColor=white)](https://claude.com/claude-code) [![engines](https://img.shields.io/badge/engines-Godot%20%7C%20Unity%20%7C%20Web-478CBF?logo=godotengine&logoColor=white)](#engines-and-lanes) [![skills](https://img.shields.io/badge/skills-54%20%2B%2022%20commands-6f42c1)](docs/whats-included.md) [![assets](https://img.shields.io/badge/CC0%20assets-71%2C500%2B-2ea44f)](#tools) [![last commit](https://img.shields.io/github/last-commit/LeanEntropy/playdreams-harness?color=2ea44f)](https://github.com/LeanEntropy/playdreams-harness/commits) [![Node.js](https://img.shields.io/badge/Node.js-18%2B-5FA04E?logo=nodedotjs&logoColor=white)](docs/setup.md#0-prerequisites)
+[![release](https://img.shields.io/github/v/release/LeanEntropy/playdreams-harness?label=release&color=0a7bbb)](https://github.com/LeanEntropy/playdreams-harness/releases) [![license](https://img.shields.io/badge/license-Apache--2.0-0a7bbb)](#license) [![built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-D97757?logo=anthropic&logoColor=white)](https://claude.com/claude-code) [![engines](https://img.shields.io/badge/engines-Godot%20%7C%20Unity%20%7C%20Web-478CBF?logo=godotengine&logoColor=white)](#engines-and-lanes) [![skills](https://img.shields.io/badge/skills-56%20%2B%2023%20commands-6f42c1)](docs/whats-included.md) [![assets](https://img.shields.io/badge/CC0%20assets-71%2C500%2B-2ea44f)](#tools) [![last commit](https://img.shields.io/github/last-commit/LeanEntropy/playdreams-harness?color=2ea44f)](https://github.com/LeanEntropy/playdreams-harness/commits) [![Node.js](https://img.shields.io/badge/Node.js-18%2B-5FA04E?logo=nodedotjs&logoColor=white)](docs/setup.md#0-prerequisites)
 
 [What it is](#what-it-is) · [Quick start](#quick-start) · [Tools](#tools) · [Agents](#the-three-agents) ·
 [Engines and lanes](#engines-and-lanes) · [Games](#games-made-with-playdreams) ·
@@ -20,7 +20,7 @@ PlayDreams is a layer underneath your regular work with Claude Code, and it need
 learning. You keep working the way you do; its agents pick up the tasks that belong to them
 automatically: **Civi** the game design, **Jen** the art, **Dani** growth and the stores. Starting
 the Art Studio is one line: type **`/art-studio`** (it also opens Jen's own session), or tell Claude
-**"start the art studio"**. 
+**"start the art studio"**.
 
 Once you choose an engine, the harness installs only the files
 and tools that engine uses: a Unity project gets no Godot or web tools, and switching engines
@@ -98,7 +98,8 @@ Guide: [`docs/art-studio.md`](docs/art-studio.md).
 - **Game-design knowledge and assets.** 122 genre documents, 18 camera guides, 71,500+ CC0 assets.
 - **Figma round trip** with full editable layers, both ways.
 - **Economy and growth models**, with live store-chart data.
-- **Store publishing** to Google Play and the App Store.
+- **Store publishing** to Google Play and the App Store (Godot and Unity). For Phaser and three.js
+  games it makes a checked web build and a signed Android app that you upload yourself.
 - **Proof the game runs.** Compile checks, boot smoke tests and screenshots Jen judges.
 
 Everything the harness can do: [`docs/tools-and-abilities.md`](docs/tools-and-abilities.md). The
@@ -122,11 +123,15 @@ system on one page: [`docs/harness-architecture.svg`](docs/harness-architecture.
 ## Engines and lanes
 
 - **Godot 4.6+** (newer versions accepted, labelled untested until verified), **Unity 6+**,
-  **Web** (Phaser 4 for 2D, three.js for 3D). Picked per project with `/select-engine`. Ships to
-  web, Android and iOS, any subset you declare.
+  **Web** (Phaser 4 for 2D, three.js for 3D). Picked per project with `/select-engine`. Every
+  engine ships to web, Android and iOS, and Godot also to Windows: any subset you declare. iOS apps
+  are built with Xcode, on a Mac or on a Mac build machine such as GitHub Actions.
 - **Production lane** (default): the full pipeline with Gates A/B/C, which stop and ask you.
   **Prototype lane**: a short brief, greybox art, no gates; `/promote` moves it to production.
-- Three ways in: `/new-game`, `/install-to-existing-game <path>` or `/start-from-reference`.
+- Three ways in: `/new-game`, `/install-to-existing-game <path>` (from the harness clone) or
+  `/start-from-reference`.
+- A project lists only the commands that work in it. `"commands": { "showAll": true }` in
+  `.playdreams/config.json` lists them all.
 
 Engines, gates and feature contracts: [How it works](docs/how-it-works.md). Engine install:
 [Engine setup](docs/engine-setup.md).

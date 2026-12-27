@@ -29,9 +29,19 @@ for UI Toolkit) and `unity-skills/scenario-unity-2d` (sprite import and PPU, atl
   the **`unity-ui-generation`** skill.
 - **MCP-driven (ad-hoc).** Jen's UI spec → drive the editor via the MCP to build the hierarchy directly.
   For one-off screens authored in-harness without the design system.
-- **Figma → Unity (non-design-system).** `figma-export-unity.mjs read <url>` then `export <screen>` → a C#
-  builder at `Assets/Editor/Figma/FigmaBuild_<Screen>.cs`; run it via the MCP. For screens authored/edited
-  directly in Figma (canonical-tree path, separate from the design system).
+- **Figma → Unity (non-design-system).** For screens authored or edited directly in Figma:
+  1. `node .playdreams/scripts/figma/figma-export-unity.mjs read <figma link> [--screen <name>]`
+  2. `… figma-export-unity.mjs export <screen>` → pictures in `Assets/UI/Figma/<screen>/`, the shared
+     `Assets/Editor/Figma/FigmaUi.cs` and the builder `FigmaBuild_<Screen>.cs`. **Relay its report**: each
+     layer exported as a picture, approximated or NOT reproduced is listed.
+  3. In the editor (via the MCP): refresh, then `FigmaBuild_<Screen>.Build()` →
+     `Assets/UI/Figma/<screen>.prefab`. Needs TMP Essentials imported, and a TMP font asset named after each
+     Figma font (`Lilita One Regular SDF`), or the default font is used with a warning.
+
+  Constraints become anchors, auto-layout becomes layout groups, `CanvasScaler` scales from the Figma frame
+  size. **Hand edits are safe:** `Build()` refuses to replace a prefab edited since the last build; the
+  `Rebuild` menu item replaces it after saving a `.backup-*` copy (ask the user first). Best habit: keep own
+  changes in a **prefab variant**. The export step protects its files the same way (exit 3 → `--beside` or `--force`).
 
 **Unity prefab pack → Figma (the reverse, token-cheap).** To bring an EXISTING Unity UI prefab pack (e.g. a
 Layer Lab GUI Pro set) INTO Figma as editable layers — not the model reconstructing it via hundreds of MCP

@@ -720,7 +720,7 @@ function loadShotList(project) {
     shotList = JSON.parse(readFileSync(p, "utf8"));
     validateShotList(shotList);
   } catch (e) {
-    return { ok: false, status: "shot_list_invalid", detail: String((e && e.message) || e) };
+    return { ok: false, status: "shot_list_invalid", detail: String(e?.message || e) };
   }
   return { ok: true, shotList };
 }
@@ -794,7 +794,7 @@ function cmdPlan(args) {
 
 function cmdCapture(args) {
   requireStore("capture", args.store);
-  const engine = (readConfig(args.project) ?? {}).engine ?? "godot";
+  const engine = readConfig(args.project)?.engine ?? "godot";
   if (engine !== "godot")
     out(
       {
@@ -1394,6 +1394,6 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         1,
       );
   } catch (e) {
-    out({ error: "crash", detail: String((e && e.message) || e) }, 1);
+    out({ error: "crash", detail: String(e?.message || e) }, 1);
   }
 }

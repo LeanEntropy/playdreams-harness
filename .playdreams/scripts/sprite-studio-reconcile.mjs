@@ -9,23 +9,20 @@
 // (a charge whose ledger write was lost, spec C2) — so an operator triaging by status cannot miss a
 // take that MAY have been charged.
 import "./lib/script-run.mjs";
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadJenConfig } from "./jen-config.mjs";
-import {
-  claimLease,
-  finalizeJob,
-  readJobRecord,
-  releaseLease,
-  TERMINAL,
-} from "./sprite-studio-jobs.mjs";
+import { defaultImportFn } from "./sprite-studio-generate-run.mjs";
+import { finalizeJob, readJobRecord, TERMINAL } from "./sprite-studio-jobs.mjs";
 import { readEvents, replayLedger } from "./sprite-studio-ledger.mjs";
 import { isTakeId, storeRoot } from "./sprite-studio-paths.mjs";
 import { cancelTake } from "./sprite-studio-take-cancel.mjs";
-import { billingOf, resolveTakeReservation } from "./sprite-studio-take-resolve.mjs";
-import { takeLocator } from "./sprite-studio-take-run.mjs";
-import { getProvider, providerCtxFor, providerForModel } from "./video-providers/index.mjs";
+import { underLease } from "./sprite-studio-take-lease.mjs";
+import { billingOf, onSucceeded, resolveTakeReservation } from "./sprite-studio-take-resolve.mjs";
+import { pollOpts, takeLocator } from "./sprite-studio-take-run.mjs";
+import { providerCtxFor, providerForRecord } from "./video-providers/index.mjs";
 
 const isoNow = () => new Date().toISOString();
 
@@ -35,7 +32,7 @@ const isoNow = () => new Date().toISOString();
  * captures) are skipped without a name blocklist. An unreadable / non-JSON take.json is skipped, not
  * fatal — the scan reports what it can read and moves on.
  */
-export function scanTakes(root) {
+export function scanTakes(root, read = (file) => JSON.parse(readFileSync(file, "utf8"))) {
   const out = [];
   for (const characterId of dirs(root)) {
     const actionsDir = join(root, characterId, "actions");
@@ -45,7 +42,7 @@ export function scanTakes(root) {
         if (!isTakeId(takeId)) continue;
         let rec;
         try {
-          rec = JSON.parse(readFileSync(join(takesDir, takeId, "take.json"), "utf8"));
+          rec = read(join(takesDir, takeId, "take.json"));
         } catch {
           continue;
         }
@@ -73,7 +70,14 @@ function dirs(path) {
  */
 export async function reconcile(
   root,
-  { provider, ctx, resolve = () => ({ provider, ctx }), iso = isoNow, filterId = null } = {},
+  {
+    provider,
+    ctx,
+    resolve = () => ({ provider, ctx }),
+    iso = isoNow,
+    filterId = null,
+    importFn,
+  } = {},
 ) {
   const report = {
     scanned: 0,
@@ -108,19 +112,13 @@ export async function reconcile(
     }
 
     report.requeried++;
-    let status;
+    let settled;
     try {
-      const p = resolve(rec); // each take is re-queried at the provider that ran it
-      status = await p.provider.poll(rec.providerJobId, p.ctx);
+      // each take is re-queried at the provider that ran it
+      settled = await settleFromPoll(root, ids, { ...resolve(rec), iso, importFn });
     } catch (e) {
-      report.stillUnknown.push({
-        ...ids,
-        jobState: rec.jobState,
-        reason: `poll failed: ${e.message}`,
-      });
-      continue;
+      settled = { reason: `poll failed: ${e.message}` };
     }
-    const settled = settleFromPoll(root, ids, rec, status, iso);
     if (settled.resolved) report.resolved.push({ ...ids, ...settled });
     else report.stillUnknown.push({ ...ids, jobState: rec.jobState, reason: settled.reason });
   }
@@ -134,73 +132,57 @@ export async function reconcile(
 // One authoritative poll -> the settled billing, or a reason it stays unknown. NEVER releases or
 // charges on anything but a provider terminal state whose billing the provider itself reports.
 //
-// Claims the take lease before it writes, the SAME serialization cancel uses (I1): a --reconcile
-// against a still-live in-flight take the background runner is driving is the same race class. If the
-// runner holds the lease we SKIP the take (leave it `unknown`, report still-unknown) rather than
-// settle under the runner; and we re-read under the lease so a take the runner finalized between the
-// scan and this write is not double-booked.
-function settleFromPoll(root, ids, rec, status, iso) {
+// It holds the take lease from the question to the answer, the SAME serialization cancel uses (I1): a
+// take that a runner is driving is SKIPPED (left as it is) rather than settled under the runner, and
+// the record is read under the lease, so a take finalized since the scan is not double-booked.
+async function settleFromPoll(root, ids, deps) {
   const loc = takeLocator(root, ids);
+  const owner = `reconciler_${randomUUID()}`;
   try {
-    claimLease(root, ids.takeId, { owner: "reconciler", locator: loc });
+    return await underLease(root, ids, { owner, loc }, async (renew) => {
+      const rec = readJobRecord(root, ids.takeId, loc);
+      if (TERMINAL.has(rec.jobState)) return { reason: "already settled by the runner" };
+      const opts = pollOpts(deps, rec, loc, renew);
+      const status = await opts.provider.poll(rec.providerJobId, opts.ctx);
+      if (!renew()) return { reason: "taken over by the runner" };
+      if (status.state === "succeeded") return collect(root, ids, rec, status, opts);
+      return settleUnderLease(root, ids, rec, status, deps.iso, loc);
+    });
   } catch (e) {
-    if (e.code === "LEASE_HELD")
-      return { resolved: null, reason: "leased by the runner; left unknown" };
+    if (e.code === "LEASE_HELD") return { reason: "leased by the runner; left unknown" };
     throw e;
   }
-  try {
-    // The runner may have finalized this take between the scan and our claim; a settlement on top of
-    // its terminal record would double-book. Re-read under the lease and skip if it is now terminal.
-    if (TERMINAL.has(readJobRecord(root, ids.takeId, loc).jobState))
-      return { resolved: null, reason: "already settled by the runner" };
-    return settleUnderLease(root, ids, rec, status, iso, loc);
-  } finally {
-    try {
-      releaseLease(root, ids.takeId, { locator: loc });
-    } catch (e) {
-      console.error(
-        `[sprite-studio] could not release reconcile lease ${ids.takeId}: ${e.message}`,
-      );
-    }
-  }
+}
+
+// The provider made the clip. The take is settled only once the clip is saved, on the same path as
+// the runner's; until then it stays open and the studio goes on trying.
+async function collect(root, ids, rec, status, opts) {
+  const out = await onSucceeded(root, ids, rec, opts, status.billing);
+  const now = readJobRecord(root, ids.takeId, opts.loc);
+  if (!TERMINAL.has(out.jobState))
+    return {
+      reason: `the video is made but not collected yet: ${now.pollError ?? now.error ?? "?"}`,
+    };
+  return {
+    resolved: "charged",
+    jobState: out.jobState,
+    actualUsd: now.actualUsd,
+    billingBasis: now.billingBasis,
+    ...(now.result?.import?.keptTake ? { keptTake: now.result.import.keptTake } : {}),
+  };
 }
 
 function settleUnderLease(root, ids, rec, status, iso, loc) {
   const { state, billing } = status;
-
-  if (state === "succeeded") {
-    // The provider confirms the job ran: a real figure is booked measured, else the reserved bound
-    // stands in — never a zero. (spec §5.7)
-    const usd =
-      typeof billing?.usd === "number" && Number.isFinite(billing.usd) ? billing.usd : null;
-    const after = resolveTakeReservation(root, refOf(rec, ids), billingOf(rec), {
-      status: "charged",
-      usd,
-    });
-    finalizeJob(root, ids.takeId, {
-      jobState: "succeeded",
-      billing: after,
-      result: { reconciledFrom: rec.jobState },
-      now: iso,
-      locator: loc,
-    });
-    return {
-      resolved: "charged",
-      jobState: "succeeded",
-      actualUsd: after.actualUsd,
-      billingBasis: after.billingBasis,
-    };
-  }
 
   if (state === "failed" || state === "cancelled") {
     const after = resolveTakeReservation(root, refOf(rec, ids), billingOf(rec), {
       ...billing,
       confirmed: billing?.status === "not-charged",
     });
-    // A provider terminal failure whose billing it will NOT confirm stays unknown, reservation
-    // retained — a bare `failed` here would wrongly imply the money is safe.
-    if (after.billingStatus === "unknown")
-      return { resolved: null, reason: `provider ${state} but billing unconfirmed` };
+    // A failure whose billing the provider will NOT confirm stays unknown, reservation retained.
+    const why = status.error?.message ?? `provider ${state} but billing unconfirmed`;
+    if (after.billingStatus === "unknown") return { resolved: null, reason: why };
     finalizeJob(root, ids.takeId, {
       jobState: state,
       billing: after,
@@ -233,12 +215,12 @@ function parseFlags(argv) {
   return f;
 }
 
-// The real provider + transport for one take record: the adapter that offers its model (Veo for a
-// record that names none), with that provider's own key from the project config.
+// The real provider + transport for one take record: the adapter that offers its model, with
+// that provider's own key from the project config.
 function realResolver(repoRoot) {
   const cfg = loadJenConfig(repoRoot);
   return (rec) => {
-    const provider = providerForModel(rec?.request?.modelId) ?? getProvider("google");
+    const provider = providerForRecord(rec?.request?.modelId);
     return { provider, ctx: providerCtxFor(provider.info.providerId, cfg, rec ?? {}) };
   };
 }
@@ -250,7 +232,8 @@ export function formatReport(r) {
     `scanned ${r.scanned} take(s), re-queried ${r.requeried}`,
     `resolved: ${r.resolved.length}`,
     ...r.resolved.map(
-      (t) => `  [+] ${t.characterId}/${t.actionId}/${t.takeId} -> ${t.jobState} (${t.resolved})`,
+      (t) =>
+        `  [+] ${t.characterId}/${t.actionId}/${t.takeId} -> ${t.jobState} (${t.resolved})${t.keptTake ? `; ${t.keptTake} stays the chosen take` : ""}`,
     ),
     `still unknown (provider could not price): ${r.stillUnknown.length}`,
     ...r.stillUnknown.map((t) => `  [?] ${t.characterId}/${t.actionId}/${t.takeId} -> ${t.reason}`),
@@ -288,7 +271,8 @@ export async function runReconcileCli(argv, deps = {}) {
     log(JSON.stringify(out, null, 2));
     return out;
   }
-  const report = await reconcile(root, { resolve, iso, filterId: flags.id ?? null });
+  const importFn = deps.importFn ?? defaultImportFn;
+  const report = await reconcile(root, { resolve, iso, filterId: flags.id ?? null, importFn });
   log(formatReport(report));
   return report;
 }

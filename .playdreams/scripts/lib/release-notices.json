@@ -1,9 +1,24 @@
 {
-  "$comment": "Read by lib/update-summary.mjs. notices: printed once by the update that crosses `version` (from < version <= to). envKeys: the feature a new .env key serves, named when an update appends it.",
+  "$comment": "Read by lib/update-summary.mjs. notices: printed once by the update that crosses `version` (from < version <= to). A new or changed row of release-policy.mjs, which can refuse a release, needs a notice with its id in `rules` (update-summary.test.mjs checks it). envKeys: the feature a new .env key serves, named when an update appends it.",
   "notices": [
     {
       "version": "1.188.0",
       "text": "Sprite Studio is now Art Studio; URL /sprite-studio -> /art-studio and API /api/sprite-studio -> /api/art-studio (old paths aliased)."
+    },
+    {
+      "version": "1.206.0",
+      "rules": ["exportSmoke"],
+      "text": "New release rule (exportSmoke): in a Godot project with declared platforms, the first store release of a platform needs a test build from export-smoke.mjs. A platform you already built or released counts as approved and needs none. A failed test build refuses the release; a platform this computer cannot build is only a warning."
+    },
+    {
+      "version": "1.217.0",
+      "rules": ["jsPackageAudit", "jsOwnerUpload"],
+      "text": "New release rules for JS game apps (jsPackageAudit, jsOwnerUpload): the app needs a passed package check, and you upload it yourself in the Play Console."
+    },
+    {
+      "version": "1.222.1",
+      "rules": ["exportSmoke", "launchSmoke", "featureVerify", "secretsInApp"],
+      "text": "Changed release rules: a password or key inside an app stops its build, and again its upload, until you allow it yourself (secretsInApp). A release is judged only by its own platform. An exception you approve now names the checks it covers, and one that was made and FAILED needs its own name (launchSmoke:failed). An exception recorded before this update names none, so it no longer counts: approve it again if you still need it."
     }
   ],
   "envKeys": {

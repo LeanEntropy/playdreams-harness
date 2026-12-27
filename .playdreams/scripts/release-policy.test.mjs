@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { resolveBudgets } from "./device-perf-verdict.mjs";
 import { exportSmokeVerdict } from "./export-smoke.mjs";
+import { confirmSecret } from "./lib/build-secrets.mjs";
 import { EXPORT_SMOKE } from "./lib/build-verify-store.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { SCOPE_STATE, STATE_DIR } from "./paths.mjs";
@@ -24,7 +25,7 @@ import {
 } from "./release-contract.mjs";
 import {
   BASE_DEVICE_POLICY,
-  evaluateReleasePolicy,
+  evaluateReleasePolicy as evaluate,
   matrixCoversBaseDevice,
   normalizeTrackClass,
   projectDerived,
@@ -35,6 +36,11 @@ import {
   TIER3_SOURCES,
   tier3SourceFor,
 } from "./release-policy.mjs";
+
+// The evaluator reads the project it is given, or this one. A test always gives one: an empty project, or
+// its own fixture. Otherwise the answer would depend on the targets and builds of the project it runs in.
+const EMPTY = makeTempDir("pd-release-policy-");
+const evaluateReleasePolicy = (o) => evaluate({ root: EMPTY, ...o });
 
 const CONTRACT = {
   referenceTraceSha: "sha256:t",
@@ -114,11 +120,14 @@ test("every requirement is a row in ONE table — there is no second place a rel
       "exportSmoke",
       "featureVerify",
       "humanAck",
+      "jsOwnerUpload",
+      "jsPackageAudit",
       "launchSmoke",
       "layerDVerdict",
       "manifestGate",
       "packageAudit",
       "placeholderGate",
+      "secretsInApp",
     ].sort(),
   );
   // Export and feature rows accept overrides only for unverifiable evidence.
@@ -131,13 +140,23 @@ test("every requirement is a row in ONE table — there is no second place a rel
 test("an approved override covers unverifiable rows and preserves Unity's warning", () => {
   const exportSmoke = exportSmokeVerdict({
     declared: ["web", "android"],
-    results: [{ target: "web", ok: true }, { target: "android", build: false }],
+    results: [
+      { target: "web", ok: true },
+      { target: "android", build: false },
+    ],
   });
   const featureBuild = () => ({ record: null, hasContracts: "unreadable" });
-  const record = fullRecord({ exportSmoke, override: { reason: "approved offline build" } });
+  const requirements = ["exportSmoke", "featureVerify"];
+  const record = fullRecord({
+    exportSmoke,
+    override: { reason: "approved offline build", requirements },
+  });
   const v = evalProd(record, { featureBuild });
   assert.equal(v.ok, false);
-  assert.deepEqual(v.missing.map((m) => m.id), ["exportSmoke", "featureVerify"]);
+  assert.deepEqual(
+    v.missing.map((m) => m.id),
+    ["exportSmoke", "featureVerify"],
+  );
   for (const row of v.missing) {
     assert.equal(row.status, "unverifiable");
     assert.match(row.reason, /override.*reason/i);
@@ -152,8 +171,64 @@ test("an approved override covers unverifiable rows and preserves Unity's warnin
   assert.match(unity.reason, /unverifiable \(unsupported\)/);
 });
 
+test("an exception covers the checks it names, and a failed one only by its own id", () => {
+  const evalWith = (requirements, over) =>
+    evalProd(fullRecord({ override: { reason: "why", requirements }, ...over }), {
+      overrideOk: true,
+    });
+  const failed = { launchSmoke: { ok: false, blankFrameCheck: "fail" } };
+  const never = { launchSmoke: undefined };
+  const ids = (v) => v.missing.map((m) => m.exceptionId ?? m.id);
+  assert.deepEqual(ids(evalWith(["exportSmoke"], failed)), ["launchSmoke:failed"]);
+  assert.deepEqual(ids(evalWith(["launchSmoke"], failed)), ["launchSmoke:failed"]);
+  assert.deepEqual(ids(evalWith(["launchSmoke:failed"], failed)), []);
+  assert.deepEqual(ids(evalWith(["exportSmoke"], never)), ["launchSmoke"]);
+  assert.deepEqual(ids(evalWith(["launchSmoke"], never)), []);
+});
+
+test("an exception without ids covers nothing, and says how to renew it", () => {
+  const v = evalProd(fullRecord({ launchSmoke: undefined, override: { reason: "old" } }), {
+    overrideOk: true,
+  });
+  assert.equal(v.ok, false);
+  assert.match(v.reason, /older version.*To renew it.*requirements: \["launchSmoke"\]/);
+});
+
+test("a test build this computer cannot make is a warning, for this platform and any other", () => {
+  const declared = ["android", "ios"];
+  const results = [
+    { target: "android", ok: true },
+    { target: "ios", build: false, reason: "not-buildable-here" },
+  ];
+  const exportSmoke = { declared, verdict: exportSmokeVerdict({ declared, results }) };
+  for (const platform of ["android", "ios", undefined]) {
+    const v = evalProd(fullRecord({ exportSmoke, platform }));
+    assert.equal(v.ok, true, v.reason);
+    const said = v.warnings.some((w) => /This computer cannot make it/.test(w));
+    assert.equal(said, platform !== "android");
+  }
+});
+
+test("a password or key inside the app refuses its own platform's upload until the user says yes", () => {
+  const root = makeTempDir("pd-release-secret-");
+  const found = { file: "assets/keys.json", name: "a private key" };
+  const at = (stage, platform = "android") =>
+    evalProd(fullRecord({ secretsInApp: [found], platform }), { root, stage });
+  assert.equal(at("export").ok, true, "it never stops a build here");
+  assert.match(at("upload").reason, /secretsInApp[\s\S]*keys\.json[\s\S]*--step upload/);
+  confirmSecret(root, { ...found, platform: "android", step: "build", reason: "test" });
+  assert.equal(at("upload").ok, false, "a yes to the build is not one to the upload");
+  confirmSecret(root, { ...found, platform: "android", step: "upload", reason: "test" });
+  assert.equal(at("upload").ok, true);
+  assert.equal(at("upload", "ios").ok, false);
+});
+
 test("override cannot hide actual failed exports or failed feature checks", () => {
-  const record = fullRecord({ exportSmoke: { status: "fail", detail: "failed: ios" } });
+  const requirements = ["exportSmoke", "featureVerify", "exportSmoke:failed", "launchSmoke"];
+  const record = fullRecord({
+    exportSmoke: { status: "fail", detail: "failed: ios" },
+    override: { reason: "offline", requirements },
+  });
   const v = evalProd(record, {
     overrideOk: true,
     featureBuild: () => ({
@@ -161,7 +236,10 @@ test("override cannot hide actual failed exports or failed feature checks", () =
       record: { label: "distribution", checks: [{ id: "F/x", verdict: "fail" }] },
     }),
   });
-  assert.deepEqual(v.missing.map((m) => m.id), ["exportSmoke", "featureVerify"]);
+  assert.deepEqual(
+    v.missing.map((m) => m.id),
+    ["exportSmoke", "featureVerify"],
+  );
   assert.match(v.reason, /failed: ios/);
   assert.match(v.reason, /F\/x fail/);
   const refused = evalProd(fullRecord(), {
@@ -177,24 +255,31 @@ test("release reads export smoke for the declared targets and detects missing ev
   mkdirSync(join(root, STATE_DIR), { recursive: true });
   const declared = ["web", "android"];
   writeFileSync(join(root, SCOPE_STATE), JSON.stringify({ targets: declared }));
-  const evaluate = () => evaluateReleasePolicy({ root, stage: "export", track: "internal" });
-  assert.equal(evaluate().ok, false);
+  const answer = () => evaluateReleasePolicy({ root, stage: "export", track: "internal" });
+  assert.equal(answer().ok, false);
   const save = (results) =>
-    writeFileSync(join(root, EXPORT_SMOKE), JSON.stringify({
-      declared, verdict: exportSmokeVerdict({ declared, results }),
-    }));
+    writeFileSync(
+      join(root, EXPORT_SMOKE),
+      JSON.stringify({
+        declared,
+        verdict: exportSmokeVerdict({ declared, results }),
+      }),
+    );
   save([{ target: "web", ok: true }]);
-  assert.match(evaluate().reason, /unverifiable.*android/i);
+  assert.match(answer().reason, /unverifiable.*android/i);
   save(declared.map((target) => ({ target, ok: true })));
-  assert.equal(evaluate().ok, true);
+  assert.equal(answer().ok, true);
   writeFileSync(join(root, SCOPE_STATE), JSON.stringify({ targets: ["web", "ios"] }));
-  assert.equal(evaluate().ok, false, "stale target set");
+  assert.equal(answer().ok, false, "stale target set");
 });
 
 test("partial exports with failures expose both outcomes and keep the failure blocking", () => {
   const exportSmoke = exportSmokeVerdict({
     declared: ["android", "ios"],
-    results: [{ target: "android", ok: false }, { target: "ios", build: false }],
+    results: [
+      { target: "android", ok: false },
+      { target: "ios", build: false },
+    ],
   });
   assert.equal(exportSmoke.status, "unverifiable");
   assert.match(exportSmoke.reason, /ios/);
@@ -788,9 +873,13 @@ test("the evaluator READS the project's declaration — the field is wired, not 
       // Keep export coverage complete as this fixture changes the declared platform.
       const declared = state.targets;
       const results = declared.map((target) => ({ target, ok: true }));
-      writeFileSync(join(root, EXPORT_SMOKE), JSON.stringify({
-        declared, verdict: exportSmokeVerdict({ declared, results }),
-      }));
+      writeFileSync(
+        join(root, EXPORT_SMOKE),
+        JSON.stringify({
+          declared,
+          verdict: exportSmokeVerdict({ declared, results }),
+        }),
+      );
     };
     const evalAt = () =>
       evaluateReleasePolicy({

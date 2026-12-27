@@ -1,14 +1,18 @@
 // Plan 1.6: jen-generate emits one `art-iter` event per live attempt (assetKey, attempt, outcome),
 // and telemetry enums coerce unknown outcome/verdict values to `other` + a capped note.
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { generate } from "./jen-generate.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { coerceEnum, NOTE_CAP, normalizeEnums } from "./lib/telemetry-enums.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { TELEMETRY_LOG } from "./paths.mjs";
 import { appendEvent } from "./telemetry.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const LIVE = { role: "a".repeat(12), base: "b".repeat(12), deps: "c".repeat(12) };
 const fetchOk = async (url, opts) => {

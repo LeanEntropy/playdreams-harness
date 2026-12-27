@@ -273,9 +273,9 @@ export const RULES = [
 // ---------------------------------------------------------------------------
 // The reviewer floor: CODE rules, not prose rules.
 //
-// `model-router.mjs` is PROJECT-OWNED (install-into.mjs SEED_IF_ABSENT). An untouched stock router
-// auto-refreshes on update and gets the floor for free; a CUSTOMIZED one is preserved and the new
-// router is parked at `model-router.mjs.harness-new`. Those projects silently keep `review: sonnet`
+// An untouched stock `model-router.mjs` auto-refreshes on update and gets the floor for free, and an
+// edit inside its TIERS table moves to config.json `routing` (lib/routing-convert.mjs). A router
+// edited anywhere else is preserved and the new one is parked at `model-router.mjs.harness-new`. Those projects silently keep `review: sonnet`
 // — sonnet reviewing opus-authored code — and, worse, any refreshed STOCK module that imports a
 // floor symbol by name lands beside a router that does not export it: an ESM link-time SyntaxError.
 //
@@ -330,7 +330,7 @@ export function routerFloorFindings(probe) {
         text: "no model-router.mjs in this project",
         why: `Every dispatch resolves its model through this file, and ${GATE_LOSS}.`,
         suggestion:
-          "Reinstall the harness scripts (or copy .playdreams/scripts/model-router.mjs from the harness). It is a SEED_IF_ABSENT file: an install writes it once and never clobbers it afterwards.",
+          "Reinstall the harness scripts (or copy .playdreams/scripts/model-router.mjs from the harness). Choose models with the `routing` section of .playdreams/config.json, not in this file.",
       },
     ];
   }

@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } 
 import path from "node:path";
 import { gameDirRel, readConfig, resolveProjectEngine } from "./game-dir.mjs";
 import { gitHeadSha } from "./lib/git-head.mjs";
+import { codeRevision } from "./lib/proof-freshness.mjs";
 import { FEATURE_VERIFY, readJsonSafe, repoRoot, SCOPE_STATE } from "./paths.mjs";
 import { sourceRevision } from "./source-fingerprint.mjs";
 import { acquireLock, releaseLock } from "./sprite-studio-lock.mjs";
@@ -92,8 +93,10 @@ export function stampProvenance(
   const eng = engine ?? resolveProjectEngine(root);
   const gd = gameDir ?? gameDirRel(readConfig(root));
   let after;
+  let code;
   try {
     after = sourceRevision({ root, engine: eng, gameDir: gd });
+    code = codeRevision({ root, engine: eng, gameDir: gd, trustCache: false });
   } catch {
     return record; // engine unresolvable -> no provenance (fail-open)
   }
@@ -103,6 +106,8 @@ export function stampProvenance(
     );
   const provenance = {
     revision: after.revision,
+    // The game code alone (no docs): what the turn-end gate compares with the current tree.
+    codeRevision: code.revision,
     files: after.files,
     manifest: after.manifest,
     engine: eng,

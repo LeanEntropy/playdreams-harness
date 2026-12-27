@@ -7,6 +7,9 @@ scene-tree + GDScript. Reuse-first: point at the bundled effect; author from scr
 covers the moment. Shader web-safety details live in `_godot-shader-specialist.md` — read it before any
 `.gdshader` work.
 
+**How strong, how long, in what order**, flash limits and reduced motion: `../../../agent-extensions/_game-feel.md`.
+Read it before choosing a number.
+
 Easing/interpolation curves for any tween juice: `../../../agent-extensions/_easing-functions.md`
 (engine-agnostic catalog + Godot `TRANS_*`/`EASE_*` mapping).
 
@@ -15,8 +18,9 @@ Easing/interpolation curves for any tween juice: `../../../agent-extensions/_eas
 | Plan effect | Bundled recipe id | What it gives |
 |---|---|---|
 | `code` — shake / freeze / flash / hit-feel / combo / trails | **`vfx-manager`** | VFX + EnvVFX autoload singletons: ~40 one-call methods — `screen_shake`, `freeze_frame`, `flash_white`, `critical_hit`, `spawn_particles`, `spawn_combo_ring`, `spawn_damage_number`, `create_dash_trail`, `create_fireflies`, `create_falling_leaves`, weather/spell effects. CPUParticles2D-based (web-safe); one GPU path (`create_magic_aura`) has a documented web fallback. |
+| `code` — camera shake, for every effect | **`screen-shake`** | `ScreenShake.play(camera, pixels, seconds, tilt)` — the one shared shake; `vfx-manager` and `juice-animation-catalog` need its script. Smooth, sized in pixels on a screen whose shorter side is 720, returns to centre, plays during a hit freeze, off with reduced motion. Never write a second shake. |
 | `code` — game-feel tween juice (pulse, squash, pop) | **`juice-animation-catalog`** | static tween helpers for common game-feel animations (the combo pulse / color-tier feel). Deeper doctrine: the `game-juice-polish` design-doc (see below). |
-| `code` — springy UI / bouncy button / jelly-squish | **`spring-property-effect`** | generic harmonic-oscillator spring easing any Vector2 (+ float) toward a target — stiffness/damping/mass, not a canned curve. Pure code, web-safe (Juicee port). |
+| `code` — springy UI / bouncy button / jelly-squish | **`spring-property-effect`** | spring for any Vector2 (+ float) property — swings per second plus `BOUNCY` / `LIVELY` / `EXACT`, the same at every frame rate. Pure code, web-safe (Juicee port). |
 | `code` — "bounce back" on a blocked action | **`nudge-feedback-animation`** | shake/nudge feedback when an action is rejected. |
 | `text` — floating score / value | **`score-popup-effect`** | rise-and-fade floating score label. |
 | `text` — dialogue / intro char-by-char reveal | **`typewriter-text-reveal`** | Label / RichTextLabel typewriter via `visible_characters`, optional per-char blip + skip-on-input. Web-safe (Juicee port). |

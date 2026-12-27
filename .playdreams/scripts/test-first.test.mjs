@@ -13,7 +13,8 @@ import { writeContract } from "./lib/feature-contract-store.mjs";
 import { readRecord, updateRecord } from "./lib/test-first-store.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { SCOPE_STATE } from "./paths.mjs";
-import { check, checkVerdict, red } from "./test-first.mjs";
+import { check, checkVerdict, red, redVerdict } from "./test-first.mjs";
+import { EXIT } from "./verdict.mjs";
 
 const CLI = fileURLToPath(new URL("./test-first.mjs", import.meta.url));
 const TEST = `extends GutTest
@@ -227,6 +228,49 @@ test("REVIEW #6 (reviewer's scenario): --accept on a fresh (status null) feature
     check({ ...opts(other), accept: true, run: PASS }).acceptError,
     /active ledger feature is F2/,
   );
+});
+
+const toUnity = (root) =>
+  writeFileSync(
+    join(root, SCOPE_STATE),
+    JSON.stringify({ ...ledger(root), engine: { engine: "unity" } }),
+  );
+const never = () => assert.fail("no command runs without a runner");
+
+test("Unity: red and check are not verified (exit 2); --accept still moves built -> reviewed and says so", () => {
+  const root = project();
+  toUnity(root);
+  const r = redVerdict("F1", doRed(root, never), tests.length);
+  assert.equal(EXIT[r.status], 2);
+  assert.match(r.reason, /test-first: not verified, no Unity runner/);
+  assert.equal(readRecord(root, "F1"), null, "nothing recorded");
+  const plain = checkVerdict("F1", check({ ...opts(root), run: never }));
+  assert.equal(EXIT[plain.status], 2);
+  assert.match(plain.reason, /test-first: not verified, no Unity runner/);
+  assert.equal(ledger(root).feature.status, "built", "check alone moves nothing");
+  const accepted = checkVerdict("F1", check({ ...opts(root), accept: true, run: never }));
+  assert.equal(EXIT[accepted.status], 2, "accepted is still not a pass");
+  assert.match(accepted.reason, /not verified, no Unity runner.*feature F1: reviewed/);
+  assert.equal(ledger(root).feature.status, "reviewed");
+});
+
+test("Unity: an --accept that cannot move the feature FAILS; a weakened recorded test is never accepted", () => {
+  const fresh = project({ feature: { id: "F1", status: null } });
+  toUnity(fresh);
+  const v = checkVerdict("F1", check({ ...opts(fresh), accept: true, run: never }));
+  assert.equal(v.status, "fail");
+  assert.match(v.detail, /not started \(status null\)/);
+  assert.doesNotMatch(v.detail, /GREEN/);
+  const weak = project();
+  doRed(weak);
+  toUnity(weak);
+  writeFileSync(
+    join(weak, tests[0]),
+    TEST.replace("assert_eq(Streak.after([1, 0, 1]), 2)", "pass"),
+  );
+  const w = check({ ...opts(weak), accept: true, run: never });
+  assert.equal(checkVerdict("F1", w).status, "fail");
+  assert.equal(ledger(weak).feature.status, "built");
 });
 
 test("CLI: red refuses an unsupported command with exit 1 (real spawn, no shell)", () => {

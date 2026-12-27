@@ -50,8 +50,7 @@ class Node {
     this.doc.activeElement = this;
   }
   closest(sel) {
-    for (let n = this; n; n = n.parent)
-      if (sel.includes("data-full") && n.dataset.full) return n;
+    for (let n = this; n; n = n.parent) if (sel.includes("data-full") && n.dataset.full) return n;
     return null;
   }
 }

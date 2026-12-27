@@ -103,7 +103,8 @@ export function createRotateGizmo({ THREE, camera, dom, target=null, onChange=()
     else if (/^[0-9.\-]$/.test(e.key)) typed += e.key;
     else if (e.key==="Backspace") typed = typed.slice(0,-1);
     else if (/^[xyz]$/i.test(e.key)) constrain(e.key.toLowerCase());
-    else return;
+    else if (!/^( |Arrow\w+)$/.test(e.key)) return;
+    // Space and the arrows would play or step the clip under the rotation.
     e.preventDefault(); e.stopImmediatePropagation();
     if (session) preview();
   }

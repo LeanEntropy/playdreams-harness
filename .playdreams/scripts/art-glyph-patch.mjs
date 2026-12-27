@@ -50,11 +50,12 @@ function band(values, lo, hi) {
 // Key a rectangle of `frame` into an RGBA image of glyph-only pixels.
 export function keyRegion(frame, x, y, w, h) {
   const px = [];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const o = ((y + j) * frame.width + (x + i)) * 4;
-    const c = { r: frame.data[o], g: frame.data[o + 1], b: frame.data[o + 2] };
-    px.push({ ...c, l: LUM(c.r, c.g, c.b) });
-  }
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const o = ((y + j) * frame.width + (x + i)) * 4;
+      const c = { r: frame.data[o], g: frame.data[o + 1], b: frame.data[o + 2] };
+      px.push({ ...c, l: LUM(c.r, c.g, c.b) });
+    }
   const plate = band(px, PLATE_PCT, 1);
   const ink = band(px, 0, INK_PCT);
   const plateL = LUM(...plate);
@@ -66,8 +67,8 @@ export function keyRegion(frame, x, y, w, h) {
   if (span < MIN_SPAN) {
     throw new Error(
       `the crop has no plate to key against — brightest rgb(${plate.join(",")}) and darkest ` +
-      `rgb(${ink.join(",")}) are ${span.toFixed(1)} luma apart, under ${MIN_SPAN}. ` +
-      `Widen --from so it includes the background around the glyph.`
+        `rgb(${ink.join(",")}) are ${span.toFixed(1)} luma apart, under ${MIN_SPAN}. ` +
+        `Widen --from so it includes the background around the glyph.`,
     );
   }
 
@@ -93,26 +94,35 @@ export function applyPatch(face, patch, tx, ty, clear) {
   const out = { width: face.width, height: face.height, data: new Uint8Array(face.data) };
   if (clear) {
     const [cx, cy, cw, ch] = clear;
-    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-      const x = cx + i, y = cy + j;
+    for (let j = 0; j < ch; j++)
+      for (let i = 0; i < cw; i++) {
+        const x = cx + i,
+          y = cy + j;
+        if (x < 0 || y < 0 || x >= out.width || y >= out.height) continue;
+        const o = (y * out.width + x) * 4;
+        out.data[o] = 0;
+        out.data[o + 1] = 0;
+        out.data[o + 2] = 0;
+        out.data[o + 3] = 0;
+      }
+  }
+  for (let j = 0; j < patch.height; j++)
+    for (let i = 0; i < patch.width; i++) {
+      const s = (j * patch.width + i) * 4;
+      if (patch.data[s + 3] === 0) continue;
+      const x = tx + i,
+        y = ty + j;
       if (x < 0 || y < 0 || x >= out.width || y >= out.height) continue;
       const o = (y * out.width + x) * 4;
-      out.data[o] = 0; out.data[o + 1] = 0; out.data[o + 2] = 0; out.data[o + 3] = 0;
+      for (let ch = 0; ch < 4; ch++) out.data[o + ch] = patch.data[s + ch];
     }
-  }
-  for (let j = 0; j < patch.height; j++) for (let i = 0; i < patch.width; i++) {
-    const s = (j * patch.width + i) * 4;
-    if (patch.data[s + 3] === 0) continue;
-    const x = tx + i, y = ty + j;
-    if (x < 0 || y < 0 || x >= out.width || y >= out.height) continue;
-    const o = (y * out.width + x) * 4;
-    for (let ch = 0; ch < 4; ch++) out.data[o + ch] = patch.data[s + ch];
-  }
   return out;
 }
 
 export function parseNums(text, count, flag) {
-  const parts = String(text).split(",").map((n) => Number(n.trim()));
+  const parts = String(text)
+    .split(",")
+    .map((n) => Number(n.trim()));
   if (parts.length !== count || parts.some((n) => !Number.isInteger(n))) {
     throw new Error(`${flag} wants ${count} integers, got "${text}"`);
   }
@@ -125,7 +135,8 @@ function main(argv) {
     const a = argv[i];
     if (!a.startsWith("--")) throw new Error(`unexpected argument ${a}`);
     const key = a.slice(2);
-    if (!["face", "frame", "from", "to", "clear", "out"].includes(key)) throw new Error(`unknown flag ${a}`);
+    if (!["face", "frame", "from", "to", "clear", "out"].includes(key))
+      throw new Error(`unknown flag ${a}`);
     const value = argv[++i];
     if (value === undefined) throw new Error(`${a} needs a value`);
     args[key] = value;
@@ -149,12 +160,16 @@ function main(argv) {
   let kept = 0;
   for (let i = 3; i < patch.data.length; i += 4) if (patch.data[i] > 0) kept++;
   console.log(`wrote ${args.out}  ${out.width}x${out.height}`);
-  console.log(`  keyed ${fw}x${fh} at ${fx},${fy} -> ${tx},${ty}` +
-    `${clear ? ` (cleared ${clear.join(",")})` : ""}`);
-  console.log(`  plate rgb(${patch.plate.join(",")})  ink rgb(${patch.ink.join(",")})  ${kept} px kept`);
+  console.log(
+    `  keyed ${fw}x${fh} at ${fx},${fy} -> ${tx},${ty}` +
+      `${clear ? ` (cleared ${clear.join(",")})` : ""}`,
+  );
+  console.log(
+    `  plate rgb(${patch.plate.join(",")})  ink rgb(${patch.ink.join(",")})  ${kept} px kept`,
+  );
 }
 
-if (process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("/art-glyph-patch.mjs")) {
+if (process.argv[1]?.replace(/\\/g, "/").endsWith("/art-glyph-patch.mjs")) {
   try {
     main(process.argv.slice(2));
   } catch (err) {

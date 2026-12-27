@@ -29,11 +29,12 @@ ledger, no lanes, no required reviews, no required plans.** Describe the game an
   `_web-template-contract.md`. Library docs: the `context7` MCP.
 - **Design:** `/civi` (or a `civi` subagent) for ideas, scope and feel; `brainstorm` for ideation.
 - **Art:** placeholders first (shapes, emoji). `/jen` only when you ask for real art — she asks the
-  source once (asset-bank pack via the `pd-asset-bank` MCP / web CC0 / GenAI, the fast gpt-image-1.5
-  low path), no art-direction ceremony.
+  source once (asset-bank pack via the `pd-asset-bank` MCP / web CC0 / GenAI, the fast
+  low-quality gpt-image-2.5-flare path, inside your spend budget), no art-direction ceremony.
 - **Hand-off to production:** `/promote` builds a rebuild pack for a Godot/Unity project.
-- **Shareable link (on request):** build with `env-run.mjs --web` (below) and upload
-  `prototypes/<slug>/dist/` to any static host. The harness has no deploy command.
+- **Shareable link (on request):** `node .playdreams/scripts/web-release.mjs init --id <slug>` once, then
+  `build --id <slug>`; the user uploads the folder it prints to any static host. No deploy command.
+- **Android app (only when asked):** the `web-release` skill. The user uploads it to the store.
 
 Keep each prototype self-contained: no import, `tsconfig`, Vite alias or `file:` dependency should
 reach above `prototypes/<id>/`, and no harness file belongs inside it. (Plain guidance — nothing

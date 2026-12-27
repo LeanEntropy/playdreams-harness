@@ -208,9 +208,23 @@ node_modules/
 /.playdreams/var/tracking/harness-insights.processed.jsonl
 /.playdreams/var/tracking/activity.jsonl
 /.playdreams/var/tracking/milestones.jsonl
+/.playdreams/var/memory/overflow/
+/.playdreams/var/lessons/
+/.playdreams/var/design-log-lanes/
+/.playdreams/var/civi/design-log.md
+/.playdreams/var/dani/growth-log.md
+/.playdreams/var/jen/art-log.md
+/.playdreams/var/art/registry/events.jsonl
+/.playdreams/var/tracking/handback-flags.jsonl
+/.playdreams/var/tracking/*.bak
 
 # Transient per-agent git worktrees created by the Agent tool's worktree isolation.
 .claude/worktrees/
+
+# JS game releases (web-release.mjs, mobile-release.mjs): build output only. Kept in step with
+# .playdreams/engines/web/gitignore-fragment, which is what a web game gets.
+/release/*/builds/
+/release/*/mobile/www/
 
 # launch-smoke output: signed .apks bundles, device screenshots, logcat (hundreds of MB)
 /dev/

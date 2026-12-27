@@ -18,8 +18,7 @@ function tile(w, h, faceValue, { ring = 60, faceInset = 4 } = {}) {
   const data = new Uint8Array(w * h * 3);
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      const inFace =
-        x >= faceInset && x < w - faceInset && y >= faceInset && y < h - faceInset;
+      const inFace = x >= faceInset && x < w - faceInset && y >= faceInset && y < h - faceInset;
       const v = inFace ? faceValue : ring;
       const i = (y * w + x) * 3;
       data[i] = v;
@@ -42,9 +41,7 @@ test("cropRgb lifts an exact window and clamps rather than throwing at the edge"
 test("stackStats separates a shared ring from a per-instance face", () => {
   const w = 16;
   const h = 16;
-  const crops = [40, 90, 140, 190, 240].map((v) =>
-    cropRgb(tile(w, h, v), { x: 0, y: 0, w, h }),
-  );
+  const crops = [40, 90, 140, 190, 240].map((v) => cropRgb(tile(w, h, v), { x: 0, y: 0, w, h }));
   const st = stackStats(crops, w, h);
   assert.equal(st.count, 5);
   // Ring corner: identical in every instance.
@@ -96,7 +93,10 @@ test("autocorrPeak finds the repeat pitch of a tiled profile and refuses a flat 
   assert.equal(peak.pinnedToMinLag, false, "a real pitch does not sit on the minimum lag");
 
   // A smooth ramp has no pitch: its best lag pins to the minimum offered.
-  const ramp = autocorrPeak(Array.from({ length: 120 }, (_, i) => i * 0.5), { minLag: 6 });
+  const ramp = autocorrPeak(
+    Array.from({ length: 120 }, (_, i) => i * 0.5),
+    { minLag: 6 },
+  );
   assert.equal(ramp.pinnedToMinLag, true);
 
   // Uniform up to floating-point residue is FLAT, not periodic.

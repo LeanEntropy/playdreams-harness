@@ -1,7 +1,9 @@
 // The Studio theme: light by default, the viewer's choice remembered across sessions. The studio's
 // port changes between launches and localStorage is keyed by origin (port included), so the choice
 // also rides in a cookie, which the shell reads to render the remembered theme with no flash.
+
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { renderShell, themeOf } from "../sprite-studio-shell.mjs";
 import { persistTheme, savedTheme } from "./theme.js";
@@ -58,4 +60,26 @@ test("the shell renders light by default and the cookie's dark when remembered",
   assert.match(dark, /<body class="sprite-studio">/);
   assert.match(dark, /class="tt-opt tt-dark on"/);
   assert.match(dark, /class="tt-opt tt-light"/);
+});
+
+test("small grey text reaches 4.5 to 1 on every surface, in both themes", () => {
+  const css = readFileSync(new URL("./sprite-studio-dark.css", import.meta.url), "utf8");
+  const light = css.indexOf('body.sprite-studio[data-theme="light"]{');
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const [theme, block] of [
+    ["dark", css.slice(0, light)],
+    ["light", css.slice(light)],
+  ]) {
+    const token = (name) => luminance(new RegExp(`--${name}:(#[0-9A-F]{6})`).exec(block)[1]);
+    for (const surface of ["bg", "surface", "panel", "paper", "raise", "clay-tint"]) {
+      const [a, b] = [token("dim"), token(surface)].sort((x, y) => y - x);
+      const ratio = (a + 0.05) / (b + 0.05);
+      assert.ok(ratio >= 4.5, `${theme} --dim on --${surface}: ${ratio.toFixed(2)}`);
+    }
+  }
 });

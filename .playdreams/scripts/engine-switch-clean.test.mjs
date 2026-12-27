@@ -9,12 +9,16 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { switchEngine } from "./engine-switch.mjs";
-import { installFresh, SOURCE } from "./engine-track-fixture.mjs";
+import { installFresh } from "./engine-track-fixture.mjs";
 import { signDoc } from "./lib/compat-sign.mjs";
 import { noVersionLine } from "./lib/engine-version.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { buildManifestDoc } from "./lib/update-release.mjs";
 
+// Never the developer's Godot: a path that does not exist, so no version is detected.
+process.env.GODOT_BIN = path.join(makeTempDir("no-godot-"), "no-godot.exe");
+process.env.GODOT_EDITOR_PATH = "";
 const CONFIG = `${JSON.stringify({ engine: "web", engineVersion: "phaser-4" })}\n`;
 
 function project() {
@@ -54,7 +58,13 @@ function remoteSwitch(trusted) {
   put(root, ".playdreams/update-source.json", { repo, distribution: "dev" });
   put(root, ".playdreams/update-keys.json", {
     format: "pd-update-keys/1",
-    keys: [{ keyId: "publisher", alg: "ed25519", publicKey: publisher.publicKey.export({ format: "jwk" }).x }],
+    keys: [
+      {
+        keyId: "publisher",
+        alg: "ed25519",
+        publicKey: publisher.publicKey.export({ format: "jwk" }).x,
+      },
+    ],
   });
   const imports = [];
   const installs = [];
@@ -64,16 +74,25 @@ function remoteSwitch(trusted) {
     if (args[0] === "ls-remote") return `${"a".repeat(40)}\trefs/tags/v1.0.0`;
     if (args[0] === "clone" || args[0] === "checkout") {
       const template = ".playdreams/template-manifest.json";
-      const scripts = ["install-into", "mcp-build", "engine-track"].map((s) => `.playdreams/scripts/${s}.mjs`);
+      const scripts = ["install-into", "mcp-build", "engine-track"].map(
+        (s) => `.playdreams/scripts/${s}.mjs`,
+      );
       put(cacheDir, template, { templateVersion: "1.0.0", managed: { files: scripts } });
       for (const file of scripts) put(cacheDir, file, "staged bytes");
       const doc = buildManifestDoc(cacheDir, {
-        files: [template, ...scripts], version: "1.0.0", distribution: "dev",
+        files: [template, ...scripts],
+        version: "1.0.0",
+        distribution: "dev",
       });
       const signer = trusted ? publisher : generateKeyPairSync("ed25519");
-      put(cacheDir, ".playdreams/release-manifest.json", signDoc(doc, {
-        keyId: trusted ? "publisher" : "other", privateKey: signer.privateKey,
-      }));
+      put(
+        cacheDir,
+        ".playdreams/release-manifest.json",
+        signDoc(doc, {
+          keyId: trusted ? "publisher" : "other",
+          privateKey: signer.privateKey,
+        }),
+      );
     }
     return "";
   };
@@ -89,7 +108,8 @@ function remoteSwitch(trusted) {
       buildMcpConfig() {},
     };
   };
-  const start = () => switchEngine({ root, cacheDir, gitRunner, importFn, engine: "godot", dryRun: true });
+  const start = () =>
+    switchEngine({ root, cacheDir, gitRunner, importFn, engine: "godot", dryRun: true });
   return { start, imports, installs, commands, cacheDir };
 }
 
@@ -111,7 +131,8 @@ test("engine switch imports and installs only the staged release tag, then clean
   const [stage] = installs;
   assert.notEqual(stage, cacheDir);
   assert.equal(imports.length, 4);
-  for (const file of imports) assert.equal(path.dirname(file), path.join(stage, ".playdreams/scripts"));
+  for (const file of imports)
+    assert.equal(path.dirname(file), path.join(stage, ".playdreams/scripts"));
   assert.ok(!fs.existsSync(stage));
 });
 
@@ -167,10 +188,11 @@ test("a forward --engine-version 4.8 is accepted (past the version check)", asyn
   assert.ok(pastCheck(r), r.lines.join("\n"));
 });
 
-// The one slow case here (a real install + two switches from this checkout, ~40 s): a forward
-// godot version survives a round trip through another engine.
+// The one slow case here (a real install + two switches): a forward godot
+// version survives a round trip through another engine.
 test("a round trip godot(4.8) -> web -> godot restores 4.8", async () => {
-  const root = installFresh("godot");
+  const source = smallSource();
+  const root = installFresh("godot", source);
   const cp = path.join(root, ".playdreams", "config.json");
   const cfg = JSON.parse(fs.readFileSync(cp, "utf8"));
   fs.writeFileSync(
@@ -187,7 +209,7 @@ test("a round trip godot(4.8) -> web -> godot restores 4.8", async () => {
       const r = await switchEngine({
         root,
         engine,
-        sourceFlag: SOURCE,
+        sourceFlag: source,
         allowUnsigned: true,
         noTools: true,
         gitRunner: git,

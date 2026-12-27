@@ -15,8 +15,8 @@ import { containsTheirs, duplicatedBlocks } from "./merge-subsumed.mjs";
 import { planPersonaOverlay } from "./persona-overlay-migrate.mjs";
 import { projectTmpRoot } from "./project-tmp.mjs";
 
-// Routing and MCP wiring: never settled by the subsumed check, however exact it looks.
-const STAYS_MANUAL = new Set([".playdreams/scripts/model-router.mjs", ".mcp.json"]);
+// MCP wiring: never settled by the subsumed check, however exact it looks.
+const STAYS_MANUAL = new Set([".mcp.json"]);
 
 // install()'s side of the per-file merge base: decide what a customized/unknown file gets
 // (keep-local / take-upstream / clean merge / today's sidecar), note every recorded-scope file's
@@ -41,8 +41,10 @@ const gitDisabled = () => {
 function readLegacy(fsLike, targetRoot) {
   const hv = readJson(fsLike, nodePath.join(targetRoot, ".playdreams", "harness-version.json"));
   const tm = readJson(fsLike, nodePath.join(targetRoot, ".playdreams", "template-manifest.json"));
-  const commit = typeof hv?.commit === "string" && hv.commit ? hv.commit : null;
   const version = typeof tm?.templateVersion === "string" ? tm.templateVersion : null;
+  // hv is untracked: after a Git rollback it names a commit these files are not from.
+  const moved = version && hv?.version && hv.version !== version;
+  const commit = typeof hv?.commit === "string" && hv.commit && !moved ? hv.commit : null;
   return commit || version ? { commit, version } : null;
 }
 
@@ -175,6 +177,12 @@ export function createBaseApply({
         return { verdict: "merged", content: m.content, baseHash, baseText };
       }
       return { verdict: "conflict", baseHash, baseText };
+    },
+
+    // An old release's bytes that are NOT what the last update left here: the project put them there.
+    choseOld(destRel, ours) {
+      const h = record?.files?.[destRel];
+      return typeof h === "string" && h !== hash(String(ours));
     },
 
     // The base this file carries into the record after this run, and its on-disk hash then.

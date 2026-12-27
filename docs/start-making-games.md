@@ -35,7 +35,7 @@ claude
 ```
 
 - **You have an idea:** `/new-game`. It asks a few questions, one at a time: production or
-  prototype, the engine, and where you ship (web, Android, iOS).
+  prototype, the engine, and where you ship (web, Android, iOS, Windows).
 - **You have a game already:** `/install-to-existing-game <path>`, then in that folder `/setup-game`.
   Godot or Unity.
 - **You want a game like another game:** `/start-from-reference`. Bring the game's name and one

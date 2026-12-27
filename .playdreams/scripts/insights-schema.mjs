@@ -11,8 +11,9 @@ import { createHash } from "node:crypto";
 import { MAX_NAME_CHARS, NAME_RE } from "./lib/skill-check.mjs";
 
 // Where an insight applies. The store is harness-scoped by definition (a harness insight is
-// about the harness), so `any-project` is the default; `this-project` is accepted but marks a
-// promotion candidate — something a project proved that a human may still generalize.
+// about the harness), so `any-project` is the default; `this-project` is accepted but never
+// uploaded (lib/telemetry-streams.mjs): it stays in the local files as a promotion candidate —
+// something a project proved that a human may still generalize.
 export const SCOPES = ["this-project", "any-project"];
 export const DEFAULT_SCOPE = "any-project";
 

@@ -15,8 +15,9 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import nodeFs from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline/promises";
 import { STATE_DIR } from "../paths.mjs";
-import { matchPrompts, normalizeQuote } from "./owner-prompts.mjs";
+import { matchPrompts, normalizeQuote, recordPrompt } from "./owner-prompts.mjs";
 import { manifestSummary, readManifest } from "./release-manifest.mjs";
 
 export const APPROVALS_REL = `${STATE_DIR}/release-approvals.jsonl`;
@@ -113,12 +114,45 @@ export function mintApproval(
       ok: true,
       row,
       message:
-        `[release] approved ${id} for one upload within 24h (by ${actor}): ` +
-        `${manifestSummary(man.manifest)}. Re-run the same store-deploy command to send it.`,
+        man.manifest.fields.operation === "release-exception"
+          ? `[release] allowed for 24h (by ${actor}): this build of ${man.manifest.fields.app} may go to ${man.manifest.fields.track} without ${man.manifest.fields.requirements}. Run the command again; the upload itself is approved separately.`
+          : man.manifest.fields.operation === "first-version-code"
+            ? `[release] confirmed version code ${man.manifest.fields.versionCode} for ${man.manifest.fields.app} (by ${actor}). Run the release command again.`
+            : `[release] approved ${id} for one upload within 24h (by ${actor}): ` +
+              `${manifestSummary(man.manifest)}. Re-run the same store-deploy command to send it.`,
     };
   } catch (e) {
     return { ok: false, message: `[release] ${id} was not approved: ${e?.message ?? e}` };
   }
+}
+
+/**
+ * The same approval, typed in a terminal, for a project without the chat hook. The person types the
+ * phrase of this manifest and it is recorded as the hook records it. Only a real terminal is asked.
+ * KNOWN LIMIT: this is a guardrail against mistakes, not a lock. A program that imports this function can
+ * hand it an `input` that only says it is a terminal, and answer for the person. The same program could
+ * read the signing key from the disk, so checking the terminal harder would not close it.
+ * → "approved" | "no-terminal" | "refused"
+ */
+export async function approveInTerminal(
+  root,
+  manifest,
+  { input = process.stdin, output = process.stdout } = {},
+) {
+  if (!input.isTTY) return "no-terminal";
+  const phrase = approvalPhrase(manifest.id);
+  const rl = createInterface({ input, output });
+  const answer = await new Promise((done) => {
+    rl.on("close", () => done(""));
+    rl.question(
+      `\nTo confirm, type or paste this line. To stop, press Enter.\n\n${phrase}\n\n> `,
+    ).then(done, () => done(""));
+  });
+  rl.close();
+  if (answer.trim().toLowerCase() !== phrase) return "refused";
+  const payload = { hook_event_name: "UserPromptSubmit", prompt: phrase };
+  recordPrompt(root, payload);
+  return mintApproval(root, payload, { actor: "human:terminal" })?.ok ? "approved" : "refused";
 }
 
 function macValid(key, row) {

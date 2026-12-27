@@ -72,10 +72,14 @@ test("batch() dispatches only listed tools and nothing on refusal", async (t) =>
 });
 
 // ---- the allow-list is the security boundary — the JS side must byte-match the C# side ------
-test("METHOD_ALLOW_LIST contains exactly the two owned C# methods, fully-qualified", () => {
+test("METHOD_ALLOW_LIST contains exactly the three owned C# methods, fully-qualified", () => {
   assert.deepEqual(
     [...METHOD_ALLOW_LIST].sort(),
-    ["PlayDreams.MCP.Editor.McpAssetBatch.RunAssetBatchFile", "PlayDreams.MCP.Editor.McpBatch.RunBatchFile"].sort(),
+    [
+      "PlayDreams.Characters.Editor.CharacterPreview.RenderFile",
+      "PlayDreams.MCP.Editor.McpAssetBatch.RunAssetBatchFile",
+      "PlayDreams.MCP.Editor.McpBatch.RunBatchFile",
+    ].sort(),
   );
 });
 

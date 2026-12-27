@@ -99,16 +99,19 @@ function medianLuma(p, y0, y1) {
 export function measureBand(p, band, exclusions = []) {
   const [y0, y1] = band.window;
   const base = band.detector === "outline" ? medianLuma(p, y0, y1) : 0;
-  let top = null, bottom = null;
+  let top = null,
+    bottom = null;
   for (let y = y0; y <= y1; y++) {
-    let n = 0, tot = 0;
+    let n = 0,
+      tot = 0;
     for (let x = 0; x < p.width; x++) {
       if (inRects(exclusions, x, y)) continue;
       tot += 1;
       const [r, g, b] = px(p, x, y);
-      const hit = band.detector === "outline"
-        ? lum(r, g, b) - base >= OUTLINE_LUMA_OVER_MEDIAN
-        : !isBackdrop(r, g, b);
+      const hit =
+        band.detector === "outline"
+          ? lum(r, g, b) - base >= OUTLINE_LUMA_OVER_MEDIAN
+          : !isBackdrop(r, g, b);
       if (hit) n += 1;
     }
     if (tot && n / tot >= ROW_CONTENT_MIN) {
@@ -117,7 +120,11 @@ export function measureBand(p, band, exclusions = []) {
     }
   }
   return {
-    name: band.name, detector: band.detector, window: band.window, top, bottom,
+    name: band.name,
+    detector: band.detector,
+    window: band.window,
+    top,
+    bottom,
     clipped: top === y0 || bottom === y1,
     empty: top === null,
   };
@@ -125,7 +132,8 @@ export function measureBand(p, band, exclusions = []) {
 
 /** class map over a row range: 2 = tile body, 1 = neither, 0 = backdrop. */
 function classMap(p, y0, y1, exclusions) {
-  const w = p.width, h = y1 - y0 + 1;
+  const w = p.width,
+    h = y1 - y0 + 1;
   const c = new Uint8Array(w * h);
   for (let y = y0; y <= y1; y++)
     for (let x = 0; x < w; x++) {
@@ -158,14 +166,17 @@ export function measurePitch(K, box, axis) {
   // Start the scan 3px OUTSIDE the mask bbox: the first tile's leading edge has no gap in front
   // of it when the scan begins exactly on it, so it would never register and the first true pitch
   // step would be lost. On a board with few rows that single miss can carry the modal answer.
-  const [b0, b1] = axis === "x"
-    ? [Math.max(0, box.x0 - 3), Math.min(K.w - 1, box.x1 + 3)]
-    : [Math.max(K.yOff, box.y0 - 3), Math.min(K.yOff + K.h - 1, box.y1 + 3)];
+  const [b0, b1] =
+    axis === "x"
+      ? [Math.max(0, box.x0 - 3), Math.min(K.w - 1, box.x1 + 3)]
+      : [Math.max(K.yOff, box.y0 - 3), Math.min(K.yOff + K.h - 1, box.y1 + 3)];
   for (let a = a0; a <= a1; a += 2) {
     const first = axis === "x" ? (a - K.yOff) * K.w + b0 : (b0 - K.yOff) * K.w + a;
     // A scan that opens ON the mask is opening on a tile's leading edge — there is no room left
     // for a gap in front of it. Seed `last` there rather than discard it.
-    let last = K.c[first] === 2 ? b0 : -1, gap = 0, sawBackdrop = false;
+    let last = K.c[first] === 2 ? b0 : -1,
+      gap = 0,
+      sawBackdrop = false;
     for (let b = b0; b <= b1; b++) {
       const i = axis === "x" ? (a - K.yOff) * K.w + b : (b - K.yOff) * K.w + a;
       if (K.c[i] === 2) {
@@ -197,7 +208,10 @@ export function measurePitch(K, box, axis) {
 export function measureBoard(p, boardBand, exclusions = []) {
   if (boardBand.empty) return { empty: true };
   const K = classMap(p, boardBand.top, boardBand.bottom, exclusions);
-  let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -1,
+    y1 = -1;
   for (let y = 0; y < K.h; y++)
     for (let x = 0; x < K.w; x++)
       if (K.c[y * K.w + x] === 2) {
@@ -214,15 +228,19 @@ export function measureBoard(p, boardBand, exclusions = []) {
 
   const cols = Math.max(1, Math.round((box.x1 - box.x0 + 1) / pitchX.value));
   const rows = Math.max(1, Math.round((box.y1 - box.y0 + 1) / pitchY.value));
-  const cw = (box.x1 - box.x0 + 1) / cols, ch = (box.y1 - box.y0 + 1) / rows;
+  const cw = (box.x1 - box.x0 + 1) / cols,
+    ch = (box.y1 - box.y0 + 1) / rows;
   const occ = new Uint8Array(cols * rows);
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < cols; i++) {
       // Sample the cell inset by CELL_INNER a side, not its middle: a tile's own glyph occupies
       // the middle, so a centre-weighted sample reads a painted tile as an empty cell.
-      const sx = box.x0 + cw * (i + CELL_INNER), ex = box.x0 + cw * (i + 1 - CELL_INNER);
-      const sy = box.y0 + ch * (j + CELL_INNER), ey = box.y0 + ch * (j + 1 - CELL_INNER);
-      let n = 0, tot = 0;
+      const sx = box.x0 + cw * (i + CELL_INNER),
+        ex = box.x0 + cw * (i + 1 - CELL_INNER);
+      const sy = box.y0 + ch * (j + CELL_INNER),
+        ey = box.y0 + ch * (j + 1 - CELL_INNER);
+      let n = 0,
+        tot = 0;
       for (let y = Math.round(sy); y < Math.round(ey); y++)
         for (let x = Math.round(sx); x < Math.round(ex); x++) {
           tot += 1;
@@ -235,47 +253,70 @@ export function measureBoard(p, boardBand, exclusions = []) {
   const clusters = [];
   for (let s = 0; s < cols * rows; s++) {
     if (!occ[s] || label[s] >= 0) continue;
-    const id = clusters.length, stack = [s];
+    const id = clusters.length,
+      stack = [s];
     label[s] = id;
-    let cells = 0, ci0 = cols, cj0 = rows, ci1 = -1, cj1 = -1;
+    let cells = 0,
+      ci0 = cols,
+      cj0 = rows,
+      ci1 = -1,
+      cj1 = -1;
     while (stack.length) {
       const t = stack.pop();
-      const i = t % cols, j = (t / cols) | 0;
+      const i = t % cols,
+        j = (t / cols) | 0;
       cells += 1;
       if (i < ci0) ci0 = i;
       if (i > ci1) ci1 = i;
       if (j < cj0) cj0 = j;
       if (j > cj1) cj1 = j;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const ni = i + di, nj = j + dj;
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const ni = i + di,
+          nj = j + dj;
         if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
         const u = nj * cols + ni;
-        if (occ[u] && label[u] < 0) { label[u] = id; stack.push(u); }
+        if (occ[u] && label[u] < 0) {
+          label[u] = id;
+          stack.push(u);
+        }
       }
     }
     clusters.push({
       cells,
       cellBox: { i0: ci0, j0: cj0, i1: ci1, j1: cj1 },
       bbox: {
-        x0: Math.round(box.x0 + cw * ci0), y0: Math.round(box.y0 + ch * cj0),
-        x1: Math.round(box.x0 + cw * (ci1 + 1)) - 1, y1: Math.round(box.y0 + ch * (cj1 + 1)) - 1,
+        x0: Math.round(box.x0 + cw * ci0),
+        y0: Math.round(box.y0 + ch * cj0),
+        x1: Math.round(box.x0 + cw * (ci1 + 1)) - 1,
+        y1: Math.round(box.y0 + ch * (cj1 + 1)) - 1,
       },
     });
   }
   clusters.sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0);
   return {
-    bbox: box, lattice: { cols, rows, cellW: +cw.toFixed(2), cellH: +ch.toFixed(2) },
+    bbox: box,
+    lattice: { cols, rows, cellW: +cw.toFixed(2), cellH: +ch.toFixed(2) },
     pitch: { x: pitchX.value, y: pitchY.value },
     aspect: +(pitchX.value / pitchY.value).toFixed(4),
     occupiedCells: clusters.reduce((n, c) => n + c.cells, 0),
-    clusterCount: clusters.length, clusters,
+    clusterCount: clusters.length,
+    clusters,
   };
 }
 
 /** RGB -> HSL, hue in degrees, s and l in 0..1. */
 export function rgbToHsl(r, g, b) {
-  const R = r / 255, G = g / 255, B = b / 255;
-  const mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn;
+  const R = r / 255,
+    G = g / 255,
+    B = b / 255;
+  const mx = Math.max(R, G, B),
+    mn = Math.min(R, G, B),
+    d = mx - mn;
   let h = 0;
   if (d) {
     if (mx === R) h = ((G - B) / d) % 6;
@@ -285,7 +326,11 @@ export function rgbToHsl(r, g, b) {
     if (h < 0) h += 360;
   }
   const l = (mx + mn) / 2;
-  return { h: +h.toFixed(1), s: +(d ? d / (1 - Math.abs(2 * l - 1)) : 0).toFixed(3), l: +l.toFixed(3) };
+  return {
+    h: +h.toFixed(1),
+    s: +(d ? d / (1 - Math.abs(2 * l - 1)) : 0).toFixed(3),
+    l: +l.toFixed(3),
+  };
 }
 
 /**
@@ -303,12 +348,19 @@ export function measurePaletteFamily(p, family, region, exclusions = []) {
       if (!test(r, g, b)) continue;
       const k = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
       const e = bins.get(k) ?? [0, 0, 0, 0];
-      e[0] += r; e[1] += g; e[2] += b; e[3] += 1;
+      e[0] += r;
+      e[1] += g;
+      e[2] += b;
+      e[3] += 1;
       bins.set(k, e);
     }
   if (!bins.size) return { id: family.id, empty: true };
   const [, best] = [...bins].sort((a, b) => b[1][3] - a[1][3])[0];
-  const rgb = [Math.round(best[0] / best[3]), Math.round(best[1] / best[3]), Math.round(best[2] / best[3])];
+  const rgb = [
+    Math.round(best[0] / best[3]),
+    Math.round(best[1] / best[3]),
+    Math.round(best[2] / best[3]),
+  ];
   return { id: family.id, rgb, hsl: rgbToHsl(...rgb), pixels: best[3] };
 }
 
@@ -318,7 +370,8 @@ export function measurePaletteFamily(p, family, region, exclusions = []) {
  * and the icons never. The pin declares only WHICH ROLE sits where, left to right.
  */
 export function findDiscs(p, boardBand, exclusions = []) {
-  const w = p.width, h = p.height;
+  const w = p.width,
+    h = p.height;
   const m = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     if (!boardBand.empty && y >= boardBand.top && y <= boardBand.bottom) continue;
@@ -333,23 +386,38 @@ export function findDiscs(p, boardBand, exclusions = []) {
     if (!m[i] || seen[i]) continue;
     const stack = [i];
     seen[i] = 1;
-    let n = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    let n = 0,
+      x0 = w,
+      y0 = h,
+      x1 = -1,
+      y1 = -1;
     while (stack.length) {
       const j = stack.pop();
-      const x = j % w, y = (j / w) | 0;
+      const x = j % w,
+        y = (j / w) | 0;
       n += 1;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
       if (y < y0) y0 = y;
       if (y > y1) y1 = y;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const nx = x + dx,
+          ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
         const k = ny * w + nx;
-        if (m[k] && !seen[k]) { seen[k] = 1; stack.push(k); }
+        if (m[k] && !seen[k]) {
+          seen[k] = 1;
+          stack.push(k);
+        }
       }
     }
-    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    const bw = x1 - x0 + 1,
+      bh = y1 - y0 + 1;
     if (n >= 800 && bw >= 30 && bh >= 30 && Math.abs(bw - bh) <= 0.35 * Math.max(bw, bh))
       out.push({ x: x0, y: y0, w: bw, h: bh, cx: x0 + bw / 2, cy: y0 + bh / 2, area: n });
   }
@@ -369,7 +437,10 @@ export function findDiscs(p, boardBand, exclusions = []) {
  * was tried and misresolves that icon; per-axis normalisation resolves all five.
  */
 export function inkSignature(isInk, x0, y0, w, h) {
-  let a0 = w, b0 = h, a1 = -1, b1 = -1;
+  let a0 = w,
+    b0 = h,
+    a1 = -1,
+    b1 = -1;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++)
       if (isInk(x0 + x, y0 + y)) {
@@ -379,8 +450,10 @@ export function inkSignature(isInk, x0, y0, w, h) {
         if (y > b1) b1 = y;
       }
   if (a1 < 0) return null;
-  const bw = a1 - a0 + 1, bh = b1 - b0 + 1;
-  const hit = new Float64Array(SIG_GRID * SIG_GRID), tot = new Float64Array(SIG_GRID * SIG_GRID);
+  const bw = a1 - a0 + 1,
+    bh = b1 - b0 + 1;
+  const hit = new Float64Array(SIG_GRID * SIG_GRID),
+    tot = new Float64Array(SIG_GRID * SIG_GRID);
   for (let y = 0; y < bh; y++)
     for (let x = 0; x < bw; x++) {
       const cx = Math.min(SIG_GRID - 1, ((x * SIG_GRID) / bw) | 0);
@@ -430,8 +503,9 @@ export function discChroma(p, d) {
 }
 
 export function discInkSignature(p, d) {
-  const rad = 0.45 * Math.min(d.w, d.h), cx = d.cx, cy = d.cy;
-  const isInk = (x, y) =>
-    (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad && !isDisc(...px(p, x, y));
+  const rad = 0.45 * Math.min(d.w, d.h),
+    cx = d.cx,
+    cy = d.cy;
+  const isInk = (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad && !isDisc(...px(p, x, y));
   return inkSignature(isInk, d.x, d.y, d.w, d.h);
 }

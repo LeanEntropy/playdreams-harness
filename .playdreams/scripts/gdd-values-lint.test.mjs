@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { lintDocs, scanMarkdown } from "./gdd-values-lint.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { test } from "node:test";
+import { lintDocs, scanMarkdown } from "./gdd-values-lint.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 test("a value TABLE with >=3 numeric rows is a hard fail", () => {
@@ -27,7 +27,13 @@ test("fewer than 3 numeric rows does not hard-fail", () => {
 });
 
 test("a table with no value/cost/price/hp/damage/amount column is ignored", () => {
-  const md = ["| mechanic | description |", "|---|---|", "| jump | leap |", "| dash | quick |", "| slide | low |"].join("\n");
+  const md = [
+    "| mechanic | description |",
+    "|---|---|",
+    "| jump | leap |",
+    "| dash | quick |",
+    "| slide | low |",
+  ].join("\n");
   assert.equal(scanMarkdown(md, "f").hard.length, 0);
 });
 
@@ -63,7 +69,15 @@ test("prose value lines are advisory, not hard", () => {
 });
 
 test("a table inside a code fence is ignored", () => {
-  const md = ["```", "| item | cost |", "|---|---|", "| bomb | 80 |", "| swap | 120 |", "| x | 9 |", "```"].join("\n");
+  const md = [
+    "```",
+    "| item | cost |",
+    "|---|---|",
+    "| bomb | 80 |",
+    "| swap | 120 |",
+    "| x | 9 |",
+    "```",
+  ].join("\n");
   assert.equal(scanMarkdown(md, "f").hard.length, 0);
 });
 
@@ -75,7 +89,10 @@ test("lintDocs over a docs tree: clean GDD passes, one with a value table fails"
   let r = lintDocs(docs);
   assert.equal(r.ok, true);
   assert.equal(r.files.length, 1);
-  writeFileSync(join(docs, "features", "combat.md"), "## HP\n\n| enemy | hp |\n|---|---|\n| a | 10 |\n| b | 20 |\n| c | 30 |\n");
+  writeFileSync(
+    join(docs, "features", "combat.md"),
+    "## HP\n\n| enemy | hp |\n|---|---|\n| a | 10 |\n| b | 20 |\n| c | 30 |\n",
+  );
   r = lintDocs(docs);
   assert.equal(r.ok, false);
   assert.equal(r.files.length, 2);

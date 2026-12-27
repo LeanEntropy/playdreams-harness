@@ -360,13 +360,11 @@ test("a new-version full id behaves exactly like its 5.5 counterpart (fails open
   }
 });
 
+const PASS = { ok: true, rankChecked: true, reason: null };
 test("floorCheck: a full id of a known family ranks as its family; unknown families are still not tiers", () => {
-  assert.deepEqual(floorCheck("claude-opus-5-6", "opus"), { ok: true, reason: null });
-  assert.deepEqual(floorCheck("claude-opus-5-5", "fable"), { ok: true, reason: null }, "peers");
-  assert.deepEqual(floorCheck("us.anthropic.claude-sonnet-5-6-v1:0", "sonnet"), {
-    ok: true,
-    reason: null,
-  });
+  assert.deepEqual(floorCheck("claude-opus-5-6", "opus"), PASS);
+  assert.deepEqual(floorCheck("claude-opus-5-5", "fable"), PASS, "peers");
+  assert.deepEqual(floorCheck("us.anthropic.claude-sonnet-5-6-v1:0", "sonnet"), PASS);
   const below = floorCheck("claude-sonnet-5-6", "opus");
   assert.equal(below.ok, false);
   assert.match(below.reason, /reviewer floor[\s\S]*claude-sonnet-5-6/);
@@ -374,4 +372,42 @@ test("floorCheck: a full id of a known family ranks as its family; unknown famil
   for (const model of ["gpt-6.3-astra", "claude-mythos-5-2", "inherit", ""])
     assert.match(floorCheck(model, "opus").reason, /not a router tier/, model);
   assert.equal(floorCheck("opus", "opus").ok, true, "tier aliases unchanged");
+});
+
+// ── a model the project's own `routing` setting names ─────────────────────────
+
+const ROUTING = { implement: "my-model-2.1", review: "my-model-2.1", plan: "claude-sonnet-5-6" };
+const review = (model, author) =>
+  task({ model, description: "review the fix", prompt: `AUTHORED-BY: ${author}` });
+
+test("a review by or of a named model with no known rank goes ahead, warns, and is not a pass", () => {
+  for (const [model, author] of [
+    ["my-model-2.1", "opus"],
+    ["opus", "my-model-2.1"],
+    ["haiku", "my-model-2.1"],
+  ]) {
+    const d = decide(review(model, author), undefined, ROUTING);
+    assert.equal(d.block, false, `${model} reviews ${author}`);
+    assert.equal(d.warn, true);
+    assert.match(d.reason, /rank not checked/);
+    assert.equal(d.verdict.status, "unverifiable");
+    const floor = floorCheck(model, author, undefined, ROUTING);
+    assert.equal(floor.ok, true);
+    assert.equal(floor.rankChecked, false);
+  }
+});
+
+test("a name the setting does not use is still refused, and known models keep their floor", () => {
+  assert.equal(floorCheck("other-model", "opus", undefined, ROUTING).ok, false);
+  assert.equal(floorCheck("opus", "other-model", undefined, ROUTING).ok, false);
+  assert.equal(floorCheck("my-model-2.1", "opus", undefined, {}).ok, false, "no setting, no pass");
+  assert.equal(floorCheck("my-model-2.1", "opus").ok, false, "this repo's own setting is empty");
+  assert.equal(decide(review("sonnet", "opus"), undefined, ROUTING).block, true);
+  // A full id the setting names ranks as its family, on both sides.
+  assert.equal(decide(review("claude-sonnet-5-6", "opus"), undefined, ROUTING).block, true);
+  assert.equal(decide(review("haiku", "claude-sonnet-5-6"), undefined, ROUTING).block, true);
+  assert.equal(
+    floorVerdict(review("sonnet", "claude-sonnet-5-6"), undefined, ROUTING).status,
+    "pass",
+  );
 });

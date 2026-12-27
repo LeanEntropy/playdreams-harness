@@ -55,6 +55,7 @@ test("roleRev: a persona's marker hash; legacy marker; none for unversioned agen
       civi: `---\nname: civi\n---\n${MARKER}\nbody`,
       old: "<!-- GENERATED from x -- do not edit -->",
       plain: "no marker",
+      "pd-implementer": "<!-- GENERATED from .playdreams/workers/pd-implementer.md -- x -->",
     },
   });
   try {
@@ -64,6 +65,7 @@ test("roleRev: a persona's marker hash; legacy marker; none for unversioned agen
     assert.equal(roleRevOf("old", { root }), "legacy");
     assert.equal(roleRevOf("plain", { root }), "none");
     assert.equal(roleRevOf("general-purpose", { root }), "none");
+    assert.equal(roleRevOf("dispatch:pd-implementer", { root }), "none", "not a persona");
     assert.equal(roleRevOf(undefined, { root }), "none", "the main session");
     assert.equal(roleRevOf("../../etc/passwd", { root }), "none", "never a path");
   } finally {

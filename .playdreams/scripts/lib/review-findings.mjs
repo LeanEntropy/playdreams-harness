@@ -79,13 +79,14 @@ function reviewTarget(root, id) {
 }
 
 /** PreToolUse: remember which features this review dispatch covers. Returns false when not keyed. */
-export function recordPendingReview(root, toolUseId, { features, model, authoredBy, description }) {
+export function recordPendingReview(root, toolUseId, review) {
+  const { features, model, authoredBy, description, floor } = review;
   if (!ID_RE.test(String(toolUseId ?? "")) || !features?.length) return false;
   const p = pendingPath(root, toolUseId);
   mkdirSync(dirname(p), { recursive: true });
   const at = new Date().toISOString();
   const targets = Object.fromEntries(features.map((id) => [id, reviewTarget(root, id)]));
-  const pending = { toolUseId, features, model, authoredBy, description, at, targets };
+  const pending = { toolUseId, features, model, authoredBy, description, floor, at, targets };
   writeFileSync(p, JSON.stringify(pending));
   return true;
 }
@@ -110,6 +111,8 @@ export function recordReviewOnStop(root, toolUseId, texts, now = () => new Date(
     dispatchId: toolUseId,
     model: pending.model ?? "inherit",
     authoredBy: pending.authoredBy ?? null,
+    // The reviewer floor: "checked", or "rank not checked" for a model only the setting names.
+    floor: pending.floor ?? null,
     description: pending.description ?? "",
     findings: findings.slice(0, MAX_TEXT),
   };

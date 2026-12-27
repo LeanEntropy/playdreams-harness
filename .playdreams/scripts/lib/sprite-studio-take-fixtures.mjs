@@ -6,15 +6,20 @@ import { join } from "node:path";
 import { reserve } from "../sprite-studio-budget.mjs";
 import { STORE_REL } from "../sprite-studio-paths.mjs";
 import { submitTake } from "../sprite-studio-take-run.mjs";
-import { makeTempDir } from "./test-tmp.mjs";
+import { videoCall } from "../video-spend.mjs";
+import { ROOMY } from "./generator-spend-testkit.mjs";
+import { makeTempDir, writeTestBudget } from "./test-tmp.mjs";
 
 export const IDS = { characterId: "goblin", actionId: "idle", takeId: "t-001" };
 export const RUN_STARTED = "2026-09-15T00:00:00.000Z";
 export const ISO = () => "2026-09-15T10:00:00.000Z";
 export const PRICE = 0.8; // the 8s mode-table upper bound
 
+// A store in a temp project with a roomy budget: the real adapters spend only within one.
 export function store(prefix) {
-  const root = join(makeTempDir(prefix), STORE_REL);
+  const repo = makeTempDir(prefix);
+  writeTestBudget(repo, ROOMY);
+  const root = join(repo, STORE_REL);
   mkdirSync(join(root, "tmp"), { recursive: true });
   return root;
 }
@@ -23,13 +28,20 @@ export function store(prefix) {
 // lifecycle runs. worstCaseUsd is the mode-table upper bound.
 export function reserveOne(
   root,
-  { operationId = "op_1", idempotencyKey = "sk_a", worstCaseUsd = PRICE } = {},
+  {
+    operationId = "op_1",
+    idempotencyKey = "sk_a",
+    worstCaseUsd = PRICE,
+    provider = SUBMIT_OPTS.providerId,
+    request = REQUEST,
+  } = {},
 ) {
   return reserve(root, {
     operationId,
     idempotencyKey,
     count: 1,
     worstCaseUsd,
+    calls: [[videoCall(provider, request)]], // what the adapter may draw on, as generateTakes lists it
     allocate: () => [IDS.takeId],
     runStartedAt: RUN_STARTED,
     now: ISO,
@@ -37,7 +49,7 @@ export function reserveOne(
 }
 
 export const REQUEST = {
-  modelId: "veo-3.1-fast-generate-preview",
+  modelId: "gemini-omni-1.2-flash",
   prompt: "a goblin walks, on a solid magenta background",
   durationSec: 8,
   resolution: "720p",
@@ -96,7 +108,7 @@ export function stubProvider(overrides = {}) {
     async cancel(id, ctx) {
       calls.cancel.push({ id, ctx });
       if (overrides.cancel) return overrides.cancel(id, ctx);
-      return { ok: false, reason: "Veo cannot cancel an in-flight generation" };
+      return { ok: false, reason: "the provider cannot cancel an in-flight generation" };
     },
     info: { providerId: "google" },
   };

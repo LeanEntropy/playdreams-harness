@@ -149,6 +149,13 @@ async function faceFixtures() {
   ];
 }
 
+// The settings of a game effect that is not installed here, first and after the second publish.
+export const LOOK = {
+  id: "local-proof-look",
+  first: { glow: 0.25, on: false, tone: "warm" },
+  second: { glow: 0.75, on: true, tone: "cold" },
+};
+
 function stubJobs(jobs) {
   return {
     dispatch(_ctx, _req, kind, { id }) {
@@ -181,7 +188,8 @@ function scratchOnly(path) {
 
 /**
  * Publish `characterId` (plus the greeting and winks face fixtures) into `exportRoot` under
- * `projectRoot` with `engine`'s exporter → { manifest, approval, characters: { [id]: { glb, facts } } }.
+ * `projectRoot` with `engine`'s exporter → { manifest, approval, characters: { [id]: { glb, facts } },
+ * main, republish() }.
  */
 export async function publishForProof({
   repoRoot,
@@ -205,7 +213,10 @@ export async function publishForProof({
     {
       id: characterId,
       glb: main,
-      extras: mainExtras(new Set(facts.tree.map((j) => j.name))),
+      extras: {
+        ...mainExtras(new Set(facts.tree.map((j) => j.name))),
+        extensions: { [LOOK.id]: { values: LOOK.first } },
+      },
       parent: src.parent,
     },
     ...(await faceFixtures()).filter((c) => c.id !== characterId),
@@ -223,6 +234,18 @@ export async function publishForProof({
   // Proof-only: one approval id for this in-process run, never issued to or accepted from a caller.
   const approval = `apr_${randomBytes(12).toString("hex")}`;
   const characters = {};
+  const inputs = new Map();
+  async function publish(id, input) {
+    inputs.set(id, input);
+    const result = await publishTint(ctx, planPublish(ctx, undefined, input), approval);
+    if (result?.status !== "published") throw Error(`publish of ${id} did not complete`);
+  }
+  // The same model once more, with only the effect's settings changed.
+  async function republish() {
+    extras.get(characterId).extensions = { [LOOK.id]: { values: LOOK.second } };
+    await publish(characterId, inputs.get(characterId));
+    return LOOK.second;
+  }
   for (const c of list) {
     const job = `j-${sha(`job:${c.id}`).slice(0, 32)}`;
     const revision = `r1-${sha(`proof:${c.id}:${sha(c.glb)}`)}`;
@@ -237,11 +260,9 @@ export async function publishForProof({
       },
     });
     extras.set(c.id, c.extras && Object.keys(c.extras).length ? c.extras : null);
-    const plan = planPublish(ctx, undefined, { job, revision });
-    const result = await publishTint(ctx, plan, approval);
-    if (result?.status !== "published") throw Error(`publish of ${c.id} did not complete`);
+    await publish(c.id, { job, revision });
     characters[c.id] = { glb: c.glb, facts: inspectExport(c.glb) };
   }
   const manifest = JSON.parse(readFileSync(join(exportRoot, "manifest.json"), "utf8"));
-  return { manifest, approval, characters, main: characterId };
+  return { manifest, approval, characters, main: characterId, republish };
 }

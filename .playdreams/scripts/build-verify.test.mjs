@@ -105,15 +105,14 @@ test("dirty tree: the recorded digest is the working tree's, not HEAD's", async 
   assert.equal(record.commit, git(root, "rev-parse", "HEAD"));
 });
 
-test("a file changed between the pre- and post-export calls fails the build", async () => {
+test("a file changed between the pre- and post-export calls: the build is not verified", async () => {
   const root = repo();
   fixed(root);
   const p = await pre(root, deps(), { distribution: true });
-  assert.equal(p.refused, false, p.lines.join("\n"));
+  assert.equal(p.state.body.ok, true, p.lines.join("\n"));
   writeFileSync(path.join(root, "Game/scripts/late.gd"), "extends Node\n");
   const post = postExport(p.state, { artifactPath: artifactIn(root) });
-  assert.equal(post.blocked, true);
-  assert.equal(post.record.label, "REFUSED");
+  assert.equal(post.record.label, "NOT VERIFIED");
   assert.match(post.record.failures.join(), /changed during the export/);
 });
 
@@ -127,7 +126,6 @@ test("the export's own outputs (.export/, screenshots/, .godot/) are not snapsho
   mkdirSync(path.join(root, "Game/.godot"), { recursive: true });
   writeFileSync(path.join(root, "Game/.godot/uid_cache.bin"), "x");
   const post = postExport(p.state, { artifactPath: out });
-  assert.equal(post.blocked, false, post.lines.join("\n"));
   assert.equal(post.record.label, "distribution");
 });
 
@@ -153,22 +151,21 @@ test("an acceptance recorded after the build started is ignored", async () => {
   assert.deepEqual(p.state.body.acceptances, []);
 });
 
-test("an acceptance with no linked check is unresolved: distribution refused, debug labelled", async () => {
+test("an acceptance with no linked check is unresolved: a release build is not verified, debug labelled", async () => {
   const root = repo({ checks: [] });
   acceptFix(root);
   const dist = await pre(root, deps(), { distribution: true, release: "1.4.0" });
-  assert.equal(dist.refused, true);
-  assert.equal(dist.record.acceptances[0].status, "unresolved");
+  assert.equal(dist.state.body.ok, false);
+  assert.equal(dist.state.body.acceptances[0].status, "unresolved");
   const dbg = await verifiedExport(
     { root, projectDir: path.join(root, "Game"), deps: deps(), release: "1.4.0" },
     async () => artifactIn(root),
   );
-  assert.equal(dbg.blocked, false);
   assert.equal(dbg.record.label, "DIAGNOSTIC");
   assert.match(dbg.record.failures.join(), /acceptance seq \d+ .* unresolved: no linked check/);
 });
 
-test("DONE: a reverted accepted fix is refused for --release, labelled for debug, and named", async () => {
+test("a reverted accepted fix: the --release build is made, not verified, and the fix is named", async () => {
   const root = repo();
   fixed(root);
   git(root, "commit", "-qam", "fix the lily");
@@ -182,9 +179,8 @@ test("DONE: a reverted accepted fix is refused for --release, labelled for debug
   };
   const o = { root, projectDir: path.join(root, "Game"), release: "1.4.0" };
   const rel = await verifiedExport({ ...o, deps: deps(), distribution: true }, exportFn);
-  assert.equal(rel.blocked, true);
-  assert.equal(exported, 0, "Godot never ran for the refused --release build");
-  assert.equal(rel.record.label, "REFUSED");
+  assert.equal(exported, 1, "the build runs whatever the checks say");
+  assert.equal(rel.record.label, "NOT VERIFIED");
   assert.deepEqual(
     rel.record.ancestry.map((a) => a.ancestor),
     [true],
@@ -195,8 +191,7 @@ test("DONE: a reverted accepted fix is refused for --release, labelled for debug
   assert.equal(rel.record.snapshotDigest, snapshot(path.join(root, "Game")).snapshotDigest);
   assert.match(rel.record.failures.join("\n"), /check F-BLOOM\/lily\.scale fail/);
   const dbg = await verifiedExport({ ...o, deps: deps() }, exportFn);
-  assert.equal(dbg.blocked, false);
-  assert.equal(exported, 1);
+  assert.equal(exported, 2);
   assert.equal(dbg.record.label, "DIAGNOSTIC");
   assert.match(dbg.lines.join("\n"), /DIAGNOSTIC build — not verified/);
   assert.equal(readBuildRecords(root).length, 2);
@@ -226,37 +221,36 @@ test("a cherry-picked fix: ancestry fails, the check passes, the build is allowe
     },
     async () => artifactIn(root),
   );
-  assert.equal(r.blocked, false, r.lines.join("\n"));
   assert.equal(r.record.label, "distribution");
   assert.equal(r.record.ancestry[0].ancestor, false);
   assert.equal(r.record.acceptances[0].status, "pass");
 });
 
-test("no Godot on the box: checks unverifiable — distribution refused, debug labelled", async () => {
+test("no Godot on the box: checks unverifiable — a release build is not verified, debug labelled", async () => {
   const root = repo();
   fixed(root);
   const noGodot = { runSmokeFn: async () => ({ status: "no_godot", note: "GODOT_BIN not found" }) };
   const dist = await pre(root, deps(noGodot), { distribution: true });
-  assert.equal(dist.refused, true);
-  assert.equal(dist.record.checks[0].verdict, "unverifiable");
+  assert.equal(dist.state.body.ok, false);
+  assert.equal(dist.state.body.checks[0].verdict, "unverifiable");
   const p = await pre(root, deps(noGodot));
   const dbg = postExport(p.state, { artifactPath: artifactIn(root) });
   assert.equal(dbg.record.label, "DIAGNOSTIC");
   assert.match(dbg.record.failures.join(), /GUT did not run \(no_godot/);
 });
 
-test("unresolved ownership is labelled by default and blocks only with unresolvedBlocks", async () => {
+test("unresolved ownership is labelled by default and fails only with unresolvedBlocks", async () => {
   const root = repo();
   fixed(root);
   const plain = await pre(root, deps(), { distribution: true });
-  assert.equal(plain.refused, false);
+  assert.equal(plain.state.body.ok, true);
   assert.ok(plain.state.body.unresolvedPaths.includes("Game/project.godot"));
   assert.match(plain.lines.join("\n"), /unresolved ownership \(labelled\)/);
   const strict = repo({ config: { featureContracts: { unresolvedBlocks: true } } });
   fixed(strict);
   const s = await pre(strict, deps(), { distribution: true });
-  assert.equal(s.refused, true);
-  assert.match(s.record.failures.join(), /unresolved file ownership/);
+  assert.equal(s.state.body.ok, false);
+  assert.match(s.state.body.failures.join(), /unresolved file ownership/);
 });
 
 test("a project with no feature contracts is never blocked and says so", async () => {
@@ -295,20 +289,50 @@ test("presetVersion reads version/name of the named preset only", () => {
   assert.equal(presetVersion(cfg, "iOS"), null);
 });
 
-test("exportGate (the exporters' hook): refuses a failing --release, labels and records a debug build", async () => {
+test("exportGate: nothing is checked before the build, and failed checks come back as findings", async () => {
   const { exportGate } = await import("./build-verify.mjs");
   const root = repo();
-  const quiet = { log: () => {}, err: () => {} };
-  const o = { repoRoot: root, project: path.join(root, "Game"), preset: "Android", ...quiet };
-  const rel = await exportGate({ ...o, distribution: true, deps: deps() });
-  assert.equal(rel.refused, true);
-  const dbg = await exportGate({ ...o, distribution: false, deps: deps() });
-  assert.equal(dbg.refused, false);
-  const post = dbg.post(artifactIn(root));
-  assert.equal(post.blocked, false);
-  assert.equal(post.record.label, "DIAGNOSTIC");
+  const o = { repoRoot: root, project: path.join(root, "Game"), preset: "Android", log: () => {} };
+  const labels = [];
+  for (const distribution of [true, false]) {
+    const d = deps();
+    const gate = await exportGate({ ...o, distribution, deps: d });
+    assert.deepEqual([Object.keys(gate), d.calls], [["post"], []]);
+    const post = await gate.post(artifactIn(root));
+    assert.match(post.failures.join(), /lily\.scale/);
+    labels.push(post.record.label);
+  }
+  assert.deepEqual(labels, ["NOT VERIFIED", "DIAGNOSTIC"]);
   assert.deepEqual(
     readBuildRecords(root).map((r) => r.label),
-    ["REFUSED", "DIAGNOSTIC"],
+    labels,
   );
+});
+
+test("exportGate: a change made during the build is a finding; a check that can't run is one too", async () => {
+  const { exportGate } = await import("./build-verify.mjs");
+  const root = repo();
+  fixed(root);
+  const project = path.join(root, "Game");
+  const o = { repoRoot: root, project, preset: "Android", distribution: true, log: () => {} };
+  const gate = await exportGate({ ...o, deps: deps() });
+  writeFileSync(path.join(project, "scripts/late.gd"), "extends Node\n");
+  const post = await gate.post(artifactIn(root));
+  assert.match(post.failures.join(), /changed while it was being built/);
+  assert.equal(post.record.label, "NOT VERIFIED");
+  const none = await (await exportGate({ ...o, deps: deps() })).post(path.join(root, "gone.aab"));
+  assert.deepEqual([none.record, none.failures.length], [null, 1]);
+  assert.match(none.failures[0], /could not run/);
+});
+
+test("iosGate: the checks run in the Godot that the export uses", async () => {
+  const { iosGate } = await import("./build-verify.mjs");
+  const root = repo();
+  const bins = [];
+  const d = deps();
+  const runSmokeFn = (o) => bins.push(o.godotBin) && d.runSmokeFn(o);
+  const own = { deps: { ...d, runSmokeFn }, log: () => {} };
+  const gate = await iosGate(root, path.join(root, "Game"), "iOS", "1.4.0", "the/godot", own);
+  await gate.post(artifactIn(root));
+  assert.deepEqual(bins, ["the/godot"]);
 });

@@ -19,22 +19,47 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Delegate to `npm test` rather than re-spelling the glob. This step once ran the UNQUOTED
+      # Biome is a root devDependency run through an npm script, never fetched on the fly by a
+      # package runner (npm's Arborist walks up into a parent pnpm monorepo and dies silently).
+      # Before the suite: plan-lint.test.mjs runs the real Biome.
+      - name: Install root dev tools (Biome)
+        run: npm ci --no-audit --no-fund
+      # Delegate to package.json's `test` script rather than re-spelling the glob: the runner reads it and
+      # adds a report. The public copy of this file has no runner and calls `npm test`. This step once ran the UNQUOTED
       # glob `.playdreams/scripts/*.test.mjs .playdreams/hooks/*.test.mjs`, which the shell expands
       # top-level only: 21 nested test files (the whole figma/prefab pipeline, the unity mcp-wrap
       # client, the companion auth worker) were silently unenforced, so a break in them passed CI
       # green and only ever surfaced on a local `npm test`. One spelling, in package.json, is the
       # fix — test-gate-coverage.test.mjs fails if this step and `npm test` ever diverge again.
       - name: Test suite (scripts + hooks)
-        run: npm test
+        run: |
+          if [ -f harness-dev/scripts/test-run.mjs ]; then
+            node harness-dev/scripts/test-run.mjs --shipped
+          else
+            npm test
+          fi
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: .playdreams/var/state/test-reports/
+          include-hidden-files: true
+          if-no-files-found: ignore
       - name: Projection in sync (canonical -> .claude/)
         run: node .playdreams/scripts/projection-build.mjs --check
       - name: .mcp.json composed and in sync
         run: node .playdreams/scripts/mcp-build.mjs --check
       - name: Stock hashes current (regenerate with gen-stock-hashes.mjs)
         run: node .playdreams/scripts/gen-stock-hashes.mjs --check
-      # Biome is a root devDependency run through an npm script, never fetched on the fly by a
-      # package runner (npm's Arborist walks up into a parent pnpm monorepo and dies silently).
+  # A job of its own: a lint finding must not hide the test result.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Install root dev tools (Biome)
         run: npm ci --no-audit --no-fund
       - name: Biome lint + format (scripts + hooks)

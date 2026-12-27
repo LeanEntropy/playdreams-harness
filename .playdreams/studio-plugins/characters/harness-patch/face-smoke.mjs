@@ -42,7 +42,7 @@ export async function faceSmoke({browser,repoRoot,cacheDir,handlePrivateRequest,
     studio.port=server.address().port;
     page=await browser.newPage({viewport:{width:1440,height:920}});
     page.setDefaultTimeout(10000);
-    await page.addInitScript(token=>sessionStorage.setItem("ssToken",token),studio.token);
+    await page.addInitScript(token=>{ if (window===top) window.SS_PAGE = {linkToken:token}; },studio.token);
     if (compare==="review") {
       const study=mouthStudy(checkSplit(readFileSync(join(repoRoot,"art/characters/hope/revs/r0-legacy/model.glb"))),true);
       const record=JSON.parse(readFileSync(join(rev,"rev.json")));
@@ -242,6 +242,8 @@ export async function faceSmoke({browser,repoRoot,cacheDir,handlePrivateRequest,
     const jaw=page.getByLabel("jawOpen",{exact:true});
     const weight=()=>page.evaluate(()=>window.sampleRoot.getObjectByName("Head").morphTargetInfluences[0]);
     const camera=()=>page.evaluate(()=>[...window.orbit.object.position.toArray(),...window.orbit.target.toArray()]);
+    await page.locator(".cs-views").getByRole("button",{name:"Reset"}).click();
+    const opening=await camera();
     await page.locator(".cs-tabs").getByText("Face",{exact:true}).click();
     assert.equal(await page.locator(".cs-face details:nth-of-type(n+3) input:disabled").count(),51);
     assert.equal(await page.locator(".cs-face details:nth-of-type(n+3) input:enabled").count(),1);
@@ -361,7 +363,9 @@ export async function faceSmoke({browser,repoRoot,cacheDir,handlePrivateRequest,
       const mesh=window.sampleRoot.getObjectByName("Head");
       return mesh.geometry===window.original[0] && mesh.material===window.original[1];
     }));
-    assert.equal((await camera())[4],1);
+    // Back where it was before Face, once the stage has its own size again.
+    await page.waitForFunction(was=>[...window.orbit.object.position.toArray(),...window.orbit.target.toArray()]
+      .every((v,i)=>Math.abs(v-was[i])<1e-6),opening,{timeout:3000});
     assert.equal(await clip.isVisible(),true);
     await page.locator(".cs-tabs").getByText("Face",{exact:true}).click();
     await page.reload();

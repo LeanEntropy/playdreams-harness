@@ -2,23 +2,16 @@
 // the Gallery's NON-modal side panel pattern: docked in the page grid (content | detail | chat), no
 // backdrop, no focus trap, the grid stays usable. It shows one of two things: the selected image
 // (its preview, which opens full screen, Work on this, its record and lineage, Edit from this) or
-// the Create form. Filters and selection live in the studio store (studio-ui.js), so the session's
-// studio_filter / studio_select and the page's own controls are the same events. Media needs the
-// token header: every image goes through mediaBlobUrl. A paid Generate waits on the EXISTING approval
-// card (studio-approval.js, in the docked chat), re-announced as an `ss:approval` window event.
-import {
-  createBodies,
-  listQuery,
-  PAGE_SIZE,
-  renderDetail,
-  renderEmpty,
-  renderFilters,
-  renderGrid,
-  renderImageDetail,
-} from "./images-view.js";
-import { apiFetch, dropSkeleton, esc, hydrateImages as hydrate, pageHead, sessionToken, skeletonTiles, TOKEN_HEADER } from "./ss-common.js";
+// the Create form (images-create.js). Filters and selection live in the studio store (studio-ui.js),
+// so the session's studio_filter / studio_select and the page's own controls are the same events;
+// the toolbar is the Gallery's (list-toolbar.js). Sort is page-local, kept in the query string like
+// the Gallery's. Media needs the token header: every image goes through mediaBlobUrl.
+import { mountCreate } from "./images-create.js";
+import { listQuery, PAGE_SIZE, renderEmpty, renderFilters, renderGrid, renderImageDetail } from "./images-view.js";
+import { countText, sortOf, wireToolbar } from "./list-toolbar.js";
+import { apiFetch, dropSkeleton, esc, hydrateImages as hydrate, pageHead, skeletonTiles } from "./ss-common.js";
 import "./studio-chat.js";
-import { wireLightbox } from "./studio-lightbox.js";
+import { gridStepper, wireLightbox } from "./studio-lightbox.js";
 import { workOn } from "./studio-thread.js";
 import { IMAGE_FILTER_FACETS, pathFor, uiEvent } from "./studio-reducer.js";
 import { studio } from "./studio-ui.js";
@@ -32,8 +25,6 @@ root.innerHTML = `${pageHead("Images", "Every image in the studio collection: ma
 const $ = (id) => document.getElementById(id);
 const grid = $("im-grid");
 const detail = $("im-detail");
-// The detail preview opens full screen (the one sanctioned overlay, studio-lightbox.js).
-wireLightbox(detail);
 // Dock the detail beside the content (grid column 2), outside the scrolling content column.
 document.querySelector(".app")?.append(detail);
 const announce = (open) => window.dispatchEvent(new CustomEvent("ss:panel", { detail: { who: "detail", open } }));
@@ -43,13 +34,25 @@ window.addEventListener("ss:panel", (e) => {
 
 const filters = () => studio.get().filters.images;
 const select = (ids) => studio.dispatch(uiEvent("studio_select", { ids }));
+// The detail preview opens full screen (the one sanctioned overlay, studio-lightbox.js); arrows browse the grid.
+const urlOf = (t) => items.find((it) => it.imageId === t.dataset.image)?.url;
+wireLightbox(detail, { stepFrom: ".g-preview", step: gridStepper({ grid, tiles: ".im-tile", attr: "image", current: () => studio.get().selection[0], select, urlOf }) });
 const bad = (e) => `<div class="callout-bad"><b>${esc(e.code ?? "ERROR")}</b> ${esc(e.message)}</div>`;
 let items = [];
 let total = 0;
 let gen = 0;
+let sort = sortOf(new URLSearchParams(location.search).get("sort"));
 let mode = "create"; // what the detail panel shows: "create" or "image"
 let shown = null; // { item, lineage } while mode is "image"
-// ---- the grid ----
+
+// The address bar: the store's facets (pathFor) plus the page-local sort, so a view is linkable.
+const syncUrl = () => {
+  const url = new URL(pathFor(studio.get()), location.origin);
+  if (sort !== "newest") url.searchParams.set("sort", sort);
+  history.replaceState(null, "", url.pathname + url.search);
+};
+
+// ---- the grid: the host filters and sorts, so the grid (and the full-screen arrows) follow it ----
 async function load(more = false) {
   const mine = more ? gen : ++gen;
   if (!more) {
@@ -57,15 +60,15 @@ async function load(more = false) {
     grid.innerHTML = skeletonTiles(); // the layout holds its shape until the page lands
   }
   try {
-    const page = await apiFetch(listQuery(filters(), items.length, PAGE_SIZE));
+    const page = await apiFetch(listQuery(filters(), items.length, PAGE_SIZE, sort));
     if (mine !== gen) return;
-    if (!more) $("im-filter-host").innerHTML = renderFilters(page.facets, filters());
+    if (!more) $("im-filter-host").innerHTML = renderFilters(page.facets, filters(), sort);
     total = page.total;
     items = [...items, ...page.items];
     dropSkeleton(grid);
     grid.insertAdjacentHTML("beforeend", renderGrid(page.items, studio.get().selection));
     hydrate(grid);
-    $("im-total").textContent = `${total} image${total === 1 ? "" : "s"}`;
+    $("im-total").textContent = countText(total, "image");
     const filtered = IMAGE_FILTER_FACETS.some((k) => filters()[k]);
     $("im-more").innerHTML =
       total === 0 ? renderEmpty(filtered) : items.length < total ? `<button class="btn" type="button" id="im-more-btn" data-local="more">Load more</button>` : "";
@@ -110,7 +113,7 @@ async function openImage(id) {
 
 studio.subscribe((s, prev) => {
   if (IMAGE_FILTER_FACETS.some((k) => s.filters.images[k] !== prev.filters.images[k])) {
-    history.replaceState(null, "", pathFor(s));
+    syncUrl();
     load();
   }
   if (s.selection === prev.selection) return;
@@ -120,7 +123,7 @@ studio.subscribe((s, prev) => {
 });
 
 root.addEventListener("click", (e) => {
-  if (e.target.id === "im-open") return showCreate();
+  if (e.target.id === "im-open") return create.show();
   if (e.target.id === "im-more-btn") return load(true);
   const tile = e.target.closest(".im-tile");
   if (!tile) return;
@@ -128,27 +131,17 @@ root.addEventListener("click", (e) => {
   if (now === tile.dataset.image) openImage(now);
   else select([tile.dataset.image]);
 });
-root.addEventListener("change", (e) => {
-  const el = e.target;
-  if (el.closest("#im-filters") && el.name !== "text") studio.dispatch(uiEvent("studio_filter", { [el.name]: el.value }));
-});
-let typing = null;
-root.addEventListener("input", (e) => {
-  if (e.target.name !== "text" || !e.target.closest("#im-filters")) return;
-  clearTimeout(typing);
-  typing = setTimeout(() => studio.dispatch(uiEvent("studio_filter", { text: e.target.value })), 300);
-});
-root.addEventListener("submit", (e) => {
-  if (e.target.id === "im-filters") e.preventDefault();
+wireToolbar(root, "im-filters", {
+  filter: (patch) => studio.dispatch(uiEvent("studio_filter", patch)),
+  local: (name, value) => {
+    if (name !== "sort") return;
+    sort = sortOf(value);
+    syncUrl();
+    load();
+  },
 });
 
-// ---- the detail panel: Create ----
-let backends = [];
-let form = {};
-let quote = null;
-let status = "";
-let pending = null; // { requestId, body, key } while the approval card waits
-
+// ---- the detail panel: open / fold, and Create ----
 function fold() {
   if (detail.hidden) return;
   detail.hidden = true;
@@ -161,87 +154,14 @@ function unfold() {
   document.body.classList.add("g-detail-open");
   announce(true);
 }
-function showCreate(patch = null) {
-  if (patch) form = { ...form, ...patch };
-  mode = "create";
-  shown = null;
-  unfold();
-  paintDetail();
-  requote();
-}
-
-const readForm = () => Object.fromEntries(new FormData($("im-create")).entries());
-function paintDetail() {
-  if (mode === "create") detail.innerHTML = renderDetail({ backends, form, quote, status });
-}
-function say(text) {
-  status = text;
-  const el = $("im-status");
-  if (el) el.textContent = text;
-}
-
-let pricing = null;
-function requote() {
-  clearTimeout(pricing);
-  pricing = setTimeout(async () => {
-    const { estimate } = createBodies(form, backends);
-    if (!estimate.backend) return;
-    try {
-      const q = await apiFetch("images/estimate", { method: "POST", body: estimate });
-      quote = { usd: q.upperBoundUsd, count: q.count, model: q.model, fit: q.fit ?? null };
-    } catch (e) {
-      quote = null;
-      status = `${e.code ?? "ERROR"}: ${e.message}`;
-    }
-    paintDetail();
-  }, 250);
-}
-
-async function postGenerate(body, key, extra = {}) {
-  const res = await fetch("/api/art-studio/images/generate", {
-    method: "POST",
-    headers: { [TOKEN_HEADER]: sessionToken(), "Content-Type": "application/json", "Idempotency-Key": key, ...extra },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
-  return res.json().catch(() => ({ ok: false, code: "BAD_JSON", error: `the studio answered ${res.status}` }));
-}
-
-function finished(out) {
-  pending = null;
-  if (!out.ok) return say(`${out.code ?? "ERROR"}: ${out.error ?? ""}`);
-  const ids = out.imageIds ?? [];
-  say(`${ids.length} image${ids.length === 1 ? "" : "s"} made`);
-  load().then(() => ids.length && select([ids[0]]));
-}
-
-async function generate() {
-  const { generate: body } = createBodies(form, backends);
-  const key = crypto.randomUUID().replace(/-/g, "");
-  // A $0 run is the artist's own click (the page key is its approval); anything priced asks the
-  // host, whose card appears in the chat for the artist to approve.
-  const free = quote && quote.usd === 0 && globalThis.SS_PAGE?.pageKey;
-  say("asking the studio…");
-  const out = await postGenerate(body, key, free ? { "x-pd-page-key": globalThis.SS_PAGE.pageKey } : {});
-  if (out.code === "NEEDS_CONFIRMATION" && typeof out.requestId === "string") {
-    pending = { requestId: out.requestId, body, key };
-    studio.dispatch(uiEvent("studio_set_view", { chat: true }));
-    return say("Approve the quote in the chat to start.");
-  }
-  finished(out);
-}
-
-window.addEventListener("ss:approval", async (e) => {
-  const d = e.detail;
-  if (!pending || d?.requestId !== pending.requestId) return;
-  if (d.state === "approved") {
-    say("approved: generating…");
-    const { body, key, requestId } = pending;
-    finished(await postGenerate(body, key, { "x-pd-approval": requestId }));
-  } else if (d.state === "rejected" || d.state === "expired") {
-    pending = null;
-    say(`the request was ${d.state}`);
-  }
+const create = mountCreate(detail, {
+  active: () => mode === "create",
+  open: () => {
+    mode = "create";
+    shown = null;
+    unfold();
+  },
+  made: (ids) => load().then(() => ids.length && select([ids[0]])),
 });
 
 detail.addEventListener("click", (e) => {
@@ -249,31 +169,16 @@ detail.addEventListener("click", (e) => {
   if (t.id === "im-close") return mode === "image" ? select([]) : fold();
   const work = t.closest("[data-action=studio_work_on]");
   if (work) return workOn({ image_id: work.dataset.image });
+  const subject = shown?.item?.subject;
   if (t.closest("[data-edit]"))
-    return showCreate({ fromImageId: t.closest("[data-edit]").dataset.edit, subject: shown?.item?.subject ?? form.subject, size: "original" });
-  if (t.closest("[data-create]")) return showCreate({ fromImageId: "" });
-  if (t.closest("[data-unedit]")) return showCreate({ ...readForm(), fromImageId: "" });
+    return create.show({ fromImageId: t.closest("[data-edit]").dataset.edit, ...(subject ? { subject } : {}), size: "original" });
+  if (t.closest("[data-create]")) return create.show({ fromImageId: "" });
+  if (t.closest("[data-unedit]")) return create.show({ ...create.readForm(), fromImageId: "" });
   const link = t.closest("a[data-image]");
   if (link) {
     e.preventDefault();
     select([link.dataset.image]);
   }
-});
-detail.addEventListener("change", (e) => {
-  if (!e.target.closest("#im-create")) return;
-  form = readForm();
-  if (e.target.name === "model") paintDetail();
-  requote();
-});
-detail.addEventListener("input", (e) => {
-  if (e.target.closest("#im-create") && e.target.name !== "model") form = readForm();
-});
-detail.addEventListener("submit", (e) => {
-  if (e.target.id !== "im-create") return;
-  e.preventDefault();
-  form = readForm();
-  if (pending) return say("waiting on the approval card in the chat");
-  generate().catch((err) => say(err.message));
 });
 document.addEventListener("keydown", (e) => {
   // Esc in the chat composer belongs to the chat (it blurs the box), not to the detail panel.
@@ -281,17 +186,11 @@ document.addEventListener("keydown", (e) => {
 });
 
 async function start() {
-  try {
-    backends = (await apiFetch("images/backends")).backends ?? [];
-  } catch (e) {
-    status = `${e.code ?? "ERROR"}: ${e.message}`;
-  }
+  await create.init();
   const [picked] = studio.get().selection;
   if (picked) openImage(picked);
   else {
-    paintDetail();
-    form = $("im-create") ? readForm() : {};
-    requote();
+    create.first();
     unfold();
   }
   load();

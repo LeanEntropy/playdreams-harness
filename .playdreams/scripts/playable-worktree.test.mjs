@@ -42,7 +42,8 @@ const CORPUS = JSON.parse(
 );
 
 const g = (cwd, ...args) =>
-  execFileSync("git", ["-C", cwd, ...args], { windowsHide: true,
+  execFileSync("git", ["-C", cwd, ...args], {
+    windowsHide: true,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
@@ -311,7 +312,8 @@ test("FIRES: the freshness comparison uses the COMMITTER date, so a rewritten co
   g(root, "reset", "-q", "--hard", "HEAD~1");
   writeFileSync(join(root, "a.txt"), "two\n");
   g(root, "add", "a.txt");
-  execFileSync("git", ["-C", root, "commit", "-q", "-m", "two", "--date", authorIso], { windowsHide: true,
+  execFileSync("git", ["-C", root, "commit", "-q", "-m", "two", "--date", authorIso], {
+    windowsHide: true,
     encoding: "utf8",
     env: { ...process.env, GIT_COMMITTER_DATE: new Date(Date.now() + 7_200_000).toISOString() },
   });
@@ -505,7 +507,5 @@ test("an unknown command or flag exits 2 rather than doing something adjacent", 
 test("every state the module can report is in the declared enum", () => {
   const root = repo();
   assert.ok(PLAYABLE_STATES.includes(playableStatus({ root }).state));
-  assert.ok(
-    PLAYABLE_STATES.includes(playableStatus({ root: makeTempDir("pw-x-") }).state),
-  );
+  assert.ok(PLAYABLE_STATES.includes(playableStatus({ root: makeTempDir("pw-x-") }).state));
 });

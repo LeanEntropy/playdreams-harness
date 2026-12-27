@@ -23,6 +23,7 @@ import { appCategoryGameCheck } from "./android-large-screen.mjs";
 import { EXIT, listAabEntries } from "./audit-package.mjs";
 import { BUNDLETOOL_VERSION, dumpManifest } from "./bundletool.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { cleartextCheck, debuggableCheck } from "./lib/manifest-switches.mjs";
 import { exportedState, findAll, isLauncher, manifestNode } from "./manifest-xml.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { recordManifestGate } from "./release-verify-record.mjs";
@@ -61,13 +62,13 @@ export function manifestIdentity(xml) {
 //  1. launchable: ≥1 exported+enabled <activity>/<activity-alias> with a MAIN+LAUNCHER intent-filter.
 //  2. permissions: INTERNET always; BILLING when requireBilling (any enabled billing plugin); a
 //     flag-on build (billing plugin disabled, IAP still switched on) fails billing-plugin-state.
-//  3. release hygiene (release only): <application android:debuggable> must NOT be "true".
+//  3. release hygiene (release only): <application android:debuggable> absent or plainly off.
 //  4. versionCode present and > 0.
 //  5. package name matches expected (when expectedPackage supplied; else skipped).
 //  6. sane minSdk/targetSdk (when present in the manifest; else skipped — an AAB may carry SDK
 //     targeting in the bundle protobuf, not the manifest).
 //  7. arm64-v8a ABI present (when the bundle's ABI list is injected; else skipped).
-//  8. extractNativeLibs sane; 9. no unguarded cleartext.
+//  8. extractNativeLibs sane; 9. no unguarded cleartext (lib/manifest-switches.mjs).
 //  9b. android:appCategory="game" (Android 16 large-screen exemption; android-large-screen.mjs).
 //  10/11. CONNECTED (Play Developer API) checks — always skipped offline, never a silent pass:
 //     versionCode monotonic vs the live track + upload-key cert digest. (WS-A4 TODO.)
@@ -77,6 +78,7 @@ export function manifestChecks(
     requireBilling = false,
     billingFlagOn = [],
     release = true,
+    engine = "godot", // whose files a message names
     expectedPackage = null,
     abis = null,
     minSdkFloor = 16,
@@ -131,14 +133,7 @@ export function manifestChecks(
 
   // 3. Release hygiene
   const app = manifest.children.find((c) => c.tag === "application") || { attrs: {} };
-  if (release) {
-    const dbg = app.attrs["android:debuggable"];
-    checks.push({
-      name: "release-hygiene:not-debuggable",
-      ok: dbg !== "true",
-      evidence: dbg === undefined ? "android:debuggable absent (ok)" : `android:debuggable=${dbg}`,
-    });
-  }
+  if (release) checks.push(debuggableCheck(app, engine));
 
   // 4. versionCode present and > 0
   const vc = manifest.attrs["android:versionCode"];
@@ -221,17 +216,8 @@ export function manifestChecks(
     evidence: enl === undefined ? "absent (ok)" : `extractNativeLibs=${enl}`,
   });
 
-  // 9. Cleartext: only an app-wide usesCleartextTraffic="true" WITHOUT a network-security-config fails.
-  const cleartext = app.attrs["android:usesCleartextTraffic"];
-  const nsc = app.attrs["android:networkSecurityConfig"];
-  checks.push({
-    name: "cleartext-traffic",
-    ok: cleartext !== "true" || Boolean(nsc),
-    evidence:
-      cleartext === "true" && !nsc
-        ? "usesCleartextTraffic=true with NO networkSecurityConfig"
-        : `usesCleartextTraffic=${cleartext ?? "absent"} nsc=${nsc ? "present" : "absent"}`,
-  });
+  // 9. Unencrypted http: off, or decided by a network security file.
+  checks.push(cleartextCheck(manifest, app, { engine, release }));
 
   // 9b. Game category — keeps orientation/aspect locks on sw600dp+ screens at targetSdk >= 36.
   checks.push(appCategoryGameCheck(manifest));
@@ -309,7 +295,7 @@ export async function verifyReleaseManifest(
   if (!dumped.ok) {
     const reason =
       dumped.reason || (dumped.stderr || "").trim() || "bundletool dump manifest failed";
-    log(`[verify-manifest] BLOCKED — could not decode manifest: ${reason}`);
+    log(`[verify-manifest] could not decode the manifest: ${reason}`);
     return { ok: false, blocked: true, reason, checks: [] };
   }
   const xml = dumped.xml;
@@ -394,6 +380,10 @@ async function main(argv) {
   const unity = await import("./unity-verify-manifest.mjs");
   if (unity.isUnityProject(project))
     process.exit(await unity.runUnityManifestCli({ aab, project, release, record }));
+  // So is a JS game's Android project (capacitor-release-io.mjs).
+  const capacitor = await import("./capacitor-release-io.mjs");
+  if (capacitor.isCapacitorProject(project))
+    process.exit(await capacitor.runCapacitorCli("manifest", { aab, project, record }));
   // A MISSING PROJECT IS UNVERIFIABLE, NEVER THE REPO ROOT. The artifact-side checks still run, but
   // `requireBilling` comes from `project.godot`; without it the BILLING check is silently never
   // added, the run records `ok:true` on the real artifact hash, and (newest-match-wins) supersedes a

@@ -34,6 +34,7 @@ const runGit = (args, { cwd, input, signal } = {}) =>
       { windowsHide: true, cwd, env, signal, encoding: "utf8", maxBuffer: 64 << 20 },
       (e, out) => (e ? reject(e) : resolve(out)),
     );
+    child.stdin.on("error", () => {}); // EPIPE: a git that exits without reading its input
     child.stdin.end(input ?? "");
   });
 

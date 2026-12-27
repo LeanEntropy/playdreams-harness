@@ -33,10 +33,10 @@ import { EXIT } from "./verdict.mjs";
 
 export const IMPORT_CLI_SPEC = {
   usage:
-    "usage: godot-import.mjs [projectDir] [--expect <res:// or relative path>]... [--timeout-ms N]\n" +
+    "usage: godot-import.mjs [projectDir] [--expect <res:// or relative path>]... [--timeout-ms N] [--godot-bin <path>]\n" +
     `  headless import with its own budget (default ${DEFAULT_IMPORT_TIMEOUT_MS / 1000} s); GODOT_BIN from the harness env layers.\n` +
     "  --expect: paths whose new .import files are expected; any other new .import is reported.",
-  values: ["expect"],
+  values: ["expect", "godot-bin"], // godot-bin: this program instead of GODOT_BIN (/upgrade-engine)
   timeout: true,
 };
 
@@ -80,7 +80,7 @@ export async function main(argv = process.argv.slice(2)) {
     ? path.resolve(cli.positional[0])
     : resolveGameRoot(repoRoot);
   const r = await importProject({
-    godotBin: process.env.GODOT_BIN || "godot",
+    godotBin: cli.flags["godot-bin"] || process.env.GODOT_BIN || "godot",
     projectDir,
     expect: expectPaths(argv),
     timeoutMs: cli.timeoutMs ?? undefined,

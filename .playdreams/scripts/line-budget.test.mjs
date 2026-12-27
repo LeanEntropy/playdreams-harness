@@ -39,7 +39,7 @@ const CEILINGS = {
   ".playdreams/scripts/materiality.mjs": 615,
   // Raised 2207 -> 2209: the empty-container refusal (A09); its logic lives in lib/required-fields.mjs,
   // only the import and the one call land here.
-  ".playdreams/scripts/reference-measurements.mjs": 2209,
+  ".playdreams/scripts/reference-measurements.mjs": 2181,
   ".playdreams/scripts/capability-matrix.mjs": 280,
   ".playdreams/scripts/footage-sweep.mjs": 638,
   // Lowered for Task 1.7's seam extractions (CLIs -> run-*-cli.mjs; CHECKS -> verify-feature-checks.mjs).
@@ -60,7 +60,8 @@ const CEILINGS = {
   ".playdreams/hooks/verify-feature-gate.mjs": 294,
   ".playdreams/scripts/leakage-canary.mjs": 710,
   // Lowered 490 -> 393 (Task 2.3): the CLI driver moved to player-driven-cli.mjs.
-  ".playdreams/scripts/player-driven.mjs": 393,
+  // Lowered 393 -> 380: changedAreaFraction moved to motion-verdict.mjs.
+  ".playdreams/scripts/player-driven.mjs": 380,
   ".playdreams/scripts/plan-lint.mjs": 222,
   ".playdreams/scripts/reference-vocabulary.mjs": 325,
 };

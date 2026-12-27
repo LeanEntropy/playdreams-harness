@@ -39,6 +39,22 @@ Then, in Claude Code, run `/mcp` and `/game-status`.
 
 **The Art Studio does not open.** `studio_open` starts the studio itself when it is not running, and `pd_status` names the reason in `studioError`. To open it by hand from the project folder, run `node .playdreams/scripts/studio.mjs open`. It needs no PlayDreams key and no session.
 
+**"The studio was not opened: its sign-in could not be hidden from other programs" (Windows).** The studio needs Windows PowerShell to pass the sign-in on safely. Allow it for your user, then try again.
+
+**"The studio was not opened: no browser was found" (Windows).** Set Chrome, Edge or Firefox as the default browser, then try again.
+
+**A paid image or video is missing after a session closed.** Ask Claude for `pd_status` before you repeat it: `unsettledPaidJobs` lists the jobs that may have been charged. A video with a job number arrives by itself in the next session. See [Costs and budget](costs-and-budget.md).
+
+**A closed session's server is still running.** It can wait up to 10 minutes for a running paid call. If you end it by hand, the job may be charged without a result.
+
+**"This studio link was already used."** Each link works once. If the studio is open in another tab, use that one. If it isn't, another program may have signed in: close every session and terminal that runs the studio, then open it again.
+
+**"The studio did not answer."** The sign-in stops after 15 seconds without an answer. Open the studio again with `/art-studio`.
+
+**A finished `claude -p` run doesn't exit while the Art Studio is open.** It waits up to 8 hours for your next studio message. For scripts, switch that off: `PLAYDREAMS_STUDIO_WAKE=0 claude -p "..."`, or in PowerShell `$env:PLAYDREAMS_STUDIO_WAKE = "0"` first, in a window you use only for scripts.
+
+**The studio signed you out after a browser restart.** That is expected: the keys are never saved on disk. Open it again with `/art-studio`.
+
 **Test one server outside Claude Code:** `node .playdreams/scripts/mcp-probe.mjs pd-game-design-knowledge --from-base`. Exit 0 means pass, 1 means fail, and 2 means undetermined (for example, a key is not set).
 
 ## Keys page problems
@@ -97,20 +113,40 @@ Every failure prints `[pd-key] <reason>` and a `Fix:` line:
 See [Engine setup](engine-setup.md) for details.
 
 - **Godot:** set `GODOT_BIN` in `.env`, or put `godot` on `PATH`. `node .playdreams/scripts/engine-version.mjs` prints the binary and version it found.
-- **Wrong Godot version:** the binary must match the project's minor version, and export templates must match the exact build (`4.7.2.stable` needs the `4.7.2.stable` folder).
+- **"This game is on Godot 4.7, but this computer has Godot 4.8":** nothing was changed. To stay, run `node .playdreams/scripts/set-godot-bin.mjs "<path to a 4.7 program>"`. To move, run `/upgrade-engine 4.8`, then test the game.
+- **"The harness recorded Godot 4.8 for this game", but the game is on 4.7:** an older harness version changed the record. Run `/upgrade-engine --fix-record`. It runs no tests and changes no game file.
+- **Wrong Godot version:** use a binary with the project's minor version. An export with another one only warns, but Godot itself may fail. Export templates must match the exact build (`4.7.2.stable` needs the `4.7.2.stable` folder).
+- **Godot hangs while importing:** close Godot, then run `node .playdreams/scripts/jen-import-presets.mjs --repair <game folder>` from the project folder. It repairs `.import` files from harness versions before v1.212.0 and keeps your own import settings.
 - **Unity:** `/select-engine unity` refuses until three checks pass: a Unity 6 project, the plugin in `Packages/manifest.json` with the editor open, and a reachable MCP.
 - **Web:** `UNAVAILABLE` from a smoke run means Playwright is missing from the prototype. Run `npm install` in it.
+- **A Phaser game keeps its old shape after the phone turns** (part of the screen stays empty and taps miss): on Phaser 4, run `npm install phaser@^4.2.1` in the game's folder and build again. On Phaser 3, see the note in `.playdreams/engines/web/agent-extensions/_phaser-engineering.md`.
+
+## Android app problems (Phaser and three.js)
+
+- **"no phone is connected":** turn on USB debugging in the phone's Developer options, use a data cable and accept the question on its screen.
+- **Several devices are connected:** add `--serial <device>`. The message lists them.
+- **"a live run is using the Android project":** press Ctrl+C in the window where it runs.
+- **The app stopped working after a live run:** that is expected. Run `mobile-release.mjs debug --id <id> --install`.
+- **The dev server did not stop:** `web-dev-server.mjs stop` names the port of the program that is still running. End that program by hand.
 
 ## Hooks blocking you
 
 The block message names the condition. Most blocks are the harness working as designed:
 
 - **Editing generated files** (`.claude/skills`, `.claude/contexts`, `.claude/agents`, `_bmad/`): edit the source under `.playdreams/` and reproject.
-- **Reading secrets:** agents cannot read `.env` values into the transcript.
+- **Reading secrets:** a command or file tool that would read `.env` values, keys, sign-in files such as `credentials.json` or `.netrc`, or copies of them, is refused.
+- **Copying a folder with a `.env` in it:** a copy on this computer runs, with a note that names the file. Sending it elsewhere, or printing the archive, is refused. Leave the file out (`--exclude .env`), or run the command yourself with the `!` prefix.
+- **Unpacking or downloading into `.playdreams`:** refused, because it could replace your spending limits. Run the command yourself with the `!` prefix.
+- **Changing files in `.playdreams/scripts` or `.playdreams/hooks`, or deleting `.playdreams`:** refused for agents in a game project. Run the update to get released files. `.harness-new` files that an update left can be adopted. For your own version, use your editor, or run the command yourself with the `!` prefix.
+- **"too long or too nested for the guard to check", or a harmless command is refused:** ask the agent to split the command, or run it yourself with the `!` prefix.
+- **What the secret guard can miss:** it stops accidents, not a determined program. It doesn't see a `.env` loaded with `node --env-file`, a file name put together while the command runs, a script written by an earlier command, `docker build .`, or `netlify deploy` without `--dir`. The folder check looks for `.env` files, not key files.
 - **A commit containing a secret:** the gitleaks pre-commit hook blocks it. Enable the hooks with `git config core.hooksPath .githooks`. If `gitleaks` is not on `PATH`, set `GITLEAKS_BIN`.
 - **Engine gate:** technical design waits for `/select-engine`.
 - **Template scan:** the first new `.gd` or `.tscn` file waits until `match-template.mjs` has run.
+- **Marking a feature done is refused:** the message lists the missing, failed or outdated proof and what to run. To close it without proof, type `! node .playdreams/scripts/scope-state.mjs set-feature --status done --unverified "<reason>"` yourself; the feature then shows as "done, not verified".
 - **Turn end:** a production turn that marks a feature done waits until validate, boot-smoke and capture are recorded.
+- **Turn end, after you changed finished code (Godot and Unity):** the message names the checks to run again. To accept the change without them, end the turn again.
+- **Every command, read or edit is blocked with `blocking because onFailure is "block"`:** the safety check itself failed: `node` was not found, a file in `.playdreams/hooks/` is missing, or the check hung or crashed. Run `node --version`, and restore the hook file from Git or with an update. To keep working meanwhile, open `.claude/settings.json` in an editor and change `"onFailure": "block"` to `"onFailure": "continue"` on the `PreToolUse` entry; a failed check then stops nothing. Don't delete the line: updates add it back as `block`.
 
 Fix the cause, not the hook. Never commit with `--no-verify`. If you suspect no hook fires at all, run `node .playdreams/scripts/hook-liveness.mjs --probe`.
 

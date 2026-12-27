@@ -229,6 +229,20 @@ test("resolve-engine --engine godot --version 4.8 records 4.8 and prints no neut
   assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).engine.engineVersion, "4.8");
 });
 
+test("resolve-engine: a new game's starter project.godot takes the version, an existing game's never", () => {
+  const godot = (scene, v) =>
+    `run/main_scene="${scene}"\nconfig/features=PackedStringArray("${v}")\n`;
+  const after = (scene) => {
+    const { dir } = gateReadyDir("ss-gate-new-");
+    writeConfig(dir, { engine: "godot", engineVersions: {} });
+    fs.writeFileSync(path.join(dir, "project.godot"), godot(scene, "4.7"));
+    assert.equal(resolveEngine(dir, ["--version", "4.8"]).status, 0);
+    return fs.readFileSync(path.join(dir, "project.godot"), "utf8");
+  };
+  assert.equal(after(""), godot("", "4.8"));
+  assert.equal(after("res://m.tscn"), godot("res://m.tscn", "4.7"));
+});
+
 // R7 (Sol review 2026-12-20): /select-engine asks the version for EVERY engine (web too, before the
 // web branch stops), every "latest release" pointer is unnumbered, and the missing-version notice
 // is relayed once.

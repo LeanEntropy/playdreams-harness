@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { descDistance } from "./footage-likeness.mjs";
 import {
   boxFill,
   brightRows,
@@ -15,7 +16,6 @@ import {
   otsu,
   packingGeometry,
 } from "./footage-state.mjs";
-import { descDistance } from "./footage-likeness.mjs";
 
 // A synthetic band: dark backdrop, bright near-neutral items on a fixed pitch, with
 // an optional coloured burst that is bright but NOT neutral.
@@ -61,7 +61,10 @@ test("otsu splits two separated populations and reports high separability", () =
 // valley depth is what distinguishes one hill from two, and the guards depend on it.
 test("otsu's valley depth separates one population from two", () => {
   let seed = 12345;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
   const bell = (centre, spread, n) =>
     Array.from({ length: n }, () => {
       let a = 0;

@@ -31,14 +31,25 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { plateOperationDecision, requiresRegistration, spanQualityGate, spanSetDecision } from "./footage-refusals.mjs";
+import {
+  plateOperationDecision,
+  requiresRegistration,
+  spanQualityGate,
+  spanSetDecision,
+} from "./footage-refusals.mjs";
 import { selectSpans } from "./footage-spans.mjs";
 import { REFERENCE_DIR } from "./paths.mjs";
 
 export const INTAKE_STATE = `${REFERENCE_DIR}/intake-state.json`;
 export const TOKEN_VERSION = "pd-intake-v1";
 // Progression is linear and every step is earned. A stage cannot be reached by writing its name.
-export const STAGES = ["analysed", "classified", "spans-validated", "registered", "quality-approved"];
+export const STAGES = [
+  "analysed",
+  "classified",
+  "spans-validated",
+  "registered",
+  "quality-approved",
+];
 const rank = (s) => STAGES.indexOf(s);
 
 // A refusal is a THROW, not a return code a caller can forget to read.
@@ -143,7 +154,10 @@ export function computeToken(state, stage) {
 
 export function loadState(statePath = INTAKE_STATE) {
   if (!existsSync(statePath))
-    throw new IntakeRefusal("no-intake-state", `intake has not started (${statePath} does not exist)`);
+    throw new IntakeRefusal(
+      "no-intake-state",
+      `intake has not started (${statePath} does not exist)`,
+    );
   return readJson(statePath);
 }
 
@@ -158,7 +172,10 @@ export function saveState(state, statePath = INTAKE_STATE) {
 // Throws unless the state on disk earned `stage` — the analysis still hashes to what was validated,
 // the recorded stage has reached it, and the stage's token matches what the recorded decisions
 // re-derive. Returns the validated span objects, read from the ANALYSIS, never from the state.
-export function requireValidatedSpans(stateOrPath = INTAKE_STATE, { stage = "spans-validated" } = {}) {
+export function requireValidatedSpans(
+  stateOrPath = INTAKE_STATE,
+  { stage = "spans-validated" } = {},
+) {
   const state = typeof stateOrPath === "string" ? loadState(stateOrPath) : stateOrPath;
   if (rank(stage) < 0) throw new IntakeRefusal("unknown-stage", `no such intake stage "${stage}"`);
   if (rank(state.stage) < rank(stage))
@@ -185,7 +202,10 @@ export function requireValidatedSpans(stateOrPath = INTAKE_STATE, { stage = "spa
   }
   const token = state.tokens?.[stage];
   if (!token)
-    throw new IntakeRefusal("no-token", `the state carries no "${stage}" token — that stage never ran`);
+    throw new IntakeRefusal(
+      "no-token",
+      `the state carries no "${stage}" token — that stage never ran`,
+    );
   if (token !== computeToken(state, stage))
     throw new IntakeRefusal(
       "token-mismatch",
@@ -215,7 +235,10 @@ export function beginIntake({ analysisPath, analyses, statePath = INTAKE_STATE }
     .filter((a) => a?.path);
   if (!list.length && analysisPath) list.push({ path: analysisPath });
   if (!list.length)
-    throw new IntakeRefusal("no-analysis", "beginIntake needs --analysis <file> or a corpus of them");
+    throw new IntakeRefusal(
+      "no-analysis",
+      "beginIntake needs --analysis <file> or a corpus of them",
+    );
   const corpus = list.map((a) => {
     const resolvedPath = path.resolve(a.path);
     const digest = analysisDigest(resolvedPath);
@@ -265,7 +288,11 @@ export function recordClassifications({ classifications, statePath = INTAKE_STAT
   state.classifications = classifications ?? {};
   state.stage = "classified";
   state.tokens = {}; // a re-classification invalidates every permission derived from the old one
-  state.history.push({ at: new Date().toISOString(), event: "classified", detail: Object.keys(state.classifications).join(",") });
+  state.history.push({
+    at: new Date().toISOString(),
+    event: "classified",
+    detail: Object.keys(state.classifications).join(","),
+  });
   return saveState(state, statePath);
 }
 
@@ -274,7 +301,10 @@ export function recordClassifications({ classifications, statePath = INTAKE_STAT
 export function validateSpanSelection({ selectedIds, statePath = INTAKE_STATE } = {}) {
   const state = loadState(statePath);
   if (rank(state.stage) < rank("classified"))
-    throw new IntakeRefusal("not-classified", "classify the spans before asking the user to validate them");
+    throw new IntakeRefusal(
+      "not-classified",
+      "classify the spans before asking the user to validate them",
+    );
   const spans = corpusSpans(state);
   // Clip level first — "may we act on this clip at all" — then id level. Both refusals are
   // load-bearing: the first rejects mixed/ambiguous footage with no user selection behind it, the
@@ -287,7 +317,11 @@ export function validateSpanSelection({ selectedIds, statePath = INTAKE_STATE } 
   state.stage = "spans-validated";
   state.tokens = {};
   state.tokens["spans-validated"] = computeToken(state, "spans-validated");
-  state.history.push({ at: new Date().toISOString(), event: "spans-validated", detail: state.selected.join(",") });
+  state.history.push({
+    at: new Date().toISOString(),
+    event: "spans-validated",
+    detail: state.selected.join(","),
+  });
   return saveState(state, statePath);
 }
 
@@ -302,7 +336,11 @@ export function markRegistered({ spanIds, statePath = INTAKE_STATE } = {}) {
   // Registration feeds the token, so a hand-edited `registered` list invalidates the permission
   // rather than quietly satisfying the plate-class refusal.
   state.tokens["spans-validated"] = computeToken(state, "spans-validated");
-  state.history.push({ at: new Date().toISOString(), event: "registered", detail: state.registered.join(",") });
+  state.history.push({
+    at: new Date().toISOString(),
+    event: "registered",
+    detail: state.registered.join(","),
+  });
   return saveState(state, statePath);
 }
 
@@ -320,7 +358,7 @@ export function approveQuality({ metricsBySpan, statePath = INTAKE_STATE } = {})
         "registration-missing",
         `${id} is ${cls?.regime ?? "unclassified"}${cls?.shakeOnly ? " (shake-only)" : ""} and registration has not run — quality cannot be approved over an unregistered span`,
       );
-    const gate = spanQualityGate((metricsBySpan ?? {})[id] ?? {});
+    const gate = spanQualityGate(metricsBySpan?.[id] ?? {});
     state.quality[id] = { ok: gate.ok, reasons: gate.reasons };
     (gate.ok ? kept : dropped).push(id);
   }
@@ -334,7 +372,11 @@ export function approveQuality({ metricsBySpan, statePath = INTAKE_STATE } = {})
   state.stage = "quality-approved";
   state.tokens["spans-validated"] = computeToken(state, "spans-validated");
   state.tokens["quality-approved"] = computeToken(state, "quality-approved");
-  state.history.push({ at: new Date().toISOString(), event: "quality-approved", detail: `kept ${kept.join(",")} dropped ${dropped.join(",") || "none"}` });
+  state.history.push({
+    at: new Date().toISOString(),
+    event: "quality-approved",
+    detail: `kept ${kept.join(",")} dropped ${dropped.join(",") || "none"}`,
+  });
   return saveState(state, statePath);
 }
 
@@ -342,14 +384,22 @@ export function approveQuality({ metricsBySpan, statePath = INTAKE_STATE } = {})
 
 // Every plate-class operation — background plate, temporal median, palette extraction, mask
 // stability — enters here. The registration refusal is asked on the state's own classification.
-export function plateOperation({ spanId, operation = "plate-class work", stateOrPath = INTAKE_STATE } = {}) {
+export function plateOperation({
+  spanId,
+  operation = "plate-class work",
+  stateOrPath = INTAKE_STATE,
+} = {}) {
   const { state } = requireValidatedSpans(stateOrPath, { stage: "spans-validated" });
   if (!state.selected.includes(spanId))
-    throw new IntakeRefusal("unvalidated-span", `${operation} refused: "${spanId}" is not in the user-validated span set`);
+    throw new IntakeRefusal(
+      "unvalidated-span",
+      `${operation} refused: "${spanId}" is not in the user-validated span set`,
+    );
   const decision = plateOperationDecision(state.classifications?.[spanId], {
     registered: (state.registered ?? []).includes(spanId),
   });
-  if (!decision.allowed) throw new IntakeRefusal("plate-operation-refused", `${operation}: ${decision.reason}`);
+  if (!decision.allowed)
+    throw new IntakeRefusal("plate-operation-refused", `${operation}: ${decision.reason}`);
   return { ok: true, spanId, operation, reason: decision.reason };
 }
 
@@ -376,7 +426,13 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     const i = argv.indexOf(`--${n}`);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  const list = (n) => (flag(n) ? flag(n).split(",").map((s) => s.trim()).filter(Boolean) : []);
+  const list = (n) =>
+    flag(n)
+      ? flag(n)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
   const statePath = flag("state") ?? INTAKE_STATE;
   try {
     const out = {
@@ -393,22 +449,29 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
           }),
           statePath,
         }),
-      classify: () => recordClassifications({ classifications: readJson(flag("classifications")), statePath }),
+      classify: () =>
+        recordClassifications({ classifications: readJson(flag("classifications")), statePath }),
       validate: () => validateSpanSelection({ selectedIds: list("select"), statePath }),
       register: () => markRegistered({ spanIds: list("spans"), statePath }),
       approve: () => approveQuality({ metricsBySpan: readJson(flag("metrics")), statePath }),
-      "plate-op": () => plateOperation({ spanId: flag("span"), operation: flag("operation"), stateOrPath: statePath }),
+      "plate-op": () =>
+        plateOperation({
+          spanId: flag("span"),
+          operation: flag("operation"),
+          stateOrPath: statePath,
+        }),
       downstream: () => downstreamSpanSet(statePath),
     }[cmd];
     if (!out) {
-      console.error(`[X] unknown command "${cmd ?? ""}" — begin|classify|validate|register|approve|plate-op|downstream`);
+      console.error(
+        `[X] unknown command "${cmd ?? ""}" — begin|classify|validate|register|approve|plate-op|downstream`,
+      );
       process.exit(2);
     }
     console.log(JSON.stringify(out(), null, 2));
     process.exit(0);
   } catch (e) {
-    if (e instanceof IntakeRefusal)
-      console.error(`[X] intake REFUSED (${e.refusal}): ${e.reason}`);
+    if (e instanceof IntakeRefusal) console.error(`[X] intake REFUSED (${e.refusal}): ${e.reason}`);
     else console.error(`[X] ${e?.stack ?? e}`);
     process.exit(1);
   }

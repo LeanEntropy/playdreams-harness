@@ -56,6 +56,14 @@ export const TUNING = {
     lag: 0.16, // follow smoothing time-constant (s); lower = snappier
   },
 
+  // Camera shake by size of hit, in world units (0.026 is about one pixel on a screen
+  // whose shorter side is 720). Display only. Guide: _game-feel.md.
+  feel: {
+    small: { shake: 0.04, seconds: 0.1 },
+    normal: { shake: 0.14, seconds: 0.2 },
+    big: { shake: 0.35, seconds: 0.4 },
+  },
+
   touch: {
     stickRadius: 72, // virtual-stick base radius (CSS px)
     deadZone: 0.12, // ignore tiny stick displacements

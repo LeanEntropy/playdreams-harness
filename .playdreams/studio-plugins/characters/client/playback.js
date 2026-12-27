@@ -1,7 +1,7 @@
 // Sample absolute local time so scrubbing to the last key never wraps to zero.
 export function playback(mixer, clips, draw, report, baked) {
   let motion;
-  let action, duration=0, time = 0, speed = 1, playing = false;
+  let action, duration=0, time = 0, speed = 1, playing = false, looping = true;
   let spring, remainder=0, springTime=0, preview, saved;
   const step=1/120;
   function pose(at) {
@@ -85,18 +85,22 @@ export function playback(mixer, clips, draw, report, baked) {
       reset();
       sample();
     },
+    // Previews compare clips over and over, so they always repeat.
+    setLoop(on) { looping = on; },
     setSpeed(value) { speed = Math.max(0.1, Math.min(2, value)); },
     tick(seconds) {
       if (!playing) return;
-      const elapsed=seconds*speed;
+      const ends=!looping && !preview && time+seconds*speed>=duration;
+      const elapsed=ends?duration-time:seconds*speed;
       preview?.advance?.(elapsed);
-      time=(time+elapsed)%duration;
+      time=ends?duration:(time+elapsed)%duration;
+      if (ends) playing=false;
       if (spring && !preview) {
         remainder+=elapsed;
         if (remainder>2) reset();
         while (remainder+1e-10>=step) {
           remainder-=step;
-          const at=((time-remainder)%duration+duration)%duration;
+          const at=ends?Math.max(0,time-remainder):((time-remainder)%duration+duration)%duration;
           pose(at);
           spring.advance(step,at<springTime);
           springTime=at;

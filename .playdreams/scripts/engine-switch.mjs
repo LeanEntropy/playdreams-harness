@@ -137,7 +137,7 @@ async function runSwitch(opts, createStage) {
     const fromVersion =
       recorded?.version ??
       readJson(fsLike, J(".playdreams/template-manifest.json"))?.templateVersion;
-    const verified = verifyAndStage({
+    const verified = await verifyAndStage({
       fetchedRoot,
       cwd: root,
       fsLike,
@@ -166,7 +166,8 @@ async function runSwitch(opts, createStage) {
       { applyTrack },
       importFn,
     ));
-
+    const stop = update.studioDowngradeStop({ root, sourceRoot, scopes: inst.scopes, fsLike });
+    if (stop.length) return { ok: false, lines: [...lines, ...stop] };
     let restored = new Set();
     if (readTrack(fsLike, root, oldEngine) && !readTrack(fsLike, sourceRoot, engine)) {
       const r = restoreStockSeeds({ fsLike, root, sourceRoot, oldEngine, dryRun });

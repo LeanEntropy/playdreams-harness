@@ -12,6 +12,7 @@ import { FLAT_KEY_COLOR } from "./jen-config.mjs";
 // (reserved for the deferred ComfyUI work).
 export function promptFamily({ backend, model } = {}) {
   if (backend === "openai") return "gpt-image-2";
+  if (backend === "runcomfy" && String(model).startsWith("openai/")) return "gpt-image-2";
   if (backend === "runcomfy") return "flux"; // RunComfy's default model is FLUX-2-dev
   if (backend === "google") return "nano-banana";
   if (backend === "comfyui-local") return "sdxl"; // reserved; refine from model/workflow later

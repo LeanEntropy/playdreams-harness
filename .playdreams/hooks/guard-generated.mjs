@@ -1,6 +1,7 @@
 // PreToolUse(Write|Edit) hook: block hand-edits to files no one may write by
 // hand — the GENERATED projections (.claude/skills|contexts|agents: edit the
-// canonical .playdreams source, then run projection-build.mjs) and the vendored
+// canonical .playdreams source, then run projection-build.mjs), the generated
+// engine manual (edit .playdreams/engines/<engine>/doctrine.md) and the vendored
 // _bmad/ module (customizations live in .playdreams/ or at project level).
 // This is the single-writer rule for the build layer enforced structurally,
 // not via CLAUDE.md prose. projection-build/install-into write via node fs and
@@ -11,6 +12,7 @@
 
 import { relative, resolve } from "node:path";
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
+import { ENGINE_MANUAL } from "../scripts/lib/engine-manual.mjs";
 import { escapesDir } from "../scripts/lib/win-cmd.mjs";
 
 const GENERATED_DIRS = [".claude/skills/", ".claude/contexts/", ".claude/agents/"];
@@ -20,6 +22,8 @@ export function classifyProtected(relPath) {
   const p = String(relPath).replace(/\\/g, "/").replace(/^\.\//, "");
   if (p.startsWith("_bmad/"))
     return "vendored BMAD module (_bmad/) — never edit; PlayDreams customizations live in .playdreams/ or at project level.";
+  if (p === ENGINE_MANUAL)
+    return `GENERATED projection (${p}) — edit .playdreams/engines/<engine>/doctrine.md and run: node .playdreams/scripts/projection-build.mjs`;
   for (const dir of GENERATED_DIRS)
     if (p.startsWith(dir))
       return `GENERATED projection (${dir}) — edit the canonical source under .playdreams/ and run: node .playdreams/scripts/projection-build.mjs`;

@@ -25,7 +25,6 @@
 // a gate that fails on them is a gate that gets disabled inside a week. The discriminator is
 // not motion, it is PERMANENCE: an idle animation oscillates around its starting frame and
 // returns to it; a game driving itself walks away from that frame and never comes back.
-//
 // WHY NOT "assert no driver marker on stdout". A driver that prints nothing is invisible to it,
 // and the marker vocabulary is per-project. It measures narration, not behaviour.
 //
@@ -43,7 +42,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expandSymbols, stringSymbols } from "./gdscript-symbols.mjs";
-import { frameDelta } from "./motion-verdict.mjs";
+import { stripGdComments } from "./lib/gdscript-comments.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
+import { changedAreaFraction, frameDelta } from "./motion-verdict.mjs";
 import { decodePng } from "./png-codec.mjs";
 
 // ── 1. The static audit ──────────────────────────────────────────────────────
@@ -102,6 +103,7 @@ const RETURN_RE = /^\s*return\b/;
 const FUNC_RE = /^\s*(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/;
 const LOCAL_CALL_RE = /(?:^|[^.\w])([_a-z]\w*)\s*\(/g;
 
+export { stringSymbols as stringConstants } from "./gdscript-symbols.mjs";
 // Script-level `const NAME := "res://…/conformance_driver.gd"` values, so `load(CONFORMANCE_DRIVER)`
 // matches the same rule as `load("res://…")`. Found the hard way: the real defect named its driver
 // through a constant, and a literal-only detector reported it clean — the exact shape of the
@@ -109,7 +111,7 @@ const LOCAL_CALL_RE = /(?:^|[^.\w])([_a-z]\w*)\s*\(/g;
 // lives in gdscript-symbols.mjs, SHARED with the other static matchers, because a constant that
 // resolves in one checker and not in the next is how the same script reads clean to one gate and
 // defective to another.
-export { stringSymbols as stringConstants } from "./gdscript-symbols.mjs";
+export { changedAreaFraction };
 
 // The `[autoload]` block of project.godot. A leading `*` means "singleton"; both forms are
 // autoloads and both are audited. A `disabled` entry (Godot writes no such thing today, but
@@ -141,7 +143,9 @@ export function mainSceneOf(text) {
 // Returns [] when the function is absent (an autoload with no `_ready` cannot activate in it).
 export function functionBody(text, name) {
   const lines = String(text ?? "").split(/\r?\n/);
-  const start = lines.findIndex((l) => new RegExp(`^\\s*(?:static\\s+)?func\\s+${name}\\s*\\(`).test(l));
+  const start = lines.findIndex((l) =>
+    new RegExp(`^\\s*(?:static\\s+)?func\\s+${name}\\s*\\(`).test(l),
+  );
   if (start === -1) return [];
   const body = [];
   for (let i = start + 1; i < lines.length; i++) {
@@ -195,7 +199,7 @@ export function auditScript(text, { entries = ENTRY_FUNCS, autoload = true } = {
     let sawCmdline = false;
     let sawReturn = false;
     for (const { line, depth } of pathLines) {
-      const code = expandSymbols(line.replace(/#.*$/, ""), consts);
+      const code = expandSymbols(stripGdComments(line), consts);
       // The cmdline read may live one hop away (`_parse_args()` setting a flag) — that is the
       // correct shape. The BAIL-OUT may not: only a `return` in the ENTRY function's own body
       // means "this launch stops here". Counting a callee's internal early return (e.g. the
@@ -223,13 +227,10 @@ export function auditScript(text, { entries = ENTRY_FUNCS, autoload = true } = {
   };
 }
 
-// The script attached to a scene's root node, so the MAIN SCENE is audited too. The normal
-// launch path is autoloads AND the main scene; auditing only the former leaves the obvious
-// place to put an autoplay driver unwatched.
+// The script attached to a scene's root node, so the MAIN SCENE is audited too: auditing only the
+// autoloads leaves the obvious place to put an autoplay driver unwatched.
 export function rootScriptOf(tscnText) {
-  const m = String(tscnText ?? "").match(
-    /\[ext_resource\s+type="Script"[^\]]*\bpath="([^"]+)"/,
-  );
+  const m = String(tscnText ?? "").match(/\[ext_resource\s+type="Script"[^\]]*\bpath="([^"]+)"/);
   return m ? m[1] : null;
 }
 
@@ -259,7 +260,12 @@ export function auditProject({ projectGodot, readScript, readScene }) {
       return { ...t, verdict: "unreadable", reason: String(e?.message ?? e), activations: [] };
     }
     if (typeof text !== "string")
-      return { ...t, verdict: "unreadable", reason: "script is not a .gd source file", activations: [] };
+      return {
+        ...t,
+        verdict: "unreadable",
+        reason: "script is not a .gd source file",
+        activations: [],
+      };
     return { ...t, ...auditScript(text, { autoload: t.kind === "autoload" }) };
   });
   const bad = audited.filter(
@@ -283,26 +289,6 @@ export function auditProject({ projectGodot, readScript, readScene }) {
 }
 
 // ── 2. The behavioural check ─────────────────────────────────────────────────
-
-// Fraction of pixels whose RGB differs from the reference frame by more than `epsilon` on any
-// channel. Magnitude alone cannot separate "a small element animated hard" from "the whole
-// screen became a different screen"; area can.
-export function changedAreaFraction(a, b, epsilon = 8) {
-  if (a.width !== b.width || a.height !== b.height)
-    throw new Error(`frame size mismatch: ${a.width}x${a.height} vs ${b.width}x${b.height}`);
-  const n = a.width * a.height;
-  let changed = 0;
-  for (let i = 0; i < n; i++) {
-    const o = i * 4;
-    if (
-      Math.abs(a.data[o] - b.data[o]) > epsilon ||
-      Math.abs(a.data[o + 1] - b.data[o + 1]) > epsilon ||
-      Math.abs(a.data[o + 2] - b.data[o + 2]) > epsilon
-    )
-      changed++;
-  }
-  return changed / n;
-}
 
 // The three thresholds, and what each one is FOR:
 //   divergence — the picture is materially different from where it started (mean abs RGB delta)
@@ -368,13 +354,14 @@ export async function runBehavioural({
     burst,
     burstInterval: intervalFrames,
     extraArgs: [],
-    timeoutMs: 120000,
+    timeoutMs: timeLimits().startMs,
   });
   if (cap.status !== "ok" || !(cap.pngPaths?.length >= 2))
     return {
       verdict: "unverified",
       ok: false,
-      reason: `idle burst did not produce a frame set (status ${cap.status}${cap.error ? `: ${cap.error}` : ""}) — ` +
+      reason:
+        `idle burst did not produce a frame set (status ${cap.status}${cap.error ? `: ${cap.error}` : ""}) — ` +
         `an unverified launch is never a pass`,
       capture: cap,
     };

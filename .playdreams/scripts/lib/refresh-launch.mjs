@@ -13,6 +13,9 @@ let launched = false;
 /** Fire the scheduler detached, once per process. Returns true when this call spawned it. */
 export function launchScheduler(root, { spawnFn = spawn } = {}) {
   if (launched) return false;
+  // Never a real background refresh from a test: it asks npm and GitHub.
+  const { NODE_TEST_CONTEXT, PLAYDREAMS_TEST_CHILD } = process.env;
+  if (spawnFn === spawn && (NODE_TEST_CONTEXT || PLAYDREAMS_TEST_CHILD)) return false;
   launched = true;
   const child = spawnFn(process.execPath, [SCHEDULER, "--run", "--root", root], {
     cwd: nodePath.dirname(SCHEDULER),

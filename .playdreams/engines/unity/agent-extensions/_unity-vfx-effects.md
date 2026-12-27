@@ -5,6 +5,9 @@ The Unity analog of `_godot-vfx-effects.md`: turns one `vfx-plan.json` effect in
 plans are **engine-agnostic** — the same plan entries map here; only the implementation stack differs.
 This doc routes; it does not re-document effects.
 
+**How strong, how long, in what order**, flash limits, reduced motion and the Unity parts for each effect:
+`../../../agent-extensions/_game-feel.md`. Read it before choosing a number.
+
 Easing/interpolation curves (DOTween `Ease`, `AnimationCurve`): `../../../agent-extensions/_easing-functions.md`
 — engine-agnostic catalog + per-engine mapping.
 

@@ -5,6 +5,8 @@
 // feature end: plan + build-and-verify + the listing checklist, every error naming the next step and a
 // missing listing item naming the Dani skill that produces it.
 
+import { forGooglePlay, newerApk, promotionRecord, recordsOfVersion } from "./release-records.mjs";
+
 // Which Dani skill produces a missing or failing checklist item.
 export const LISTING_SKILLS = {
   field: "store-listing-authoring",
@@ -44,7 +46,7 @@ export function parseRequest(text) {
 }
 
 /** Each versionCode the ledger saw land, with the tracks it landed on. Pure. */
-export function landedTracks(ledger, versionCode) {
+export function landedTracks(ledger, versionCode, store = null) {
   const ok = new Set(
     ledger.filter((r) => r.kind === "result" && r.status === "uploaded").map((r) => r.id),
   );
@@ -52,6 +54,7 @@ export function landedTracks(ledger, versionCode) {
     ...new Set(
       ledger
         .filter((r) => r.kind === "publish" && !r.dryRun && ok.has(r.id))
+        .filter((r) => !store || !r.store || r.store === store)
         .filter((r) => Number(r.artifact?.versionCode ?? r.versionCode) === versionCode)
         .map((r) => r.track),
     ),
@@ -60,9 +63,23 @@ export function landedTracks(ledger, versionCode) {
 
 const fail = (status, detail, next) => ({ ok: false, status, detail, next });
 
+/** The one build of these records whose file is still there unchanged; `many` when there are more. */
+function uploadable(version, hashFn) {
+  const found = new Map();
+  for (const r of version) {
+    try {
+      if (r.artifactPath && hashFn(r.artifactPath) === r.artifactHash) found.set(r.artifactHash, r);
+    } catch {
+      /* gone: not a build that can be sent */
+    }
+  }
+  return { record: [...found.values()].at(-1) ?? null, many: found.size > 1 ? found.size : 0 };
+}
+
 /**
  * Resolve the build to ship. `records` = release-verify records, `ledger` = publish-ledger rows,
- * `git` = { head, dirty }, `hashFn(path)` re-hashes the recorded artifact. Pure over its inputs.
+ * `git` = { head, dirty }, `hashFn(path)` re-hashes the recorded artifact. A promotion acts on the
+ * same build as `upload --version-code` (promotionRecord); an upload on the one whose file is there.
  */
 export function resolveRelease({
   store = "play",
@@ -73,11 +90,14 @@ export function resolveRelease({
   ledger,
   git,
   hashFn,
+  packageName = null,
 }) {
   const asked = parseRequest(request);
   const want = build != null ? Number(build) : asked.build;
   const target = track ?? asked.track ?? "internal";
-  const withCode = records.filter((r) => Number.isFinite(Number(r?.versionCode)));
+  const ofApp = (r) =>
+    recordsOfVersion([r], { versionCode: r?.versionCode, packageName, store })[0];
+  const withCode = records.filter((r) => Number.isFinite(Number(r?.versionCode)) && ofApp(r));
   if (!withCode.length && want == null)
     return fail(
       "no_verified_build",
@@ -85,10 +105,10 @@ export function resolveRelease({
       "build and verify one first: export-android.mjs --release, then the release gates (this tool never exports)",
     );
   const code = want ?? Math.max(...withCode.map((r) => Number(r.versionCode)));
-  const rec = withCode.filter((r) => Number(r.versionCode) === code).pop() ?? null;
-  const onTracks = landedTracks(ledger, code);
+  const version = withCode.filter((r) => Number(r.versionCode) === code);
+  const onTracks = landedTracks(ledger, code, store);
   const base = { store, build: code, git, onTracks, target, request: request ?? null };
-  if (!rec && !onTracks.length)
+  if (!version.length && !onTracks.length)
     return fail(
       "unknown_build",
       `no build ${code} in the release-verify records or the publish ledger`,
@@ -108,14 +128,31 @@ export function resolveRelease({
         `build ${code} is already on ${onTracks.join(", ")}; promotion targets closed|open|production`,
         "name a closed, open or production track",
       );
+    const chosen = promotionRecord(version, { versionCode: code, packageName, ledger });
+    if (!chosen.record)
+      return fail(
+        chosen.status,
+        chosen.reason,
+        "nothing was sent; `upload` refuses it the same way",
+      );
     return {
       ok: true,
       ...base,
       action: "promote",
+      notice: chosen.notice,
       command: `node .playdreams/scripts/store-deploy.mjs upload --store ${store} --version-code ${code} --track ${target}`,
       next: "run `store-deploy.mjs plan --dry-run` checks below, then the command; the person approves the manifest it prints",
     };
   }
+  const candidates = store === "play" ? forGooglePlay(version) : version;
+  const { record, many } = uploadable(candidates, hashFn);
+  if (many)
+    return fail(
+      "ambiguous_build",
+      `${many} different builds have version code ${code}, and none has a recorded upload`,
+      "name the file yourself: store-deploy.mjs upload --artifact <file>",
+    );
+  const rec = record ?? candidates.at(-1);
   if (!rec.artifactPath)
     return fail(
       "record_no_artifact_path",
@@ -134,10 +171,20 @@ export function resolveRelease({
       `${rec.artifactPath} ${now ? "changed since" : "is gone since"} build ${code} was verified`,
       "rebuild or restore the verified .aab, then re-run the release gates",
     );
+  const newer = store === "play" ? newerApk(version, rec) : null;
+  if (newer?.otherCommit)
+    return fail(
+      "ambiguous_build",
+      `${newer.apk.artifactPath} has version code ${code} too, is newer than ${rec.artifactPath} and was built from another commit, so the AAB can be out of date`,
+      "build the AAB again from the commit you want to ship, then plan again. To send the old one on purpose, name it: store-deploy.mjs upload --artifact <file>",
+    );
   return {
     ok: true,
     ...base,
     action: "upload",
+    notice: newer
+      ? `There is a newer APK with version code ${code}: ${newer.apk.artifactPath}. It is not known whether both were built from the same commit. If the game changed in between, build the AAB again first`
+      : undefined,
     artifact: rec.artifactPath,
     command: `node .playdreams/scripts/store-deploy.mjs upload --store ${store} --artifact ${rec.artifactPath} --track ${target}`,
     next: "run the command; the person approves the manifest it prints",
@@ -148,9 +195,12 @@ export function resolveRelease({
  * `store-deploy.mjs plan`: resolve, then (the dry run) check the build against the target track's
  * release gate and the listing checklist. Every dependency is injected; nothing here uploads.
  */
-export function releasePlanCommand({ args, deps }) {
+export function releasePlanCommand({ args, env = {}, deps }) {
+  const store = args.store ?? "play";
   const plan = resolveRelease({
-    store: args.store ?? "play",
+    store,
+    packageName:
+      (store === "apple" ? env.APPLE_APP_BUNDLE_ID : env.GOOGLE_PLAY_PACKAGE_NAME) ?? null,
     request: args.request,
     build: args.build,
     track: args.track === "internal" && !args.trackGiven ? null : args.track,

@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "properties": {
     "version": { "type": "integer", "minimum": 1, "description": "Plan schema version." },
-    "engine": { "type": "string", "enum": ["godot", "unity"], "description": "Optional target-engine hint; the router doc for this engine resolves recipe pointers to code." },
+    "engine": { "type": "string", "enum": ["godot", "unity", "web"], "description": "Optional target-engine hint (web: Phaser or three.js); the router doc for this engine resolves recipe pointers to code." },
     "webSafe": { "type": "boolean", "description": "Project-level default web-safety. When true, every effect must have a web-safe (HTML5 GL-Compatibility / WebGL2) implementation; an effect may override per-entry." },
     "palette": {
       "type": "object",

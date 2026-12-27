@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { signDoc } from "./compat-sign.mjs";
@@ -52,7 +60,7 @@ function distribution() {
   return { root, doc, sign, verify };
 }
 
-test("harness release hashes sorted raw bytes, excluding the envelope, and verifies", () => {
+test("harness release hashes sorted raw bytes, excluding the envelope, and verifies", async () => {
   const { doc, sign, verify } = distribution();
   assert.deepEqual(Object.keys(doc.files), ["a", "z"]);
   assert.equal(doc.format, "pd-release-manifest/1");
@@ -63,11 +71,11 @@ test("harness release hashes sorted raw bytes, excluding the envelope, and verif
       .update(Buffer.from([0, 255]))
       .digest("hex"),
   );
-  assert.deepEqual(verify(sign()), { ok: true, version: "1.10.0" });
-  assert.equal(verify(sign(), { installedVersion: doc.version }).ok, true);
+  assert.deepEqual(await verify(sign()), { ok: true, version: "1.10.0" });
+  assert.equal((await verify(sign(), { installedVersion: doc.version })).ok, true);
 });
 
-test("a signed distribution must match the installed stamp, with neither missing", () => {
+test("a signed distribution must match the installed stamp, with neither missing", async () => {
   const { doc, sign, verify } = distribution();
   for (const [published, installed] of [
     ["public", "dev"],
@@ -76,31 +84,31 @@ test("a signed distribution must match the installed stamp, with neither missing
     [undefined, undefined],
   ]) {
     const env = sign({ ...doc, distribution: published });
-    assert.equal(verify(env, { distribution: installed }).code, "DISTRIBUTION_MISMATCH");
-    assert.equal(verify(env, { distribution: installed, allowUnsigned: true }).ok, true);
+    assert.equal((await verify(env, { distribution: installed })).code, "DISTRIBUTION_MISMATCH");
+    assert.equal((await verify(env, { distribution: installed, allowUnsigned: true })).ok, true);
   }
   const tampered = sign();
   tampered.doc.distribution = "public";
-  assert.equal(verify(tampered, { distribution: "public" }).code, "BAD_SIGNATURE");
+  assert.equal((await verify(tampered, { distribution: "public" })).code, "BAD_SIGNATURE");
 });
 
-test("an unreadable installed version requires the override and warns about rollback", () => {
+test("an unreadable installed version requires the override and warns about rollback", async () => {
   const { sign, verify } = distribution();
   const logs = [];
   const opts = { installedVersion: "unknown", log: (line) => logs.push(line) };
-  assert.equal(verify(sign(), opts).code, "ROLLBACK");
-  assert.equal(verify(sign(), { ...opts, allowUnsigned: true }).ok, true);
+  assert.equal((await verify(sign(), opts)).code, "ROLLBACK");
+  assert.equal((await verify(sign(), { ...opts, allowUnsigned: true })).ok, true);
   assert.match(logs.join("\n"), /WARNING.*rollback/i);
 });
 
-test("an unsigned checkout without a manifest stages managed files and checks templateVersion", () => {
+test("an unsigned checkout without a manifest stages managed files and checks templateVersion", async () => {
   const { root, verify } = distribution();
   const logs = [];
   writeFileSync(
     join(root, ".playdreams/template-manifest.json"),
     JSON.stringify({ templateVersion: "1.10.0", managed: { files: ["a"] } }),
   );
-  assert.equal(verify(null).code, "UNSIGNED");
+  assert.equal((await verify(null)).code, "UNSIGNED");
   const run = (fromVersion) =>
     updateRelease.verifyAndStage({
       cwd: makeTempDir("pd-installed-"),
@@ -111,7 +119,7 @@ test("an unsigned checkout without a manifest stages managed files and checks te
       log: (line) => logs.push(line),
       isExcludedPath: () => false,
     });
-  const staged = run("1.9.0");
+  const staged = await run("1.9.0");
   assert.equal(staged.ok, true);
   assert.equal(staged.version, "1.10.0");
   assert.notEqual(staged.sourceRoot, root);
@@ -119,7 +127,7 @@ test("an unsigned checkout without a manifest stages managed files and checks te
   assert.match(logs[0], /WARNING.*signature/);
   assert.match(logs[1], /no release manifest: file integrity is NOT checked/);
   // The owner's override may go backwards, and says so naming both versions.
-  const back = run("1.10.1");
+  const back = await run("1.10.1");
   assert.equal(back.ok, true);
   assert.equal(back.version, "1.10.0");
   assert.match(
@@ -128,20 +136,20 @@ test("an unsigned checkout without a manifest stages managed files and checks te
   );
 });
 
-test("a verified update refuses an older release; only the owner override downgrades", () => {
+test("a verified update refuses an older release; only the owner override downgrades", async () => {
   const { sign, verify } = distribution();
   const logs = [];
   const opts = { installedVersion: "1.11.0", log: (line) => logs.push(line) };
-  const plain = verify(sign(), opts);
+  const plain = await verify(sign(), opts);
   assert.equal(plain.ok, false);
   assert.equal(plain.code, "ROLLBACK");
   assert.doesNotMatch(logs.join("\n"), /downgrading/);
-  const owner = verify(sign(), { ...opts, allowUnsigned: true });
+  const owner = await verify(sign(), { ...opts, allowUnsigned: true });
   assert.equal(owner.ok, true);
   assert.match(logs.join("\n"), /WARNING: downgrading from 1\.11\.0 to \S+ \(--allow-unsigned\)/);
 });
 
-test("a symlinked file in a managed directory fails verification even with matching bytes", (t) => {
+test("a symlinked file in a managed directory fails verification even with matching bytes", async (t) => {
   const { root, doc, sign, verify } = distribution();
   const template = ".playdreams/template-manifest.json";
   writeFileSync(
@@ -158,7 +166,7 @@ test("a symlinked file in a managed directory fails verification even with match
   }
   const body = buildManifestDoc(root, { ...doc, files: [template] });
   body.files["bundle/link"] = doc.files.a;
-  const result = verify(sign(body), {
+  const result = await verify(sign(body), {
     files: (read, version) =>
       updateRelease.releaseFiles(root, { read, version, isExcludedPath: () => false }),
   });
@@ -166,14 +174,89 @@ test("a symlinked file in a managed directory fails verification even with match
   assert.match(result.reason, /bundle\/link/);
 });
 
-test("engine-switch cannot import engine-track outside the signed inventory", () => {
+// More files than are read at once, each in its own folder, so a folder can become a link.
+function manyFiles() {
+  const base = distribution();
+  const names = Array.from({ length: 40 }, (_, i) => `d${String(i).padStart(2, "0")}/f`);
+  for (const name of names) {
+    mkdirSync(join(base.root, name, ".."));
+    writeFileSync(join(base.root, name), `stock ${name}`);
+  }
+  const doc = buildManifestDoc(base.root, { ...base.doc, files: names });
+  const stage = makeTempDir("pd-stage-");
+  const verify = (body = doc) =>
+    base.verify(base.sign(body), { files: names, createStage: () => stage });
+  const staged = () => names.filter((name) => existsSync(join(stage, name)));
+  return { root: base.root, names, doc, stage, verify, staged };
+}
+
+test("many files: all are checked and staged; the first bad one in the list is named", async () => {
+  const { root, names, doc, stage, verify, staged } = manyFiles();
+  assert.equal((await verify()).ok, true);
+  for (const name of names) assert.equal(readFileSync(join(stage, name), "utf8"), `stock ${name}`);
+
+  for (const bad of [names[0], names[17], names[39]]) {
+    rmSync(stage, { recursive: true, force: true });
+    writeFileSync(join(root, bad), "changed");
+    const result = await verify();
+    assert.equal(result.code, "HASH_MISMATCH");
+    assert.equal(result.reason, `SHA-256 mismatch: ${bad}`);
+    assert.ok(!staged().includes(bad), "a changed file is never staged");
+    writeFileSync(join(root, bad), `stock ${bad}`);
+  }
+
+  // Three faults in one batch. The changed file is large, so the others fail before it.
+  rmSync(stage, { recursive: true, force: true });
+  writeFileSync(join(root, names[20]), Buffer.alloc(8_000_000));
+  rmSync(join(root, names[22]));
+  const { [names[24]]: _, ...files } = doc.files;
+  assert.equal((await verify({ ...doc, files })).reason, `SHA-256 mismatch: ${names[20]}`);
+  writeFileSync(join(root, names[20]), `stock ${names[20]}`);
+  rmSync(stage, { recursive: true, force: true });
+  assert.match((await verify({ ...doc, files })).reason, new RegExp(`release file: ${names[22]}$`));
+  writeFileSync(join(root, names[22]), `stock ${names[22]}`);
+  rmSync(stage, { recursive: true, force: true });
+  const missing = await verify({ ...doc, files });
+  assert.deepEqual(
+    [missing.code, missing.reason],
+    ["NOT_LISTED", `Missing release entry: ${names[24]}`],
+  );
+});
+
+test("a file swapped during the check: the checked bytes are staged, a link is refused", async (t) => {
+  const { root, names, stage, verify } = manyFiles();
+  const { readFile } = fs.promises;
+  let swap;
+  t.mock.method(fs.promises, "readFile", async (file) => {
+    const bytes = await readFile(file);
+    swap(file);
+    return bytes;
+  });
+  swap = (file) => writeFileSync(file, "swapped after the read");
+  assert.equal((await verify()).ok, true);
+  for (const name of names) assert.equal(readFileSync(join(stage, name), "utf8"), `stock ${name}`);
+
+  for (const name of names) writeFileSync(join(root, name), `stock ${name}`);
+  rmSync(stage, { recursive: true, force: true });
+  const dir = join(root, "d18");
+  swap = (file) => {
+    if (file !== join(dir, "f")) return;
+    renameSync(dir, join(root, "elsewhere"));
+    symlinkSync(join(root, "elsewhere"), dir, "junction");
+  };
+  const result = await verify();
+  assert.equal(result.code, "HASH_MISMATCH");
+  assert.match(result.reason, /release file: d18\/f$/);
+});
+
+test("engine-switch cannot import engine-track outside the signed inventory", async () => {
   const { root, doc, sign, verify } = distribution();
   const template = ".playdreams/template-manifest.json";
   const track = ".playdreams/scripts/engine-track.mjs";
   writeFileSync(join(root, template), JSON.stringify({ templateVersion: doc.version }));
   mkdirSync(join(root, ".playdreams/scripts"));
   writeFileSync(join(root, track), "export const applyTrack = () => {};");
-  const result = verify(sign(buildManifestDoc(root, { ...doc, files: [template] })), {
+  const result = await verify(sign(buildManifestDoc(root, { ...doc, files: [template] })), {
     files: (read, version) =>
       updateRelease.releaseFiles(root, { read, version, isExcludedPath: () => false }),
   });
@@ -199,8 +282,8 @@ for (const [code, attempt] of Object.entries({
     return verify(env);
   },
 })) {
-  test(`harness release refuses ${code}`, () => {
-    const result = attempt(distribution());
+  test(`harness release refuses ${code}`, async () => {
+    const result = await attempt(distribution());
     assert.equal(result.ok, false);
     assert.equal(result.code, code);
     assert.ok(result.reason);
@@ -209,7 +292,7 @@ for (const [code, attempt] of Object.entries({
 
 // Signing is dormant while no key is pinned: the same trees that a pinned key refuses as
 // UNSIGNED install, still hash-checked and still never backwards.
-test("no pinned key: unsigned trees install, hashes and rollback still checked, no warnings", () => {
+test("no pinned key: unsigned trees install, hashes and rollback still checked, no warnings", async () => {
   const { root, doc, sign, verify } = distribution();
   writeFileSync(
     join(root, ".playdreams/template-manifest.json"),
@@ -218,17 +301,21 @@ test("no pinned key: unsigned trees install, hashes and rollback still checked, 
   const logs = [];
   const dormant = (env, opts) =>
     verify(env, { keys: new Map(), log: (line) => logs.push(line), ...opts });
-  assert.deepEqual(dormant(doc), { ok: true, version: "1.10.0" }, "plain manifest");
-  assert.equal(dormant(sign()).ok, true, "an envelope whose signature cannot be checked");
-  assert.equal(dormant(sign({ ...doc, distribution: "public" })).ok, true, "no distribution match");
-  assert.equal(dormant(doc, { installedVersion: "1.11.0" }).code, "ROLLBACK");
-  assert.equal(dormant(doc, { installedVersion: "unknown" }).code, "ROLLBACK");
-  assert.equal(dormant({ ...doc, files: { z: doc.files.z } }).code, "NOT_LISTED");
+  assert.deepEqual(await dormant(doc), { ok: true, version: "1.10.0" }, "plain manifest");
+  assert.equal((await dormant(sign())).ok, true, "an envelope whose signature cannot be checked");
+  assert.equal(
+    (await dormant(sign({ ...doc, distribution: "public" }))).ok,
+    true,
+    "no distribution match",
+  );
+  assert.equal((await dormant(doc, { installedVersion: "1.11.0" })).code, "ROLLBACK");
+  assert.equal((await dormant(doc, { installedVersion: "unknown" })).code, "ROLLBACK");
+  assert.equal((await dormant({ ...doc, files: { z: doc.files.z } })).code, "NOT_LISTED");
   writeFileSync(join(root, "z"), "hello\n");
-  assert.equal(dormant(doc).code, "HASH_MISMATCH");
+  assert.equal((await dormant(doc)).code, "HASH_MISMATCH");
   writeFileSync(join(root, "z"), "hello\r\n");
   rmSync(join(root, release));
-  const bare = verifyReleaseTree(root, {
+  const bare = await verifyReleaseTree(root, {
     keys: new Map(),
     installedVersion: "1.9.9",
     files: [".playdreams/template-manifest.json"],
@@ -238,10 +325,10 @@ test("no pinned key: unsigned trees install, hashes and rollback still checked, 
   assert.deepEqual(logs, [], "dormant signing prints no override warnings");
 });
 
-test("pinning a key flips the same unsigned tree from accepted to UNSIGNED", () => {
+test("pinning a key flips the same unsigned tree from accepted to UNSIGNED", async () => {
   const { doc, verify } = distribution();
-  assert.equal(verify(doc, { keys: new Map() }).ok, true);
-  assert.equal(verify(doc).code, "UNSIGNED");
+  assert.equal((await verify(doc, { keys: new Map() })).ok, true);
+  assert.equal((await verify(doc)).code, "UNSIGNED");
 });
 
 test("signingEnabled: only a missing file or an empty key list is dormant", () => {
@@ -295,15 +382,23 @@ const CHANGED = {
   locale: "de-DE",
   groups: "External A",
   changelogSha256: H("f"),
+  fromTrack: "beta",
+  storeInfoSha256: H("e"),
 };
 
 test("changing any manifest field changes the id; createdAt does not", () => {
   const id = manifestId(BASE);
   assert.match(id, MANIFEST_ID_RE);
-  for (const k of MANIFEST_FIELDS) {
+  for (const k of MANIFEST_FIELDS.filter((f) => f !== "requirements")) {
     assert.ok(k in CHANGED, `the test covers ${k}`);
     assert.notEqual(manifestId({ ...BASE, [k]: CHANGED[k] }), id, `${k} is part of the id`);
   }
+  const without = (requirements) =>
+    manifestId({ ...BASE, operation: "release-exception", requirements });
+  assert.notEqual(without("exportSmoke"), without("exportSmoke,launchSmoke"));
+  assert.equal(without("b,a:failed"), without("a:failed,b"), "in any order");
+  assert.throws(() => without(null), /names the checks/);
+  assert.throws(() => manifestId({ ...BASE, requirements: "exportSmoke" }), /nothing else/);
   const a = buildManifest(BASE, { now: new Date("2026-01-01T00:00:00Z") });
   const b = buildManifest(BASE, { now: new Date("2026-06-01T00:00:00Z") });
   assert.equal(a.id, b.id);
@@ -313,7 +408,13 @@ test("changing any manifest field changes the id; createdAt does not", () => {
 test("an unknown store or operation, or a non-sha256 hash, is refused", () => {
   assert.throws(() => manifestId({ ...BASE, store: "steam" }), /store/);
   assert.throws(() => manifestId({ ...BASE, operation: "anything" }), /operation/);
+  assert.equal(
+    manifestId({ ...BASE, binarySha256: `sha256:${H("a")}` }),
+    manifestId(BASE),
+    "the harness's own form",
+  );
   assert.throws(() => manifestId({ ...BASE, binarySha256: "abc" }), /sha256/);
+  assert.throws(() => manifestId({ ...BASE, binarySha256: `sha256:sha256:${H("a")}` }), /sha256/);
 });
 
 test("a written manifest cannot be edited: rewrite with other fields throws, a hand edit reads as tampered", () => {

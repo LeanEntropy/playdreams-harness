@@ -4,7 +4,11 @@
 // it. Split out of companion-router.mjs after five security fixes landed in it: the router
 // proxies, this decides, and `safePath` in companion-serve.mjs shares one predicate with it
 // (`hasRootDesignator`) rather than reimplementing the idea a second time.
-import { win32 } from "node:path";
+import { realpathSync } from "node:fs";
+import { relative, resolve, win32 } from "node:path";
+import { publisherGuard } from "../hooks/lib/publisher-path.mjs";
+import { nameIsSecret, win32Name } from "../hooks/lib/secret-names.mjs";
+import { escapesDir } from "./lib/win-cmd.mjs";
 import { STORE_REL } from "./sprite-studio-paths.mjs";
 import { LEGACY_PREFIXES } from "./studio-route-alias.mjs";
 
@@ -160,6 +164,38 @@ function underStore(segs) {
     return got === want || SHORT_NAME.test(got);
   });
 }
+
+// SECRET FILES. The names are the ones block-secret-reads protects (hooks/lib/secret-names.mjs), plus
+// anything inside `.git`, whose config can hold a remote's credentials.
+const isProtected = (segs) =>
+  segs.some((s) => win32Name(s).toLowerCase() === ".git") || nameIsSecret(segs.at(-1) ?? "");
+
+/** The router's half: judged by name alone, because it never learns a project's root. */
+export const isProtectedTarget = (url) => isProtected(normalizeTarget(url) ?? []);
+
+/**
+ * The server's half: the REAL path to read for `abs` (inside `root`), or null when it must not be
+ * served or does not exist. The real path is judged too, so a link, a junction or an 8.3 short name
+ * cannot rename a protected file, and it is the path returned, so what was judged is what is read.
+ */
+export function servablePath(root, abs) {
+  const split = (p) => p.split(/[\\/]/).filter(Boolean);
+  const asked = split(relative(resolve(root), abs));
+  // A colon in a Windows name is a stream of some other file; nothing served needs one.
+  if (process.platform === "win32" && asked.some((s) => s.includes(":"))) return null;
+  try {
+    const real = realpathSync.native(abs);
+    const rel = relative(realpathSync.native(root), real);
+    const segs = split(escapesDir(rel) ? real : rel);
+    const inStore = segs.some((_, i) => underStore(segs.slice(i).map((s) => s.toLowerCase())));
+    if (isProtected(asked) || isProtected(segs) || inStore) return null;
+    const publisher = publisherGuard(root);
+    return publisher.matches(abs) || publisher.matches(real) ? null : real;
+  } catch {
+    return null; // missing, or not provably harmless
+  }
+}
+
 const MAX_DECODES = 4;
 
 // Decode repeatedly: one round leaves `%252e` as literal `%2e`, and something downstream

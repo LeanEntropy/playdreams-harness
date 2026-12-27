@@ -13,6 +13,7 @@ import {
   trackedCredentialPaths,
 } from "./install-into.mjs";
 import { REPO_ROOT } from "./install-into-testkit.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
@@ -103,7 +104,7 @@ test("install() reports a tracked credential rather than silently adding a usele
   try {
     writeFileSync(join(tmp, ".gitignore"), "Library/\n");
     const report = install({
-      sourceRoot: REPO_ROOT,
+      sourceRoot: smallSource(),
       targetRoot: tmp,
       includeCodeTemplates: false,
       // Stands in for `git ls-files` — the real one shells out and fails open on a non-repo.
@@ -120,7 +121,11 @@ test("install() reports a tracked credential rather than silently adding a usele
 test("install() on a target with no git repo neither warns nor throws (fails open)", () => {
   const tmp = makeTempDir("gitignore-nogit-");
   try {
-    const report = install({ sourceRoot: REPO_ROOT, targetRoot: tmp, includeCodeTemplates: false });
+    const report = install({
+      sourceRoot: smallSource(),
+      targetRoot: tmp,
+      includeCodeTemplates: false,
+    });
     assert.deepEqual(report.trackedCredentials, [], "a non-repo target must produce no finding");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -131,7 +136,7 @@ test("a fresh install ignores the art registry's caches and blobs but keeps even
   const tmp = makeTempDir("gitignore-art-");
   try {
     execFileSync("git", ["init", "-q"], { windowsHide: true, cwd: tmp });
-    install({ sourceRoot: REPO_ROOT, targetRoot: tmp, includeCodeTemplates: false });
+    install({ sourceRoot: smallSource(), targetRoot: tmp, includeCodeTemplates: false });
     const ignored = (rel) => {
       try {
         execFileSync("git", ["check-ignore", "-q", "--no-index", rel], {

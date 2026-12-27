@@ -414,7 +414,15 @@ export function lazyFrameWindow(paths, { load, cache = 4 } = {}) {
 
 // ── CLI ──────────────────────────────────────────────────────────────────────
 
-export const CLASSIFY_FLAGS = new Set(["analysis", "video", "spans", "width", "fps", "work", "out"]);
+export const CLASSIFY_FLAGS = new Set([
+  "analysis",
+  "video",
+  "spans",
+  "width",
+  "fps",
+  "work",
+  "out",
+]);
 const CLASSIFY_BOOLEANS = new Set([]);
 
 // Every `--name` in argv that is not a declared flag. A flag's VALUE is skipped, so

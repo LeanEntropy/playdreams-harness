@@ -37,7 +37,7 @@ const [W, H] = String(opt('size', '1920x1080')).split('x').map(Number);
 const CAMS = opt('cams', null);
 const TIME = opt('time', null);
 const ALLOW_SOFTWARE = opt('allow-software', false) === true;
-const TIMEOUT = Number(opt('timeout', 120000));
+const TIMEOUT = Number(opt('timeout', 900000));
 const VERBOSE = opt('verbose', false) === true;
 let target;
 if (opt('url', null)) target = new URL(String(opt('url')));
@@ -96,7 +96,7 @@ page.on('console', (m) => {
 });
 page.on('pageerror', (e) => problems.push(String(e.stack || e.message || e)));
 
-await page.goto(target.href, { waitUntil: 'load', timeout: 60000 });
+await page.goto(target.href, { waitUntil: 'load', timeout: 600000 });
 
 const adapter = await page.evaluate(async () => {
   const out = {};

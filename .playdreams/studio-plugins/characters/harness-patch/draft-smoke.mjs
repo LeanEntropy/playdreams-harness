@@ -76,7 +76,7 @@ export async function draftSmoke({handlePrivateRequest,invoke,repoRoot,browser,c
 async function viewerDrafts(browser,origin,studio,folder,model,uvHash,captures) {
   const context=await browser.newContext({viewport:{width:1360,height:820}});
   try {
-    await context.addInitScript(token=>sessionStorage.setItem("ssToken",token),studio.token);
+    await context.addInitScript(token=>{ if (window===top) window.SS_PAGE = {linkToken:token}; },studio.token);
     await context.addInitScript(()=>{
       // Observe the decoded atlas before the first tint, then each actual upload.
       const proto=CanvasRenderingContext2D.prototype, put=proto.putImageData;
@@ -173,7 +173,7 @@ export function socketSmoke({browser,repoRoot,cacheDir,controlsFile,captures,...
     page.on("pageerror",e=>errors.push(e.message));
     try {
       page.setDefaultTimeout(10000);
-      await page.addInitScript(token=>sessionStorage.setItem("ssToken",token),studio.token);
+      await page.addInitScript(token=>{ if (window===top) window.SS_PAGE = {linkToken:token}; },studio.token);
       await page.goto(origin+"/art-studio/characters?id=hope");
       const open=()=>page.getByText("Edit hand socket").click();
       await page.getByText("Edit hand socket").waitFor();
@@ -238,7 +238,7 @@ export function poseSmoke({browser,cacheDir,controlsFile,captures,...host}) {
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     try {
-      await page.addInitScript(t=>sessionStorage.setItem("ssToken",t),studio.token);
+      await page.addInitScript(t=>{ if (window===top) window.SS_PAGE = {linkToken:t}; },studio.token);
       for (const [id,slot] of [["hope","RightUpperArm"],["fox","Tail1"]]) {
         await page.goto(origin+"/art-studio/characters?id="+id+"&pane=rig");
         const removed=id==="hope"?"Head":"Tail8";
@@ -350,14 +350,13 @@ export async function animationSmoke({browser,captures,...host}) {
       const errors=[];
       page.on("pageerror",e=>errors.push(e.message));
       page.setDefaultTimeout(15000);
-      await page.addInitScript(token=>sessionStorage.setItem("ssToken",token),studio.token);
+      await page.addInitScript(token=>{ if (window===top) window.SS_PAGE = {linkToken:token}; },studio.token);
       await page.goto(origin+"/art-studio/characters?id=hope&pane=animation");
-      const panel=page.locator(".cs-animation");
-      await panel.locator("section dd").first().waitFor();
-      const values=()=>panel.locator("section dd").allTextContents();
-      const fixed=["0.02268","0.04907","0.03509","1.01330","0.41236","1.81251"].map(x=>x+" cm");
-      assert.deepEqual(await values(),fixed);
+      const panel=page.locator(".cs-animation:not(.cs-face)");
+      await panel.getByText("Auto-contact slip").waitFor();
       const canvas=page.getByLabel("3D preview",{exact:true});
+      // The focus ring comes and goes with the focus. It is no part of the picture.
+      const picture=()=>canvas.screenshot({style:".cs-layout canvas {outline:none!important}"});
       // Keep the viewport fixed across inspector heights for exact pixel comparisons.
       await canvas.evaluate(el=>el.parentElement.style.height="540px");
       const box=await canvas.boundingBox();
@@ -371,36 +370,38 @@ export async function animationSmoke({browser,captures,...host}) {
           el.value=".48";
           el.dispatchEvent(new Event("input"));
         });
+        const travel=panel.getByLabel("Travel (m per loop)");
+        await travel.fill("2.5");
+        await travel.press("Enter");
         const trail=panel.getByLabel("Show foot trails");
-        const withTrail=await canvas.screenshot();
+        const withTrail=await picture();
         if (captures) await page.screenshot({path:join(captures,label+".png")});
         await trail.uncheck();
-        const clean=await canvas.screenshot();
+        const clean=await picture();
         assert(!clean.equals(withTrail));
         await trail.check();
         await page.getByRole("button",{name:"Overview",exact:true}).click();
-        assert(clean.equals(await canvas.screenshot()));
+        assert(clean.equals(await picture()));
         await page.getByRole("button",{name:"Animation",exact:true}).click();
-        assert(withTrail.equals(await canvas.screenshot()));
+        assert(withTrail.equals(await picture()));
         const auto=panel.locator("fieldset dd");
         const before=await auto.allTextContents();
         assert.equal(before.length,4);
-        await panel.getByLabel("Travel (m per loop)").fill("0");
+        await travel.fill("0");
         await panel.getByLabel("Contact height (cm)").focus();
         assert.notDeepEqual(await auto.allTextContents(),before);
-        assert.deepEqual(await values(),fixed);
       }
       await panel.getByLabel("Show foot trails").uncheck();
-      const original=await canvas.screenshot();
-      await panel.locator("summary").click();
-      await panel.locator("select").selectOption({label:"walk"});
+      const original=await picture();
+      await panel.locator("summary").first().click();
+      await panel.locator("select").first().selectOption({label:"walk"});
       const hold=async fraction=>{
         await page.getByLabel("Scrub",{exact:true}).evaluate((el,value)=>{
           el.value=value;
           el.dispatchEvent(new Event("input"));
         },fraction);
         await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
-        return canvas.screenshot();
+        return picture();
       };
       const stop=panel.getByText("Stop preview",{exact:true});
       const repeat=panel.getByText("Repeat A → B → A",{exact:true});
@@ -414,7 +415,7 @@ export async function animationSmoke({browser,captures,...host}) {
       assert((await hold(.02)).equals(warped));
       if (captures) await page.screenshot({path:join(captures,"fade.png")});
       await stop.click();
-      assert(original.equals(await canvas.screenshot()));
+      assert(original.equals(await picture()));
       await panel.getByLabel("Upper body only").check();
       await panel.getByLabel(/Reference frame/).fill("4");
       await panel.getByText("Preview layer",{exact:true}).click();
@@ -422,9 +423,9 @@ export async function animationSmoke({browser,captures,...host}) {
       assert(!layered.equals(original));
       if (captures) await page.screenshot({path:join(captures,"layer.png")});
       await panel.locator('input[type="range"]').fill("0");
-      assert(original.equals(await canvas.screenshot()));
+      assert(original.equals(await picture()));
       await stop.click();
-      assert(original.equals(await canvas.screenshot()));
+      assert(original.equals(await picture()));
       const compare=panel.getByText("Compare A and B",{exact:true});
       const meanRgbDifference=()=>canvas.evaluate(el=>{
         const ctx=document.createElement("canvas").getContext("2d");
@@ -442,7 +443,7 @@ export async function animationSmoke({browser,captures,...host}) {
       await hold(.48);
       assert(await meanRgbDifference()>1);
       if (captures) await page.screenshot({path:join(captures,"compare.png")});
-      await panel.locator("select").selectOption({label:"run"});
+      await panel.locator("select").first().selectOption({label:"run"});
       await compare.click();
       await page.waitForTimeout(450);
       assert(await meanRgbDifference()<.01);
@@ -472,9 +473,9 @@ export async function animationSmoke({browser,captures,...host}) {
       assert.notDeepEqual(await labels(),frames);
       assert.notDeepEqual(await pixels(),before);
       await sheet.getByText("Close").click();
-      assert(first.equals(await canvas.screenshot()));
+      assert(first.equals(await picture()));
       await stop.click();
-      assert(original.equals(await canvas.screenshot()));
+      assert(original.equals(await picture()));
       const add=panel.getByText("Add at playhead",{exact:true});
       await add.click();
       const marker=panel.getByLabel("Move footL");

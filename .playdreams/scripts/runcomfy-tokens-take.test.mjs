@@ -58,7 +58,7 @@ function allText(dir) {
 // Submit through a chain whose primary refuses with `firstStatus`; `rest` scripts the later calls.
 async function failedOverTake(prefix, firstStatus, rest) {
   const root = store(prefix);
-  reserveOne(root, { worstCaseUsd: 0.13 });
+  reserveOne(root, { worstCaseUsd: 0.13, provider: "runcomfy", request: OPTS.request });
   const fetch = fakeFetch([
     R(firstStatus, { detail: "no credit" }),
     R(200, { request_id: `${prefix}job`, status: "in_queue" }),

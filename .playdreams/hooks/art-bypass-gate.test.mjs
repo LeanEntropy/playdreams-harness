@@ -168,3 +168,24 @@ test("without the downgrade the dispatcher denies and files no insight", () =>
     assert.match(JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason, /art-bypass/);
     assert.equal(existsSync(join(root, HARNESS_INSIGHTS)), false);
   }));
+
+test("a check that throws keeps the other check's hits", () =>
+  withRoot((root) => {
+    const cli = "node .playdreams/scripts/jen-generate-cli.mjs --prompt x; node tools/gen.mjs";
+    const d = decide({ ...bash(cli), cwd: 5 }, { root }); // a bad cwd breaks the script scan
+    assert.equal(d.block, true);
+    assert.match(d.reason, /generator CLI directly/);
+    assert.equal(decide({ ...bash("node tools/gen.mjs"), cwd: 5 }, { root }).block, false);
+  }));
+
+test("the `node -e` hint names the art-gen command, and the UI concept skill uses it", () =>
+  withRoot((root) => {
+    const cmd = `node -e "import('./.playdreams/scripts/jen-generate.mjs').then(m=>m.generate({}))"`;
+    const d = decide(bash(cmd, root), { root });
+    assert.equal(d.block, true);
+    assert.match(d.reason, /art-gen\.mjs generate --prompt/);
+    const url = new URL("../skills/ui-concept-generation/SKILL.md", import.meta.url);
+    const skill = readFileSync(url, "utf8");
+    assert.match(skill, /art-gen\.mjs generate --batch/);
+    assert.doesNotMatch(skill, /via `node -e`/);
+  }));

@@ -10,7 +10,13 @@ import { test } from "node:test";
 import { GDK_NEW } from "../lib/mcp-renamed.mjs";
 import { fixLine } from "../lib/pd-key-reasons.mjs";
 import { makeTempDir } from "../lib/test-tmp.mjs";
-import { addPdGdkEntries, pdGdkProbeLines, probeAndComplete, readMigrations } from "./pd-gdk.mjs";
+import {
+  addPdGdkEntries,
+  MIGRATIONS_REL,
+  pdGdkProbeLines,
+  probeAndComplete,
+  readMigrations,
+} from "./pd-gdk.mjs";
 import { composedBase } from "./pd-gdk-probe.mjs";
 
 const MCP_VAR = ["$", "{PLAYDREAMS_MCP_TOKEN}"].join("");
@@ -78,6 +84,30 @@ test("a real probe reason still maps to the PD key fix lines", async () => {
     probe: async () => ({ status: "unverifiable", reason: "no key resolved" }),
   });
   assert.ok(r.lines.includes(`Fix: ${fixLine("missing")}`), r.lines.join("\n"));
+});
+
+test("still no key: the second run tells the same and writes nothing; a real probe is recorded", async () => {
+  const root = project();
+  const file = join(root, MIGRATIONS_REL);
+  const run = (v) => probeAndComplete(root, { probe: async () => v, refresh: async () => {} });
+  const noKey = { status: "unverifiable", reason: "no key: PLAYDREAMS_MCP_TOKEN not found" };
+  const first = await run(noKey);
+  // An old time, so that a second write cannot go unnoticed within one millisecond.
+  const old = { ...readMigrations(root) };
+  old.gdkRenameProbe = { ...old.gdkRenameProbe, at: "2026-01-01T00:00:00.000Z" };
+  writeFileSync(file, JSON.stringify(old));
+  const before = readFileSync(file, "utf8");
+  assert.deepEqual(await run(noKey), first, "the same state, reason and fix");
+  assert.equal(readFileSync(file, "utf8"), before);
+
+  // The server was asked and refused: each time is a new fact, even under the same reason.
+  await run({ status: "unverifiable", reason: "missing" });
+  assert.notEqual(readMigrations(root).gdkRenameProbe.at, "2026-01-01T00:00:00.000Z");
+  await run({ status: "unverifiable", reason: "unknown" });
+  assert.equal(readMigrations(root).gdkRenameProbe.reason, "unknown");
+  await run(noKey);
+  assert.equal(readMigrations(root).gdkRenameProbe.reason, "missing");
+  assert.equal((await run({ status: "pass" })).state, "done", "a key completes it");
 });
 
 test("a stock pre-rename templates entry gains the helper — no manual line", () => {

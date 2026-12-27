@@ -43,6 +43,7 @@ test("planUpgrade always emits the manual checklist (binary + templates + restar
   assert.match(msg, /install the Godot 4\.7 binary/i);
   assert.match(msg, /export templates/i);
   assert.match(msg, /restart Claude Code/i);
+  assert.match(msg, /play the game/i);
 });
 test("planUpgrade reports templates found when ok", () => {
   const msg = planUpgrade({

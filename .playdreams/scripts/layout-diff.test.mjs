@@ -3,14 +3,13 @@ import test from "node:test";
 import {
   ADVISORY,
   BLOCKING,
-  UNDETERMINED,
   comparabilityWarnings,
   diffLayouts,
   diffScreens,
   pickScreen,
   tally,
+  UNDETERMINED,
 } from "./layout-diff.mjs";
-import { deriveTolerances, mirrorResiduals, perceptualFloor } from "./layout-tolerance.mjs";
 import {
   anchorByUniqueType,
   boxDelta,
@@ -20,6 +19,7 @@ import {
   orderInversions,
   pairCost,
 } from "./layout-match.mjs";
+import { deriveTolerances, mirrorResiduals, perceptualFloor } from "./layout-tolerance.mjs";
 
 const comp = (id, type, [x, y, w, h], extra = {}) => ({
   id,
@@ -81,7 +81,10 @@ test("matchComponents pairs greedily and leaves the rest reported, not forced", 
   const m = matchComponents(refs, builds);
   assert.equal(m.pairs.length, 1);
   assert.equal(m.pairs[0].build.id, "b1");
-  assert.deepEqual(m.unmatchedBuild.map((c) => c.id), ["b2"]);
+  assert.deepEqual(
+    m.unmatchedBuild.map((c) => c.id),
+    ["b2"],
+  );
   assert.equal(m.unmatchedReference.length, 0);
 });
 
@@ -157,7 +160,11 @@ test("pickScreen takes the longest-lived screen of the requested role", () => {
 });
 
 test("an identical build produces an empty gap list", () => {
-  const build = screen("b", REF.components.map((c) => ({ ...c, id: `b-${c.id}` })), REF.absences);
+  const build = screen(
+    "b",
+    REF.components.map((c) => ({ ...c, id: `b-${c.id}` })),
+    REF.absences,
+  );
   const { gaps } = diffScreens(REF, build);
   assert.deepEqual(gaps, []);
 });
@@ -204,9 +211,11 @@ test("the original build's real defects each surface as a named gap", () => {
 });
 
 test("an UNDETERMINED absence is not evidence and never becomes a gap", () => {
-  const ref = screen("r", [comp("r-a", "static-chrome", [0.1, 0.1, 0.1, 0.05])], [
-    { type: "timer", found: false, undetermined: true, evidence: "clip too short" },
-  ]);
+  const ref = screen(
+    "r",
+    [comp("r-a", "static-chrome", [0.1, 0.1, 0.1, 0.05])],
+    [{ type: "timer", found: false, undetermined: true, evidence: "clip too short" }],
+  );
   const build = screen("b", [
     comp("b-a", "static-chrome", [0.1, 0.1, 0.1, 0.05]),
     comp("b-t", "timer", [0.8, 0.9, 0.1, 0.05]),
@@ -281,7 +290,11 @@ test("deriveTolerances refuses rather than inventing a number it cannot defend",
 test("a type gap with an unclassified side is undetermined, never blocking", () => {
   const build = screen(
     "b",
-    REF.components.map((c) => ({ ...c, id: `b-${c.id}`, type: c.id === "r-score" ? "unknown" : c.type })),
+    REF.components.map((c) => ({
+      ...c,
+      id: `b-${c.id}`,
+      type: c.id === "r-score" ? "unknown" : c.type,
+    })),
     REF.absences,
   );
   const { gaps } = diffScreens(REF, build, { posTol: 0.043, sizeTol: 0.045 });
@@ -296,14 +309,20 @@ test("a count mismatch is blocking and a count that could not be observed is not
     screen("b", [
       comp("b-shelf", "tray-shelf", [0.237, 0.101, 0.525, 0.086], count ? { count } : {}),
     ]);
-  const wrong = diffScreens(REF, mk({ count: 6, countable: true })).gaps.find((g) => g.kind === "count");
+  const wrong = diffScreens(REF, mk({ count: 6, countable: true })).gaps.find(
+    (g) => g.kind === "count",
+  );
   assert.equal(wrong.severity, BLOCKING);
   const unknown = diffScreens(REF, mk(null)).gaps.find((g) => g.kind === "count");
   assert.equal(unknown.severity, UNDETERMINED);
 });
 
 test("the diff reports the threshold it scored against", () => {
-  const build = screen("b", REF.components.map((c) => ({ ...c, id: `b-${c.id}` })), REF.absences);
+  const build = screen(
+    "b",
+    REF.components.map((c) => ({ ...c, id: `b-${c.id}` })),
+    REF.absences,
+  );
   const res = diffLayouts({ screens: [REF] }, { screens: [build] });
   assert.equal(res.tolerance.position, 0.043);
   assert.equal(res.tolerance.overridden, false);
@@ -333,14 +352,17 @@ test("a side with no board action events is flagged, not silently counted", () =
 });
 
 test("diffLayouts reports scope and counts on a real comparison", () => {
-  const build = screen("b-01", REF.components.map((c) => ({ ...c, id: `b-${c.id}` })), REF.absences);
+  const build = screen(
+    "b-01",
+    REF.components.map((c) => ({ ...c, id: `b-${c.id}` })),
+    REF.absences,
+  );
   const res = diffLayouts({ screens: [REF] }, { screens: [build] });
   assert.equal(res.ok, true);
   assert.equal(res.counts.blocking, 0);
   assert.equal(res.scope.referenceScreen, "screen-01");
   assert.equal(res.scope.buildScreen, "b-01");
 });
-
 
 // --- the two ways "the same analyser" is still not the same measurement ----------
 

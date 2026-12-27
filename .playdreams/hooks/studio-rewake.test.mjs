@@ -104,6 +104,35 @@ test("registered without asyncRewake (it would block the turn end): no poll", ()
   assert.equal(shouldPollT({ session_id: S1 }, { env: env(local) }), null, "a local sync copy too");
 });
 
+test("PLAYDREAMS_STUDIO_WAKE=0: no wait after a turn; unset or any other value still waits", () => {
+  const root = project();
+  const ask = (extra) => shouldPollT({ session_id: S1 }, { env: { ...env(root), ...extra } });
+  // cmd's `set X=0 && claude -p` keeps the space before &&
+  for (const v of ["0", "0 "])
+    assert.equal(ask({ PLAYDREAMS_STUDIO_WAKE: v }), null, `value "${v}"`);
+  for (const v of [undefined, "", "1", "true"])
+    assert.ok(ask({ PLAYDREAMS_STUDIO_WAKE: v }), `value ${JSON.stringify(v)}`);
+});
+
+test("PLAYDREAMS_STUDIO_WAKE=0: the real hook ends at once while the studio is live", () => {
+  const root = project({ index: { claimable: [], boundSessions: [] } });
+  const r = spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ session_id: S1, hook_event_name: "Stop" }),
+    env: {
+      ...spawnEnvForTests(),
+      ...env(root),
+      CLAUDE_PID: String(process.pid),
+      PLAYDREAMS_STUDIO_WAKE: "0",
+    },
+    encoding: "utf8",
+    timeout: 20_000, // without the switch it waits for hours, so this timeout is the failure
+    windowsHide: true,
+  });
+  assert.equal(r.error, undefined);
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, "");
+});
+
 test("leftover generation files from before protocol 2 are no host", () => {
   const root = project({ host: null });
   put(root, `${STUDIO}/host.gen-4.lock`, { generation: 4, pid: process.pid });
@@ -247,7 +276,8 @@ test("a new host wakes the dedicated Jen to reconnect (restart and cold start); 
   const c = clock();
   const sleep = async (ms) => {
     await c.sleep(ms);
-    if (c.t === 20_000) put(root, `${STUDIO}/host.json`, { protocol: 2, nonce: "n2", pid: process.pid, port: 1 });
+    if (c.t === 20_000)
+      put(root, `${STUDIO}/host.json`, { protocol: 2, nonce: "n2", pid: process.pid, port: 1 });
   };
   const o = { root, session: S1, now: c.now, sleep, isAlive: () => true, capMs: 120_000 };
   assert.equal((await poll({ ...o, reconnect: true })).outcome, "host-new");
@@ -257,16 +287,25 @@ test("a new host wakes the dedicated Jen to reconnect (restart and cold start); 
   put(root, `${STUDIO}/host.json`, { protocol: 2, nonce: "n1", pid: process.pid, port: 1 });
   const s2 = async (ms) => {
     await c2.sleep(ms);
-    if (c2.t === 20_000) put(root, `${STUDIO}/host.json`, { protocol: 2, nonce: "n3", pid: process.pid, port: 1 });
+    if (c2.t === 20_000)
+      put(root, `${STUDIO}/host.json`, { protocol: 2, nonce: "n3", pid: process.pid, port: 1 });
   };
   assert.equal((await poll({ ...o2, sleep: s2 })).outcome, "cap", "a non-Jen session waits on");
   const cold = project({ host: null, index: { claimable: [], boundSessions: [] } });
   const c3 = clock();
   const sleep3 = async (ms) => {
     await c3.sleep(ms);
-    if (c3.t === 20_000) put(cold, `${STUDIO}/host.json`, { protocol: 2, nonce: "n9", pid: process.pid, port: 1 });
+    if (c3.t === 20_000)
+      put(cold, `${STUDIO}/host.json`, { protocol: 2, nonce: "n9", pid: process.pid, port: 1 });
   };
-  const o3 = { root: cold, session: S1, now: c3.now, sleep: sleep3, isAlive: () => true, capMs: 120_000 };
+  const o3 = {
+    root: cold,
+    session: S1,
+    now: c3.now,
+    sleep: sleep3,
+    isAlive: () => true,
+    capMs: 120_000,
+  };
   assert.equal((await poll({ ...o3, reconnect: true })).outcome, "host-new");
 });
 
@@ -346,6 +385,11 @@ test("the verified dedicated Jen waits with no host yet and re-arms at the cap; 
   const jen = { CLAUDE_PROJECT_DIR: root, PLAYDREAMS_STUDIO_LAUNCH: `4.${cred}` };
   assert.equal(isDedicatedJen(root, jen), true);
   assert.ok(shouldPollT({ session_id: S1 }, { env: jen }), "cold start: Jen waits for the host");
+  const off = { ...jen, PLAYDREAMS_STUDIO_WAKE: "0" };
+  assert.ok(
+    shouldPollT({ session_id: S1 }, { env: off }),
+    "an inherited off switch never mutes her",
+  );
   assert.equal(shouldPollT({ session_id: S1 }, { env: env(root) }), null, "others exit");
   assert.equal(rearmAtCap(root, jen), true);
   const forged = { ...jen, PLAYDREAMS_STUDIO_LAUNCH: `4.${"d".repeat(64)}` };

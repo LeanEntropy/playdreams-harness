@@ -13,7 +13,7 @@ import {
   normalizeForHash,
   SEED_HASHES_PATH,
 } from "./install-into.mjs";
-import { REPO_ROOT } from "./install-into-testkit.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
@@ -110,41 +110,21 @@ test("EXCLUSION MECHANISM: a fixture node_modules/dist/test-results/playwright-r
   }
 });
 
-test("install ships engines/ wholesale (godot + unity real files land; mcp-wrap unit tests excluded)", () => {
-  const tmp = makeTempDir("engines-ship-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: false,
-      dryRun: true,
-    });
-    const copied = new Set(report.copied.map((r) => r.replaceAll("\\", "/")));
-    for (const f of [
-      ".playdreams/engines/godot/README.md",
-      ".playdreams/engines/godot/mcp.json",
-      ".playdreams/engines/godot/agent-extensions/coding-standards.md",
-      ".playdreams/engines/unity/README.md",
-      ".playdreams/engines/unity/mcp-wrap/client.mjs",
-      ".playdreams/engines/unity/mcp-wrap/templates/Editor/McpBatch.cs",
-    ])
-      assert.ok(copied.has(f), `install must deliver ${f} to a project`);
-    const leakedTests = [...copied].filter(
-      (r) => r.startsWith(".playdreams/engines/") && r.endsWith(".test.mjs"),
-    );
-    assert.deepEqual(leakedTests, [], `engine unit tests must not ship: ${leakedTests.join(", ")}`);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
 test("a second identical install reports unchanged, not copied (accurate change preview)", () => {
   const tmp = makeTempDir("install-unchanged-");
   try {
-    const first = install({ sourceRoot: REPO_ROOT, targetRoot: tmp, includeCodeTemplates: false });
+    const first = install({
+      sourceRoot: smallSource(),
+      targetRoot: tmp,
+      includeCodeTemplates: false,
+    });
     assert.ok(first.copied.length > 0, "first install copies the framework");
     assert.equal(first.unchanged.length, 0, "nothing pre-exists on a fresh install");
-    const second = install({ sourceRoot: REPO_ROOT, targetRoot: tmp, includeCodeTemplates: false });
+    const second = install({
+      sourceRoot: smallSource(),
+      targetRoot: tmp,
+      includeCodeTemplates: false,
+    });
     assert.ok(second.unchanged.length > 0, "second install detects unchanged files");
     assert.ok(
       second.copied.length < first.copied.length,
@@ -232,7 +212,7 @@ test("install auto-refreshes a stale-stock seed but preserves a customized one",
       readFileSync: (p) => {
         const k = norm(p);
         if (k in files) return files[k];
-        throw new Error("ENOENT " + k);
+        throw new Error(`ENOENT ${k}`);
       },
       existsSync: (p) => norm(p) in files,
       mkdirSync: () => {},

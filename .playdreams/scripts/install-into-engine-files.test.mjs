@@ -160,3 +160,100 @@ test("includeCodeTemplatesFor is a thin wrapper over the ownership table", () =>
   assert.equal(includeCodeTemplatesFor("web"), false);
   assert.equal(includeCodeTemplatesFor(null), true);
 });
+
+// --- a command that cannot work in a project is not listed there (lib/listed-commands.mjs) ---
+const CMD = (name) => `.claude/commands/${name}.md`;
+const STATUS = CMD("game-status");
+const UPGRADE = CMD("upgrade-engine");
+const HARNESS_ONLY = [CMD("install-to-existing-game"), CMD("test-existing-game")];
+const CMDS = [STATUS, ...HARNESS_ONLY, UPGRADE].sort();
+const setConfig = (root, c) => put(root, ".playdreams/config.json", `${JSON.stringify(c)}\n`);
+const listed = (root) => CMDS.filter((c) => has(root, c));
+
+function withCommands(fn) {
+  withDirs((src, tgt) => {
+    const readSrc = (rel) => JSON.parse(readFileSync(join(src, rel), "utf8"));
+    for (const c of CMDS) put(src, c, `${c} v2\n`);
+    put(src, ".playdreams/engines/web/track.json", '{ "commands": ["game-status.md"] }\n');
+    const m = readSrc(".playdreams/template-manifest.json");
+    m.managed.files.push(...CMDS);
+    put(src, ".playdreams/template-manifest.json", JSON.stringify(m));
+    for (const [file, cmds] of [
+      [".playdreams/stock-hashes.json", [UPGRADE, STATUS]],
+      [".playdreams/seed-hashes.json", HARNESS_ONLY],
+    ]) {
+      const h = readSrc(file);
+      for (const c of cmds) h[c] = [hashContent(`${c} v1\n`), hashContent(`${c} v2\n`)];
+      put(src, file, JSON.stringify(h));
+    }
+    fn(src, tgt);
+  });
+}
+
+for (const [engine, want] of [
+  ["unity", [STATUS]],
+  ["godot", [STATUS, UPGRADE]],
+  ["web", [STATUS]],
+  [null, [STATUS, UPGRADE]],
+])
+  test(`a fresh ${engine ?? "unknown-engine"} install lists only the commands that work there`, () => {
+    withCommands((src, tgt) => {
+      run(src, tgt, engine);
+      assert.deepEqual(listed(tgt), want);
+    });
+  });
+
+test("an update removes untouched hidden commands, names them, and keeps an edited one", () => {
+  withCommands((src, tgt) => {
+    const [INSTALL, TEST] = HARNESS_ONLY;
+    put(tgt, UPGRADE, `${UPGRADE} v1\n`); // an older stock version
+    put(tgt, INSTALL, `${INSTALL} v2\n`);
+    put(tgt, TEST, "my own version\n");
+    run(src, tgt, "unity", { dryRun: true });
+    assert.ok(has(tgt, UPGRADE) && has(tgt, INSTALL), "a dry run removes nothing");
+    const lines = [];
+    const { log } = console;
+    console.log = (l) => lines.push(l);
+    let r;
+    try {
+      r = run(src, tgt, "unity");
+    } finally {
+      console.log = log;
+    }
+    assert.deepEqual(listed(tgt), [STATUS, TEST].sort());
+    assert.equal(readFileSync(join(tgt, TEST), "utf8"), "my own version\n");
+    assert.ok(!has(tgt, `${TEST}.harness-new`), "nothing pending beside it");
+    assert.deepEqual(r.retiredKept, [TEST]);
+    const said = lines.join("\n");
+    assert.match(said, /removed \/install-to-existing-game, \/upgrade-engine/);
+    assert.match(said, /kept your edited \/test-existing-game/);
+    assert.match(said, /commands\.showAll/);
+  });
+});
+
+test("commands.showAll brings the commands back after removal and keeps them across a switch", () => {
+  withCommands((src, tgt) => {
+    put(tgt, UPGRADE, `${UPGRADE} v2\n`);
+    run(src, tgt, "unity");
+    assert.deepEqual(listed(tgt), [STATUS]);
+    setConfig(tgt, { engine: "unity", commands: { showAll: true } });
+    for (const engine of ["unity", "godot", "web", "unity"]) {
+      run(src, tgt, engine);
+      assert.deepEqual(listed(tgt), CMDS, `installed for ${engine}`);
+    }
+    setConfig(tgt, { engine: "unity", commands: { showAll: "yes" } });
+    run(src, tgt, "unity");
+    assert.deepEqual(listed(tgt), [STATUS], "only true lists them all");
+  });
+});
+
+test("the harness repo itself keeps the commands that run from it", () => {
+  withCommands((src, tgt) => {
+    put(tgt, ".playdreams/template-manifest.json", "{}\n");
+    put(tgt, "harness-dev/_harness-dev.md", "# dev\n");
+    put(tgt, "harness-dev/private-overlay/overlay.json", "{}\n");
+    for (const c of HARNESS_ONLY) put(tgt, c, `${c} v2\n`);
+    run(src, tgt, "godot");
+    assert.deepEqual(listed(tgt), CMDS);
+  });
+});

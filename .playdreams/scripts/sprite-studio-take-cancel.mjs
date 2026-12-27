@@ -14,15 +14,12 @@ import {
   releaseLease,
   TERMINAL,
 } from "./sprite-studio-jobs.mjs";
-import {
-  billingOf,
-  DEFAULT_LEASE_TTL_MS,
-  resolveTakeReservation,
-} from "./sprite-studio-take-resolve.mjs";
+import { DEFAULT_LEASE_TTL_MS } from "./sprite-studio-take-lease.mjs";
+import { billingOf, resolveTakeReservation } from "./sprite-studio-take-resolve.mjs";
 import { takeLocator } from "./sprite-studio-take-run.mjs";
 
 const isoNow = () => new Date().toISOString();
-const CANCELLER = "canceller";
+const CANCELLER = `canceller_${process.pid}`; // two processes never share a lease
 
 /**
  * Request a cancel of one take. Returns `{ ok, requested, providerConfirmed, jobState, reason? }`,
@@ -78,9 +75,9 @@ export async function cancelTake(
         "take has no provider job id to cancel; reservation retained",
       );
 
-    // Already an unresolved-manual state (timed-out-unknown / provider-failed-unknown): reconcile
-    // owns these, not cancel. Releasing here could zero a take the provider actually charged.
-    if (outcomeOf(rec.jobState) === "unresolved")
+    // Already an unresolved-manual state (provider-failed-unknown): reconcile owns it, not cancel.
+    // Releasing here could zero a take the provider actually charged. An overdue job is still open.
+    if (outcomeOf(rec.jobState) === "unresolved" && rec.jobState !== "timed-out-unknown")
       return honest(
         false,
         false,

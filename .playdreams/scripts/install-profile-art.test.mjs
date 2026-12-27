@@ -12,11 +12,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative } from "node:path";
 import { before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
+import { installDifferences } from "./lib/prepared-project-testkit.mjs";
+import { fixedGitDir, makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
 import { ignoredStoreDeps, rpcPipes } from "./playdreams-mcp/studio-testkit.mjs";
 import { hookFileOf } from "./settings-hooks-merge.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+process.env.GIT_DIR = fixedGitDir(); // the installer asks for this checkout's commit
 const SRC = join(HERE, "..", "..");
 const PINNED = join(HERE, "__fixtures__", "install-profile", "art-files.json");
 const ART_GROUPS = ["art", "assets", "chat", "civcharts", "pd", "studio"];
@@ -66,6 +68,14 @@ test("the art install holds exactly the pinned file set", () => {
   );
 });
 
+test("every file of the art install has the shipped bytes, except what the profile writes", async () => {
+  const made = [
+    ...[".claude/commands/jen.md", ".claude/settings.json", ".mcp.json", "CLAUDE.md"],
+    ".playdreams/config.json",
+  ];
+  assert.deepEqual((await installDifferences(T, { made })).wrong, []);
+});
+
 test("no _bmad, no Civi or Dani, no Godot tree, no engine files", () => {
   const bad = FILES.filter((f) =>
     /^_bmad\/|personas\/(civi|dani)\/|agents\/(civi|dani)\.md$|commands\/(civi|dani)\.md$|^\.playdreams\/(engines|mcp-servers|code-templates|engine-maps)\/|^autoloads\/|harness-doctrine\.md$/.test(
@@ -100,6 +110,7 @@ test("no gate hooks: the hooks are the art ones plus the libraries shipped modul
     "transcript-anchors.mjs",
     "transcript-extract.mjs",
     "transcript-locate.mjs",
+    "update-recover.mjs",
   ]);
 });
 
@@ -243,9 +254,18 @@ test("the thin CLAUDE.md never imports the doctrine and names the launcher", () 
 });
 
 test("an inspiration record citing a pattern spec is checked, not crashed, in the art install", async () => {
-  const { draw } = await import(pathToFileURL(join(SRC, ".playdreams/scripts/jen-wildcard.mjs")).href);
+  const { draw } = await import(
+    pathToFileURL(join(SRC, ".playdreams/scripts/jen-wildcard.mjs")).href
+  );
   const facets = ["domain", "strategy"];
-  const dir = (title, position) => ({ title, position, intent: "i", winsFor: "w", failsWhen: "f", givesUp: "g" });
+  const dir = (title, position) => ({
+    title,
+    position,
+    intent: "i",
+    winsFor: "w",
+    failsWhen: "f",
+    givesUp: "g",
+  });
   const specRel = ".playdreams/var/jen/ui-patterns/shop.json";
   mkdirSync(join(T, ".playdreams/var/jen/ui-patterns"), { recursive: true });
   mkdirSync(join(T, "refs"), { recursive: true });
@@ -278,7 +298,13 @@ test("an inspiration record citing a pattern spec is checked, not crashed, in th
       schemaVersion: 1,
       topic: "shop",
       surface: "art-direction",
-      prime: { locked: ["16:9"], open: "depiction", hit: "h", reflex: "candy", secondReflex: "muted candy" },
+      prime: {
+        locked: ["16:9"],
+        open: "depiction",
+        hit: "h",
+        reflex: "candy",
+        secondReflex: "muted candy",
+      },
       widen: { wildcard: { seed: 42, facets, cards: draw(3, facets, 42) } },
       choose: {
         axis: "depiction",

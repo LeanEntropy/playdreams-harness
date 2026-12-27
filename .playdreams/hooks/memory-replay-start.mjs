@@ -23,7 +23,8 @@
 // claimOldest refuses (an ambiguity note instead of the context; see there), and a dispatch that
 // fails before its subagent starts has its entry dropped at PostToolUseFailure (dropPending).
 // FEATURE CONTRACTS ride the same entry: feature-contract-gate's block (+ its lifecycle notes) is
-// stored as `context` and appended after the memory block, for any agent type. Its pins go to a
+// stored as `context` and delivered BEFORE the memory block, for any agent type; when both are too
+// long for one hook text, scripts/lib/subagent-delivery.mjs decides what is left out. Its pins go to a
 // tool_use_id-keyed sidecar (PINS_DIR) that log-dispatch takes for the dispatch row, since the
 // prompt no longer carries the block.
 // Never throws, never blocks a subagent.
@@ -39,7 +40,9 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
+import { WORKER_AGENTS } from "../scripts/lib/implementer-brief.mjs";
 import { personaIds } from "../scripts/lib/roles.mjs";
+import { CONTRACT_COMMAND, fitDelivery, rulesBlock } from "../scripts/lib/subagent-delivery.mjs";
 import { BLOCK_OPEN, gatherSources, REPLAY_CEILING } from "../scripts/memory-replay.mjs";
 import { emitReplayEvent } from "../scripts/memory-replay-telemetry.mjs";
 import { HARNESS_ROOT, STATE_DIR } from "../scripts/paths.mjs";
@@ -217,9 +220,17 @@ export function dropPending(payload, { root = HARNESS_ROOT } = {}) {
   }
 }
 
-export const AMBIGUOUS_NOTE =
-  "[harness] Several dispatches of this agent type started together with different queued context (a feature contract or brief). The harness could not tell which one was yours, so it delivered none. If your task names a FEATURE or a BRIEF, ask the orchestrator to paste it into your prompt.";
+// The child knows its own prompt; the hook does not. So the note names the markers to look for there.
+export const AMBIGUOUS_NOTE = [
+  "[harness] Several agents of this type started together with different instructions queued (a brief or a feature contract). The harness could not tell which were yours, so it delivered none. Fetch your own now, going only by the lines in YOUR prompt:",
+  "- `BRIEF: reviewer`: run `node .playdreams/scripts/implementer-brief.mjs --kind reviewer`.",
+  "- `ROLE: impl`, with no `BRIEF: reviewer`, `BRIEF: none` or `AUTHORED-BY:` line: run `node .playdreams/scripts/implementer-brief.mjs`.",
+  CONTRACT_COMMAND,
+  "Follow what they print. If your prompt has none of these lines, continue: no brief or contract is missing.",
+].join("\n");
 
+// The pd- workers hold their brief already: they fetch only the contract.
+const WORKER_NOTE = AMBIGUOUS_NOTE.replace(/^.*implementer-brief\.mjs.*\n/gm, "");
 // Drop every expired entry (a dispatch a later gate denied, or one that never started).
 function prune(base, now) {
   let sessions = [];
@@ -244,7 +255,7 @@ function prune(base, now) {
   }
 }
 
-/** SubagentStart side: → { agent, r?, additionalContext? } (agent null = no memory). Never throws. */
+/** SubagentStart side: → { agent, r?, additionalContext? } (agent null = no memory delivered). Never throws. */
 export function onSubagentStart(payload, { root = HARNESS_ROOT, now = Date.now(), today } = {}) {
   try {
     const type = typeof payload?.agent_type === "string" ? payload.agent_type : "";
@@ -255,12 +266,14 @@ export function onSubagentStart(payload, { root = HARNESS_ROOT, now = Date.now()
     prune(base, now);
     const agent = entry ? (entry.carried ? null : entry.agent) : PERSONAS.has(type) ? type : null;
     const ctx = typeof entry?.context === "string" && entry.context ? entry.context : null;
-    const extra = entry?.ambiguous ? AMBIGUOUS_NOTE : ctx;
+    const extra = entry?.ambiguous ? (WORKER_AGENTS.has(type) ? WORKER_NOTE : AMBIGUOUS_NOTE) : ctx;
     const r = agent ? gatherSources(agent, { root, ...(today ? { now: today } : {}) }) : null;
-    const parts = [r?.block, extra].filter(Boolean);
-    if (!parts.length) return { agent: null };
-    const who = r?.block ? { agent, r } : { agent: null };
-    return { ...who, additionalContext: parts.join("\n\n") };
+    if (!r?.block && !extra) return { agent: null };
+    const rules = r?.block ? rulesBlock(root, agent) : "";
+    const d = fitDelivery({ instructions: extra ?? "", memory: r?.block ?? "", rules, agent });
+    // `agent` + `r` are what the entrypoint logs as replayed: only memory that was really delivered.
+    const who = d.memoryDelivered ? { agent, r } : { agent: null };
+    return { ...who, additionalContext: d.text };
   } catch {
     return { agent: null };
   }

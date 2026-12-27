@@ -187,7 +187,11 @@ test("in a host, Gallery reads never scan; Stop scanning and Rescan drive the ho
   const calls = [];
   let stopped = false;
   const artScan = {
-    state: () => ({ complete: false, progress: { dirsDone: 1, dirsKnown: 2 }, ...(stopped ? { stopped } : {}) }),
+    state: () => ({
+      complete: false,
+      progress: { dirsDone: 1, dirsKnown: 2 },
+      ...(stopped ? { stopped } : {}),
+    }),
     stopScan: () => {
       calls.push("stop");
       stopped = true;
@@ -227,9 +231,15 @@ test("in a host, Gallery reads never scan; Stop scanning and Rescan drive the ho
 });
 
 test("the page: a stopped scan says so, stops fast polling, and hides Stop scanning", async () => {
-  const { pollStep, scanStatusText, showScanStop } = await import("./sprite-studio-assets/gallery-versions.js");
+  const { pollStep, scanStatusText, showScanStop } = await import(
+    "./sprite-studio-assets/gallery-versions.js"
+  );
   assert.equal(showScanStop({ complete: false }), false, "no host scan: nothing to stop");
-  const running = { complete: false, stoppable: true, progress: { dirsDone: 1, dirsKnown: 3, filesDone: 0, filesKnown: 0 } };
+  const running = {
+    complete: false,
+    stoppable: true,
+    progress: { dirsDone: 1, dirsKnown: 3, filesDone: 0, filesKnown: 0 },
+  };
   assert.equal(showScanStop(running), true);
   assert.equal(pollStep(null, { scan: running }).wait, true);
   const stopped = { ...running, stopped: true };

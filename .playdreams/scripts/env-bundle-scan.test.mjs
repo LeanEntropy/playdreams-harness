@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -37,4 +37,21 @@ test("exit 1 with KEY + file on a leak; 0 when clean; 2 when there is nothing to
   const empty = makeTempDir("scan-empty-");
   mkdirSync(join(empty, "sub"));
   assert.equal(run(empty, root).status, 2);
+});
+
+test("a file of any kind is read, and one that cannot be is a failure that names it", () => {
+  const root = makeTempDir("scan-root-");
+  const data = makeTempDir("scan-data-");
+  writeFileSync(join(data, "index.html"), "ok");
+  writeFileSync(join(data, "level.bin"), `x${CANARY}y`);
+  const leak = run(data, root);
+  assert.equal(leak.status, 1);
+  assert.match(leak.stdout, /^OPENAI_API_KEY {2}level\.bin$/m);
+  assert.ok(!`${leak.stdout}${leak.stderr}`.includes(CANARY));
+  const linked = makeTempDir("scan-link-");
+  writeFileSync(join(linked, "index.html"), "ok");
+  symlinkSync(data, join(linked, "more"), "junction");
+  const r = run(linked, root);
+  assert.equal(r.status, 1);
+  assert.match(`${r.stdout}${r.stderr}`, /more is a link/);
 });

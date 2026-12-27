@@ -1,6 +1,7 @@
 // The generator side of a perception request: the exact transport body, the verbatim template,
 // the strict raw-part check before any write, the prepared input built from the pinned source blob,
 // the perception estimate on the ledger row and the billed actual. Mocked fetch only: no spend.
+
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
@@ -13,9 +14,12 @@ import {
   preparePerception,
   preparePerceptionItems,
 } from "./jen-generate-perceive.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { freezeTransform, prepareInput } from "./perception-geometry.mjs";
 import { referringPrompt } from "./perception-prompts.mjs";
 import { encodePng } from "./png-codec.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const NB3 = "gemini-nano-banana-3";
 const pricing = resolveConfig(buildConfig({}), {}).costLedger.pricing;

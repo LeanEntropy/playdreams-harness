@@ -142,3 +142,115 @@ test("stop kills only a leased process: a registered stranger pid survives", asy
   assert.equal(pidAlive(stranger.pid), true, "never killed");
   assert.equal(readRegistry()[keyFor(dir)], undefined, "the registry entry is dropped");
 });
+
+// A prototype whose `npm run dev` runs `script`, a server of its own below npm, as Vite is.
+function npmGame(script) {
+  const dir = makeTempDir("wds-game-");
+  writeFileSync(
+    path.join(dir, "package.json"),
+    JSON.stringify({ name: "g", private: true, scripts: { dev: "node dev.js" } }),
+  );
+  writeFileSync(path.join(dir, "dev.js"), script);
+  return dir;
+}
+const SERVES = `const a = process.argv;
+require("fs").writeFileSync("pid.txt", String(process.pid));
+require("http").createServer((q, r) => r.end("ok")).listen(+a[a.indexOf("--port") + 1], "127.0.0.1");`;
+
+test("stop ends the server itself, not only the program that started it", async () => {
+  const { startServer, stopServer } = await import("./web-dev-server.mjs");
+  // Three times: the times of one process in ten happen to agree without any allowance.
+  for (let i = 0; i < 3; i++) {
+    const dir = npmGame(SERVES);
+    const started = await startServer(dir, { timeoutMs: 60_000 });
+    assert.equal(started.ok, true, started.error);
+    const pid = Number(readFileSync(path.join(dir, "pid.txt"), "utf8"));
+    const r = await stopServer(dir);
+    assert.deepEqual([r.ok, r.stopped, r.verdict], [true, true, "owned"]);
+    for (let n = 0; n < 50 && pidAlive(pid); n++) await new Promise((s) => setTimeout(s, 100));
+    assert.equal(pidAlive(pid), false, "the server below npm is gone");
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    assert.equal(existsSync(dir), false, "the game's folder is free");
+  }
+});
+
+test("a server that goes on after stop is reported, and the command fails", async (t) => {
+  const { createServer } = await import("node:http");
+  const { spawn } = await import("./lib/env-child.mjs");
+  const srv = createServer((_q, r) => r.end("still here"));
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  t.after(() => srv.close());
+  const { port } = srv.address();
+  const dir = makeTempDir("wds-stays-");
+  const writeEntry = () => {
+    const reg = readRegistry();
+    reg[keyFor(dir)] = { dir, pid: 999999999, port, url: `http://127.0.0.1:${port}/` };
+    writeRegistry(reg);
+  };
+  t.after(() => {
+    const reg = readRegistry();
+    delete reg[keyFor(dir)];
+    writeRegistry(reg);
+  });
+  writeEntry();
+  const cli = spawn(process.execPath, [
+    path.join(import.meta.dirname, "web-dev-server.mjs"),
+    "stop",
+    "--dir",
+    dir,
+  ]);
+  let out = "";
+  cli.stdout.on("data", (d) => {
+    out += d;
+  });
+  const code = await new Promise((r) => cli.on("close", r));
+  assert.equal(code, 1);
+  const r = JSON.parse(out);
+  assert.equal(r.stopped, false);
+  assert.match(r.error, new RegExp(`still running.*port ${port}`));
+  assert.ok(readRegistry()[keyFor(dir)], "it is still listed, so it can be stopped again");
+});
+
+test("a dev server that dies at once is not 'started' from an old log or another server", async () => {
+  const { createServer } = await import("node:http");
+  const { LOG_DIR, startServer } = await import("./web-dev-server.mjs");
+  const { mkdirSync } = await import("node:fs");
+  const other = createServer((_q, r) => r.end("another game"));
+  await new Promise((r) => other.listen(0, "127.0.0.1", r));
+  const dir = npmGame("process.exit(1);");
+  const log = path.join(LOG_DIR, `${slugForDir(dir)}.log`);
+  mkdirSync(LOG_DIR, { recursive: true });
+  writeFileSync(log, "  Local:   http://127.0.0.1:5999/\n");
+  try {
+    const opts = { timeoutMs: 8000, basePort: other.address().port, count: 1 };
+    const r = await startServer(dir, opts);
+    assert.equal(r.ok, false, `reported as started: ${r.url}`);
+    assert.match(r.error, /did not become reachable/);
+    assert.equal(readRegistry()[keyFor(dir)], undefined);
+  } finally {
+    other.close();
+    rmSync(log, { force: true });
+  }
+});
+
+test("a caller that needs this game's own server never gets one found by looking around", async () => {
+  const { createServer } = await import("node:http");
+  const { startServer, stopServer } = await import("./web-dev-server.mjs");
+  const other = createServer((_q, r) => r.end("another game"));
+  await new Promise((r) => other.listen(0, "127.0.0.1", r));
+  const dir = npmGame("setTimeout(() => {}, 60000);"); // runs, but serves nothing
+  const opts = { timeoutMs: 6000, basePort: other.address().port, count: 1 };
+  try {
+    const strict = await startServer(dir, { ...opts, ownOnly: true });
+    assert.equal(strict.ok, false, `accepted ${strict.url}`);
+    const loose = await startServer(dir, opts);
+    assert.equal(loose.port, other.address().port, "the fallback for unusual dev scripts stays");
+    const again = await startServer(dir, { ...opts, ownOnly: true });
+    assert.equal(again.ok, false, "nor one that an earlier start had found that way");
+    assert.match(again.error, /may belong to another project/);
+  } finally {
+    other.close();
+    other.closeAllConnections();
+    await stopServer(dir);
+  }
+});

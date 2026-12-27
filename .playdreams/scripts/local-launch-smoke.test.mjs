@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { analyzeFrame } from "./android-frame-check.mjs";
 import { DEFAULT_DEVICE_CLASS, devicePerfVerdict } from "./device-perf-verdict.mjs";
-import { encodeMarkerLines, PROBE_SCHEMA_VERSION } from "./probe-markers.mjs";
 import {
   apksPathFor,
   buildApksArgs,
@@ -19,14 +19,16 @@ import {
   parsePackageName,
   parsePid,
   parseVersionCode,
+  perfSources,
   pickReadyDevices,
   probeChannelCheck,
   scanCrash,
-  perfSources,
+  smokeLimits,
   summarize,
   walkPlan,
   walkVerdict,
 } from "./local-launch-smoke.mjs";
+import { encodeMarkerLines, PROBE_SCHEMA_VERSION } from "./probe-markers.mjs";
 
 const norm = (p) => String(p).replaceAll("\\", "/");
 
@@ -321,6 +323,11 @@ test("walkVerdict FAILS when the final frame is blank even if an earlier splash 
   assert.equal(v.ok, false);
   assert.equal(v.blankFrameCheck, "fail");
   assert.match(v.reason, /final frame is blank/);
+  // A sparse game can fail too. The way out is a person's look, never a lower limit for everybody.
+  assert.match(
+    v.reason,
+    /Look at the last screenshot.*this app alone.*launchSmoke\.minEdgeDensity.*0\.015/s,
+  );
 });
 
 test("walkVerdict FAILS closed when nothing was analyzed", () => {
@@ -401,11 +408,23 @@ test("a build with no perf probe yields NO engine sample and a stated reason", (
 });
 
 test("BYPASS BLOCKED — perfSources ignores a payload that is not bound to THIS launch", () => {
-  const stale = ["stale", ...encodeMarkerLines("perf", enginePayload({ runId: "ffff0000ffff0000" }), { runId: "ffff0000ffff0000" })].join("\n");
+  const stale = [
+    "stale",
+    ...encodeMarkerLines("perf", enginePayload({ runId: "ffff0000ffff0000" }), {
+      runId: "ffff0000ffff0000",
+    }),
+  ].join("\n");
   const s = perfSources(stale, { source: "os" }, { runId: RUN });
-  assert.equal(s.engine, null, "a previous launch's sample must not become this artifact's evidence");
+  assert.equal(
+    s.engine,
+    null,
+    "a previous launch's sample must not become this artifact's evidence",
+  );
   // …and it cannot be laundered into a pass by the verdict layer either.
-  assert.equal(devicePerfVerdict({ ...s, device: { ok: true, serial: "S1" } }).status, "unverifiable");
+  assert.equal(
+    devicePerfVerdict({ ...s, device: { ok: true, serial: "S1" } }).status,
+    "unverifiable",
+  );
 });
 
 test("BYPASS BLOCKED — perfSources refuses to read anything when no run id was injected", () => {
@@ -419,7 +438,11 @@ test("BYPASS BLOCKED — a payload printed outside the launch window is not this
   const t0 = Date.now();
   const old = enginePayload({ launchedAtMs: t0 - 7 * 24 * 3600 * 1000 });
   const log = encodeMarkerLines("perf", old, { runId: RUN }).join("\n");
-  const s = perfSources(log, { source: "os" }, { runId: RUN, window: { startMs: t0, endMs: t0 + 5000 } });
+  const s = perfSources(
+    log,
+    { source: "os" },
+    { runId: RUN, window: { startMs: t0, endMs: t0 + 5000 } },
+  );
   assert.equal(s.engine, null);
   assert.match(s.engineReason, /outside the launch window/);
 });
@@ -453,7 +476,9 @@ test("parsePid takes the launched process, parseApiLevel refuses garbage", () =>
 });
 
 test("a build with no perf probe cannot pass the perf gate, however healthy the OS read looks", () => {
-  const { engine, os } = { ...perfSources("nothing", { source: "os", present: { presentedFps: 60 } }) };
+  const { engine, os } = {
+    ...perfSources("nothing", { source: "os", present: { presentedFps: 60 } }),
+  };
   const v = devicePerfVerdict({ engine, os, device: { ok: true, serial: "S1" } });
   assert.equal(v.status, "unverifiable");
   assert.notEqual(v.status, "pass");
@@ -501,9 +526,45 @@ test("an unbound probe channel FAILS the smoke summary (it no longer degrades to
 });
 
 test("a bound probe channel records the run id, and notes the API<24 pid caveat without unbinding", () => {
-  const c = probeChannelCheck({ runIdInjected: true, runId: "r7", launchedPid: 4242, apiLevel: 23 });
+  const c = probeChannelCheck({
+    runIdInjected: true,
+    runId: "r7",
+    launchedPid: 4242,
+    apiLevel: 23,
+  });
   assert.equal(c.ok, true, "the run id binds the channel; --pid narrowing is a separate concern");
   assert.match(c.detail, /run id r7/);
   assert.match(c.detail, /pid 4242/);
   assert.match(c.detail, /no --pid filter below API 24/);
+});
+
+test("the blank-screen limit can be set for one app alone, and never down to nothing", () => {
+  const edge = (minEdgeDensity, pkg = "com.a.b") =>
+    smokeLimits({ minEdgeDensity }, pkg).minEdgeDensity;
+  assert.deepEqual(smokeLimits(undefined, "com.a.b"), { minColors: 48, minEdgeDensity: 0.015 });
+  assert.equal(edge(0.01), 0.01, "one number is for every app, as before");
+  assert.equal(edge({ "com.a.b": 0.009 }), 0.009);
+  assert.equal(edge({ "com.a.b": 0.009 }, "com.other"), 0.015, "another app keeps the default");
+  assert.equal(edge({ "com.a.b": 0.009 }, "constructor"), 0.015);
+  assert.equal(edge(0.03), 0.03);
+  for (const low of [0, -1, 0.0001]) {
+    assert.equal(edge(low), 0.006);
+    assert.equal(edge({ "com.a.b": low }), 0.006);
+  }
+  for (const wrong of ["0.001", null, [], { "com.a.b": "x" }]) assert.equal(edge(wrong), 0.015);
+});
+
+test("at the lowest limit an empty screen and a smooth gradient are still blank", () => {
+  const frame = (at) => {
+    const [width, height] = [360, 640];
+    const data = Buffer.alloc(width * height * 3);
+    for (let i = 0; i < width * height; i++) data.set(at(i % width, Math.floor(i / width)), i * 3);
+    return { width, height, channels: 3, data };
+  };
+  const limits = smokeLimits({ minEdgeDensity: 0, minColors: 1 }, "com.a.b");
+  const flat = frame(() => [20, 20, 40]);
+  const smooth = frame((x, y) => [Math.floor(x / 2), Math.floor(y / 3), 90]);
+  assert.equal(analyzeFrame(flat, limits).isBlank, true);
+  assert.equal(analyzeFrame(smooth, limits).isBlank, true);
+  assert.equal(analyzeFrame(smooth, { ...limits, minEdgeDensity: 0 }).isBlank, false, "the trap");
 });

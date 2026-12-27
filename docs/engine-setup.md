@@ -21,28 +21,34 @@ Per-machine settings go in the project `.env` ([Setup](setup.md)).
 
 ## Godot
 
-1. Install Godot **4.6 or newer**. The harness reads the project's version from the binary (`godot --version`), so an existing 4.6 project is never migrated underneath you.
-2. Set `GODOT_BIN=<path to the Godot executable>` in `.env`, or put `godot` on `PATH`. A `.env` value beats an OS variable of the same name.
+1. Install Godot **4.6 or newer**. A new project takes the version of the installed Godot. An existing game keeps its own version until you move it.
+2. Run `node .playdreams/scripts/set-godot-bin.mjs "<path to the Godot executable>"`, which sets `GODOT_BIN` in `.env`, or put `godot` on `PATH`. A `.env` value beats an OS variable of the same name. Pictures in the 3D Character Studio need the full path on a local drive (`C:/...`).
 3. Restart Claude Code, then check:
    ```bash
    node .playdreams/scripts/engine-version.mjs   # active version, templates folder, binary path
    node .playdreams/scripts/preflight.mjs        # binary, templates, key, MCP, what this machine can build
    ```
 
-**Binary and project must match.** A 4.7 project needs a 4.7 binary. The floor is 4.6 and there is no ceiling. To switch on purpose, run `/upgrade-engine` (or `/upgrade-engine 4.7`). It updates the project's pins and prints the manual steps. It does not install binaries or templates.
+**Use the Godot version of your game.** If your computer has another version, the session tells you once and changes nothing. You choose:
 
-**Export templates (web, Android and iOS builds only).** Godot loads only the folder named after the exact running build: a 4.8 build uses `export_templates/4.8.stable/`, and a 4.7.2 editor cannot use 4.7.1 templates. Install them in the editor under Manage Export Templates. The harness checks `GODOT_EXPORT_TEMPLATES` first, then the folder beside a portable Godot, then the OS default (`%APPDATA%\Godot\export_templates`, `~/Library/Application Support/Godot/export_templates`, `~/.local/share/godot/export_templates`).
+- **Stay:** point `GODOT_BIN` at the game's version. An export with another version only warns, but Godot itself may fail.
+- **Move:** run `/upgrade-engine` (or `/upgrade-engine 4.7`). It tests the game on the new version, updates the project's version only when that passes, and prints the manual steps. Then play the game yourself. It does not install binaries or templates.
+
+The floor is 4.6 and there is no ceiling.
+
+**Export templates (web, Android, iOS and Windows builds only).** Godot loads only the folder named after the exact running build: a 4.8 build uses `export_templates/4.8.stable/`, and a 4.7.2 editor cannot use 4.7.1 templates. Install them in the editor under Manage Export Templates. The harness checks `GODOT_EXPORT_TEMPLATES` first, then the folder beside a portable Godot, then the OS default (`%APPDATA%\Godot\export_templates`, `~/Library/Application Support/Godot/export_templates`, `~/.local/share/godot/export_templates`).
 
 **Several Godot versions on one machine.** For Android export, `GODOT_BIN_4_7` or `GODOT_BIN_4_6`, whichever matches the project, wins over `GODOT_BIN`.
 
 **Optional:**
-- **GoPeak live editor bridge:** connects Claude to a running editor. It is never a gate. Install it with `node .playdreams/scripts/tool-currency.mjs install`.
+- **GoPeak live editor bridge:** connects Claude to a running editor. It is never a gate, and it is off in new projects. To add it, set `"editorBridge": "gopeak"` in `.playdreams/config.json`, run `node .playdreams/scripts/tool-currency.mjs install` and `node .playdreams/scripts/mcp-build.mjs`, then restart Claude Code.
 - **Project-index tools:** three extra code-search tools need `cd .playdreams/mcp-servers && npm install` once.
 - **Mobile export:** Android needs the SDK and a JDK, and iOS needs macOS and Xcode ([Publishing](publishing.md)).
 
 **Common failures:**
-- *"no Godot binary resolved"* or "set GODOT_BIN": the variable is unset or points at a missing file. Fix `.env`, then restart.
-- *An export fails, or the project upgrades silently:* the templates are for a different build. Install the matching folder.
+- *"no Godot program is set"* or *"GODOT_BIN points at a program that does not exist"*: run `node .playdreams/scripts/set-godot-bin.mjs "<path>"` with the right path, then restart.
+- *An export fails:* the templates are for a different build. Install the matching folder.
+- *The export warns that the project and the binary differ:* use the matching Godot, or move the game with `/upgrade-engine`.
 - *The old binary is still active after you install a new one:* `engine-version.mjs` shows which binary is in use.
 
 ## Unity
@@ -68,13 +74,13 @@ It also asks for the UI system, `ugui` (the default) or `uitoolkit`, and stores 
 
 **Good to know:**
 - Update the plugin with the editor closed. On Windows, the running server locks its own binary and the update rolls back. Afterwards, open the project and run `tool-currency.mjs recover`.
-- Run batch builds through `node .playdreams/scripts/env-run.mjs -- Unity -batchmode ...`.
+- **Tests and builds from the command line:** set `UNITY_EDITOR` in `.env` to the Unity program. `unity-test.mjs --project <dir> --mode EditMode|PlayMode --results <file>` runs the tests with the editor closed. `unity-build.mjs` builds for Android and Windows ([Publishing](publishing.md#unity-builds)). Run other batch commands through `node .playdreams/scripts/env-run.mjs -- Unity -batchmode ...`.
 - A fresh worktree imports every asset again, which takes about 40 minutes on a large project. To skip that, copy a closed checkout's `Library/` with `node .playdreams/scripts/warm-worktree.mjs <worktree> --from <src>`. Both checkouts need the same editor version.
 - The compile check is `unity-validate`, and it passes at zero console errors.
 
 ## Web (Phaser 4 for 2D, three.js for 3D)
 
-Install Node.js 18+ and npm, and nothing else. Web projects use the prototype lane, which has no gates.
+Install Node.js 18+ and npm, and nothing else. An Android app of your game needs more: Node 24, Java 21 and the Android SDK ([Publishing](publishing.md#what-you-need-for-android)). Web projects use the prototype lane, which has no gates.
 
 Each prototype is copied from a template and runs `npm install` itself:
 
@@ -87,8 +93,18 @@ Both templates bring Vite, TypeScript (strict), Biome and Playwright. Scripts: `
 
 The runners take an explicit prototype folder, for example `node .playdreams/scripts/run-web-smoke.mjs --dir <absolute prototype dir>`, and load Playwright from that prototype's `node_modules`.
 
+**To publish,** use `web-release.mjs`, not the prototype's own `dist/`: [Publishing](publishing.md#web-release-phaser-and-threejs).
+
 - **`UNAVAILABLE` from a smoke or capture run:** Playwright is not installed, or the dev server or build did not start. Run `npm install` in the prototype.
-- **Secrets:** never put a secret in a `VITE_`-prefixed variable. The harness blocks a run where a client-prefixed variable holds a secret, and scans `dist/` after each build.
+- **Secrets:** never put a secret in a `VITE_`-prefixed variable: the harness then starts no dev server or preview. A build with a password or key in it stops until you decide ([What can stop a build](publishing.md#what-can-stop-a-build)). A build you run by hand is scanned only through `node .playdreams/scripts/env-run.mjs --web --root <prototype dir> -- npm run build`.
+- **"secret scan could not run":** a warning. The build goes on, but nobody checked it for your keys. What to do depends on the script:
+  - **It builds the web page with Vite or a similar tool:** set `build.outDir` in the Vite config to a plain folder name in the project.
+  - **It makes the page in its own way:** have it write the page into `dist/`.
+  - **It only checks types:** name it `typecheck`, not `build`.
+  - **It builds several packages (turbo, nx):** run the build in the web app's own folder, without the cache (`turbo run build --force`).
+  - **It makes something else, such as icons:** give it a name that does not start with `build`, such as `make:icons`.
+  - **The message names a folder that isn't build output:** the scan takes any `dir:` in the Vite config for one, except Vitest's own `test.dir`. Rename or move that setting, or remove the key from that folder.
+- **"nothing new in it: it may be left over from an earlier build":** if a key is in an older output folder, every build stops until you delete that folder. Replace the key if the folder was ever uploaded.
 
 ## Checklist
 

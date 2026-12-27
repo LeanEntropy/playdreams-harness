@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyAsset, presetFor, renderImport } from "./jen-import-presets.mjs";
+import { classifyAsset, PRESETS, presetFor, renderImport } from "./jen-import-presets.mjs";
 
 test("classifyAsset detects normal maps and ui sprites", () => {
   assert.equal(classifyAsset("art/rock_normal.png"), "pbr_normal");
@@ -62,7 +62,7 @@ test("classifyAsset: directory rules", () => {
   assert.equal(classifyAsset("art/backgrounds/menu.png"), "ui_background");
   assert.equal(classifyAsset("art/pixel/hero.png"), "2d_sprite_pixel");
   assert.equal(classifyAsset("art/portraits/npc.png"), "portrait");
-  assert.equal(classifyAsset("art/tiles/grass.png"), "pbr_albedo_tileable");
+  assert.equal(classifyAsset("art/tiles/grass.png"), "2d_sprite_smooth");
   assert.equal(classifyAsset("art/pbr/stone.png"), "pbr_albedo_tileable");
 });
 
@@ -102,9 +102,66 @@ test("renderImport: has [params] section", () => {
   assert.match(ini, /\[params\]/);
 });
 
-test("renderImport: path is encoded in [remap] source", () => {
-  const ini = renderImport("art/hero.png", "smooth_sprite");
-  assert.match(ini, /path="art\/hero\.png"/);
+// `path` is Godot's own field; the source path there hangs `--import` (4.6 and 4.8).
+test("renderImport never writes a path, and keeps a uid it is given", () => {
+  assert.doesNotMatch(renderImport("art/hero.png", "smooth_sprite"), /^path=/m);
+  assert.match(renderImport("a.png", "ui_sprite", { uid: "uid://abc" }), /^uid="uid:\/\/abc"$/m);
+});
+
+test("classifyAsset matches whole folder names, not substrings", () => {
+  assert.equal(classifyAsset("art/projectiles/arrow.png"), "2d_sprite_smooth");
+  assert.equal(classifyAsset("gui/x.png"), "2d_sprite_smooth");
+  assert.equal(classifyAsset("art\\ui\\x.png"), "ui_sprite");
+  assert.equal(classifyAsset("art/backgrounds/ui/x.png"), "ui_sprite"); // the nearest folder
+});
+
+test("classifyAsset: _color and _normal need more than the suffix", () => {
+  assert.equal(classifyAsset("art/hero_color.png"), "2d_sprite_smooth");
+  assert.equal(classifyAsset("art/pbr/brick_color.png"), "pbr_albedo_tileable");
+  assert.equal(classifyAsset("art/Bricks076_1K-JPG_Color.jpg"), "pbr_albedo_tileable");
+  assert.equal(classifyAsset("art/button_normal.png"), "ui_sprite");
+  assert.equal(classifyAsset("art/ui/panel_normal.png"), "ui_sprite");
+  assert.equal(classifyAsset("art/ui/menu_bg.png"), "ui_background");
+});
+
+test("classifyAsset: only music loops, in every audio format", () => {
+  for (const ext of ["wav", "ogg", "mp3"]) {
+    assert.equal(classifyAsset(`music/a.${ext}`), `audio_${ext}_music`);
+    assert.equal(classifyAsset(`audio/boss_bgm.${ext}`), `audio_${ext}_music`);
+    assert.equal(classifyAsset(`sfx/click.${ext}`), `audio_${ext}_sfx`);
+  }
+  assert.equal(presetFor("audio_wav_music").params["edit/loop_mode"], 2); // 1 is Disabled
+  assert.equal(presetFor("audio_ogg_sfx").params.loop, false);
+  assert.equal(presetFor("audio_mp3_sfx").importer, "mp3");
+});
+
+// The keys real Godot 4.6 AND 4.8 write for each importer (from sidecars both generated). Godot
+// drops an unknown key silently, so a preset may use nothing else.
+const GODOT_KEYS = {
+  texture:
+    "compress/mode compress/high_quality compress/lossy_quality compress/uastc_level compress/rdo_quality_loss compress/hdr_compression compress/normal_map compress/channel_pack mipmaps/generate mipmaps/limit roughness/mode roughness/src_normal process/channel_remap/red process/channel_remap/green process/channel_remap/blue process/channel_remap/alpha process/fix_alpha_border process/premult_alpha process/normal_map_invert_y process/hdr_as_srgb process/hdr_clamp_exposure process/size_limit detect_3d/compress_to",
+  font_data_dynamic:
+    "antialiasing generate_mipmaps disable_embedded_bitmaps multichannel_signed_distance_field msdf_pixel_range msdf_size allow_system_fallback force_autohinter modulate_color_glyphs hinting subpixel_positioning keep_rounding_remainders oversampling fallbacks compress preload language_support script_support opentype_features",
+  wav: "force/8_bit force/mono force/max_rate force/max_rate_hz edit/trim edit/normalize edit/loop_mode edit/loop_begin edit/loop_end compress/mode",
+  oggvorbisstr: "loop loop_offset bpm beat_count bar_beats",
+  mp3: "loop loop_offset bpm beat_count bar_beats",
+  scene:
+    "nodes/root_type nodes/root_name nodes/root_script nodes/apply_root_scale nodes/root_scale nodes/import_as_skeleton_bones nodes/use_name_suffixes nodes/use_node_type_suffixes meshes/ensure_tangents meshes/generate_lods meshes/create_shadow_meshes meshes/light_baking meshes/lightmap_texel_size meshes/force_disable_compression skins/use_named_skins animation/import animation/fps animation/trimming animation/remove_immutable_tracks animation/import_rest_as_RESET import_script/path",
+};
+test("every preset writes only keys Godot itself writes", () => {
+  const kinds = Object.keys(PRESETS);
+  assert.ok(kinds.length >= 18);
+  for (const kind of kinds) {
+    const text = renderImport("a/x.bin", kind);
+    const keys = [...text.split("[params]")[1].matchAll(/^([^=\n]+)=/gm)].map((m) => m[1]);
+    const known = new Set(GODOT_KEYS[presetFor(kind).importer].split(" "));
+    assert.deepEqual(
+      keys.filter((k) => !known.has(k)),
+      [],
+      kind,
+    );
+  }
+  assert.match(renderImport("a/x.svg", "ui_sprite"), /^svg\/scale=/m);
 });
 
 // A packed ORM (occlusion/roughness/metallic) is DATA, not colour: importing it

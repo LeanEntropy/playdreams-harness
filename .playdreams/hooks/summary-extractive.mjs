@@ -13,7 +13,7 @@
 // Split out of precompact-save.mjs so that file stays under the 300-line ceiling and so the
 // prose/tool-line split below is testable without running the hook.
 import { provenanceLine } from "./summary-provenance.mjs";
-import { anchorUnits } from "./transcript-anchors.mjs";
+import { anchorUnits, withoutWipPaths } from "./transcript-anchors.mjs";
 import { isToolLine } from "./transcript-extract.mjs";
 
 // PROSE ONLY. `text` interleaves the assistant's words with the rendered tool calls in the order
@@ -33,11 +33,11 @@ export function proseLines(message) {
 export function buildSummary(messages) {
   const tasks = messages
     .filter((m) => m.role === "user")
-    .map((m) => m.text.slice(0, 300))
+    .map((m) => withoutWipPaths(m.text).slice(0, 300))
     .filter((t) => t.length > 10);
   const work = messages
     .filter((m) => m.role === "assistant")
-    .map((m) => proseLines(m).slice(0, 3).join(" ").slice(0, 200))
+    .map((m) => withoutWipPaths(proseLines(m).slice(0, 3).join(" ")).slice(0, 200))
     .filter((t) => t.length > 10);
   return { tasks, work, touched: touchedIdentifiers(messages) };
 }
@@ -55,7 +55,7 @@ export function touchedIdentifiers(messages, max = 12) {
     if (messages[i].role !== "assistant") continue;
     for (const line of messages[i].text.split("\n")) {
       const l = line.trim().slice(0, 200);
-      if (!TOOL_LINE.test(l) || seen.has(l)) continue;
+      if (!TOOL_LINE.test(l) || seen.has(l) || withoutWipPaths(line) !== line) continue;
       seen.add(l);
       out.unshift(l);
       if (out.length >= max) break;
@@ -77,7 +77,9 @@ function bullets(items, fallback, max = 10) {
 // sentences or a template placeholder. An empty note says so in one line.
 export const HANDOFF_SECTION = "## Handoff";
 export function formatHandoffSection(lines = []) {
-  const body = lines.length ? lines.join("\n") : "- (no handoff signal in the transcript)";
+  const body = lines.length
+    ? withoutWipPaths(lines.join("\n"))
+    : "- (no handoff signal in the transcript)";
   return `${HANDOFF_SECTION}\n\n${body}\n`;
 }
 

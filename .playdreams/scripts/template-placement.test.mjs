@@ -24,8 +24,8 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ENGINE_MARKERS } from "./engine-detect.mjs";
 import { escapingReferences } from "./game-containment.mjs";
-import { scan } from "./game-dir-doctor.mjs";
 import { ENGINES, gameDirRel, resolveGameRoot, setGameDir, validateGameDir } from "./game-dir.mjs";
+import { scan } from "./game-dir-doctor.mjs";
 import { GAME_FACING_SEEDS, resolveDest } from "./install-into.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 

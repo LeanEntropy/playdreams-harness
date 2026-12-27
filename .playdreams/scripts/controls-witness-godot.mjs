@@ -24,6 +24,7 @@ import {
 } from "./feature-verify-record.mjs";
 import { gameDirRel, readConfig, resolveProjectEngine } from "./game-dir.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { repoRoot } from "./paths.mjs";
 import { loadWitnesses, witnessRecord, witnessVerdict } from "./play-witness.mjs";
 import { runCapture } from "./run-capture.mjs";
@@ -69,7 +70,7 @@ export async function controlsWitnessGodot({
   scene,
   witnesses,
   captureFn = runCapture,
-  timeoutMs = 60000,
+  timeoutMs = timeLimits().startMs,
 }) {
   const results = [];
   let status = "ok";

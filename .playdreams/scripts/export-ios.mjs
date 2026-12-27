@@ -9,10 +9,8 @@
 //                       [--team-id <id>] [--version <build>] [--short-version <v>]
 //                       [--require-framework <name>]... [--no-verify-engine] [--dry-run]
 //
-// BLOCKING BY DEFAULT. There is no report-only mode and no `--check` flag to forget: every BLOCKER
-// exits non-zero. The pipeline this generalizes ran its own preflight WITHOUT its `--check` flag, so
-// a genuine blocker (bad bundle id, missing icon) printed and the job went green anyway. A gate you
-// have to remember to arm is not a gate.
+// WHAT IT FINDS IS A WARNING: if Godot can export, there is a project. Only a password or key inside the
+// game waits for the user. The serious findings are saved, and verify-ipa.mjs refuses the upload for them.
 //
 // CREDENTIALS: this script reads a TEAM ID (a public Apple team identifier) and nothing else. It
 // never reads, decodes, prints, or transits a certificate, private key, provisioning profile, or App
@@ -22,7 +20,6 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -47,15 +44,24 @@ import {
   sectionKeys,
 } from "./export-ios-preset.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
-import { spawn } from "./lib/env-child.mjs";
+import { buildFindings, RANK } from "./lib/build-findings.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { godotExport } from "./lib/godot-export-run.mjs";
+import { godotSecrets } from "./lib/godot-secrets.mjs";
+import { listTree, readGdips } from "./lib/ios-export-files.mjs";
+import { saveIosFindings } from "./lib/ios-upload-findings.mjs";
+import { chosenFrom } from "./lib/pick-preset.mjs";
 import { withPipelineEvent } from "./lib/pipeline-event.mjs";
+import { spawnSmokeChild } from "./lib/smoke-child.mjs";
+import { recordBuilt } from "./lib/smoke-record.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
-import { exportLeakCheck } from "./teardown-leak-guard.mjs";
+import { buildLeakWarning } from "./teardown-leak-guard.mjs";
 
 // The pure preset/expectation half lives in export-ios-preset.mjs (300-line house limit);
 // re-exported so importers and tests keep the single import site they had before the split.
 export * from "./export-ios-preset.mjs";
+export { listTree, readGdips } from "./lib/ios-export-files.mjs";
 
 const repoRoot = repoRootFrom(import.meta.url);
 
@@ -90,51 +96,6 @@ export function parseArgs(argv, ownProj) {
   return a;
 }
 
-// ── I/O helpers (thin, so everything above stays pure) ───────────────────────
-
-export function readGdips(
-  gameRoot,
-  { existsFn = existsSync, readdirFn = readdirSync, readFileFn = readFileSync } = {},
-) {
-  const dir = path.join(gameRoot, "ios", "plugins");
-  if (!existsFn(dir)) return [];
-  const out = [];
-  const walk = (d, depth) => {
-    if (depth > 3) return;
-    for (const e of readdirFn(d, { withFileTypes: true })) {
-      const p = path.join(d, e.name);
-      if (e.isDirectory()) walk(p, depth + 1);
-      else if (e.name.endsWith(".gdip"))
-        out.push({ plugin: e.name.replace(/\.gdip$/, ""), text: readFileFn(p, "utf8") });
-    }
-  };
-  try {
-    walk(dir, 0);
-  } catch {
-    /* an unreadable plugin tree yields no expectations, and the caller reports "derived nothing" */
-  }
-  return out;
-}
-
-export function listTree(root, { readdirFn = readdirSync } = {}, depth = 0) {
-  if (depth > 6) return [];
-  let entries;
-  try {
-    entries = readdirFn(root, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const out = [];
-  for (const e of entries) {
-    const p = path.join(root, e.name);
-    out.push(p);
-    // An .xcframework IS a directory; recording it and not descending keeps the list small.
-    if (e.isDirectory() && !/\.(xc)?framework$/.test(e.name))
-      out.push(...listTree(p, { readdirFn }, depth + 1));
-  }
-  return out;
-}
-
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   await withPipelineEvent(
@@ -147,13 +108,15 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       const gameRoot = args.project;
       const teamId = args.teamId ?? process.env.APPLE_TEAM_ID ?? null;
       const presetsPath = path.join(gameRoot, "export_presets.cfg");
+      const findings = buildFindings({ tag: "export-ios" });
       const fail = (msg) => {
-        console.error(`[export-ios] BLOCKED: ${msg}`);
+        console.error(`[export-ios] FAILED: ${msg}`);
+        findings.print(); // one of them may be the reason
         process.exit(1);
       };
 
-      const leak = exportLeakCheck(repoRoot, { release: true }); // always --export-release -> archive
-      if (leak) fail(leak.message);
+      // What is wrong with the game or its settings is a warning: Godot decides if it can export.
+      findings.add(RANK.ship, buildLeakWarning(repoRoot) ?? "");
       if (!existsSync(presetsPath)) fail(`no export_presets.cfg at ${presetsPath}`);
       const original = readFileSync(presetsPath, "utf8");
       const resolved = resolveIosPreset(original, args.preset);
@@ -161,12 +124,11 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       const presetName = resolved.preset.name;
       const options = sectionKeys(original, resolved.preset.options ?? resolved.preset.section);
       const pre = presetBlockers({ options, teamId, presetName });
-      for (const w of pre.warnings) console.warn(`[export-ios] WARNING: ${w}`);
-      if (pre.blockers.length) {
-        for (const b of pre.blockers) console.error(`[export-ios] [X] ${b}`);
-        fail(`${pre.blockers.length} blocking preflight finding(s) — nothing was exported`);
-      }
-      console.log(`[export-ios] preset "${presetName}"  bundle ${pre.bundle}  team ${teamId}`);
+      for (const b of pre.blockers) findings.add(RANK.ship, b);
+      for (const w of pre.warnings) findings.add(RANK.setup, w);
+      console.log(
+        `[export-ios] preset "${presetName}"${chosenFrom(resolved.among)}  bundle ${pre.bundle || "none"}  team ${teamId ?? "none"}`,
+      );
 
       // Engine agreement, same contract as the Android exporter: a mismatch makes every later step
       // meaningless and Godot's own error for it names the templates rather than the binary.
@@ -182,13 +144,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       console.log(
         `[export-ios] engine ${binVersion?.majorMinor ?? "?"} (${picked.source}) vs project ${projectMajorMinor ?? "?"} — ${compat.status}`,
       );
-      // A --dry-run only inspects the preset, and it is the one mode a Windows/Linux developer runs — on a
-      // box whose GODOT_BIN legitimately differs from the runner's. Report the mismatch, do not block on
-      // it; the real export still refuses.
-      if (!compat.ok) {
-        if (args.verifyEngine && !args.dryRun) fail(compat.reason);
-        console.warn(`[export-ios] WARNING: ${compat.reason}`);
-      }
+      if (!compat.ok && args.verifyEngine) findings.add(RANK.setup, compat.reason);
 
       const expected = expectedFrameworks({
         options,
@@ -208,24 +164,38 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         override: args.productName,
       });
       if (args.dryRun) {
-        console.log(
-          `[export-ios] --dry-run: preflight PASSED; would export "${product}" to ${args.out}`,
-        );
+        console.log(`[export-ios] --dry-run: would export "${product}" to ${args.out}`);
         console.log(
           `[export-ios] framework expectations: ${expected.map((e) => `${e.name} (${e.source})`).join(", ") || "NONE DERIVED"}`,
         );
+        findings.print();
         process.exit(0);
       }
+
+      const secrets = godotSecrets({
+        root: repoRoot,
+        project: gameRoot,
+        preset: presetName,
+        platform: "ios",
+        tag: "export-ios",
+      });
+      secrets.before();
 
       // Patch the CI-supplied values in, and restore the committed bytes no matter how this ends — a
       // crashed export must not leave the preset dirty for the next run or for the developer's checkout.
       const backup = `${presetsPath}.export-ios-bak`;
       copyFileSync(presetsPath, backup);
       mkdirSync(args.out, { recursive: true });
-      const featureGate = await iosGate(repoRoot, gameRoot, presetName, args.shortVersion);
-      if (featureGate.refused) fail("build-verify: feature checks did not verify (see above)");
+      const featureGate = await iosGate(
+        repoRoot,
+        gameRoot,
+        presetName,
+        args.shortVersion,
+        picked.bin,
+      );
       const startedAtMs = Date.now();
       let code = 1;
+      let unfinished;
       try {
         writeFileSync(
           presetsPath,
@@ -233,27 +203,33 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
             teamId,
             version: args.version,
             shortVersion: args.shortVersion,
+            projectOnly: true,
           }),
         );
-        code = await new Promise((resolve) => {
-          // Godot's iOS export path is an `.ipa` path even under export_project_only — it derives the
-          // emitted `.xcodeproj` name from this basename and writes the project tree beside it.
-          const target = path.join(args.out, `${product}.ipa`);
-          const child = spawn(
-            picked.bin,
-            ["--headless", "--path", gameRoot, "--export-release", presetName, target],
-            { stdio: "inherit", keepEnv: ["APPLE_TEAM_ID"] },
-          );
-          child.on("error", (e) => {
-            console.error(`[export-ios] spawn failed: ${String(e)}`);
-            resolve(1);
-          });
-          child.on("close", (c) => resolve(c ?? 1));
+        // Godot's iOS export path is an `.ipa` path even under export_project_only — it derives the
+        // emitted `.xcodeproj` name from this basename and writes the project tree beside it.
+        const target = path.join(args.out, `${product}.ipa`);
+        const r = await godotExport({
+          start: () =>
+            spawnSmokeChild(
+              picked.bin,
+              ["--headless", "--path", gameRoot, "--export-release", presetName, target],
+              { stdio: ["ignore", "pipe", "pipe"], keepEnv: ["APPLE_TEAM_ID"] },
+            ),
+          out: path.join(args.out, `${product}.xcodeproj`),
+          what: "the iOS build",
+          limits: timeLimits(repoRoot),
+          onOutput: (d, to) => process[to].write(d),
+          say: (line) => console.log(`[export-ios] ${line}`),
         });
+        if (r.note) console.log(`[export-ios] ${r.note}`);
+        if (r.error) console.error(`[export-ios] spawn failed: ${String(r.error)}`);
+        unfinished = r.reason;
+        code = r.code ?? 1;
       } finally {
         writeFileSync(presetsPath, readFileSync(backup, "utf8"));
       }
-      if (code !== 0) fail(`godot exited ${code}`);
+      if (code !== 0) fail(unfinished ?? `godot exited ${code}`);
 
       // Godot reports success on paths that wrote nothing useful, so the exported tree is inspected
       // rather than trusted. Freshness first: a stale tree from a previous run looks exactly like a build.
@@ -267,21 +243,23 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         startedAtMs,
       });
       if (!fresh.ok) fail(fresh.reason);
-      if (featureGate.post(xcodeproj).blocked) fail("build-verify: the build did not verify");
+      secrets.after(args.out);
+      if (path.resolve(gameRoot) === path.resolve(resolveGameRoot(repoRoot)))
+        recordBuilt(repoRoot, "ios", "export-ios.mjs");
+      for (const text of (await featureGate.post(xcodeproj)).failures)
+        findings.add(RANK.broken, `feature check: ${text}`);
 
       const missing = missingFrameworks(expected, tree);
-      if (missing.length) {
-        for (const m of missing)
-          console.error(
-            `[export-ios] [X] declared framework "${m.name}" (${m.source}) is NOT in the exported tree`,
-          );
-        fail(
-          `${missing.length} declared framework(s) missing — a headless export silently skips wiring the editor does interactively`,
+      for (const m of missing)
+        findings.add(
+          RANK.broken,
+          `declared framework "${m.name}" (${m.source}) is NOT in the exported project: a headless export skips wiring that the editor does`,
         );
-      }
       console.log(
         expected.length
-          ? `[export-ios] frameworks: ${expected.length} declared, all present${expected.some((e) => e.weak) ? " (some matched on plugin NAME — a weaker assertion than a .gdip binary)" : ""}`
+          ? missing.length
+            ? `[export-ios] frameworks: ${missing.length} of ${expected.length} declared are missing`
+            : `[export-ios] frameworks: ${expected.length} declared, all present${expected.some((e) => e.weak) ? " (some matched on plugin NAME — a weaker assertion than a .gdip binary)" : ""}`
           : "[export-ios] frameworks: NO EXPECTATIONS DERIVED — this check asserted nothing; pin them with --require-framework if the project embeds any",
       );
       console.log(`[export-ios] [V] Xcode project at ${xcodeproj}  (scheme "${product}")`);
@@ -294,6 +272,10 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         writeFileSync(process.env.GITHUB_OUTPUT, `scheme=${product}\nxcodeproj=${xcodeproj}\n`, {
           flag: "a",
         });
+      saveIosFindings(repoRoot, "export", findings.serious());
+      saveIosFindings(repoRoot, "secrets", secrets.found);
+      secrets.done();
+      findings.print({ built: true });
       process.exit(0);
     },
     { untilExit: true },

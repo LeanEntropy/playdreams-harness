@@ -109,7 +109,9 @@ export function spanProblems(s, i) {
       `${where}: \`fromFrame\` ${JSON.stringify(s.fromFrame ?? null)} carries no readable f_#### index — the whole value of a registry entry is that its bounds RESOLVE, so an unreadable bound is prose with a schema around it`,
     );
   if (to === null)
-    p.push(`${where}: \`toFrame\` ${JSON.stringify(s.toFrame ?? null)} carries no readable f_#### index`);
+    p.push(
+      `${where}: \`toFrame\` ${JSON.stringify(s.toFrame ?? null)} carries no readable f_#### index`,
+    );
   if (from !== null && to !== null && to - from + 1 < MIN_SPAN_FRAMES)
     p.push(
       `${where}: f_${from}..f_${to} is ${to - from + 1} frame(s) — a span shorter than ${MIN_SPAN_FRAMES} frames is a frame with a name, which is the citation shape the registry exists to replace. If the evidence really is one instant, cite the frame.`,
@@ -211,7 +213,10 @@ export function spanWindow(s) {
  */
 export function spanFitProblems({ spanRef, span, clip, fps, min, max }, where) {
   const p = [];
-  if (!span) return [`${where}: cites span "${spanRef}", which is not in the span registry — a span id that resolves to nothing is a window nobody can look up, and it reads as a citation`];
+  if (!span)
+    return [
+      `${where}: cites span "${spanRef}", which is not in the span registry — a span id that resolves to nothing is a window nobody can look up, and it reads as a citation`,
+    ];
   const w = spanWindow(span);
   if (!w)
     return [
@@ -304,8 +309,12 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     }
     const unknown = [...cited.keys()].filter((id) => !known.has(id));
     const unused = [...known.keys()].filter((id) => !cited.has(id));
-    console.log(`[spans] ${known.size} span(s) registered; ${records.length} measurement record(s)`);
-    console.log(`[spans]   citing a span: ${citing} | citing a bare frame only: ${records.length - citing}`);
+    console.log(
+      `[spans] ${known.size} span(s) registered; ${records.length} measurement record(s)`,
+    );
+    console.log(
+      `[spans]   citing a span: ${citing} | citing a bare frame only: ${records.length - citing}`,
+    );
     if (unknown.length) console.log(`[spans]   cited but NOT registered: ${unknown.join(", ")}`);
     if (unused.length) console.log(`[spans]   registered but never cited: ${unused.join(", ")}`);
     process.exit(0);
@@ -319,7 +328,9 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   if (!doc) {
     // ABSENT IS NOT INVALID. A project with no registry is the normal starting state, and this
     // command must not be the thing that makes creating one feel mandatory before it is useful.
-    console.log(`[spans] no span registry at ${path} — nothing to validate (run --template to start one)`);
+    console.log(
+      `[spans] no span registry at ${path} — nothing to validate (run --template to start one)`,
+    );
     process.exit(0);
   }
   if (v.ok) {

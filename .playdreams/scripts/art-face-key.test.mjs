@@ -1,14 +1,23 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
-import { writeFileSync, readdirSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { test } from "node:test";
+import { auditImage, classifyPixel } from "./art-crop-audit.mjs";
+import {
+  CANVAS_H,
+  CANVAS_W,
+  creamMean,
+  EDGE_MARGIN,
+  faceFromCrop,
+  floodOutside,
+  keyFace,
+  localMax,
+  parseArgs,
+  resample,
+  run,
+} from "./art-face-key.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { encodePng } from "./png-codec.mjs";
-import { classifyPixel, auditImage } from "./art-crop-audit.mjs";
-import {
-  CANVAS_W, CANVAS_H, EDGE_MARGIN, creamMean, floodOutside, localMax, keyFace, resample,
-  faceFromCrop, parseArgs, run,
-} from "./art-face-key.mjs";
 
 const CREAM = [243, 241, 232];
 const NAVY = [45, 65, 109];
@@ -68,20 +77,31 @@ test("THE EDGE MARGIN CLEARS THE FACE'S OWN RIM without reaching an inset glyph"
 
 test("COVERAGE IS LOCAL: a stroke interior is opaque, not a wash of half-alpha", () => {
   const keyed = keyFace(crop(60, 72));
-  let opaque = 0, partial = 0;
+  let opaque = 0,
+    partial = 0;
   for (let i = 0; i < 60 * 72; i++) {
     const a = keyed.data[i * 4 + 3];
     if (a >= 250) opaque += 1;
     else if (a > 0) partial += 1;
   }
-  assert.ok(opaque > partial * 2, `stroke interiors must saturate (opaque ${opaque}, partial ${partial})`);
+  assert.ok(
+    opaque > partial * 2,
+    `stroke interiors must saturate (opaque ${opaque}, partial ${partial})`,
+  );
 });
 
 test("A KEYED FACE HOLDS NO OTHER SLOT'S PIXELS — the whole point, measured by the auditor", () => {
   const keyed = keyFace(crop(60, 72, { hole: true }));
   const a = auditImage(keyed);
   assert.equal(a.foreign, 0, `art-crop-audit found ${JSON.stringify(a.bySlot)} in a keyed face`);
-  assert.equal(classifyPixel(keyed.data[(15 * 60 + 30) * 4], keyed.data[(15 * 60 + 30) * 4 + 1], keyed.data[(15 * 60 + 30) * 4 + 2]), null);
+  assert.equal(
+    classifyPixel(
+      keyed.data[(15 * 60 + 30) * 4],
+      keyed.data[(15 * 60 + 30) * 4 + 1],
+      keyed.data[(15 * 60 + 30) * 4 + 2],
+    ),
+    null,
+  );
 });
 
 test("RESAMPLING IS PREMULTIPLIED, so a transparent pixel's colour never bleeds into ink", () => {
@@ -108,12 +128,18 @@ test("THE SLOT CANVAS IS THE TILE'S, and the whole face is scaled onto it — ne
   assert.equal(png.height, CANVAS_H);
   const bbox = auditImage(png).inkBbox;
   const [w] = bbox.split("x").map(Number);
-  assert.ok(w < CANVAS_W && w > CANVAS_W * 0.5, `the glyph keeps its own inset extent, got ${bbox}`);
+  assert.ok(
+    w < CANVAS_W && w > CANVAS_W * 0.5,
+    `the glyph keeps its own inset extent, got ${bbox}`,
+  );
 });
 
 test("THE CLI REFUSES A MISSING ARGUMENT AND AN UNDRAWABLE RUNG", async () => {
   assert.throws(() => parseArgs(["--faces", "a", "--identity", "b"]), /--out is required/);
-  assert.throws(() => parseArgs(["--faces", "a", "--identity", "b", "--out", "c", "--canvas", "big"]), /wants WxH/);
+  assert.throws(
+    () => parseArgs(["--faces", "a", "--identity", "b", "--out", "c", "--canvas", "big"]),
+    /wants WxH/,
+  );
   const dir = makeTempDir("face-key-");
   writeFileSync(join(dir, "face_00.png"), encodePng(crop(40, 48)));
   const idp = join(dir, "identity.json");
@@ -133,14 +159,20 @@ test("THE CLI WRITES ONE FILE PER SLOT, extracted and drawn alike", async () => 
   const dir = makeTempDir("face-key-run-");
   writeFileSync(join(dir, "face_03.png"), encodePng(crop(60, 72)));
   const idp = join(dir, "identity.json");
-  writeFileSync(idp, JSON.stringify({
-    faces: [
-      { index: 0, rung: "extract", rep: 3 },
-      { index: 1, rung: "procedural", glyphSpec: { kind: "dots", n: 5 } },
-    ],
-  }));
+  writeFileSync(
+    idp,
+    JSON.stringify({
+      faces: [
+        { index: 0, rung: "extract", rep: 3 },
+        { index: 1, rung: "procedural", glyphSpec: { kind: "dots", n: 5 } },
+      ],
+    }),
+  );
   const out = join(dir, "out");
   const rows = await run(["--faces", dir, "--identity", idp, "--out", out], () => {});
   assert.deepEqual(readdirSync(out).sort(), ["tile-face-symbol_00.png", "tile-face-symbol_01.png"]);
-  assert.deepEqual(rows.map((r) => r.rung), ["extract", "procedural"]);
+  assert.deepEqual(
+    rows.map((r) => r.rung),
+    ["extract", "procedural"],
+  );
 });

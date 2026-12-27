@@ -7,7 +7,7 @@ timer runs out, dodge the roaming hazard (it drains your clock) — built on
 testing from the first commit.
 
 It is a real game skeleton, not a tech demo: keyboard **and** touch, procedural
-art (zero binary assets), game feel (tween pops, particle bursts, screen shake),
+art (zero binary assets), game feel (hit freeze, shake, squash, sparks),
 and a clean sim/render split you extend rather than fight.
 
 ## Quick start
@@ -81,6 +81,19 @@ runs with zero binary files. Static files go under `public/assets/`.
 **Input:** keyboard + pointer + touch (floating virtual stick, safe-area-aware
 HUD). Works at desktop and 390×844.
 
+## Impact effects
+
+`src/systems/feel.ts` does the hit freeze, a shake that fades out, squash with a spring back, and a
+flash on the object that was hit. Sizes are in `TUNING.feel`.
+
+- `feel.hit("small" | "normal" | "big", sprite, normal)`: one impact. Most should be small.
+- `feel.update(deltaMs)`: once per frame. It returns the time that is not frozen; the scene gives that
+  to the sim clock. The freeze delays steps and never changes one. In `testMode` nothing freezes.
+- **Reduced motion** (`src/core/motion.ts`): follows the device setting until the player chooses. Key
+  **M** switches it. Call `setReducedMotion(on)` from your settings menu.
+
+Nothing flashes the whole screen, and one object flashes at most 3 times a second.
+
 ## Architecture
 
 ```
@@ -92,12 +105,15 @@ src/
     clock.ts           fixed-timestep accumulator
     env.ts             URL params (testMode, seed)
     errors.ts          global error trap -> getErrors()
+    motion.ts          the reduced-motion switch
+    spring.ts          a damped spring, for anything that swings back
     testApi.ts         installs window.__GAME_TEST__
   game/
     types.ts           pure sim data shapes (no Phaser)
     sim.ts             the whole game as pure, deterministic logic
     config.ts          Phaser GameConfig (FIT scaling, AUTO renderer)
   systems/
+    feel.ts            hit freeze, shake, squash, flash (display only)
     input.ts           keyboard + touch + injected -> one InputIntent
     virtualStick.ts    floating touch stick
   render/
@@ -109,6 +125,7 @@ src/
     PlayScene.ts       owns the sim, mirrors it onto sprites, plays juice
 tests/
   smoke.spec.ts        Playwright: desktop-chromium + mobile-chromium
+  feel.spec.ts         the effects: sizes, back to rest, reduced motion
 ```
 
 The golden rule: **the sim is the source of truth; rendering is a read-only

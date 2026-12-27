@@ -8,7 +8,7 @@ The split behind it: **the model reads, judges and writes; the code measures, re
 
 - **The orchestrator** is your root Claude Code session. It routes work, reads the gate ledger (`.playdreams/var/state/scope-state.json`) before every dispatch, stamps it after every approval, and hands real work to subagents.
 - **Three agents** with their own files: Civi, Jen and Dani.
-- **Implementers and reviewers** are general workers, not named agents. Each runs as a fresh dispatch.
+- **Implementers and reviewers** have an agent file each (`pd-implementer`, `pd-reviewer`) with their fixed rules. They are not personas: you don't adopt them, and each runs as a fresh dispatch.
 - **Tim** is the display name of the BMAD GDS game-architect persona. He runs the architecture workflow in the main session; he is not a fourth agent.
 
 ## The three agents
@@ -34,18 +34,18 @@ Persona sources live in `.playdreams/personas/<agent>/agent.md` (plus `_base/` a
 
 ## How code gets built
 
-One build path for features, fixes and prototypes: **`/write-plan`, then `/execute-plan`.** Each implementer dispatch gets the **implementer brief** (task constraints plus a test-design checklist). Skip it for one dispatch with a whole line `BRIEF: none`, or everywhere with `HARNESS_IMPLEMENTER_BRIEF=0`.
+One build path for features, fixes and prototypes: **`/write-plan`, then `/execute-plan`.** Each task goes to a fresh `pd-implementer`, whose agent file holds the fixed rules and a test-design checklist. To change the rules, edit `.playdreams/workers/pd-implementer.md` or `pd-reviewer.md` and run `node .playdreams/scripts/projection-build.mjs`. To go back to pasting the longer rules into each task, set `"implementerBrief": { "paste": true }` in `.playdreams/config.json`; a later version will remove this way back.
 
 `/execute-plan` enforces:
 
 - **Feature pin:** the work is tied to one feature contract.
-- **Tests first:** a real red, then green, with evidence from `node --test` or GUT.
+- **Tests first:** a real red, then green, with evidence from `node --test`, GUT or Unity's tests.
 - **Test integrity:** tests are not weakened to pass.
 - **Fix budget:** at most 3 reject-and-fix attempts per feature by default; it survives a restart, and when it runs out the harness asks you.
 - **Escalation:** an implementer that fails twice moves up one model tier.
 - **Opt-in reviews:** a review runs only on your yes, as a fresh dispatch at a model tier no weaker than the author's (a hook blocks a weaker one). Findings go to `.playdreams/var/reviews/`.
 
-There is no engineering agent: a general worker with the brief matched a dedicated engineering role in quality, tokens and time (see [Measured results](#measured-results)).
+There is no engineering persona: a general worker with the implementer's rules matched one in quality, tokens and time ([Measured results](#measured-results)).
 
 ## BMAD GDS: only the design half
 

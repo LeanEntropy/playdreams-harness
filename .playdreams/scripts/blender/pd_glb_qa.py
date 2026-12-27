@@ -17,6 +17,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True  # no __pycache__ beside the harness's own files
 
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402

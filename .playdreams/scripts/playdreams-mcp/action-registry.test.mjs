@@ -35,7 +35,8 @@ function pageText() {
 
 /**
  * The studio/art/char tools the real server lists. The project uses Characters (one character
- * under art/characters) and has a (fake) Sketchfab key in its .env, so every char_ tool is listed.
+ * under art/characters), has a (fake) Sketchfab key in its .env and one studio extension, so every
+ * char_ tool is listed.
  */
 async function serverToolNames() {
   const pipes = rpcPipes();
@@ -43,6 +44,9 @@ async function serverToolNames() {
   mkdirSync(join(root, "art", "characters", "fox"), { recursive: true });
   writeFileSync(join(root, "art", "characters", "fox", "character.json"), "{}");
   writeFileSync(join(root, [".", "env"].join("")), "SKETCHFAB_API_KEY=fake-token-for-test\n");
+  const extension = join(root, ".playdreams", "studio-extensions", "local-coat");
+  mkdirSync(extension, { recursive: true });
+  writeFileSync(join(extension, "extension.json"), "{}");
   const srv = await startServer({
     root,
     input: pipes.input,
@@ -165,6 +169,8 @@ test("model-only entries are exactly the pinned set, each with a reason", () => 
     "art_trash_list",
     "art_trash_restore",
     "char_draft",
+    "char_extension_preview",
+    "char_extensions",
     "char_face_clip",
     "char_face_info",
     "char_face_pose",

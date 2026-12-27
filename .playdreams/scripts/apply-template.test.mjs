@@ -71,10 +71,9 @@ test("acquireTarball refuses a missing catalog sha256 even on a cache hit", asyn
 });
 
 test("acquireTarball requires an explicit boolean override for a missing hash", async () => {
-  await assert.rejects(
-    acquireTarball({ id: "x", sha256: "", allowUnhashed: "false" }),
-    { code: "NO_SHA256" },
-  );
+  await assert.rejects(acquireTarball({ id: "x", sha256: "", allowUnhashed: "false" }), {
+    code: "NO_SHA256",
+  });
 });
 
 test("acquireTarball sends the bearer only to the exact templates origin", async (t) => {

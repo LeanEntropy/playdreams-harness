@@ -5,6 +5,7 @@ import {
   figmaColorToHex,
   hexToGodotColor,
   sanitizeClassName,
+  sanitizeCsharpString,
   sanitizeGdscriptIdentifier,
   sanitizeNodeName,
   sanitizeTscnString,
@@ -33,6 +34,14 @@ test("sanitizeTscnString escapes quotes and backslashes", () => {
   assert.equal(sanitizeTscnString(""), "");
 });
 
+test("sanitizeCsharpString escapes every character that ends a C# literal", () => {
+  assert.equal(
+    sanitizeCsharpString("a\u2028b\u2029c\u0085d\u0000"),
+    "a\\u2028b\\u2029c\\u0085d\\u0000",
+  );
+  assert.equal(sanitizeCsharpString('"\\\n'), '\\"\\\\\\n');
+});
+
 test("sanitizeClassName to PascalCase + hexToGodotColor", () => {
   assert.equal(sanitizeClassName("main_menu"), "MainMenu");
   assert.equal(sanitizeClassName("game_over_screen"), "GameOverScreen");
@@ -45,8 +54,9 @@ test("hexToGodotColor handles 8-digit and bad input", () => {
 });
 
 test("figmaColorToHex converts 0-1 floats to hex", () => {
-  assert.equal(figmaColorToHex({ r: 0.914, g: 0.271, b: 0.376, a: 1.0 }), "#e9455f");
-  assert.equal(figmaColorToHex({ r: 0, g: 0, b: 0, a: 0.5 }), "#0000007f");
+  assert.equal(figmaColorToHex({ r: 0.914, g: 0.271, b: 0.376, a: 1.0 }), "#e94560");
+  assert.equal(figmaColorToHex({ r: 0, g: 0, b: 0, a: 0.5 }), "#00000080");
+  assert.equal(figmaColorToHex({ r: Math.fround(233 / 255), g: 0, b: 0 }), "#e90000");
 });
 
 test("ANCHOR_PRESETS map matches godot internal values", () => {

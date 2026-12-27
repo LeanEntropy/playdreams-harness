@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   greenProblems,
+  hasRunner,
   parseGutJunit,
   redProblems,
   runnerFor,
@@ -33,6 +34,11 @@ function project(impl = "export const total = () => 0;\n") {
 }
 const tests = ["tests/total.test.mjs"];
 const ev = (root, argv, t = tests) => runWithEvidence(argv, { cwd: root, root, tests: t });
+
+test("hasRunner: every engine but Unity; an unknown or absent engine keeps the rule", () => {
+  assert.equal(hasRunner("unity"), false);
+  for (const e of ["godot", "web", "unreal", null, undefined]) assert.equal(hasRunner(e), true);
+});
 
 test("REVIEW #3: a command that is not a supported runner is UNSUPPORTED, never evidence", () => {
   const flagged = [NODE, "-e", "process.exit(process.env.TF_FLAG ? 1 : 0)"];

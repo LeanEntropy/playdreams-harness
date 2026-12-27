@@ -51,19 +51,22 @@
 // The deny names the router-resolved tier so the orchestrator can re-dispatch without looking
 // anything up, and names the one-line escape for the false-positive case (drop the declaration).
 //
-// NAMESPACE import + feature detection, never a named import: model-router.mjs is PROJECT-OWNED
-// (seeded once, then never clobbered), so an updated harness can land beside a project's older copy.
+// NAMESPACE import + feature detection, never a named import: a project that edited model-router.mjs
+// beyond its table keeps its file, so an updated harness can land beside an older copy.
 // A named import of an export that copy lacks is a load-time SyntaxError that takes the whole
 // PreToolUse dispatcher down — and a crashed dispatcher gates NOTHING. Where the router predates the
 // reviewer floor, this gate simply does not exist: it could not name a correct tier anyway.
 import {
   declaredAuthorTier,
   dispatchClass,
+  isKnownModel,
   isReviewDispatch,
   isTier,
+  projectRouting,
   routerApi,
 } from "../scripts/lib/dispatch-class.mjs";
 import * as profiles from "../scripts/lib/model-profiles.mjs";
+import { notCheckedNote, rankIn } from "../scripts/lib/routing-config.mjs";
 import { absent, unverifiable, verdict } from "../scripts/verdict.mjs";
 import { isDispatchTool } from "./hook-io.mjs";
 
@@ -76,8 +79,8 @@ export {
 } from "../scripts/lib/dispatch-class.mjs";
 
 /** THE shared review predicate: declared, or labelled a review by description/subagent_type. */
-export function isReviewShaped(toolInput) {
-  return dispatchClass(toolInput) === "review" || isReviewDispatch(toolInput);
+export function isReviewShaped(toolInput, routing = undefined) {
+  return dispatchClass(toolInput, routing) === "review" || isReviewDispatch(toolInput);
 }
 
 // The router tier a reviewer model ranks as: a tier alias as-is, or the FAMILY of a full id of a known
@@ -95,20 +98,35 @@ function reviewerTier(model, api) {
  * tier-names-only rule of 95e2987f): it passes when the family meets the floor and is denied when the
  * family is below the author. An unknown-family string, no router API, or a tier below the author:
  * not ok — a model string the router cannot place proves nothing.
+ * THE ONE EXCEPTION is a name the project's own `routing` setting uses: with no known rank on either
+ * side the review goes ahead as { ok: true, rankChecked: false }, with a reason to show and record.
  */
-export function floorCheck(model, authoredBy, api = routerApi()) {
+export function floorCheck(model, authoredBy, api = routerApi(), routing = projectRouting()) {
   if (!api) return { ok: false, reason: "the installed router exposes no floor API" };
-  if (!isTier(authoredBy, api))
+  if (!isKnownModel(authoredBy, api, routing))
     return { ok: false, reason: `AUTHORED-BY: ${authoredBy} is not a router tier` };
-  const correct = api.modelFor("review", { authoredBy });
+  const rank = (m) => rankIn(m, { ranks: api.TIER_RANK, rankOf: api.rankOf, routing });
   const tier = reviewerTier(model, api);
+  const placed = tier !== null || isKnownModel(model, api, routing);
+  if (placed && (rank(tier ?? model) === null || rank(authoredBy) === null))
+    return { ok: true, rankChecked: false, reason: notCheckedNote(model, authoredBy) };
+  const correct = correctTier(authoredBy, api, rank);
   if (!tier)
     return {
       ok: false,
       reason: `model "${model ?? ""}" is not a router tier, so the floor cannot be checked — pass model: "${correct}"`,
     };
-  if (api.rankOf(tier) >= api.rankOf(authoredBy)) return { ok: true, reason: null };
+  if (rank(tier) >= rank(authoredBy)) return { ok: true, rankChecked: true, reason: null };
   return { ok: false, reason: reason({ authoredBy, model, correct }) };
+}
+
+// The tier to name in a refusal. A full id that only the setting names is asked about as the tier of
+// its rank; an author with no rank gets the strongest tier.
+function correctTier(authoredBy, api, rank) {
+  const tier = isTier(authoredBy, api)
+    ? authoredBy
+    : Object.keys(api.TIER_RANK).find((t) => api.TIER_RANK[t] === rank(authoredBy));
+  return api.modelFor("review", { authoredBy: tier ?? "opus", routing: {} });
 }
 
 export function reason({ authoredBy, model, correct }) {
@@ -150,28 +168,41 @@ export function undeclaredNote(model) {
  * The floor as a VERDICT rather than a boolean, so the states stay distinguishable:
  *   pass          a declaration existed and the reviewer tier cleared it
  *   fail          a declaration existed and the reviewer tier is below it
- *   unverifiable  this IS a review dispatch with a comparable model, and nothing was declared
+ *   unverifiable  this IS a review dispatch with a comparable model, and nothing was declared; or
+ *                 one side is a model only the project's `routing` setting names (rank not checked)
  *   absent        nothing here to decide (not a Task, no tier, not a review, no router)
  * `absent` is the honest code for "the floor has no subject in this payload": it is not a state the
  * gate could have decided and failed to, and collapsing it into `unverifiable` would flood every
  * non-review Task with a note about a rule that does not apply to it.
  */
-export function floorVerdict(payload, api = routerApi()) {
+export function floorVerdict(payload, api = routerApi(), routing = projectRouting()) {
   const na = (why) => absent(why, { of: 0, unit: "review dispatch(es)" });
   if (!isDispatchTool(payload?.tool_name)) return na("not a Task/Agent dispatch");
   if (!api) return na("the installed router exposes no floor API — see this file's header");
   const ti = payload.tool_input ?? {};
   const model = typeof ti.model === "string" ? ti.model.trim() : "";
   // inherit / a full model id / absent -> there is no reviewer tier to compare.
-  if (!isTier(model, api)) return na(`model "${model || "(absent)"}" is not a router tier alias`);
-  if (!isReviewShaped(ti)) return na("the dispatch does not label or declare itself a review");
-  const authoredBy = declaredAuthorTier(`${ti.prompt ?? ""}\n${ti.description ?? ""}`, api);
+  if (!isKnownModel(model, api, routing))
+    return na(`model "${model || "(absent)"}" is not a router tier alias`);
+  if (!isReviewShaped(ti, routing))
+    return na("the dispatch does not label or declare itself a review");
+  const authoredBy = declaredAuthorTier(
+    `${ti.prompt ?? ""}\n${ti.description ?? ""}`,
+    api,
+    routing,
+  );
   if (!authoredBy)
     return unverifiable(undeclaredNote(model), {
       of: 1,
       unit: "review dispatch(es) with a declared author tier",
     });
-  if (api.rankOf(model) >= api.rankOf(authoredBy))
+  const floor = floorCheck(model, authoredBy, api, routing);
+  if (floor.ok && !floor.rankChecked)
+    return unverifiable(`UNVERIFIABLE (model-routing): ${floor.reason}`, {
+      of: 1,
+      unit: "review dispatch(es) with a known rank on both sides",
+    });
+  if (floor.ok)
     return verdict({
       status: "pass",
       checked: 1,
@@ -184,14 +215,14 @@ export function floorVerdict(payload, api = routerApi()) {
     checked: 1,
     of: 1,
     unit: "review dispatch(es) floor-checked",
-    reason: reason({ authoredBy, model, correct: api.modelFor("review", { authoredBy }) }),
+    reason: floor.reason,
   });
 }
 
 // `api` is injectable so the stale-router degradation is testable; production always uses the default.
-export function decide(payload, api = routerApi()) {
+export function decide(payload, api = routerApi(), routing = undefined) {
   try {
-    const v = floorVerdict(payload, api);
+    const v = floorVerdict(payload, api, routing);
     if (v.status === "fail") return { block: true, reason: v.reason, verdict: v };
     // An undeclared review dispatch PROCEEDS, and is visible: the dispatcher prints `warn` notes on
     // allow. `absent` — the floor has no subject here — stays silent, as it always did.

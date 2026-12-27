@@ -166,6 +166,17 @@ export function infoFindings(info, { bundleId = null } = {}) {
   return findings;
 }
 
+// Apple refuses an upload built with an SDK older than its current floor. `name` is DTSDKName
+// ("iphoneos26.0"), which Xcode writes into every app it builds.
+export function sdkFindings(name, floor) {
+  const min = Number(floor);
+  if (!(min > 0)) return [];
+  const major = Number(/^iphoneos(\d+)/.exec(name ?? "")?.[1]);
+  if (!major) return [unasserted("sdk", "the app does not say which iOS SDK built it")];
+  if (major >= min) return [];
+  return [block("sdk", `built with the iOS ${major} SDK, but Apple requires ${min} or newer`)];
+}
+
 // The embedded provisioning profile: is it a DISTRIBUTION profile, for this team and this app, and
 // still valid? `get-task-allow=true` is the one that matters most — it means a DEVELOPMENT profile was
 // shipped as a release build, which App Store processing rejects after the upload has already run.

@@ -3,6 +3,8 @@
 // project; an escalated update shows at every non-compact SessionStart. No cross-window lock.
 // Fail-open: every export returns null / empty on any error and never throws.
 // Async because the migration check loads post-update.mjs lazily (it is heavier than this path).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { resolveHarnessVersion } from "../harness-status.mjs";
 import { inHarnessRepo } from "../paths.mjs";
 import { isNewer, maybeRefresh, readCache } from "../update-check.mjs";
@@ -24,7 +26,10 @@ const forced = (env) => FORCE.test(String(env?.HARNESS_NOTICE_FORCE ?? "").trim(
 export function colorNotice(text, { escalated = false, env = process.env } = {}) {
   if (!text || env?.NO_COLOR !== undefined) return text;
   const c = escalated ? "91" : "95";
-  return text.replace(/^\[PlayDreams\]/gm, () => `\x1b[${c}m●\x1b[0m \x1b[1;${c}mPlayDreams\x1b[0m`);
+  return text.replace(
+    /^\[PlayDreams\]/gm,
+    () => `\x1b[${c}m●\x1b[0m \x1b[1;${c}mPlayDreams\x1b[0m`,
+  );
 }
 
 // A release date `YYYY-MM-DD` as LOCAL midnight (the day rule is local too); null when unparseable.
@@ -46,11 +51,16 @@ function updateNotice(root, now, installed) {
   return { latest: String(cache.latest), installed, behind, security, escalated };
 }
 
+// A first install (`fresh`) is reported only once its steps FAILED: until then they are still running
+// in the background, and nothing was updated.
 async function migrationNotice(root) {
   try {
-    const { postStepsPending } = await import("../post-update.mjs");
+    const { postStepsPending, STAMP_REL } = await import("../post-update.mjs");
     const p = postStepsPending(root);
-    return p?.pending ? { version: p.version } : null;
+    if (!p?.pending) return null;
+    if (!p.fresh) return { version: p.version };
+    const s = JSON.parse(readFileSync(join(root, STAMP_REL), "utf8")); // absent: not finished yet
+    return s.ok === false && s.commit === p.commit ? { version: p.version, fresh: true } : null;
   } catch {
     return null;
   }
@@ -86,9 +96,10 @@ export function noticeText(pending) {
   }
   const m = pending?.migration;
   if (m) {
-    lines.push(
-      `[PlayDreams] Harness update not finished: post-update steps for v${m.version} have not completed. Run: node .playdreams/scripts/post-update.mjs`,
-    );
+    const what = m.fresh
+      ? "Harness setup not finished: a finishing step of the install failed"
+      : `Harness update not finished: post-update steps for v${m.version} have not completed`;
+    lines.push(`[PlayDreams] ${what}. Run: node .playdreams/scripts/post-update.mjs`);
   }
   return lines.length ? lines.join("\n") : null;
 }

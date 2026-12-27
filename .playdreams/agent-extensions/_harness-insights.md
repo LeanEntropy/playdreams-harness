@@ -44,6 +44,8 @@ the central collector every flush; the owner reads them cross-project via
 `telemetry-report.mjs --central` (raw rows — project + text — not just per-category counts).
 Uploading them has its own switch, `PLAYDREAMS_REPORT_INSIGHTS` (default on, recommended: insights
 get harness bugs fixed); `HARNESS_TELEMETRY` never affects it. Off keeps them local until it is on.
+Before the upload the project's own names (folder, engine project, store titles) become `[project]`
+in the text; generic names such as `game` or `web` are left alone. `--scope this-project` notes stay home.
 **`--export` is the offline/local fallback** — a file-to-file harvest into a harness clone when you
 can't use the collector. It is **compaction-safe**: it sources from the active **∪** processed logs,
 so it still harvests insights that a central sync already moved into the processed archive.
@@ -188,7 +190,7 @@ Wording is never grounds for rejection; the record's SHAPE is.
 
 | Field | Values | When required |
 |-------|--------|---------------|
-| `--scope` | `this-project` \| `any-project` | Optional; defaults to `any-project` (this store is harness-scoped). `this-project` is accepted and listed apart in `--report` as a promotion candidate. |
+| `--scope` | `this-project` \| `any-project` | Optional; defaults to `any-project` (this store is harness-scoped). `this-project` is accepted, **never uploaded**, and listed apart in `--report` as a promotion candidate. Only a manual `--export` copies it out. |
 | `--resolved` | `yes` \| `no` | Optional. Did it resolve in-session? |
 | `--reproduced` | `yes` \| `no` | Optional. Did it happen more than once? |
 | `--fix` | the working step | **Required exactly when `--resolved yes` is set on a failure category** (`assumption`, `mcp-reliability`, `gotcha`, `installer`): claiming a failure resolved without naming the working step is the one combination that is refused. `--resolved no` and an omitted `--resolved` both accept the record with no fix. Optional everywhere else. Validated for shape: ≥12 chars, not a placeholder ("n/a", "fixed", "see above"), not a copy of the observation. |

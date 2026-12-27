@@ -132,7 +132,7 @@ export function strandSpring(T,bones,settings,report,root) {
   };
 }
 
-export function springPane(T,model,player,root,edit,bar,saved,persist) {
+export function springPane(T,model,player,root,edit,bar,saved,persist,edits) {
   const settings={
     joints:Array.from({length:edit.count},(_,i)=>edit.prefix+(i+1)),
     lengths:edit.points.slice(1).map((p,i)=>Math.hypot(...p.map((x,k)=>x-edit.points[i][k]))),
@@ -179,15 +179,19 @@ export function springPane(T,model,player,root,edit,bar,saved,persist) {
   };
   const commit=document.createElement("button"),message=document.createElement("small");
   commit.textContent="Save spring revision";
+  let kept=JSON.stringify(settings);
+  const compare=()=>edits.set("spring","Spring settings",JSON.stringify(settings)!==kept);
   const show=record=>message.textContent="Saved / "+record.id.slice(0,13)+" / Unpublished";
-  panel.oninput=()=>message.textContent="Unsaved changes";
+  panel.oninput=()=>{ message.textContent="Unsaved changes"; compare(); };
   commit.onclick=async()=>{
     commit.disabled=true;
     const copy=structuredClone(settings);
     message.textContent="Saving...";
     try {
       const record=await persist(copy);
-      if (JSON.stringify(copy)===JSON.stringify(settings)) show(record);
+      kept=JSON.stringify(copy);
+      compare();
+      if (kept===JSON.stringify(settings)) show(record);
       else message.textContent="Earlier settings saved / Unsaved changes";
     } catch { message.textContent="Save failed. Try again."; }
     finally { commit.disabled=false; }
@@ -195,7 +199,8 @@ export function springPane(T,model,player,root,edit,bar,saved,persist) {
   panel.append(commit,message,save);
   enabled.onchange=()=>{
     panel.hidden=!enabled.checked;
-    mode.textContent=enabled.checked?"Springs · Loop":"Mixer only · Loop";
+    mode.textContent=enabled.checked?"With springs":"Animation only";
+    mode.title=enabled.checked?"Springs move the strand on top of the clip.":"Only the clip moves the model. Springs are off.";
     player.setSpring(enabled.checked?spring:null);
   };
   if (saved) { show(saved); enabled.checked=true; enabled.onchange(); }

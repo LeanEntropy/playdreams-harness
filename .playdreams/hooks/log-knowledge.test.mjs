@@ -18,7 +18,7 @@ import {
   withReuse,
 } from "./log-knowledge.mjs";
 
-const ROOT = "C:/projects/game";
+const ROOT = process.platform === "win32" ? "C:/projects/game" : "/projects/game"; // absolute here
 const read = (file, resp = { file: { filePath: file, content: "x" } }) => ({
   tool_name: "Read",
   tool_input: { file_path: file },
@@ -224,8 +224,8 @@ test("every shipped if-filter is a filter the hook would act on", () => {
   const all = knowledgeGroups().flatMap((g) => g.hooks.map((h) => h.if));
   assert.equal(
     all.length,
-    14 * 4 + 5 + 1,
-    "14 knowledge roots x 4 tools, plus 5 game-code extensions, plus the _bmad SKILL.md Read",
+    15 * 4 + 5 + 1,
+    "15 knowledge roots x 4 tools, plus 5 game-code extensions, plus the _bmad SKILL.md Read",
   );
   for (const cond of all) {
     const [, tool, pattern] = /^(\w+)\((.*)\)$/.exec(cond) ?? [];

@@ -285,4 +285,3 @@ function finishBand(run) {
     meanRowFraction: +(run.sum / rows).toFixed(4),
   };
 }
-

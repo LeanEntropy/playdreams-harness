@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { stampFreshness, writeVerifyRecord } from "../scripts/feature-verify-record.mjs";
 import { recordJenVerdict } from "../scripts/jen-verdict.mjs";
 import { colourPng, fixtureProject } from "../scripts/lib/reference-stage-fixture.mjs";
+import { recordImplDispatch } from "../scripts/lib/test-first-store.mjs";
 import { makeTempDir } from "../scripts/lib/test-tmp.mjs";
 import { FEATURE_VERIFY, SCOPE_STATE } from "../scripts/paths.mjs";
 import { evaluateReleasePolicy } from "../scripts/release-policy.mjs";
@@ -39,7 +40,10 @@ test("skips docs/prototype/non-impl/mid-feature and flags missing Godot", () => 
     godotPresent: true,
   };
   assert.equal(gateDecision({ ...ok, lane: "prototype" }).run, false);
-  assert.equal(gateDecision({ ...ok, stage: "gdd" }).run, false);
+  assert.equal(gateDecision({ ...ok, stage: "gdd" }).run, true, "every stage is checked");
+  assert.equal(gateDecision({ ...ok, stage: "gdd", referenceProject: true }).run, false);
+  const web = { ...ok, stage: "gdd", engine: "web", packageJsonPresent: true };
+  assert.equal(gateDecision(web).run, false, "a web project keeps the implementation-only check");
   assert.equal(gateDecision({ ...ok, featureStatus: "built" }).run, false); // mid-feature
   assert.equal(gateDecision({ ...ok, featureStatus: null }).run, false); // docs-only
   assert.equal(gateDecision({ ...ok, godotPresent: false }).run, "unverifiable");
@@ -428,7 +432,10 @@ test("no Godot warns and records the active feature as unverifiable through rele
   assert.equal(r.block, false);
   assert.equal(r.status, "unverifiable");
   assert.equal(r.skipReason, undefined);
-  assert.match(r.warning, /feature checks are UNVERIFIABLE here: no Godot binary \(set GODOT_BIN\)/);
+  assert.match(
+    r.warning,
+    /feature checks are UNVERIFIABLE here: no Godot binary \(set GODOT_BIN\)/,
+  );
   const saved = JSON.parse(readFileSync(path.join(cwd, FEATURE_VERIFY), "utf8"));
   assert.equal(saved.toolchain.status, "unverifiable");
   assert.equal(saved.toolchain.featureId, "f1");
@@ -439,6 +446,58 @@ test("no Godot warns and records the active feature as unverifiable through rele
   assert.equal(policy().ok, false, "finding Godot alone does not verify missing records");
   writeFileSync(path.join(cwd, SCOPE_STATE), JSON.stringify({ feature: { id: "f2" } }));
   assert.equal(policy().ok, true, "a different feature does not inherit this warning");
+});
+
+test("stage done: no Godot warns and records unverifiable through release; a passing turn clears it", () => {
+  const { root, gate } = proofProject({ stage: "done" });
+  const toolchain = () =>
+    JSON.parse(readFileSync(path.join(root, FEATURE_VERIFY), "utf8")).toolchain;
+  const policy = () => evaluateReleasePolicy({ root, track: "internal", stage: "export" });
+  assert.equal(toolchain(), undefined, "control: no mark yet");
+  assert.equal(policy().ok, true, "control: release is open before the mark");
+  const r = runVerifyGate({ cwd: root, env: {}, onPath: () => null });
+  assert.equal(r.block, false);
+  assert.equal(r.status, "unverifiable");
+  assert.equal(r.skipReason, undefined);
+  assert.match(
+    r.warning,
+    /feature checks are UNVERIFIABLE here: no Godot binary \(set GODOT_BIN\)/,
+  );
+  assert.equal(toolchain().status, "unverifiable");
+  assert.equal(toolchain().featureId, "f1");
+  assert.equal(policy().ok, false);
+  assert.match(policy().reason, /featureVerify.*unverifiable.*GODOT_BIN/i);
+  const later = gate(); // Godot present, the proof matches the code
+  assert.deepEqual([later.block, later.warning], [false, undefined]);
+  assert.equal(toolchain().status, "available");
+  assert.equal(policy().ok, true);
+});
+
+test("no Godot: a finished project is told once per feature, the implementation stage every turn", () => {
+  const turn = (cwd) => runVerifyGate({ cwd, env: {}, onPath: () => null });
+  const cwd = readyProject();
+  assert.match(turn(cwd).warning, /no Godot binary/);
+  assert.match(turn(cwd).warning, /no Godot binary/, "implementation: every turn, as before");
+  const finish = (id) =>
+    writeFileSync(
+      path.join(cwd, SCOPE_STATE),
+      JSON.stringify({
+        lane: "production",
+        stage: "done",
+        engine: { engine: "godot" },
+        feature: { id, status: "done" },
+      }),
+    );
+  finish("f2");
+  assert.match(turn(cwd).warning, /no Godot binary/, "a new feature is told");
+  const again = turn(cwd);
+  assert.equal(again.block, false);
+  assert.equal(again.status, "unverifiable");
+  assert.equal(again.warning, undefined, "the same feature is not told twice");
+  const saved = JSON.parse(readFileSync(path.join(cwd, FEATURE_VERIFY), "utf8"));
+  assert.equal(saved.toolchain.status, "unverifiable", "the release check still sees it");
+  finish("f3");
+  assert.match(turn(cwd).warning, /no Godot binary/);
 });
 
 test("successful verification clears the toolchain warning", () => {
@@ -503,6 +562,10 @@ function artProject({ lane = "production", engine = "godot", baseline = true } =
   );
   if (baseline) stampUiBaseline(root, "f1");
   const gate = () => runVerifyGate({ cwd: root, env: { GODOT_BIN: "/g/godot" } });
+  // These cases edit UI after the capture; its age is the proof cases' subject (proofProject).
+  const saved = JSON.parse(readFileSync(path.join(root, FEATURE_VERIFY), "utf8"));
+  delete saved.capture.provenance?.codeRevision;
+  w(FEATURE_VERIFY, JSON.stringify(saved));
   return { root, png, w, gate };
 }
 
@@ -608,6 +671,150 @@ test("art gate: Unity behaves like Godot", () => {
   assert.equal(gate().block, true);
   assert.equal(recordJenVerdict({ verdict: "accepted", png, root }).status, "pass");
   assert.equal(gate().block, false);
+});
+
+test("Unity: the art gate's warning and the test-first notice are both shown", () => {
+  const { root, gate } = artProject({ engine: "unity" }); // no git: the baseline carries a warning
+  assert.doesNotMatch(gate().warning, /test-first/, "control: not enrolled");
+  recordImplDispatch(root, "f1");
+  const v = gate();
+  assert.equal(v.block, false);
+  assert.match(v.warning, /uncommitted-UI check was unverifiable/);
+  assert.match(v.warning, /test-first: not verified, no Unity runner/);
+});
+
+// ── "Done" must match the current code: proof carries a code-only fingerprint, and one code version
+// stops a turn at most once. ──
+function proofProject({ stage = "implementation", ...o } = {}) {
+  const p = artProject({ baseline: false, ...o });
+  p.w("main.gd", "extends Node\n");
+  const scope = (patch) => {
+    const s = JSON.parse(readFileSync(path.join(p.root, SCOPE_STATE), "utf8"));
+    p.w(SCOPE_STATE, JSON.stringify({ ...s, ...patch }));
+  };
+  scope({ stage });
+  // The three records as the runners stamp them, on the code as it is now.
+  const prove = (patch = {}) => {
+    const stamp = (r, extra) => stampFreshness(r, { featureId: "f1", root: p.root, ...extra });
+    const smoke = stamp({ ok: true });
+    const capture = stamp({ pngPath: p.png }, { pngPath: p.png });
+    p.w(FEATURE_VERIFY, JSON.stringify({ smoke, tests: smoke, capture, ...patch }));
+  };
+  prove();
+  return { ...p, scope, prove };
+}
+
+test("proof: an edit after the proof blocks once per code version, in every stage", () => {
+  for (const stage of ["intake", "implementation", "done"]) {
+    const { w, gate, prove } = proofProject({ stage });
+    assert.deepEqual([gate().block, gate().warning], [false, undefined], `${stage}: fresh`);
+    w("main.gd", "extends Node2D\n");
+    const v = gate();
+    assert.equal(v.block, true, stage);
+    assert.match(v.payload.reason, /proof is outdated: smoke, tests, capture of feature f1/);
+    assert.match(v.payload.reason, /run-smoke\.mjs.*run-capture\.mjs/);
+    assert.match(v.payload.reason, /or end the turn again to accept it as it is/);
+    const again = gate();
+    assert.equal(again.block, false, `${stage}: the same code never blocks twice`);
+    assert.match(again.warning, /^proof: NOT verified on the current code: [^\n]*$/);
+    w("main.gd", "extends Node\n");
+    assert.deepEqual([gate().block, gate().warning], [false, undefined], `${stage}: restored`);
+    w("main.gd", "extends Node3D\n");
+    prove();
+    assert.deepEqual([gate().block, gate().warning], [false, undefined], `${stage}: proven again`);
+    w("main.gd", "extends Node2D\n");
+    assert.equal(gate().block, false, `${stage}: a version already reported stays reported`);
+  }
+});
+
+test("proof: docs, Markdown and import sidecars are not code", () => {
+  const { w, gate } = proofProject();
+  for (const f of ["docs/GDD.md", "README.md", "art/a.png.import"]) w(f, "changed\n");
+  assert.deepEqual([gate().block, gate().warning], [false, undefined]);
+});
+
+test("proof: an edit that keeps size and modified time is still detected", () => {
+  const { root, w, gate, prove } = proofProject();
+  const f = path.join(root, "main.gd");
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(f, old, old);
+  prove();
+  assert.equal(gate().block, false);
+  const { mtime } = statSync(f);
+  w("main.gd", "extends Nope\n");
+  utimesSync(f, mtime, mtime);
+  assert.equal(gate().block, true);
+});
+
+test("proof: records without a code version give a notice, never a block", () => {
+  for (const stage of ["implementation", "done"]) {
+    const { w, gate, prove } = proofProject({ stage });
+    const bare = { ok: true, featureId: "f1" };
+    w("main.gd", "extends Node2D\n");
+    prove({ smoke: bare, tests: bare });
+    const v = gate();
+    assert.equal(v.block, false);
+    assert.match(v.warning, /not verified against the current code: smoke, tests of feature f1/);
+  }
+});
+
+test("proof: a missing or failed record blocks every implementation turn, and once per code version elsewhere", () => {
+  for (const patch of [{ smoke: null }, { tests: { ok: false, featureId: "f1" } }]) {
+    const { w, gate, scope, prove } = proofProject();
+    prove(patch);
+    for (let i = 0; i < 3; i++) {
+      const v = gate();
+      assert.equal(v.block, true, "implementation: every turn");
+      assert.match(v.payload.reason, /verification is incomplete.*end the turn again/s);
+    }
+    scope({ stage: "done" });
+    const v = gate();
+    assert.equal(v.block, true);
+    assert.match(v.payload.reason, /or end the turn again to accept it as it is/);
+    const again = gate();
+    assert.equal(again.block, false);
+    assert.match(again.warning, /^NOT verified: [^\n]*missing or failed[^\n]*$/);
+    w("main.gd", "extends Node2D\n");
+    assert.equal(gate().block, true, "new code: once more");
+    assert.equal(gate().block, false);
+  }
+});
+
+test("proof: a reported stale version never hides the art gate in the implementation stage", () => {
+  const { w, gate, scope } = proofProject();
+  scope({ artGate: { since: "2026-10-17T00:00:00.000Z" } });
+  w("main.gd", "extends Node2D\n");
+  assert.match(gate().payload.reason, /proof is outdated/);
+  for (let i = 0; i < 2; i++) assert.match(gate().payload.reason, /no matching UI baseline/);
+  scope({ stage: "done" });
+  assert.equal(
+    gate().block,
+    false,
+    "outside implementation this code version was already reported",
+  );
+});
+
+test("proof: Unity names its own runners; prototype and web projects are unchanged", () => {
+  const unity = proofProject({ engine: "unity" });
+  unity.w("Assets/A.cs", "class A {}\n");
+  assert.match(unity.gate().payload.reason, /tests-run.*unity-verify-record\.mjs/);
+  const proto = proofProject({ lane: "prototype" });
+  proto.w("main.gd", "extends Node2D\n");
+  assert.match(proto.gate().skipReason, /prototype/);
+  const web = proofProject({ engine: "web" });
+  web.w("src/main.ts", "export {};\n");
+  assert.deepEqual([web.gate().block, web.gate().warning], [false, undefined]);
+  web.prove({ smoke: null });
+  for (let i = 0; i < 2; i++) assert.doesNotMatch(web.gate().payload.reason, /end the turn again/);
+  web.scope({ stage: "done" });
+  assert.match(web.gate().skipReason, /implementation-only/);
+});
+
+test("proof: a missing publisher file outside the implementation stage stops one turn, not every turn", () => {
+  const { root, w } = proofProject({ stage: "done" });
+  w(".env", `PUBLISHER_ENV_FILE=${NOWHERE}\n`);
+  assert.equal(runVerifyGate({ cwd: root, env: {} }).block, true);
+  assert.match(runVerifyGate({ cwd: root, env: {} }).warning, /^NOT verified: .*UNVERIFIABLE/);
 });
 
 // ── terra wave6b #4: after rollout (artGate.since) a missing/mismatched baseline is not grandfathered ──

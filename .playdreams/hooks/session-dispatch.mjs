@@ -1,6 +1,6 @@
 // SessionStart dispatcher: ONE session hook process instead of three. Runs, in
 // the old settings.json order: the resume banner (session-banner core), the
-// detached telemetry flush, and the engine-version sync — the latter now with
+// detached telemetry flush, and the engine-version check — the latter now with
 // the mtime-keyed `godot --version` cache (resolveEngineVersionCached), so the
 // ~1s Godot exec happens only when the binary actually changed.
 // Contract: stdout is injected as session context — plain text, or, when a daily notice is due,
@@ -25,9 +25,8 @@ import { gather } from "./session-banner.mjs";
 import { devDocLine, gitHooksLine, mcpTokenLine } from "./session-repo-checks.mjs";
 import { flushTelemetry, telemetryDisclosure } from "./telemetry-flush.mjs";
 
-// The engine-version sync is GODOT-ONLY machinery: it execs `godot --version` and rewrites
-// engine-maps/godot.json + project.godot. Running it in a Unity or web project was pure
-// cross-engine noise. Fail CLOSED — an undetermined engine gets no Godot reconcile either.
+// The engine-version check is GODOT-ONLY (it execs `godot --version`) and read-only: cross-engine
+// noise in a Unity or web project. Fail CLOSED — an undetermined engine gets no Godot check either.
 export function engineSyncEnabled(env, engine) {
   if (/^(0|false|no|off)$/i.test(env.HARNESS_ENGINE_AUTORECONCILE ?? "")) return false;
   return engine === "godot";
@@ -84,7 +83,8 @@ export function sessionStartOutput(stdout, notice) {
 /**
  * The post-update backstop: an update whose post-steps never completed for the installed commit
  * (an old updater, a crash, a failed step) gets them run now — DETACHED and never awaited, because
- * SessionStart has a 15 s budget — and one [update] line. Not in the harness dev repo. → line|null.
+ * SessionStart has a 30 s limit — and one [update] line, or "" on a first install (nothing was
+ * updated). Not in the harness dev repo. → line|""|null (null = nothing started).
  */
 export async function postStepsPart(root, { spawnFn = spawn, env = process.env } = {}) {
   if (inHarnessRepo(root)) return null;
@@ -102,6 +102,7 @@ export async function postStepsPart(root, { spawnFn = spawn, env = process.env }
     });
     child.unref?.();
   }
+  if (p.fresh) return "";
   return `[update] post-update steps for v${p.version} had not run — running them now (node .playdreams/scripts/post-update.mjs --status to check)`;
 }
 
@@ -184,8 +185,10 @@ if (isEntrypoint(import.meta.url)) {
   }
 
   // 1e. Post-update backstop (postStepsPart): detached spawn, never awaited. Loaded defensively.
+  let stepsStarted = false;
   try {
     const line = await postStepsPart(process.env.CLAUDE_PROJECT_DIR || cwd);
+    stepsStarted = line !== null;
     if (line) parts.postSteps = line;
   } catch {
     /* never block a session on the post-update backstop */
@@ -230,20 +233,21 @@ if (isEntrypoint(import.meta.url)) {
   // 2. Telemetry flush — detached fire-and-forget (telemetry-flush's core; never throws).
   flushTelemetry();
 
-  // 3. Engine-version sync — engine-version-sync's behavior and deps (cached resolver, untested notice).
-  //    Godot projects only (engineSyncEnabled).
+  // 3. Engine-version check (engine-version-sync.mjs): tells, never changes the project. Godot only.
+  let engineScreen = "";
   try {
     const root = process.env.CLAUDE_PROJECT_DIR || cwd;
     if (engineSyncEnabled(process.env, resolveProjectEngine(root))) {
-      const out = syncEngineVersion(liveSyncDeps(root));
-      if (out) parts.engine = out;
+      const { context, screen } = syncEngineVersion(liveSyncDeps(root));
+      if (context) parts.engine = context;
+      if (screen) engineScreen = `[PlayDreams] ${screen}`;
     }
   } catch (e) {
-    // Never block a session on version sync — but never hide the failure either.
-    parts.engine = `[engine] version sync FAILED: ${e?.message ?? e}`;
+    // Never block a session on the version check — but never hide the failure either.
+    parts.engine = `[engine] version check FAILED: ${e?.message ?? e}`;
   }
 
-  // 4. [tools] — external tool currency (tool-currency-alerts.mjs), after the engine sync so a warm
+  // 4. [tools] — external tool currency (tool-currency-alerts.mjs), after the engine check so a warm
   //    engine-version cache is what it reads. Lines on `startup` only; caches only — no network and
   //    no spawn beyond the one shared detached scheduler launch. Loaded defensively (pre-fix project).
   try {
@@ -267,18 +271,20 @@ if (isEntrypoint(import.meta.url)) {
     const { sessionStartNotice } = await import("../scripts/lib/daily-notice.mjs");
     notice = await sessionStartNotice(process.env.CLAUDE_PROJECT_DIR || cwd, {
       source: session.source,
-      migrationRunning: Boolean(parts.postSteps),
+      migrationRunning: stepsStarted,
     });
   } catch {
     /* never block a session on the daily notice */
   }
 
-  // 5b. On screen too: the [mcp] hook-matcher warning (not on compact), the one-time telemetry notice.
+  // 5b. On screen too: another Godot than the game's, the [mcp] hook-matcher warning (not on compact),
+  //     the one-time telemetry notice.
   try {
     const { colorNotice } = await import("../scripts/lib/daily-notice.mjs");
     const warn = hookWarn && session.source !== "compact" ? `[PlayDreams] ${hookWarn}` : null;
     const tel = await telemetryDisclosure(process.env.CLAUDE_PROJECT_DIR || cwd);
-    notice = [notice, warn && colorNotice(warn), tel].filter(Boolean).join("\n");
+    const lines = [engineScreen, warn].filter(Boolean).map((l) => colorNotice(l));
+    notice = [notice, ...lines, tel].filter(Boolean).join("\n");
   } catch {
     /* never block a session on the on-screen notices */
   }

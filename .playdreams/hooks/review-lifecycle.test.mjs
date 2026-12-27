@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { dispatchClass } from "../scripts/lib/dispatch-class.mjs";
 import { openRejection } from "../scripts/lib/review-findings.mjs";
-import { makeTempDir, spawnEnvForTests } from "../scripts/lib/test-tmp.mjs";
+import { engineFreeEnv, makeTempDir } from "../scripts/lib/test-tmp.mjs";
 import { SCOPE_STATE } from "../scripts/paths.mjs";
 import { loadState, saveState } from "../scripts/scope-state.mjs";
 import { decide } from "./feature-dispatch-gate.mjs";
@@ -17,7 +17,8 @@ const ledger = (root) => loadState(join(root, SCOPE_STATE));
 function setStatus(root, status, ...args) {
   return spawnSync(process.execPath, [cli, "set-feature", "--status", status, ...args], {
     cwd: root,
-    env: spawnEnvForTests({ ...process.env, HARNESS_TELEMETRY: "none" }),
+    // No Godot: this file tests rejections, not proof (scripts/scope-state-done-proof.test.mjs does).
+    env: { ...engineFreeEnv(root), HARNESS_TELEMETRY: "none" },
     encoding: "utf8",
     windowsHide: true,
   });
@@ -73,6 +74,14 @@ test("reject then repair refuses done and keeps the rejection open", async () =>
   assert.match(result.stderr, /user.*--override-rejection "<reason>"/i);
   assert.deepEqual(ledger(root), before);
   assert.equal(openRejection(root, "F1").open, true);
+});
+
+test("the owner's --unverified does not close over an open rejection", async () => {
+  const root = await repaired();
+  const result = setStatus(root, "done", "--unverified", "Ship it.");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /open rejection/);
+  assert.equal(ledger(root).feature.status, "reviewed");
 });
 
 test("only a passing re-review of this feature permits done", async () => {

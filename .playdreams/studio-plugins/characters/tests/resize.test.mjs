@@ -56,7 +56,7 @@ test("arrow keys move only the handle's own edge", () => {
 function fakeDom() {
   class El {
     constructor(tag) { this.tag = tag; this.children = []; this.attrs = {}; this.dataset = {}; this.listeners = {}; this.isConnected = true;
-      const props = {}; this.style = { setProperty:(k,v) => props[k] = v, props }; }
+      const props = {}; this.style = { setProperty:(k,v) => props[k] = v, getPropertyValue:k => props[k] ?? "", props }; }
     append(...c) { this.children.push(...c); }
     setAttribute(k,v) { this.attrs[k] = String(v); }
     getAttribute(k) { return this.attrs[k]; }
@@ -118,11 +118,99 @@ test("handles resize by pointer and keyboard, with ARIA and persistence", () => 
   delete globalThis.document;
 });
 
+// The strips around the stage appear after the first Fit, and Settings moves the stage down.
+function strips({ size, observed=true, scrollTop=0, columns="222px 600px 554px" }={}) {
+  const { El, layout, viewport, win } = fakeDom();
+  const box = { top:250, below:80 }, section = new El("section"), strip = new El("div"), scroller = new El("div");
+  let writes = 0, notify;
+  viewport.getBoundingClientRect = () => ({ top:box.top - scrollTop, bottom:box.top - scrollTop + 100 });
+  viewport.parentElement.getBoundingClientRect = () => ({ bottom:box.top - scrollTop + 100 + box.below });
+  viewport.parentElement.children.push(strip,viewport);
+  viewport.parentElement.parentElement = scroller;
+  viewport.closest = () => section;
+  scroller.scrollTop = scrollTop;
+  const { setProperty } = viewport.style;
+  viewport.style.setProperty = (k,v) => { writes++; setProperty(k,v); };
+  win.innerHeight = 720;
+  win.getComputedStyle = el => el === scroller ? { overflowY:"auto" } : { gridTemplateColumns:columns, columnGap:"12px" };
+  const seen = [];
+  if (observed) win.ResizeObserver = class { constructor(run) { notify = run; } observe(el) { seen.push(el); } };
+  const storage = memory();
+  if (size) storage.setItem(storageKey,JSON.stringify(size));
+  const sizer = viewerResize(layout,viewport,{storage,win});
+  return { box, sizer, seen, section, strip, viewport, height:() => sizer.size.h, shown:() => viewport.style.props["--cs-view-h"],
+    writes:() => writes, notify:() => notify() };
+}
+
+test("in one column Fit leaves the inspector's tabs in sight", () => {
+  assert.equal(strips().shown(),"374px");
+  assert.equal(strips({columns:"310px 310px"}).shown(),"374px");
+  assert.equal(strips({columns:"none"}).shown(),"290px","84 px less: two rows of tabs");
+});
+
+test("Fit follows the strips below the stage and everything above it", () => {
+  const s = strips();
+  assert.deepEqual(s.seen,[s.strip,s.section],"the other strips and the whole section, not the stage itself");
+  assert.equal(s.shown(),"374px");
+  s.box.below += 60;
+  s.notify();
+  assert.equal(s.shown(),"314px","a strip appeared below");
+  s.box.below -= 60;
+  s.box.top += 130;
+  s.notify();
+  assert.equal(s.shown(),"244px","only the position changed");
+  const before = s.writes();
+  s.notify();
+  assert.equal(s.writes(),before,"the same size writes nothing, so the observer cannot trigger itself");
+  delete globalThis.document;
+});
+
+test("a scrolled page gives the same Fit height", () => {
+  const s = strips({ scrollTop:400 });
+  assert.equal(s.shown(),"374px");
+  s.box.top += 130;
+  s.notify();
+  assert.equal(s.shown(),"244px");
+  delete globalThis.document;
+});
+
+test("a chosen size is kept, and Fit works without ResizeObserver", () => {
+  const chosen = strips({ size:{w:500,h:600} }), writes = chosen.writes();
+  chosen.box.below += 60;
+  chosen.notify();
+  assert.equal(chosen.shown(),"600px");
+  assert.equal(chosen.writes(),writes);
+  assert.equal(strips({ observed:false }).shown(),"374px");
+  delete globalThis.document;
+});
+
+test("Fit width leaves room for the columns beside the stage", () => {
+  const { layout, viewport, win } = fakeDom();
+  const width = columns => {
+    win.getComputedStyle = () => ({ gridTemplateColumns:columns, columnGap:"12px" });
+    return viewerResize(layout,viewport,{storage:memory(),win}).size.w;
+  };
+  assert.equal(width("222px 600px 554px"),1400-222-310-24,"list, stage, inspector");
+  assert.equal(width("1066px 322px"),1400-310-12,"compact: stage, inspector");
+  assert.equal(width("1400px"),1400,"one column");
+  assert.equal(width("none"),1400,"stacked");
+  delete globalThis.document;
+});
+
+test("the inspector may be as tall as the window has room below the header", () => {
+  const { layout, viewport, win } = fakeDom();
+  viewport.parentElement.getBoundingClientRect = () => ({ top:80, bottom:700 });
+  viewerResize(layout,viewport,{storage:memory(),win});
+  assert.equal(layout.style.props["--cs-room"],1000-80-16+"px");
+  delete globalThis.document;
+});
+
 test("main view wires the resizer and keeps the renderer in step", () => {
   const main = readFileSync(new URL("../client/main.js",import.meta.url),"utf8");
   const viewer = readFileSync(new URL("../client/viewer.js",import.meta.url),"utf8");
   assert.match(main,/<div class="cs-viewport"><figure><\/figure><\/div>/);
   assert.match(main,/viewerResize\(layout,layout\.querySelector\("\.cs-viewport"\)\)/);
+  assert.match(main,/class="cs-viewport">.*\s*<div class="cs-transport"[^]*<div class="cs-budget"/,"the play bar is directly under the stage");
   assert.match(main,/sizer\.controls\(tools\)/);
   assert.match(viewer,/new ResizeObserver\(resize\)/);
   assert.equal(main.includes("viewer-size.js"),false,"one resize module");

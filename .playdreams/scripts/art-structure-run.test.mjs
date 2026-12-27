@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cropRgb } from "./art-decompose.mjs";
 import {
-  CAPTURE,
-  WINDOWS,
   brightRuns,
+  CAPTURE,
   descriptor,
   parseArgs,
   probeBackdrop,
   probeBoardPitch,
   probeDimState,
+  WINDOWS,
 } from "./art-structure-run.mjs";
 
 // RGBA frames, because that is what decodePng hands back.
@@ -97,12 +97,15 @@ test("probeDimState calls a global darkening a tint and refuses when nothing pai
   const w = 20;
   const h = 24;
   const make = (seed, gain) =>
-    cropRgb(rgba(w, h, (x, y) => Math.min(255, ((x * 7 + y * 11 + seed) % 200) * gain + 20)), {
-      x: 0,
-      y: 0,
-      w,
-      h,
-    });
+    cropRgb(
+      rgba(w, h, (x, y) => Math.min(255, ((x * 7 + y * 11 + seed) % 200) * gain + 20)),
+      {
+        x: 0,
+        y: 0,
+        w,
+        h,
+      },
+    );
   const cands = [
     { crop: make(0, 1), w, h },
     { crop: make(0, 0.7), w, h },
@@ -137,9 +140,7 @@ test("probeBackdrop separates a genuinely tiled surface from a smooth gradient",
 test("probeBoardPitch recovers a known lattice pitch from its edge structure", () => {
   const pitchX = 91;
   const pitchY = 110;
-  const f = rgba(CAPTURE.w, CAPTURE.h, (x, y) =>
-    x % pitchX < 3 || y % pitchY < 3 ? 30 : 210,
-  );
+  const f = rgba(CAPTURE.w, CAPTURE.h, (x, y) => (x % pitchX < 3 || y % pitchY < 3 ? 30 : 210));
   const p = probeBoardPitch(f, { x: 0, y: 307, w: 546, h: 660 });
   assert.ok(Math.abs(p.columnPitch.lag - pitchX) <= 2, `column lag ${p.columnPitch.lag}`);
   assert.ok(Math.abs(p.rowPitch.lag - pitchY) <= 2, `row lag ${p.rowPitch.lag}`);

@@ -2,8 +2,8 @@
 # References
 
 Paths relative to `.playdreams/agent-extensions/` (engine deep-dives, second table:
-`.playdreams/engines/<engine>/agent-extensions/`). The always-on Godot style-guide row stays in the
-doctrine's On-demand doctrine section.
+`.playdreams/engines/<engine>/agent-extensions/`). The engine's checks, style guide and web
+rules are always on: `.claude/engine-manual.md`, generated from `.playdreams/engines/<engine>/doctrine.md`.
 
 ## Harness deep-dives
 
@@ -12,7 +12,7 @@ doctrine's On-demand doctrine section.
 | `mcp-quick-reference.md` | MCP tool inventory + per-phase routing |
 | `scripts-index.md` | Generated index of every agent-invocable CLI (purpose, key flags); rebuild via `scripts-index-build.mjs` |
 | `_agent-operating-model.md` | Adoption, light/heavy, variation pipeline, anti-thrash, shared tree, `opus-compat-migrate.mjs` |
-| `_dev-story-harness-wrapper.md` | The GDS dev/review dispatch block |
+| `_dev-story-harness-wrapper.md` | The old pasted rules, used only with `implementerBrief.paste: true` |
 | `_domain-ownership.md` | Art→Jen / design→Civi / growth→Dani — full rule + advisory hook |
 | `_auto-routes.md` | The four one-shot offers: triggers, skills, stamps |
 | `_reference-lane.md` | `/start-from-reference` — route map, gates, isolation |
@@ -21,7 +21,7 @@ doctrine's On-demand doctrine section.
 | `_game-containment.md` | The self-contained game-dir rule + the four places that must agree |
 | `_game-design-knowledge.md` | Discovery knowledge (Civi) |
 | `_telemetry.md` · `_harness-insights.md` · `_memory-budget.md` | Telemetry CLIs · insight lifecycle · memory caps |
-| `_companion.md` · `_superpowers-workflow.md` · `_easing-functions.md` | Human↔AI site + reply inbox · when to invoke a superpowers skill · easing curves |
+| `_companion.md` · `_superpowers-workflow.md` · `_easing-functions.md` | Human↔AI site + reply inbox · when to plan before building · easing curves |
 | `security-guardrails.md` · `_web-runtime-smoke.md` | Web + mobile export rules · COOP/COEP smoke |
 | `_art-direction.md` | Art direction, **Art Source Selection**, production methods (`procedural-bake`, `video-to-frames`) |
 | `_asset-bank.md` · `_image-generation.md` · `_web-art-sourcing.md` · `_video-to-frames.md` | Pack search+import · GenAI prompting · web CC0 · AI clip → sprite frames |
@@ -44,8 +44,10 @@ doctrine's On-demand doctrine section.
 | `godot/_godot-performance-patterns.md` · `_godot-shader-specialist.md` · `_addon-library.md` | Perf · shaders · vetted addons |
 | `godot/_godot-responsive-layout.md` | Fixed-ratio Godot game → responsive (board fills, HUD spreads, popups stay cards) |
 | `godot/_godot-mcp-preflight.md` · `_android-export.md` · `_android-release-verification.md` · `_ios-export.md` | GoPeak preflight · mobile export + release verification |
+| `godot/_windows-export.md` | Windows build, preset, signing, SmartScreen, Steam |
 | `{godot,unity}/_<engine>-vfx-effects.md` | VFX recipe routers (`vfx-plan-generation` plans; these route) |
 | `unity/_unity-preflight.md` · `_unity-ui.md` · `_unity-art-import.md` | Unity MCP preflight · UGUI/UI-Toolkit branch · art import rules |
+| `.playdreams/engines/unity/README.md` § Builds | Unity builds for Android and Windows from the command line (`unity-build.mjs`) |
 | `web/_web-prototype-flow.md` · `_phaser-engineering.md` · `_threejs-engineering.md` | Web prototype lane · Phaser 4 · three.js |
 | `web/_realgpu-perf.md` · `_postcard-sampler-web.md` | Real-GPU perf diagnostic (WebGL2, opt-in) · postcard sampler web kit |
 ## Feature recipes

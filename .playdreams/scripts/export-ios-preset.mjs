@@ -5,6 +5,7 @@
 // Nothing here touches disk, spawns a process, or sees a credential — the whole module is text in,
 // verdict out, which is why every rule below is unit-tested rather than argued about in a comment.
 import path from "node:path";
+import { pickPreset } from "./lib/pick-preset.mjs";
 
 // Bundle ids that are a template's leftover rather than a decision. Shipping one is not a build
 // failure — it is a build that cannot be uploaded at all, discovered after 20 minutes of CI.
@@ -47,8 +48,8 @@ export function sectionKeys(text, section) {
   return keys;
 }
 
-// The iOS preset: by name when the caller pinned one, else the single preset declaring platform="iOS".
-// AMBIGUITY IS A BLOCKER, never a guess — picking the wrong preset silently exports the wrong bundle.
+// The iOS preset: by name when the caller pinned one, else the only or the obvious one declaring
+// platform="iOS" (lib/pick-preset.mjs). A real tie is never guessed: that exports the wrong bundle.
 export function resolveIosPreset(text, wantedName = null) {
   const sections = splitSections(text);
   const presets = [];
@@ -56,7 +57,13 @@ export function resolveIosPreset(text, wantedName = null) {
     if (!/^preset\.\d+$/.test(s.name)) continue;
     const k = sectionKeys(text, s);
     const opt = sections.find((o) => o.name === `${s.name}.options`) ?? null;
-    presets.push({ section: s, options: opt, name: k.name ?? "", platform: k.platform ?? "" });
+    presets.push({
+      section: s,
+      options: opt,
+      name: k.name ?? "",
+      platform: k.platform ?? "",
+      runnable: k.runnable === "true",
+    });
   }
   if (wantedName) {
     const hit = presets.find((p) => p.name === wantedName);
@@ -68,7 +75,8 @@ export function resolveIosPreset(text, wantedName = null) {
         };
   }
   const ios = presets.filter((p) => /^ios$/i.test(p.platform));
-  if (ios.length === 1) return { ok: true, preset: ios[0] };
+  const preset = pickPreset(ios, { defaultName: "iOS", release: true });
+  if (preset) return { ok: true, preset, among: ios.map((p) => p.name) };
   if (!ios.length)
     return {
       ok: false,
@@ -122,7 +130,7 @@ export function presetBlockers({ options = {}, teamId = null, presetName = "" })
   // reads like a template problem.
   if (String(options["application/export_project_only"] ?? "") !== "true")
     blockers.push(
-      "application/export_project_only is not true — Godot must emit an Xcode PROJECT for xcodebuild to archive; set it in the committed preset",
+      "application/export_project_only is not true: export-ios.mjs sets it for its own run, because Xcode makes the .ipa; set it in the committed preset",
     );
   if (!String(teamId ?? "").trim())
     blockers.push(
@@ -150,7 +158,7 @@ export function presetBlockers({ options = {}, teamId = null, presetName = "" })
 // insert) a key inside exactly one section's byte range, leaving every other byte untouched.
 export function setPresetKey(text, section, key, value) {
   const body = text.slice(section.bodyStart, section.end);
-  const line = `${key}="${value}"`;
+  const line = value === true ? `${key}=true` : `${key}="${value}"`;
   const rx = new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\\s*=.*$`, "m");
   const nextBody = rx.test(body)
     ? body.replace(rx, line)
@@ -163,7 +171,7 @@ export function setPresetKey(text, section, key, value) {
 export function patchPresetText(
   text,
   presetName,
-  { teamId = null, version = null, shortVersion = null } = {},
+  { teamId = null, version = null, shortVersion = null, projectOnly = false } = {},
 ) {
   const patch = [
     ["application/app_store_team_id", teamId],
@@ -171,11 +179,13 @@ export function patchPresetText(
     ["application/short_version", shortVersion],
   ].filter(([, v]) => v != null && String(v).trim() !== "");
   let out = text;
+  // Bare: Godot reads a quoted "true" as text. Without it Godot tries to make the .ipa itself.
+  if (projectOnly) patch.push(["application/export_project_only", true]);
   for (const [key, value] of patch) {
     const r = resolveIosPreset(out, presetName);
     if (!r.ok) throw new Error(`patchPresetText: ${r.reason}`);
     const target = r.preset.options ?? r.preset.section;
-    out = setPresetKey(out, target, key, String(value));
+    out = setPresetKey(out, target, key, value === true ? value : String(value));
   }
   return out;
 }

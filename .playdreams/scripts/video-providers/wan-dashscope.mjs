@@ -1,5 +1,5 @@
 // The Wan 2.2 image-to-video adapter on Alibaba Cloud Model Studio (DashScope). Same spec §5.4
-// contract as wan.mjs (RunComfy) and veo.mjs: info, estimateCost, validateRequest, submit, poll,
+// contract as wan.mjs (RunComfy) and omni.mjs: info, estimateCost, validateRequest, submit, poll,
 // fetchResult, cancel. No store writes, no retries (every retry is money), no LLM call, and every
 // refusal that can happen before the network happens before it.
 //
@@ -13,10 +13,19 @@
 // ctx: { fetch, apiKey, apiBase?, clock?, probe? }. apiKey is DASHSCOPE_API_KEY, resolved by the
 // caller; the adapter never reads process.env. The key goes only to the API origin.
 import { readFileSync } from "node:fs";
-import { decodePng, encodePng } from "../png-codec.mjs";
-import { defaultProbe, streamToFile } from "./download.mjs";
+import { decodePng } from "../png-codec.mjs";
+import { paidSubmit, settleJob } from "../video-spend.mjs";
+import { probeClip, streamToFile } from "./download.mjs";
+import { encodeRgb, flattenOnKey } from "./frame-image.mjs";
 import { hasMagentaSuffix } from "./prompt-suffix.mjs";
-import { DASHSCOPE_WAN_MODEL_ID, ProviderError, validateRequest } from "./wan-dashscope-modes.mjs";
+import { goneFrom } from "./provider-error.mjs";
+import {
+  DASHSCOPE_WAN_MODEL_ID,
+  estimateCost,
+  info,
+  ProviderError,
+  validateRequest,
+} from "./wan-dashscope-modes.mjs";
 
 export {
   DASHSCOPE_WAN_MODEL_ID,
@@ -31,7 +40,6 @@ export {
 export const DASHSCOPE_API_BASE = "https://dashscope-intl.aliyuncs.com";
 const SUBMIT_PATH = "/api/v1/services/aigc/video-generation/video-synthesis";
 const WIRE_RESOLUTION = { "480p": "480P", "1080p": "1080P" };
-const KEY_RGB = [0xff, 0x00, 0xff]; // the magenta ground the prompt suffix names
 
 const early = (code, message, field) =>
   new ProviderError(code, message, { field, preNetwork: true });
@@ -79,7 +87,7 @@ async function httpError(res, what, ctx) {
     code === "AUTH"
       ? " (check DASHSCOPE_API_KEY and that its region matches DASHSCOPE_API_BASE)"
       : "";
-  return new ProviderError(
+  const e = new ProviderError(
     code,
     scrub(
       `DashScope ${what} failed: HTTP ${res.status}${hint} ${String(detail).slice(0, 300)}`.trim(),
@@ -87,6 +95,7 @@ async function httpError(res, what, ctx) {
     ),
     { httpStatus: res.status, retryable: res.status === 429 || res.status >= 500 },
   );
+  return Object.assign(e, { gone: goneFrom(res.status, what, j?._rawText === undefined) });
 }
 
 // DashScope refuses a PNG with an alpha channel, so the start frame is flattened onto the magenta
@@ -102,14 +111,8 @@ export function startImageUri(path) {
       "conditioningImages",
     );
   }
-  const d = png.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const a = d[i + 3] / 255;
-    for (let c = 0; c < 3; c++) d[i + c] = Math.round(d[i + c] * a + KEY_RGB[c] * (1 - a));
-    d[i + 3] = 255;
-  }
-  const rgb = encodePng({ width: png.width, height: png.height, data: d, colorType: 2 });
-  return `data:image/png;base64,${rgb.toString("base64")}`;
+  flattenOnKey(png);
+  return `data:image/png;base64,${encodeRgb(png).toString("base64")}`;
 }
 
 /** The JSON submit body. Exported for tests; called only after every pre-network check. */
@@ -143,8 +146,14 @@ export async function submit(req, ctx) {
   if (typeof req.clientRequestId !== "string" || req.clientRequestId === "")
     throw early("MISSING_CLIENT_REQUEST_ID", "clientRequestId is required", "clientRequestId");
   requireKey(ctx);
-  const fetchImpl = transport(ctx);
+  transport(ctx);
   const body = buildSubmitBody(req);
+  // The spending cap (video-spend.mjs): the last check, so nothing is reserved for a bad request.
+  const usd = estimateCost(req).upperBoundUsd;
+  return paidSubmit(info.providerId, req, usd, ctx, (fetchImpl) => post(fetchImpl, body, ctx));
+}
+
+async function post(fetchImpl, body, ctx) {
   const res = await fetchImpl(`${base(ctx)}${SUBMIT_PATH}`, {
     method: "POST",
     headers: { ...auth(ctx), "Content-Type": "application/json", "X-DashScope-Async": "enable" },
@@ -175,7 +184,8 @@ const STATE = {
   CANCELED: "cancelled",
 };
 
-// Alibaba documents that failed requests are not billed; a success bills the mode-table price.
+// Only the documented model gets its money back: wan-dashscope-modes.mjs quotes Alibaba's price page
+// for wan2.2-i2v-plus. A model added there needs its own such line. A success bills the table price.
 function billingFor(state) {
   if (state === "succeeded") return { status: "charged", usd: null };
   if (state === "failed" || state === "cancelled") return { status: "not-charged", usd: null };
@@ -204,7 +214,10 @@ export async function poll(providerJobId, ctx) {
           message: scrub(o.message ?? "DashScope task failed", ctx),
         }
       : null;
-  return { state, progress: null, error, billing: billingFor(state), raw: { status, url } };
+  const billing = billingFor(state);
+  settleJob(info.providerId, providerJobId, billing);
+  const gone = status === "UNKNOWN"; // DashScope's word for a task it does not know (any more)
+  return { state, progress: null, error, billing, gone, raw: { status, url } };
 }
 
 // The video URL is Alibaba's object storage, not the API: the key is never sent with the download.
@@ -232,15 +245,8 @@ export async function fetchResult(providerJobId, destPath, ctx) {
   if (!res.ok) throw await httpError(res, "download", ctx);
   if (!res.body) throw new ProviderError("NO_ARTIFACT", "download response had no body");
   const { bytes, sha256 } = await streamToFile(res, destPath);
-  const dims = (ctx.probe ?? defaultProbe)(destPath, ctx) ?? {};
-  return {
-    bytes,
-    sha256,
-    mimeType: res.headers.get("content-type") ?? "video/mp4",
-    durationSec: dims.durationSec ?? null,
-    width: dims.width ?? null,
-    height: dims.height ?? null,
-  };
+  const mimeType = res.headers.get("content-type") ?? "video/mp4";
+  return probeClip(destPath, ctx, { bytes, sha256, mimeType });
 }
 
 // The API reference documents no cancel endpoint, so a cancel is never confirmed.

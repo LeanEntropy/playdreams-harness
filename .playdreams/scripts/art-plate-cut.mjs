@@ -79,8 +79,12 @@ export function cutBand(png, band) {
   const data = new Uint8Array(band.w * band.h * 4);
   for (let y = 0; y < band.h; y++)
     for (let x = 0; x < band.w; x++) {
-      const s = ((band.y + y) * png.width + band.x + x) * 4, d = (y * band.w + x) * 4;
-      data[d] = png.data[s]; data[d + 1] = png.data[s + 1]; data[d + 2] = png.data[s + 2]; data[d + 3] = 255;
+      const s = ((band.y + y) * png.width + band.x + x) * 4,
+        d = (y * band.w + x) * 4;
+      data[d] = png.data[s];
+      data[d + 1] = png.data[s + 1];
+      data[d + 2] = png.data[s + 2];
+      data[d + 3] = 255;
     }
   return { width: band.w, height: band.h, data };
 }
@@ -99,21 +103,36 @@ export function edgeFromPlate(plate, { w, h } = DEFAULT_EDGE, { feather = FEATHE
   // band has to disappear into.
   const srcW = Math.max(2, Math.round(plate.width * 0.35));
   const srcH = Math.max(2, Math.round(plate.height * 0.12));
-  const srcX = Math.round((plate.width - srcW) / 2), srcY = plate.height - srcH;
+  const srcX = Math.round((plate.width - srcW) / 2),
+    srcY = plate.height - srcH;
   const data = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const sx = Math.min(plate.width - 1, srcX + Math.round((x / Math.max(1, w - 1)) * (srcW - 1)));
-      const sy = Math.min(plate.height - 1, srcY + Math.round((y / Math.max(1, h - 1)) * (srcH - 1)));
-      const s = (sy * plate.width + sx) * 4, d = (y * w + x) * 4;
+      const sx = Math.min(
+        plate.width - 1,
+        srcX + Math.round((x / Math.max(1, w - 1)) * (srcW - 1)),
+      );
+      const sy = Math.min(
+        plate.height - 1,
+        srcY + Math.round((y / Math.max(1, h - 1)) * (srcH - 1)),
+      );
+      const s = (sy * plate.width + sx) * 4,
+        d = (y * w + x) * 4;
       // FEATHER ON ALL FOUR SIDES. The engine draws ONE texture at both the bottom-left and the
       // bottom-right corner, unflipped, so a feather that runs one way is opaque against the screen
       // on the other side — that is what produced a 29.7 seam at x=636. Fading out on every side
       // is the only shape that cannot form an edge at either position.
       const t = (v, span) => Math.min(1, v / Math.max(1, span));
       const span = feather * 0.5;
-      const a = Math.min(t(x, span * w), t(w - 1 - x, span * w), t(y, span * h), t(h - 1 - y, span * h));
-      data[d] = plate.data[s]; data[d + 1] = plate.data[s + 1]; data[d + 2] = plate.data[s + 2];
+      const a = Math.min(
+        t(x, span * w),
+        t(w - 1 - x, span * w),
+        t(y, span * h),
+        t(h - 1 - y, span * h),
+      );
+      data[d] = plate.data[s];
+      data[d + 1] = plate.data[s + 1];
+      data[d + 2] = plate.data[s + 2];
       data[d + 3] = Math.round(255 * Math.max(0, Math.min(1, a)));
     }
   }
@@ -131,7 +150,8 @@ export function parseArgs(argv) {
     o[flag] = val;
   }
   if (!o.out) throw new Error("--out is required");
-  const cut = Boolean(o.frame || o.band), edge = Boolean(o["edge-from"]);
+  const cut = Boolean(o.frame || o.band),
+    edge = Boolean(o["edge-from"]);
   if (cut === edge) throw new Error("pass either --frame with --band, or --edge-from");
   if (cut && !(o.frame && o.band)) throw new Error("--frame and --band go together");
   return o;
@@ -150,8 +170,9 @@ export function run(argv, log = console.log) {
     img = cutBand(src, band);
     const feather = o.feather == null ? 0 : Number(o.feather);
     if (feather > 0) featherEdges(img, feather);
-    what = `cut ${band.x},${band.y},${band.w},${band.h} out of ${o.frame} (${src.width}x${src.height}) — no resample, no fill`
-      + (feather > 0 ? `; alpha feathered to zero over the outer ${feather} px` : "");
+    what =
+      `cut ${band.x},${band.y},${band.w},${band.h} out of ${o.frame} (${src.width}x${src.height}) — no resample, no fill` +
+      (feather > 0 ? `; alpha feathered to zero over the outer ${feather} px` : "");
   }
   mkdirSync(dirname(o.out), { recursive: true });
   writeFileSync(o.out, encodePng(img));

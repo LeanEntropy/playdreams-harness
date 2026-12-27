@@ -24,15 +24,17 @@
 //     implementer's own (self-review).
 //   - declaring a feature: must carry `AUTHORED-BY: <tier>` and a `model:` tier that clears the
 //     reviewer floor (model-routing-gate floorCheck, the router's rank). Otherwise DENY. Allowed, it
-//     leaves a pending entry so the findings land in var/reviews/<ID>.jsonl when it stops.
+//     leaves a pending entry so the findings land in var/reviews/<ID>.jsonl when it stops. A model
+//     only the project's `routing` setting names has no rank: allowed, recorded "rank not checked".
 //
 // Everything else allows. A hook failure allows and says so (fail-open, stated).
 import { join } from "node:path";
-import { dispatchClass } from "../scripts/lib/dispatch-class.mjs";
+import { dispatchClass, projectRouting, routerApi } from "../scripts/lib/dispatch-class.mjs";
 import { listContractIds } from "../scripts/lib/feature-contract-store.mjs";
 import { harnessRoot } from "../scripts/lib/repo-root.mjs";
 import { openRejection, recordPendingReview } from "../scripts/lib/review-findings.mjs";
-import { recordImplDispatch } from "../scripts/lib/test-first-store.mjs";
+import { RANK_NOT_CHECKED } from "../scripts/lib/routing-config.mjs";
+import { isNewFeature, recordImplDispatch } from "../scripts/lib/test-first-store.mjs";
 import { HARNESS_ROOT, SCOPE_STATE } from "../scripts/paths.mjs";
 import { GateError, loadState, saveState } from "../scripts/scope-state.mjs";
 import { parseDeclarations } from "./feature-contract-gate.mjs";
@@ -52,19 +54,20 @@ export const declaresNone = (prompt) => wholeLineMatches(prompt, NONE_RE).length
 
 const deny = (reason) => ({ block: true, reason: `BLOCKED (feature-dispatch): ${reason}` });
 
-function reviewDecision(payload, ti, prompt, ids, rootOpt) {
+function reviewDecision(payload, ti, prompt, ids, rootOpt, routing) {
   if (typeof ti.resume === "string" && ti.resume.trim())
     return deny(
       `a review must be a FRESH dispatch, but this one resumes agent ${ti.resume.trim()} — a resumed context may be the implementer's own (self-review).\n  Drop resume: and dispatch a new reviewer.`,
     );
   if (!ids.length) return { block: false };
-  const authoredBy = declaredAuthorTier(prompt);
+  const authoredBy = declaredAuthorTier(prompt, routerApi(), routing);
   if (!authoredBy)
     return deny(
       "a review of a feature must state the author's tier and its own model so the reviewer floor holds.\n" +
         "  Add the whole line  AUTHORED-BY: <implementer tier>  and pass model: from  node .playdreams/scripts/model-router.mjs review --authoredBy <tier>",
     );
-  const floor = floorCheck(typeof ti.model === "string" ? ti.model.trim() : "", authoredBy);
+  const model = typeof ti.model === "string" ? ti.model.trim() : "";
+  const floor = floorCheck(model, authoredBy, routerApi(), routing);
   if (!floor.ok)
     return deny(
       `the reviewer floor does not hold for this feature review — ${floor.reason}\n` +
@@ -76,7 +79,9 @@ function reviewDecision(payload, ti, prompt, ids, rootOpt) {
     model: ti.model,
     authoredBy,
     description: ti.description ?? "",
+    floor: floor.rankChecked ? "checked" : RANK_NOT_CHECKED,
   });
+  // model-routing-gate runs on the same payload and shows the "rank not checked" warning.
   return { block: false };
 }
 
@@ -96,6 +101,7 @@ function implDecision(payload, prompt, ids, rootOpt) {
       );
     return { block: false };
   }
+  const fresh = new Set(ids.filter((id) => isNewFeature(root, id, s))); // before the ledger moves
   if (cur.id && ids.includes(cur.id) && cur.status !== "done") {
     const rejection = openRejection(root, cur.id);
     let step;
@@ -110,7 +116,11 @@ function implDecision(payload, prompt, ids, rootOpt) {
     }
     saveState(step.state, p);
   }
-  for (const id of ids) recordImplDispatch(root, id, { dispatchId: payload.tool_use_id ?? null });
+  for (const id of ids)
+    recordImplDispatch(root, id, {
+      dispatchId: payload.tool_use_id ?? null,
+      fresh: fresh.has(id),
+    });
   return { block: false };
 }
 
@@ -120,8 +130,9 @@ export function decide(payload, { root: rootOpt } = {}) {
   const prompt = typeof ti.prompt === "string" ? ti.prompt : "";
   try {
     const ids = parseDeclarations(prompt).map((d) => d.id);
-    const kind = dispatchClass(ti);
-    if (kind === "review") return reviewDecision(payload, ti, prompt, ids, rootOpt);
+    const routing = projectRouting(rootOpt);
+    const kind = dispatchClass(ti, routing);
+    if (kind === "review") return reviewDecision(payload, ti, prompt, ids, rootOpt, routing);
     if (kind === "other") {
       if (ids.length && isReviewDispatch(ti))
         return {

@@ -19,6 +19,7 @@ import { DEFAULT_IMPORT_TIMEOUT_MS, importFailure, runGodotImport } from "./godo
 import { withIsolatedUser } from "./isolated-user-dir.mjs";
 import { newRunId } from "./perf-screen.mjs";
 import { spawnSmokeChild, superviseChild } from "./smoke-child.mjs";
+import { timeLimits } from "./time-limits.mjs";
 
 export const SAVE_PROBE_GD = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -26,7 +27,7 @@ export const SAVE_PROBE_GD = path.resolve(
   "godot",
   "save_probe.gd",
 );
-export const DEFAULT_PHASE_TIMEOUT_MS = 120000;
+export const DEFAULT_PHASE_TIMEOUT_MS = timeLimits().startMs;
 const METHOD_RE = /^[A-Za-z_]\w*$/;
 const TARGET_RE = /^(res:\/\/\S+\.gd|\/root\/\S+)$/;
 const RUNTIME_ERROR_RE = /^(SCRIPT ERROR|ERROR|USER ERROR)\b/;

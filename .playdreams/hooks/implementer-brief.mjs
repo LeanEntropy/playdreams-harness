@@ -11,6 +11,7 @@
 //                           dispatch is review-shaped (reviewers carry ROLE: impl too)
 //   BRIEF: implementer   -> the same, explicitly (still honoured; the 4.5 bench's brief arm uses it)
 //   BRIEF: reviewer      -> the reviewer brief (diff + feature contract, never the author's conclusion)
+//   subagent_type pd-implementer | pd-reviewer -> nothing: the agent file carries the fixed rules
 //   BRIEF: none          -> nothing (per-dispatch opt-out; wins over every other marker)
 //
 // A REVIEW DISPATCH NEVER GETS THE IMPLEMENTER BRIEF: a prompt with an `AUTHORED-BY:` line, or a
@@ -23,6 +24,7 @@ import {
   briefFlagOn,
   briefOpen,
   buildBrief,
+  WORKER_AGENTS,
 } from "../scripts/lib/implementer-brief.mjs";
 import { HARNESS_ROOT } from "../scripts/paths.mjs";
 import { isDispatchTool } from "./hook-io.mjs";
@@ -46,6 +48,7 @@ export function decide(payload, { env = process.env, root = HARNESS_ROOT } = {})
   try {
     if (!isDispatchTool(payload?.tool_name)) return { block: false };
     const ti = payload?.tool_input ?? {};
+    if (WORKER_AGENTS.has(ti.subagent_type)) return { block: false }; // its agent file has the rules
     const prompt = typeof ti.prompt === "string" ? ti.prompt : "";
     const kinds = markedKinds(prompt);
     if (kinds.has(OPT_OUT)) return { block: false };

@@ -139,6 +139,7 @@ test("auditBillingDex: prefix present passes; absent or no dex fails closed", ()
 
 // ── wiring into the gates (kept here: the gates' own test files are already over the line cap) ──
 const MANIFEST = `<manifest package="com.x.y" android:versionCode="3">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="com.android.vending.BILLING"/>
   <application android:appCategory="game"><activity android:name="A" android:exported="true"><intent-filter>

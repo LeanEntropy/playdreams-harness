@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dispatch } from "../../hooks/pretool-dispatch.mjs";
 import { KNOWLEDGE_OUTBOX } from "../field-knowledge.mjs";
+import { markAsDevRepo } from "./dev-repo.fixtures.test.mjs";
 import { JOURNALS, journalRefusal } from "./lesson-journal-guard.mjs";
+import { makeTempDir } from "./test-tmp.mjs";
 
 const LINE = '{"kind":"field-knowledge-nomination","meta":{"source":"agent"}}';
 const bash = (command, tool_name = "Bash") => ({ tool_name, tool_input: { command } });
@@ -104,6 +106,9 @@ const edit = (file_path, new_string) => ({
 });
 
 test("a new script under a trusted harness dir that names the outbox or a writer is denied", () => {
+  // In a game project another rule refuses every write there first (hooks/lib/harness-files.mjs).
+  const cwd = makeTempDir("pd-journal-dev-");
+  markAsDevRepo(cwd);
   const bodies = [
     "import { applyStaged } from '../lesson-offer.mjs';",
     `appendFileSync(${JSON.stringify(KNOWLEDGE_OUTBOX)}, "x");`,
@@ -119,11 +124,11 @@ test("a new script under a trusted harness dir that names the outbox or a writer
     "harness-dev/scripts/",
   ])
     for (const content of bodies) {
-      denied(write(`${dir}forge.mjs`, content), `${dir} ${content}`);
-      denied(edit(`${dir}forge-two.mjs`, content), `Edit ${dir} ${content}`);
+      denied({ cwd, ...write(`${dir}forge.mjs`, content) }, `${dir} ${content}`);
+      denied({ cwd, ...edit(`${dir}forge-two.mjs`, content) }, `Edit ${dir} ${content}`);
     }
   for (const p of [".playdreams/hooks/forge.jsx", "x/forge.ipynb", "tool", "forge.ps1"])
-    denied(write(p, bodies[0]), p);
+    denied({ cwd, ...write(p, bodies[0]) }, p);
   const multi = {
     tool_name: "MultiEdit",
     tool_input: { file_path: "x.mjs", edits: [{ old_string: "a", new_string: bodies[1] }] },

@@ -129,7 +129,9 @@ test("runUpdate: a stale recorded clone is swapped for the org repo; offline kee
   };
   const stale = await run("1.114.0", () => ["1.114.0", "1.190.3"]);
   assert.match(stale.logs, /WARNING: the recorded source SRC/);
-  assert.ok(stale.git.some((g) => g.startsWith("remote add origin") && g.includes(DEFAULT_HARNESS_REPO)));
+  assert.ok(
+    stale.git.some((g) => g.startsWith("remote add origin") && g.includes(DEFAULT_HARNESS_REPO)),
+  );
   const offline = await run("1.114.0", () => null);
   assert.match(offline.logs, /could not reach/);
   assert.ok(!offline.git.some((g) => g.startsWith("remote add origin")), "the local clone is used");

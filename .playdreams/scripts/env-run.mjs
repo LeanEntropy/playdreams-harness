@@ -6,17 +6,19 @@
 // default  every resolved key, deprecated names back-filled (the explicit "everything" path)
 // --only   every registered secret and publisher key REMOVED — even ones already in the OS env —
 //          except the listed keys; non-secret variables pass
-// --web    nothing secret passes; the client-exposure pre-check runs first; after a `build`, dist/
-//          is scanned for secret values
+// --web    nothing secret passes; the client-exposure pre-check runs first; a `build` or a `build:*`
+//          script stops only for a password or key inside the page, before it or in the folder it wrote
 // Writes nothing to stdout itself and exits with the child's code. A broken publisher file exits
 // through the verdict contract (3 missing, 1 otherwise) before anything runs.
 import "./lib/script-run.mjs";
 import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "./lib/env-child.mjs";
-import { clientGuard, scanBuildOutput } from "./lib/env-client-guard.mjs";
+import { clientGuard } from "./lib/env-client-guard.mjs";
 import { EnvConfigError, resolveEnv } from "./lib/env-layers.mjs";
 import { mainCheckoutRootFs } from "./lib/env-worktree.mjs";
+import { buildScript, scanBuiltOutput } from "./lib/web-build-output.mjs";
+import { guardedBuild } from "./lib/web-secrets.mjs";
 import { resolvePosixCommand, winLaunch } from "./lib/win-cmd.mjs";
 import { absent, report, verdict } from "./verdict.mjs";
 
@@ -62,7 +64,10 @@ export function runEnv({ argv, spawnFn = spawnSync, osEnv = process.env } = {}) 
   let keepEnv = ["*"];
   let legacyNames = true;
   if (o.only) [keepEnv, legacyNames] = [o.only, false];
-  if (o.web) {
+  const script = buildScript(o.command, o.args);
+  const building = o.web && script !== null;
+  if (building) [keepEnv, legacyNames] = [[], false];
+  else if (o.web) {
     const g = clientGuard(o.root, { resolve: () => result });
     if (!g.ok) return report(TOOL, verdict({ status: "fail", reason: g.error }));
     [keepEnv, legacyNames] = [[], false];
@@ -80,28 +85,38 @@ export function runEnv({ argv, spawnFn = spawnSync, osEnv = process.env } = {}) 
         };
   if (!l.file)
     return report(TOOL, verdict({ status: "fail", reason: `${o.command}: not found on PATH` }));
-  const r = spawnFn(l.file, l.args, {
-    ...l.options,
-    stdio: "inherit",
-    shell: false,
-    env: result.env,
-    scrub: result.scrub, // names this publisher file declares, not only the registry
-    keepEnv,
-    legacyNames,
-    ...(o.web ? { cwd: o.root } : {}),
+  const launch = () =>
+    spawnFn(l.file, l.args, {
+      ...l.options,
+      stdio: "inherit",
+      shell: false,
+      env: result.env,
+      scrub: result.scrub, // names this publisher file declares, not only the registry
+      keepEnv,
+      legacyNames,
+      ...(o.web ? { cwd: o.root } : {}),
+    }).status ?? 1;
+  if (!building) return launch();
+
+  const warn = (text) => console.error(`[env-run] WARNING: ${text}`);
+  const built = guardedBuild(o.root, {
+    script,
+    args: o.args,
+    guard: (dir, opts) => clientGuard(dir, { ...opts, resolve: () => result }),
+    warn,
+    result,
+    run() {
+      const since = Date.now();
+      const code = launch();
+      if (code) return { ok: false, code };
+      const s = scanBuiltOutput(o.root, { result, since, script, args: o.args });
+      if (s.status !== "pass") warn(s.line);
+      return { ok: true, code, stray: s.stray };
+    },
   });
-  if (o.web && r.status === 0 && o.args.includes("build")) {
-    const s = scanBuildOutput({ result, outDir: nodePath.join(o.root, "dist") });
-    if (s.findings.length)
-      return report(
-        TOOL,
-        verdict({
-          status: "fail",
-          reason: `secret value(s) in dist/: ${s.findings.map((f) => `${f.key} in ${f.file}`).join(", ")}`,
-        }),
-      );
-  }
-  return r.status ?? 1;
+  if (built.code === undefined)
+    return report(TOOL, verdict({ status: "fail", reason: built.output }));
+  return built.code;
 }
 
 const entry = process.argv[1];

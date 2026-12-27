@@ -1,6 +1,6 @@
-<!-- The REVIEWER brief, kept separate from _implementer-brief.md on purpose. hooks/implementer-brief.mjs
-injects it for a whole `BRIEF: reviewer` line unless the brief is switched off. A review dispatch NEVER gets
-the implementer brief, whatever marker it carries. Codex: `implementer-brief.mjs --kind reviewer`. -->
+<!-- The reviewer brief, part of the generated agent pd-reviewer (after .playdreams/workers/pd-reviewer.md).
+hooks/implementer-brief.mjs also sends it to a `general-purpose` child with a whole `BRIEF: reviewer`
+line. A review dispatch NEVER gets the implementer brief, whatever marker it carries. -->
 **Reviewer brief. Your inputs are the diff and the feature contract, nothing else.** Read the diff
 yourself (`git diff <base>..<head>` or the ref the dispatch names) and the contract
 (`docs/features/<ID>.contract.json`, or the FEATURE block this dispatch received). Do not read, ask

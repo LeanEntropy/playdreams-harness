@@ -6,7 +6,7 @@ Ask Jen in your own words: "push the main menu to Figma", "I'm done editing, pul
 
 ## Full layers by default
 
-Every push and pull is **element by element**: one Figma node per UI element (frames, text, vectors, components) and one engine node per Figma layer on the way back. A flat PNG per screen is a failure, not an export. Jen flattens a screen only when you ask in the same request.
+Every push and pull is **element by element**: one Figma node per UI element on the way out, and one engine node per layer on the way back. The exceptions are icons, vector shapes and masked artwork: each comes back as one picture. A flat PNG per screen is a failure, not an export. Jen flattens a screen only when you ask in the same request.
 
 ## Code to Figma
 
@@ -20,13 +20,26 @@ No Figma? `ui-mockup-edit` runs the same loop on an HTML page, with no account.
 
 | Engine | Skill or tool | What you get |
 |---|---|---|
-| **Godot** | `figma-screen-sync`, `figma-export-godot.mjs` | A `.tscn` screen, one node per Figma layer |
-| **Unity** | `figma-export-unity.mjs` (Jen calls it directly) | A C# editor builder that makes a UGUI screen |
+| **Godot** | `figma-screen-sync`, `figma-export-godot.mjs` | A `.tscn` screen with anchors and containers. Layers become nodes; icons and vector art become pictures |
+| **Unity** | `figma-export-unity.mjs` (Jen calls it directly) | A C# editor builder that makes a UGUI prefab. Layers become GameObjects; icons and vector art become pictures |
 | **Web** | None | Use `ui-mockup-edit`, then `web-ui-generation` |
+
+To run the export yourself (for Unity, use `figma-export-unity.mjs`):
+
+```
+node .playdreams/scripts/figma/figma-export-godot.mjs read <figma link> [--frame <name>]
+node .playdreams/scripts/figma/figma-export-godot.mjs export <screen> [--dry-run]
+```
 
 **Through the design system, every engine works:** Jen re-resolves the spec and regenerates with `godot-ui-generation`, `unity-ui-generation` (UGUI or UI Toolkit) or `web-ui-generation` (HTML and CSS overlay). The emitters are deterministic.
 
-Godot caveats: auto-layout is flattened to absolute offsets, custom fonts are not emitted, and nine-patch, gradients and blur are partial. Treat the export as a start and hand-finish it.
+Position, constraints, auto-layout, text, images, fills, gradients, strokes, corners, opacity, clipping and rotation carry over. Vector shapes, icons and effects an engine cannot draw become pictures rendered by Figma. Anything that is approximated or left out is listed after each export, never dropped silently.
+
+**Fonts:** Figma does not hand out font files. Put the `.ttf` in your Godot project (or make a TMP font asset in Unity) and export again; until then the engine's default font is used and sizes shift.
+
+**Your own changes are safe.** A second export stops if you edited the generated scene or prefab, and tells you how to keep your version or replace it with a backup. To avoid the question, make your changes in an inherited scene (Godot) or a prefab variant (Unity).
+
+**Screens exported before v1.212.0:** read them again first. The first export over an old scene stops, because the harness has no record of who changed it. Choose `--beside` to keep yours and get the new one as `.figma-new`, or `--force` to replace it (a backup goes to `.playdreams/figma/backups/`).
 
 ## What you need
 

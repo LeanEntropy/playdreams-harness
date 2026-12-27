@@ -6,7 +6,6 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { SCOPE_STATE } from "./paths.mjs";
-import { runCli } from "./scope-state-cli.mjs";
 import {
   GateError,
   initState,
@@ -15,6 +14,7 @@ import {
   statusReport,
   summarizeState,
 } from "./scope-state.mjs";
+import { runCli } from "./scope-state-cli.mjs";
 
 test("initState seeds templateScan pending", () => {
   const s = initState({}, () => "t");

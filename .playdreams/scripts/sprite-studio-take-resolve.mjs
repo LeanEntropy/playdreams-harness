@@ -8,17 +8,14 @@ import { applyBillingOutcome, ledgerEventFor } from "./sprite-studio-billing.mjs
 import { resolveItem } from "./sprite-studio-budget.mjs";
 import { finalizeJob, patchJobRecord } from "./sprite-studio-jobs.mjs";
 import { paths } from "./sprite-studio-paths.mjs";
+import { takeClip } from "./sprite-studio-take-clip.mjs";
+import { IMPORT_LEASE_TTL_MS } from "./sprite-studio-take-lease.mjs";
 import { recordTake, storeRepoRoot } from "./sprite-studio-take-provenance.mjs";
+import { onProviderTrouble, onStillRunning } from "./sprite-studio-take-wait.mjs";
 
 // Submit-failure path split out to keep this file under the 300-line cap; re-exported so importers
 // of onSubmitError / releaseUnsubmittedTake keep resolving them from this module unchanged.
 export { onSubmitError, releaseUnsubmittedTake } from "./sprite-studio-take-submit.mjs";
-
-export const DEFAULT_TIMEOUT_MS = 15 * 60_000;
-export const DEFAULT_MAX_PROVIDER_ERRORS = 5;
-export const DEFAULT_LEASE_TTL_MS = 60_000;
-export const defaultBackoff = (attempt) => Math.min(60_000, 2_000 * 2 ** Math.min(attempt, 5));
-const schedule = (now, backoffMs, attempt) => new Date(now() + backoffMs(attempt)).toISOString();
 
 export const billingOf = (rec) => ({
   estimatedUsd: rec.estimatedUsd,
@@ -55,48 +52,11 @@ export function resolveTakeReservation(root, { operationId, takeId }, before, pr
   return after;
 }
 
-// A transport error, an unmapped provider status, or a download failure: bound consecutive errors so
-// a storm is never a hot loop, and past the bound go to timed-out-unknown — never a fabricated
-// outcome.
-export function onProviderTrouble(root, ids, rec, opts) {
-  const { iso, loc, now, maxProviderErrors, backoffMs, provider, ctx } = opts;
-  const errorCount = (rec.providerErrorCount ?? 0) + 1;
-  if (errorCount >= maxProviderErrors)
-    return toUnknown(root, ids, rec, { provider, ctx, iso, loc });
-  patchJobRecord(
-    root,
-    ids.takeId,
-    {
-      providerErrorCount: errorCount,
-      pollAttempts: (rec.pollAttempts ?? 0) + 1,
-      lastPolledAt: iso(),
-      nextPollAt: schedule(now, backoffMs, rec.pollAttempts ?? 0),
-    },
-    { now: iso, locator: loc },
-  );
-  return { rescheduled: true, providerErrorCount: errorCount };
-}
-
-// timed-out-unknown: best-effort cancel, then finalize billingStatus `unknown`. reservedUsd/actualUsd
-// are LEFT AS THEY STAND (no ledger event), so the reservation keeps counting and reconciliation can
-// still settle it — `unknown` is never converted to zero.
-export async function toUnknown(root, ids, rec, { provider, ctx, iso, loc }) {
-  if (rec.providerJobId)
-    try {
-      await provider.cancel(rec.providerJobId, ctx);
-    } catch (e) {
-      console.error(`[sprite-studio] best-effort cancel failed for ${ids.takeId}: ${e.message}`);
-    }
-  finalizeJob(root, ids.takeId, {
-    jobState: "timed-out-unknown",
-    billing: { billingStatus: "unknown" },
-    now: iso,
-    locator: loc,
-  });
-  return { jobState: "timed-out-unknown" };
-}
-
-async function onSucceeded(root, ids, rec, opts, providerBilling) {
+/**
+ * The provider made the clip: save it, then book the charge, then extract. Every path that ends a take
+ * as `succeeded` goes through here, reconcile too, so that never happens without the clip on disk.
+ */
+export async function onSucceeded(root, ids, rec, opts, providerBilling) {
   const { provider, ctx, iso, importFn, loc, renew } = opts;
   patchJobRecord(
     root,
@@ -106,14 +66,16 @@ async function onSucceeded(root, ids, rec, opts, providerBilling) {
   );
   const clipPath = join(paths(root).takeDir(ids.characterId, ids.actionId, ids.takeId), "clip.mp4");
   let dl;
-  renew?.(); // extend the lease before the (possibly slow) download so no second runner steals it (I6)
+  const lost = { action: "owned-elsewhere" }; // another runner holds the take: it records the result
+  if (renew?.() === false) return lost; // extends the lease before the (possibly slow) download (I6)
   try {
-    dl = await provider.fetchResult(rec.providerJobId, clipPath, ctx);
+    dl = await takeClip(rec, clipPath, { provider, ctx, now: opts.now });
   } catch (e) {
-    // §5.8: an expired/failed download re-polls, never books a charge, never resolves to zero (timeout -> unknown).
+    // §5.8: a failed download is tried again, never books a charge, never resolves to zero.
     console.error(`[sprite-studio] download failed for ${ids.takeId}: ${e.message}`);
-    return onProviderTrouble(root, ids, rec, opts);
+    return onProviderTrouble(root, ids, rec, opts, e);
   }
+  if (renew?.() === false) return lost;
   // Provider SUCCESS = charged: a real figure is booked measured, else the reserved bound stands in (I4 + C1).
   const usd =
     typeof providerBilling?.usd === "number" && Number.isFinite(providerBilling.usd)
@@ -127,9 +89,16 @@ async function onSucceeded(root, ids, rec, opts, providerBilling) {
   );
   // Register the charged clip BEFORE extraction: a failed import still leaves the paid clip on record.
   recordTake(storeRepoRoot(root), { rec, after, clipPath });
+  if (providerBilling?.note)
+    patchJobRecord(
+      root,
+      ids.takeId,
+      { billingNote: providerBilling.note },
+      { now: iso, locator: loc },
+    );
   const provenance = { ...(rec.provenanceMeta ?? {}), takeId: ids.takeId, generatedAt: iso() };
   let importResult = null;
-  renew?.(); // and again before extraction, which can also outlast the base lease (I6)
+  if (renew?.(IMPORT_LEASE_TTL_MS) === false) return lost; // and before extraction, which can also outlast it (I6)
   try {
     // The job's frozen checkout (absent: main) is where the import auto-selects the take (§9.6).
     const target = rec.checkout ?? undefined;
@@ -153,7 +122,12 @@ async function onSucceeded(root, ids, rec, opts, providerBilling) {
     return { jobState: "failed", error: e.message };
   }
   // The four provenance fields land on the take record for the sheet.
-  patchJobRecord(root, ids.takeId, { provenance, clip: dl }, { now: iso, locator: loc });
+  patchJobRecord(
+    root,
+    ids.takeId,
+    { provenance, clip: dl, pollError: null },
+    { now: iso, locator: loc },
+  );
   finalizeJob(root, ids.takeId, {
     jobState: "succeeded",
     billing: after,
@@ -166,25 +140,11 @@ async function onSucceeded(root, ids, rec, opts, providerBilling) {
 
 // Turn one provider poll result into the next persisted state. `rec` is the take BEFORE this poll.
 export async function dispatchPoll(root, ids, rec, status, opts) {
-  const { iso, loc, now, backoffMs } = opts;
+  const { iso, loc } = opts;
   const { state, billing } = status;
-  if (state === "pending" || state === "running") {
-    patchJobRecord(
-      root,
-      ids.takeId,
-      {
-        jobState: "running",
-        providerErrorCount: 0,
-        pollAttempts: (rec.pollAttempts ?? 0) + 1,
-        lastPolledAt: iso(),
-        nextPollAt: schedule(now, backoffMs, rec.pollAttempts ?? 0),
-      },
-      { now: iso, locator: loc },
-    );
-    return { rescheduled: true, jobState: "running" };
-  }
+  if (state === "pending" || state === "running") return onStillRunning(root, ids, rec, opts);
   // An unmapped provider status is trouble, never a silent outcome.
-  if (state === "unknown") return onProviderTrouble(root, ids, rec, opts);
+  if (state === "unknown") return onProviderTrouble(root, ids, rec, opts, status);
   if (state === "failed" || state === "cancelled") {
     const after = resolveTakeReservation(
       root,

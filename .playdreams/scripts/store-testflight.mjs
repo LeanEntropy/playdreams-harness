@@ -24,6 +24,7 @@ import { NON_PERSON_WITNESSES } from "./att-attest.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
 import { spawnSyncCmd } from "./lib/env-child.mjs";
 import { iosPreset } from "./lib/preflight-ios-core.mjs";
+import { appleSendNotice, fastlaneVersion } from "./lib/release-apple-tool.mjs";
 import { readReleaseConfig } from "./lib/release-config.mjs";
 import {
   EXTERNAL_CONFIRM_PHRASE,
@@ -161,6 +162,7 @@ export async function run(argv, opts = {}) {
     spawnFn = spawnSyncCmd,
     detectFn = () => detectTool((c, a) => toolProbe(c, a, { scrub })),
     root: rootOverride,
+    platform = process.platform,
   } = opts;
   let args;
   try {
@@ -226,6 +228,13 @@ export async function run(argv, opts = {}) {
   if (!inv.cmd) {
     error(`${TAG} the project pins a Gemfile but Bundler is not installed (gem install bundler)`);
     return 1;
+  }
+  // The generated Fastfile says this itself, before the approval; an edited one may not.
+  const fastfile = path.join(root, "fastlane", "Fastfile");
+  if (existsSync(fastfile) && !readFileSync(fastfile, "utf8").includes("pd_private_home(file)")) {
+    const version = fastlaneVersion(root, tool.fastlaneVersion);
+    const notice = appleSendNotice({ ipa: args.ipa, env, version, platform });
+    if (notice) error(`${TAG} ${notice}`);
   }
   const childEnvBase = { ...env };
   delete childEnvBase.PLAYDREAMS_TESTFLIGHT_CONFIRM;

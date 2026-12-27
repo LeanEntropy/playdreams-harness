@@ -638,7 +638,9 @@ test("the regression-test nag stays quiet while the pin itself is unproven", () 
   };
   const fsLike = {
     readFileSync: (p) => {
-      const k = String(p).replaceAll("\\", "/").replace(/^root\//, "");
+      const k = String(p)
+        .replaceAll("\\", "/")
+        .replace(/^root\//, "");
       if (!(k in files)) throw new Error(`ENOENT ${k}`);
       return files[k];
     },

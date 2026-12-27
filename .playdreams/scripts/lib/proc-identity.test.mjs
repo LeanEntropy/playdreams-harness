@@ -2,7 +2,7 @@
 // the identity read and the signal), and the Windows compare-and-kill script refusing a start-time
 // mismatch against a real process.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { test } from "node:test";
 import {
   linuxIdentityFrom,
@@ -128,3 +128,62 @@ test("the Windows script refuses a real process whose start time differs", async
   assert.equal(winKillIfOurs({ pid: child.pid, identity: wrong }), "not-ours");
   assert.equal(pidAlive(child.pid), true, "the stranger survives");
 });
+
+// The real script against real processes, with only the process LIST replaced: it names `child` as the
+// root's descendant and gives it a creation time `early` units (100 ns) before the exact one.
+async function killWithListedChild(t, early) {
+  const start = () => {
+    const c = spawn(process.execPath, ["-e", "setTimeout(()=>{},60000)"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    t.after(() => c.kill());
+    return c;
+  };
+  const root = start();
+  const identity = await readIdentity(root.pid);
+  const child = start();
+  const exact = BigInt((await readIdentity(child.pid)).slice(4));
+  const list = `function Get-CimInstance { [pscustomobject]@{ ProcessId=${child.pid}; ParentProcessId=${root.pid}; CreationDate=[DateTime]::FromFileTimeUtc(${exact - BigInt(early)}) } }; `;
+  const exec = (file, args, opts) =>
+    execFileSync(file, [...args.slice(0, -1), list + args.at(-1)], { windowsHide: true, ...opts });
+  const word = winKillIfOurs({ pid: root.pid, identity }, { exec });
+  return { word, child: pidAlive(child.pid), root: pidAlive(root.pid) };
+}
+const windowsOnly = { skip: process.platform !== "win32" && "Windows-only script" };
+
+for (const early of [0, 9])
+  test(
+    `a descendant whose listed start time is cut off by ${early} units is killed`,
+    windowsOnly,
+    async (t) => {
+      const r = await killWithListedChild(t, early);
+      assert.deepEqual(r, { word: "signalled", child: false, root: false });
+    },
+  );
+
+for (const early of [10, -1, 10_000_000])
+  test(`a reused pid is spared: its start time is ${early} units off`, windowsOnly, async (t) => {
+    const r = await killWithListedChild(t, early);
+    assert.equal(r.child, true, "the stranger survives");
+    assert.equal(r.root, false);
+  });
+
+test(
+  "a tree that cannot be listed is reported as survivors, not as ended",
+  windowsOnly,
+  async (t) => {
+    const root = spawn(process.execPath, ["-e", "setTimeout(()=>{},60000)"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    t.after(() => root.kill());
+    const identity = await readIdentity(root.pid);
+    const exec = (file, args, opts) =>
+      execFileSync(file, [...args.slice(0, -1), `function Get-CimInstance {}; ${args.at(-1)}`], {
+        windowsHide: true,
+        ...opts,
+      });
+    assert.equal(winKillIfOurs({ pid: root.pid, identity }, { exec }), "survivors");
+  },
+);

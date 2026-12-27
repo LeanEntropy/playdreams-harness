@@ -5,7 +5,12 @@ import { COVERAGE_FLOOR, parseRgb, recolour } from "./art-digit-recolour.mjs";
 // A 4x1 strip: transparent, dark outline, mid, full-bright fill.
 function strip() {
   const data = new Uint8Array(16);
-  const put = (i, r, g, b, a) => { data[i * 4] = r; data[i * 4 + 1] = g; data[i * 4 + 2] = b; data[i * 4 + 3] = a; };
+  const put = (i, r, g, b, a) => {
+    data[i * 4] = r;
+    data[i * 4 + 1] = g;
+    data[i * 4 + 2] = b;
+    data[i * 4 + 3] = a;
+  };
   put(0, 0, 0, 0, 0);
   put(1, 30, 24, 10, 255);
   put(2, 130, 110, 44, 255);
@@ -42,7 +47,10 @@ test("the dark outline becomes a soft edge, not a ring in the wrong hue", () => 
 test("coverage below the floor is dropped rather than left as a haze", () => {
   const img = strip();
   // A pixel at 1% of peak luminance: below the floor.
-  img.data[4] = 2; img.data[5] = 2; img.data[6] = 2; img.data[7] = 255;
+  img.data[4] = 2;
+  img.data[5] = 2;
+  img.data[6] = 2;
+  img.data[7] = 255;
   const out = recolour(img, MINT);
   assert.equal(out.data[7], 0);
   assert.ok(COVERAGE_FLOOR > 0, "the floor must be a real threshold");

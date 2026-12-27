@@ -1,6 +1,7 @@
 // settings-hooks-merge, file level: mergeSettingsHooksFile over an injectable fs (merge / dry-run /
 // manual item / skipped) and the report renderer. Pure-object semantics: settings-hooks-merge.test.mjs.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SHIPPED, stock, USER_HOOK } from "./settings-hooks-merge.fixtures.test.mjs";
 import {
@@ -202,4 +203,41 @@ test("renderSettingsHooksReport: one line per change plus a summary; in-sync is 
   });
   assert.equal(sync.length, 1);
   assert.match(sync[0], /already in sync/);
+});
+
+test("mergeSettingsHooksFile: old millisecond limits become the shipped seconds; user values stay", () => {
+  const text = readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8");
+  const shipped = JSON.parse(text);
+  const old = JSON.parse(text);
+  const entries = (s) =>
+    Object.values(s.hooks).flatMap((gs) => gs.flatMap((g) => g.hooks.filter((e) => e.command)));
+  for (const e of entries(old)) {
+    if (!e.asyncRewake) e.timeout = 10000;
+    delete e.onFailure;
+  }
+  const pre = old.hooks.PreToolUse[0];
+  pre.hooks.push({ ...USER_HOOK });
+  const run = (project) => {
+    const files = {
+      ...sourceFiles(shipped),
+      "P/.claude/settings.json": `${JSON.stringify(project, null, 2)}\n`,
+    };
+    const r = mergeSettingsHooksFile({
+      fsLike: fakeFs(files),
+      sourceRoot: "SRC",
+      targetPath: "P/.claude/settings.json",
+    });
+    return { r, out: JSON.parse(files["P/.claude/settings.json"]) };
+  };
+  const { r, out } = run(old);
+  assert.equal(r.status, "merged");
+  assert.deepEqual(out.hooks.PreToolUse[0].hooks.at(-1), USER_HOOK, "the user's hook is untouched");
+  out.hooks.PreToolUse[0].hooks.pop();
+  assert.deepEqual(out, shipped, "every harness hook has the shipped limit and onFailure");
+
+  // The user's way out of a blocking hook survives the update that brings the new limits.
+  pre.hooks[0].onFailure = "continue";
+  const kept = run(old).out.hooks.PreToolUse[0].hooks[0];
+  assert.equal(kept.onFailure, "continue");
+  assert.equal(kept.timeout, shipped.hooks.PreToolUse[0].hooks[0].timeout);
 });

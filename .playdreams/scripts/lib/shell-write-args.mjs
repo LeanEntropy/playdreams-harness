@@ -9,7 +9,7 @@ const TEST_END = new Set(["]", "]]"]); // test builtin closing tokens, never pat
 export const allOperands = (w) =>
   w.flatMap((v) => (TEST_END.has(v) ? [] : isOpt(v) ? (attached(v) ?? []) : [v]));
 const words = (s) => new Set(s.split(" "));
-const PREFIXES = words("sudo command builtin env exec nohup time");
+const PREFIXES = words("busybox toybox sudo command builtin env exec nohup time");
 const CONTROL = words("{ } if then else elif fi do done while until ! case esac");
 const GIT_WRITE = words("checkout restore rm mv reset stash switch clean");
 const GIT_VALUE_OPTS = words("-C -c --git-dir --work-tree --namespace");
@@ -32,14 +32,16 @@ export function head(w0) {
   }
 }
 
+export const gitOutput = (ops) => ops.some((v) => /^(?:--output\b|-o)/.test(v));
 /** Only the output option writes in the diff family. Paths after -- are inputs. */
 export function gitWrites(ops) {
   let k = 0;
   while (k < ops.length && isOpt(ops[k])) k += GIT_VALUE_OPTS.has(ops[k]) ? 2 : 1;
   const args = ops.slice(k + 1);
   if (GIT_WRITE.has(ops[k])) return args.filter((v) => !isOpt(v));
-  if (!GIT_OUTPUT.has(ops[k])) return null;
-  const outputs = optValues(args, "", /^--output$/, "");
+  const archive = ops[k] === "archive";
+  if (!archive && !GIT_OUTPUT.has(ops[k])) return null;
+  const outputs = optValues(args, archive ? "o" : "", /^--output$/, "");
   return outputs.length ? outputs : null;
 }
 
@@ -78,6 +80,35 @@ export function scriptAndFiles(w) {
   return { scripts, files };
 }
 export const hasInPlace = (w) => w.some((v) => /^-[a-zA-Z]*i/.test(v) || /^--in-place\b/.test(v));
+/** jq's `env` and `$ENV` print the session's variables, keys included; a field (`.env`) does not. */
+const JQ_ENV = /\$ENV\b|(?<![\w.$])env\b/;
+const JQ_TEXT = /"(?:[^"\\]|\\[^(])*"/g; // a text without `\(…)`, which runs a filter in it
+const JQ_FIELDS = /\{\s*\w+(?:\s*:\s*\.[\w.]*)?(?:\s*,\s*\w+(?:\s*:\s*\.[\w.]*)?)*\s*\}/g; // `{id, env}`
+export const readsEnv = (filter) =>
+  JQ_ENV.test(String(filter).replace(JQ_TEXT, '""').replace(JQ_FIELDS, "{}"));
+
+/** `awk [-v a=1] PROGRAM FILE…`: `inPlace`, the files `-i inplace` rewrites, or null; `program`, the text. */
+export function awkParts(w) {
+  const lib = (v) => /^(?:.*[\\/])?inplace(?:\.awk)?$/.test(v ?? "");
+  const rest = [];
+  let inPlace = false;
+  let program = false; // given with -f / -e
+  let code = "";
+  for (let i = 0; i < w.length; i++) {
+    const [, opt, glued] = /^(-[ivFfe]|--[a-z-]+)=?(.*)$/.exec(w[i]) ?? [];
+    if (!opt) {
+      if (!isOpt(w[i])) rest.push(w[i]);
+      continue;
+    }
+    const takes = /^(?:-[ivFfe]|--(?:include|assign|field-separator|file|source))$/.test(opt);
+    const value = glued || (takes ? w[++i] : "");
+    if (/^(?:-i|--include)$/.test(opt) && lib(value)) inPlace = true;
+    if (/^(?:-[fe]|--(?:file|source))$/.test(opt)) program = true;
+    if (/^(?:-e|--source)$/.test(opt)) code += `${value}\n`;
+  }
+  const inPlaceFiles = inPlace ? rest.slice(program ? 0 : 1) : null;
+  return { inPlace: inPlaceFiles, program: program ? code : (rest[0] ?? "") };
+}
 // sed's `w FILE` / `W FILE` command or `s///w FILE` flag: the file after it is written.
 export const SED_W = /(?:^|[/;{}\s\d$!])[wW]\s*([^\s;}]+)/g;
 
@@ -99,6 +130,7 @@ const braceListsOut = (w) => {
  * The command as ordered segments { w, redirs, pipeIn, brace }. Substitution bodies come first (each
  * its own subshell); `paren` reports a `(`/`)` (a subshell or PowerShell group) anywhere. `brace[i]`:
  * word i holds an unquoted `{` that is not `${` (a PowerShell scriptblock / hashtable, a bash group).
+ * `seg.groups`: the brackets it stands in, outermost first; `oddGroups`: they cannot be trusted.
  * `globs`: every word's unquoted paren-group globs (tokenize). `literal` retains quoted operands.
  */
 export function segments(cmd) {
@@ -109,21 +141,33 @@ export function segments(cmd) {
   const segment = (pipeIn) => ({ w: [], redirs: [], pipeIn, brace: [], literal: new Set() });
   let seg = segment(false);
   const expanding = new Set();
+  let groups = [];
+  let opened = 0;
+  // A `)` of a case pattern, an array's or a `${x:-)}`'s brackets, one in a comment: no subshell.
+  out.oddGroups = /=\(|\bcase\b|(?:^|[\s;&|()])#|\$\{[^}]*[()]/.test(blanked);
+  const open = () => {
+    out.paren = true;
+    groups = [...groups, ++opened];
+  };
   const flush = (pipe) => {
     // The same operand can occur both quoted and unquoted. Expansion wins in that case.
     for (const v of expanding) seg.literal.delete(v);
     // find interprets patterns itself even when the shell passes them literally.
     if (seg.literal.size && leaf(head(seg.w)[0]) === "find") seg.literal.clear();
     expanding.clear();
-    if (seg.w.length || seg.redirs.length) out.segs.push(seg);
+    if (seg.w.length || seg.redirs.length) out.segs.push(Object.assign(seg, { groups }));
     seg = segment(pipe);
   };
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     if (t.t === "sep") {
-      if (t.op === "(" || t.op === ")") out.paren = true;
       const pipe = t.op === "|" && toks[i + 1]?.op !== "|" && toks[i - 1]?.op !== "|";
       flush(pipe);
+      if (t.op === "(") open();
+      if (t.op !== ")") continue;
+      out.paren = true;
+      out.oddGroups ||= !groups.length;
+      groups = groups.slice(0, -1);
     } else if (t.t === "redir") {
       if (t.dir === "dup") continue;
       const next = toks[i + 1];
@@ -134,6 +178,7 @@ export function segments(cmd) {
         i++;
       } else if (next?.t === "sep") {
         flush(false); // `<(` / `>(`: the process substitution is a command of its own
+        if (next.op === "(") open();
         out.paren = true;
         i++;
       }
@@ -146,6 +191,7 @@ export function segments(cmd) {
     }
   }
   flush(false);
+  out.oddGroups ||= groups.length > 0;
   return out;
 }
 
@@ -185,7 +231,7 @@ const BASE64_VALS = new Set(["-b", "-w", "-i", "-o", "--wrap", "--input", "--out
  * Readers that can write or run something under some flag: { writes, unsafe } — the files a flag
  * names for output, and whether a flag runs a command (judged uncertain). null for any other verb.
  * xxd IN OUT · base64 -o/--output (or a second operand) · less/more -o/-O/--log-file, `+cmd` ·
- * rg --pre CMD · file -C (compiles a magic file).
+ * sort/tree -o · uniq IN OUT · rg --pre CMD · file -C (compiles a magic file).
  */
 export function readerFlags(name, w) {
   if (name === "xxd") {
@@ -205,6 +251,13 @@ export function readerFlags(name, w) {
   if (name === "less" || name === "more") {
     const writes = [...optValues(w, "o", LOG, LESS_VALS), ...optValues(w, "O", LOG, LESS_VALS)];
     return { writes, unsafe: w.some((v) => v.startsWith("+")) };
+  }
+  if (name === "sort" || name === "tree")
+    // `-uo FILE` too
+    return { writes: optValues(w, "o", /^--output$/, "kStTLPI"), unsafe: false };
+  if (name === "uniq") {
+    const pos = w.filter((v, i) => !isOpt(v) && !/^-[fsw]$/.test(w[i - 1] ?? ""));
+    return { writes: pos.slice(1, 2), unsafe: false };
   }
   if (name === "rg") return { writes: [], unsafe: w.some((v) => /^--pre(?:=|$)/.test(v)) };
   if (name === "file")

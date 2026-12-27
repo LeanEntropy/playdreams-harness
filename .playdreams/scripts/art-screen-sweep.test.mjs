@@ -7,8 +7,8 @@ import {
   meanLuma,
   parseArgs,
   runsOf,
-  summarize,
   SWEEP_DEFAULTS,
+  summarize,
 } from "./art-screen-sweep.mjs";
 
 const flat = (w, h, rgb) => {
@@ -74,20 +74,35 @@ test("runsOf splits one cluster's separate appearances", () => {
 });
 
 test("summarize reports duration, appearances and a representative frame per cluster", () => {
-  const clusters = [{ centroid: Float64Array.from([10, 10, 10]), members: [0, 1, 3] },
-    { centroid: Float64Array.from([250, 250, 250]), members: [2] }];
+  const clusters = [
+    { centroid: Float64Array.from([10, 10, 10]), members: [0, 1, 3] },
+    { centroid: Float64Array.from([250, 250, 250]), members: [2] },
+  ];
   const rows = summarize(clusters, Int32Array.from([0, 0, 1, 0]), 24);
   const short = rows.find((r) => r.id === 1);
   assert.equal(short.frames, 1);
   assert.equal(short.appearances, 1);
   assert.equal(short.representativeFrame, 2);
   assert.equal(short.durationS, +(1 / 24).toFixed(3));
-  assert.deepEqual(rows.map((r) => r.id), [0, 1], "sorted by first appearance");
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    [0, 1],
+    "sorted by first appearance",
+  );
 });
 
 test("parseArgs requires the raw geometry and rejects unknown flags", () => {
   const a = parseArgs([
-    "--raw", "r", "--width", "72", "--height", "160", "--fps", "24", "--out", "o",
+    "--raw",
+    "r",
+    "--width",
+    "72",
+    "--height",
+    "160",
+    "--fps",
+    "24",
+    "--out",
+    "o",
   ]);
   assert.equal(a.width, 72);
   assert.equal(a.fps, 24);

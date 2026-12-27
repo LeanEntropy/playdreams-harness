@@ -52,7 +52,7 @@ subfolder of the project works as the session folder.
 <!-- GENERATED:mcp-tools:studio -->
 | Tool | Description |
 |------|-------------|
-| `studio_filter` | Filter the gallery or the images page in the focused studio tab. |
+| `studio_filter` | Filter the gallery, 3D, images or sprites page in the focused studio tab. |
 | `studio_jen_close` | Close the dedicated Jen session (only what the harness started). |
 | `studio_jen_open` | Open the dedicated Jen session in its own terminal window, wired to the studio chat. |
 | `studio_jen_status` | The dedicated Jen session's state. decline: true records the user's no (not asked again for 12 h). |
@@ -93,7 +93,7 @@ subfolder of the project works as the session folder.
 | `art_quote` | Price a generation before asking for it: kind image (the image route's estimate: backend, model, size, quality, count) or take (model, durationSec, aspectRatio, count). |
 | `art_reclean` | Re-key a take's kept raw frames to a new clean set with a background key colour (r, g, b 0..255, tolerance 0..100; If-Match: rev). |
 | `art_register` | Register one media file already in the project (a repo-relative path) as art, under the calling agent as its actor. |
-| `art_retake` | Generate a new take from a stored take's own request (prompt, model, duration); prompt and count may override. |
+| `art_retake` | Redo a stored take with its own request; prompt, model and count may override. |
 | `art_save_selection` | Save a take's frame selection as the picker's Save does: frames (clean-frame numbers in play order; a repeat is a hold), fps, pingpong, stride, events ({ name, pos }) and optional per-position durationsMs (If-Match: rev). |
 | `art_scan_stop` | Stop the Art Studio's background art scan, as the Gallery's Stop scanning button does. |
 | `art_set_source` | Record where an image came from: kind generated, screenshot (from a build), derived (cut out or cropped from parent), imported, hand-authored or other (needs note). |
@@ -120,6 +120,8 @@ only the query string; an import only asks the owner's approval card.
 | Tool | Description |
 |------|-------------|
 | `char_draft` | Save a character draft, as the Characters page does. kind outfit: a jumper tint (#ffffff Original or an art direction swatch GET settings lists) with rev, model, uvHash, mask. sockets: pos and quat of the hand socket. loadout: name, mode (free\|carry\|reserved) and optional item. rig-map: the bone map (rev r0-legacy). events: the clip index and its events record. elements: topoHash and one element label per face. |
+| `char_extension_preview` | Draw one still picture of a published character in the game's own engine, with a studio extension's saved or given values. |
+| `char_extensions` | Read a character's studio extension settings: fields, saved and resolved values, problems and previous. |
 | `char_face_clip` | List clips, save clip with previous from list, or export by key to an unpublished face GLB draft. |
 | `char_face_info` | Inspect the revision for ARKit morph names and return its model SHA. |
 | `char_face_pose` | List saved poses, load by key, mix key with second at amount 0 to 1, or save a manual pose with JPEG data URL image and previous from list. |

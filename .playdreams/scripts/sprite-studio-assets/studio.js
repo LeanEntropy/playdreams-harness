@@ -21,6 +21,7 @@ import { openGenerate } from "./picker-generate.js";
 import { openPicker } from "./picker-page.js";
 import { parseTakeKey } from "./picker-view.js";
 import { openSheetEditor } from "./sheet-edit.js";
+import { mountTakeList } from "./sprites-list.js";
 import { openAdoptForm } from "./sprite-adopt.js";
 import { openSpriteView } from "./sprite-view.js";
 import { openPendingState, startClipState } from "./sprite-view-clip.js";
@@ -36,6 +37,7 @@ async function showList() {
   const [{ takes }, records] = await Promise.all([apiFetch("takes"), apiFetch("sprite/list").catch(() => ({ sprites: [] }))]);
   root.innerHTML = renderSpriteRecords(records.sprites) + renderTakeList(takes);
   hydrateImages(root);
+  mountTakeList(root, takes); // the toolbar: search, facets, dates and sort over the clips
 }
 
 const go = (query) => {

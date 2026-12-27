@@ -104,6 +104,9 @@ test("the web new-game templates ignore their own refs/ too (a prototype repo of
     const url = new URL(`../engines/web/templates/${t}/.gitignore`, import.meta.url);
     const lines = readFileSync(url, "utf8").split(/\r?\n/);
     assert.ok(lines.includes("/refs/"), `${t}: /refs/ missing`);
-    assert.ok(lines.some((l) => l.startsWith("#") && /third-party/i.test(l)), `${t}: no comment`);
+    assert.ok(
+      lines.some((l) => l.startsWith("#") && /third-party/i.test(l)),
+      `${t}: no comment`,
+    );
   }
 });

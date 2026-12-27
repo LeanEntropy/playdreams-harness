@@ -70,6 +70,7 @@ const BODIES = {
   char_job_cancel: { id: `j-${"a".repeat(32)}` },
   char_job_review: { id: `j-${"a".repeat(32)}` },
   char_publish: { job: `j-${"a".repeat(32)}`, revision: `r1-${"a".repeat(64)}` },
+  char_extension_preview: { id: "fox", extension: "local-coat" },
   char_face_pose: { id: "fox", rev: "r0-legacy", sha: SHA, op: "list" },
   char_face_clip: { id: "fox", rev: "r0-legacy", sha: SHA, op: "list" },
   char_select: {

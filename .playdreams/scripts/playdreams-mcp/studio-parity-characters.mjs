@@ -12,6 +12,7 @@ const DRAFT_ROUTES = [
   ["rig-map", "Rig map: Save map"],
   ["events", "Event markers: Save events"],
   ["elements", "Part labels: Save labels"],
+  ["extension-values", "Game look: Save"],
 ];
 const JOB_ROUTES = [
   ["job", "Bake saved tint"],
@@ -37,6 +38,7 @@ export const characterEntries = ({ act, route, exempt, E, OWNER, TRANSPORT }) =>
     act("char_job_status", page, "a job's Check again", "char_job_status", []),
     act("char_job_cancel", page, "Cancel bake, Cancel render", "char_job_cancel", write),
     act("char_job_review", page, "Review draft, Retry review", "char_job_review", write),
+    act("char_extension_preview", page, "Stage: Refresh", "char_extension_preview", write),
     // Publish into the game: the artist's own click (page key); char_publish asks for the card.
     act("char_publish", page, "Export: Publish to game", "char_publish", [...write, "pageKey"]),
     act(
@@ -73,6 +75,32 @@ export const characterEntries = ({ act, route, exempt, E, OWNER, TRANSPORT }) =>
       ...write,
       "pageKey",
     ]),
+    route(
+      `POST ${P}extension-preview`,
+      page,
+      "Stage: a picture from the game's engine",
+      "char_extension_preview",
+      write,
+    ),
+    exempt(
+      `POST ${P}extension-engine`,
+      page,
+      "Game look: the project's Godot, ready while the tab is open",
+      `${TRANSPORT}: it draws and writes nothing, and char_extension_preview starts Godot itself`,
+    ),
+    exempt(
+      `POST ${P}extension-import`,
+      page,
+      "Import in Godot",
+      `${OWNER}. It changes the game's .import, .uid and .godot files, so only the user's click on the page starts it`,
+      ["pageKey"],
+    ),
+    exempt(
+      `POST ${P}publish-plan`,
+      page,
+      "Export: the Game look settings a publish would send",
+      "read: writes nothing; char_publish shows the same list on its approval card",
+    ),
     route(`POST ${P}job-model`, page, "the reviewed draft in the viewer", "char_job_review", write),
     route(
       `POST ${P}job-preview`,

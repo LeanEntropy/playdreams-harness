@@ -64,6 +64,16 @@ test("DEFAULT ON (plan 4.6): a ROLE: impl dispatch with no flag and no marker ge
   });
 });
 
+test("pd-implementer and pd-reviewer get no brief from the hook: their agent file has it", () => {
+  const root = projectRoot();
+  for (const [subagent_type, prompt] of [
+    ["pd-implementer", ROLE_ONLY],
+    ["pd-implementer", IMPL],
+    ["pd-reviewer", "ROLE: impl\nAUTHORED-BY: opus\nBRIEF: reviewer\nreview"],
+  ])
+    assert.deepEqual(decide(agent(prompt, { subagent_type }), { env: ON, root }), { block: false });
+});
+
 test("BRIEF: none opts one dispatch out, whatever else it declares", () => {
   const root = projectRoot();
   for (const p of [`${ROLE_ONLY}\nBRIEF: none`, `${IMPL}\nBRIEF: none`])

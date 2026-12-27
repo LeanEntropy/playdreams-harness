@@ -1,7 +1,7 @@
 // Tool registry for the playdreams MCP server. A tool's group is its name prefix
 // (`<group>_<tool>`); which groups are listed is decided by `.playdreams/config.json`
 // (`engine`, `installProfile`) per the plan's MCP tool surface table.
-import { charToolListed, factsOf } from "./char-tools-gate.mjs";
+import { charToolListed, charToolShape, factsOf } from "./char-tools-gate.mjs";
 import { engineOf, installProfileOf } from "./config.mjs";
 
 const ALL = () => true;
@@ -82,7 +82,7 @@ export function createRegistry({ config = {}, tools = [], redact = (x) => x } = 
     list() {
       return enabledNames().map((n) => {
         const { handler: _h, ...def } = byName.get(n);
-        return def;
+        return charToolShape(def, current);
       });
     },
     async call(name, args, ctx = {}) {

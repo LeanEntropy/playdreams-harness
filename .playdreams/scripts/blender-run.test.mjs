@@ -123,12 +123,16 @@ test("no shipped Blender script kills Blender by image name (the user's own blen
 });
 
 // A fake ChildProcess: streams the given output, then closes with `code`. A `hang` child never
-// exits until killed; kill() closes it with the signal, as a real process does.
+// exits until killed; kill() closes it with the signal, as a real process does. Like a real child's
+// handle, `alive` holds the event loop open until the child ends: runBlenderAsync unrefs its own
+// timers and relies on that (without it, Node 20 and 22 end the file while a run is pending).
 function fakeChild({ stdout = "", stderr = "", code = 0, hang = false } = {}) {
   const child = new EventEmitter();
   child.stdout = new PassThrough();
   child.stderr = new PassThrough();
   child.kills = [];
+  const alive = setInterval(() => {}, 1000);
+  for (const end of ["close", "error"]) child.once(end, () => clearInterval(alive));
   child.kill = (sig) => {
     child.kills.push(sig);
     setImmediate(() => child.emit("close", null, sig));

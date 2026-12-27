@@ -15,7 +15,7 @@ import { readJson, recordLaunch } from "./mcp-external.mjs";
 import { tarballIntegrity } from "./npm-fixtures.mjs";
 import { fixturePlan, npmWorld } from "./tool-apply-fixtures.mjs";
 import { settleAll } from "./tool-currency-cli.mjs";
-import { listTxns } from "./tool-txn.mjs";
+import { createTxn, listTxns } from "./tool-txn.mjs";
 
 const EXT = ".playdreams/mcp-external";
 let W;
@@ -174,6 +174,15 @@ test("local npm-cli: CLI surface checked, kept at once; a dropped command fails;
   const third = await run(root, plan(root, "4.5.0").id);
   assert.equal(third.j.outcome, "pending-restart");
   assert.deepEqual(readdirSync(join(root, EXT, "trees")).sort(), [second.j.id, third.j.id].sort());
+});
+
+test("two updates of one tool in the same second get different ids (one id would wipe the active tree)", () => {
+  const root = project();
+  const now = Date.now();
+  const p = { id: "p", tool: "context7", class: "npm-mcp", version: "4.5.0" };
+  const ids = [1, 2, 3].map(() => createTxn(root, p, { now }).id);
+  assert.equal(new Set(ids).size, 3, ids.join(", "));
+  assert.equal(listTxns(root).length, 3);
 });
 
 test("the dev repo guard: apply refuses where mcp-external is the shipped seed", async () => {

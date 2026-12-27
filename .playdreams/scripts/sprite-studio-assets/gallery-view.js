@@ -10,7 +10,9 @@ import { refsBlock } from "./gallery-refs.js";
 import { noSourceBadge, sourceBlock } from "./gallery-source-view.js";
 import { starButton, starMark } from "./gallery-star-view.js";
 import { renderVideoBlock, videoTileMedia } from "./gallery-video.js";
+import { dateControls, facetSelect, localZone as zone, searchBox, SORTS, sortSelect } from "./list-toolbar.js";
 import { esc } from "./ss-common.js";
+export { quickRange } from "./list-toolbar.js"; // the Gallery's own name for the shared quick ranges
 export { wireRefInfo } from "./gallery-refs.js"; // the drawer's details strips (P2)
 export { spritesButton };
 import { CATEGORIES, withCategory } from "./studio-reducer.js";
@@ -59,7 +61,7 @@ export function stateFromQuery(search) {
   for (const k of KEYS) if (k !== "category" && sp.has(k)) s[k] = sp.get(k) ?? "";
   if (!CATEGORIES.includes(s.category)) s.category = "";
   if (s.versions !== "all") s.versions = "current";
-  if (!["newest", "oldest", "path"].includes(s.sort)) s.sort = "newest";
+  if (!SORTS.includes(s.sort)) s.sort = "newest";
   return s;
 }
 
@@ -82,14 +84,6 @@ export function listQuery(state, offset = 0, limit = PAGE_SIZE) {
   return `gallery?${q ? `${q}&` : ""}offset=${Number(offset) || 0}&limit=${Number(limit) || PAGE_SIZE}`;
 }
 
-// The browser's zone: day bounds are local days (plan 2026-11-20 §6.8); the host uses it when valid.
-const zone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-  } catch {
-    return "";
-  }
-};
 function apiFilters(state) {
   const sp = new URLSearchParams(queryFromState(state));
   if (sp.get("versions") !== "all") sp.set("versions", "1");
@@ -100,33 +94,10 @@ function apiFilters(state) {
 /** The facets route for a state: every count follows the list's other filters. */
 export const facetsQuery = (state) => `gallery/facets?${apiFilters(state)}`;
 
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-/** A quick range's From/To as local dates: today, yesterday, week (ISO: Monday to today), clear. */
-export function quickRange(name, now = new Date()) {
-  const day = (n) => ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
-  if (name === "today") return { from: day(0), to: day(0) };
-  if (name === "yesterday") return { from: day(-1), to: day(-1) };
-  if (name === "week") return { from: day(-((now.getDay() + 6) % 7)), to: day(0) };
-  return { from: "", to: "" };
-}
-const RANGES = [["today", "Today"], ["yesterday", "Yesterday"], ["week", "This week"], ["clear", "Clear"]];
-
 // Option labels that say more than the raw value. "unknown" origin is art the scan found with no
 // recorded provenance: the filter is where it is reviewed (never a chat line).
 const OPTION_LABEL = { origin: { unknown: "unknown (observed)" } };
-
-function select(name, label, counts, value) {
-  const keys = Object.keys(counts ?? {}).sort();
-  if (value && !keys.includes(value)) keys.unshift(value);
-  const opts = keys
-    .map((k) => {
-      const n = counts?.[k];
-      const sel = k === value ? " selected" : "";
-      return `<option value="${esc(k)}"${sel}>${esc(OPTION_LABEL[name]?.[k] ?? k)}${n != null ? ` (${Number(n) || 0})` : ""}</option>`;
-    })
-    .join("");
-  return `<label class="g-pill"><span>${label}</span><select name="${name}" data-action="studio_filter"><option value="">All</option>${opts}</select></label>`;
-}
+const select = (name, label, counts, value) => facetSelect(name, label, counts, value, OPTION_LABEL[name]);
 
 /** `index` is the facets route's project-index state; the In Progress chip needs it available. */
 export function renderFilters(facets, state, index, { pinned = {} } = {}) {
@@ -137,23 +108,18 @@ export function renderFilters(facets, state, index, { pinned = {} } = {}) {
     const on = s.category === k;
     return `<button type="button" class="g-chip${on ? " on" : ""}" data-category="${k}" data-action="studio_filter" aria-pressed="${on}">${label} <span class="n">${Number(counts[n]) || 0}</span></button>`;
   }).join("");
-  const sort = ["newest", "oldest", "path"]
-    .map((k) => `<option value="${k}"${s.sort === k ? " selected" : ""}>${k}</option>`)
-    .join("");
   // Two compact rows: the category chips, search and Rescan; then the dropdowns (each label sits
   // inside its control) with the older-versions toggle at the end.
   return `<form class="g-filters" id="g-filters" data-action="studio_filter" autocomplete="off">
 <div class="g-row">
 <div class="g-chips" role="group" aria-label="category">${chips}</div>
-<label class="g-pill g-grow"><span>Search</span><input type="search" name="text" placeholder="path, label or prompt" data-action="studio_filter" value="${esc(s.text)}"></label>
+${searchBox("path, label or prompt", s.text)}
 <span class="g-end"><span class="readout" id="g-status"></span><button class="btn ghost" type="button" id="g-scan-stop" data-action="art_scan_stop" hidden>Stop scanning</button><button class="btn" type="button" id="g-rescan" data-action="gallery_rescan">Rescan</button></span>
 </div>
 <div class="g-row">
 ${pinned.kind ? "" : select("kind", "Kind", f.kind, s.kind)}${select("origin", "Origin", f.origin, s.origin)}${select("actor", "Actor", f.actor, s.actor)}${select("model", "Model", f.model, s.model)}
-<label class="g-pill"><span>From</span><input type="date" name="from" data-action="studio_filter" value="${esc(s.from)}"></label>
-<label class="g-pill"><span>To</span><input type="date" name="to" data-action="studio_filter" value="${esc(s.to)}"></label>
-<span class="g-ranges" role="group" aria-label="date range">${RANGES.map(([k, l]) => `<button type="button" class="btn ghost g-range" data-range="${k}" data-action="studio_filter">${l}</button>`).join("")}</span>
-<label class="g-pill"><span>Sort</span><select name="sort" data-local="sort">${sort}</select></label>
+${dateControls(s.from, s.to)}
+${sortSelect(s.sort)}
 <label class="g-toggle g-end"><input type="checkbox" name="versions" value="all" data-local="versions"${s.versions === "all" ? " checked" : ""}> older versions</label>
 </div>
 </form>`;
@@ -207,7 +173,7 @@ function tileArt(it) {
 // The card: file name, category badges and (video) duration only. Provenance, origin, model and
 // actor live in the drawer (plan 2026-11-20 §11).
 function tile(it) {
-  return `<button type="button" class="g-tile${isChanged(it) ? " is-changed" : ""}" data-action="studio_select" data-art="${esc(it.artId ?? it.pathId)}" title="${esc(it.path)}">${tileArt(it)}<div class="g-cap"><div class="g-nm">${esc(tail(it.path))}</div></div></button>`;
+  return `<button type="button" class="g-tile${isChanged(it) ? " is-changed" : ""}" data-action="studio_select" data-art="${esc(it.artId ?? it.pathId)}" data-kind="${esc(it.kind ?? "")}" title="${esc(it.path)}">${tileArt(it)}<div class="g-cap"><div class="g-nm">${esc(tail(it.path))}</div></div></button>`;
 }
 
 export function renderGrid(items) {

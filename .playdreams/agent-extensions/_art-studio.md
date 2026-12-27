@@ -88,7 +88,7 @@ and the deny message prints the art-gen command with your flags.
 | `--prompt <text>` | What to draw |
 | `--out <path.png>` | Also write the result here (repo-relative) |
 | `--batch <file.json>` | A roster run as one job with one quote |
-| `--backend <b>` | openai, google, runcomfy or comfyui-local (default: follows `--model`) |
+| `--backend <b>` | openai, google or runcomfy (default: follows `--model`, else `JEN_DEFAULT_ART_TOOL`, else openai) |
 | `--model <id>` | Any catalogue model (section 5) |
 | `--size <WxH>` | 1024x1024, 1024x1536 or 1536x1024, per model (section 5; resizing is coming as a derived op) |
 | `--quality <tier>` | The model's tier (low, medium, high, xhigh, max, auto) |
@@ -166,7 +166,9 @@ official source URLs.
 | `blackforestlabs/flux-2/dev/text-to-image` | runcomfy | no (flat key) | 0 | no | 0.013 |
 | `blackforestlabs/flux-2/dev/edit` | runcomfy | no (flat key) | 3 (1 required) | edit only | 0.026 |
 | `blackforestlabs/flux-3/image-edit` | runcomfy | no (flat key) | 10 (1 required) | edit only | 0.055 |
-| `local` | comfyui-local | no | 0 | no | 0 |
+| `gpt-image-2` with `--backend runcomfy` | runcomfy | no (flat key) | 0 | all 3 | no | 0.02 / 0.059 / 0.27 (low / medium / high) |
+
+Local ComfyUI (`comfyui-local`) is refused before the quote: art-gen does not build the workflow it needs.
 
 **Video models (the Sprites page).** The default is **Wan 2.2** image-to-video, on one of two
 hosts. Knowledge: `video-model-profiles.mjs`.
@@ -175,9 +177,33 @@ hosts. Knowledge: `video-model-profiles.mjs`.
 |---|---|---|---|---|---|
 | `wan-ai/wan-2-2/image-to-video` | `runcomfy` | `RUNCOMFY_TOKEN` | 5 s, 480P, start frame only | $0.13 ($0.026/s) | booked charged |
 | `wan2.2-i2v-plus` | `dashscope` (Alibaba Cloud) | `DASHSCOPE_API_KEY` | 5 s, 480P, start frame only | $0.101 ($0.02/s; Beijing $0.02007/s) | not billed |
-| `veo-3.1-fast-generate-preview` | `google` | `GEMINI_API_KEY` | Veo's own table, start + optional end frame | Veo's table | per Veo |
+| `gemini-omni-1.2-flash` | `google` | `GEMINI_API_KEY` | 3, 4, 5, 6, 8 or 10 s, 720p, 16:9 or 9:16, start + optional end frame | $0.26 / 0.33 / 0.40 / 0.47 / 0.61 / 0.75; the measured price replaces it | booked charged |
 
-**End frames.** Only Veo takes one here. Wan 2.2 image-to-video takes a start frame only on both
+**Google's Omni.** The job runs at Google under a number that is saved at once, so a closed session
+doesn't lose the video. It is never stopped or sent twice. The real price is recorded only when
+Google's token figures fit the clip's length; otherwise the reserved price stays, and the take's
+`billingNote` says why. Google keeps the frames, the prompt and
+the clip for 55 days by default (paid tier) and then deletes them; the harness doesn't delete them
+earlier. Veo is gone (Google shut it down on October 22, 2026): `art_retake` of an old Veo take
+answers `MODEL_RETIRED` with Omni's model and price. Show the user both, and call again with `model`
+only if they agree. An open Veo job can't be collected and stays counted. A `perModelMonthlyUsd`
+limit for Veo also holds for Omni until Omni has its own.
+
+**A dropped connection never ends a video job** that has a number, on any host. The studio asks again
+after longer and longer waits (seconds at first, up to an hour), also in later sessions, and shows a
+job of over 15 minutes as `timed-out-unknown` while it goes on asking. It stops only when the host
+says for a day (half a day for Alibaba Cloud) that the video is gone, or its storage time is over:
+`provider-failed-unknown`, with the price still counted; `sprite-studio-reconcile.mjs` can still try.
+`succeeded` always means that the clip is saved. A saved clip that can't be opened here (no ffprobe)
+stays `downloading`, and the Generate card names the reason. Only RunComfy can cancel, and only a
+queued job.
+
+**A video that arrives late** is not chosen when another take was chosen, or the chosen one was
+worked on (a new background removal, a sheet), after it was sent (`keptTake` names the take that
+stays). An answer then says so once: tell the user, and call `art_approve_take` only if they want
+it.
+
+**End frames.** Only Omni takes one here. Wan 2.2 image-to-video takes a start frame only on both
 hosts. Alibaba Cloud has a separate first-and-last-frame model, `wan2.2-kf2v-flash`
 (`first_frame_url` + `last_frame_url`, 5 s, $0.015/s at 480P in Singapore); it is not wired yet. Its
 docs: [API](https://www.alibabacloud.com/help/en/model-studio/legacy-image-to-video-by-first-and-last-frame-api-reference),
@@ -206,7 +232,7 @@ An accepted image job that fails or times out is not retried: the error names th
 - **Seams and outpaint:** gemini.
 - **Store icons:** an openai model, because gemini bakes a rounded mask.
 
-`auto` quality has no price on any OpenAI model (its cost depends on the generated image), so it needs `--allow-unpriced-spend`, which only the human can approve. Other RunComfy models bill at the flat $0.03 fallback.
+`auto` quality has no price on any OpenAI model (its cost depends on the generated image), so it needs `--allow-unpriced-spend`, which only the human can approve. A model that is not in the table is refused, on every backend.
 
 ## 6. Cost and approvals
 
@@ -306,7 +332,7 @@ node .playdreams/scripts/budget.mjs request --model gpt-image-2.5-flare=8 --reas
 
 | Tools | Use |
 |---|---|
-| `studio_navigate` (every route, `settings` included), `studio_select`, `studio_filter`, `studio_set_view` | Drive the open page to what you are discussing. `studio_filter` takes `category` (`game`, `marketing`, `progress`, `starred`, `nosource`; empty = All), `from` / `to` (local days), `range` (`today`, `yesterday`, `this-week`), `origin` and `clear` |
+| `studio_navigate` (every route, `settings` included), `studio_select`, `studio_filter`, `studio_set_view` | Drive the open page to what you are discussing. `studio_filter` takes `category` (`game`, `marketing`, `progress`, `starred`, `nosource`; empty = All), `from` / `to` (local days), `range` (`today`, `yesterday`, `this-week`), `origin` and `clear`; with `tab: "images"` also `subject`, `tag`, `op`, `approved`, and with `tab: "sprites"` (the clip list) `character`, `action`, `origin`, `actor`, `model`, `text`; dates and ranges work on every list page |
 | `studio_state`, `studio_screenshot` | See what the artist sees |
 | `art_list`, `art_show`, `art_lineage`, `art_register` | The registry. `art_show` / `art_lineage` take `artId`, or `pathId` / `path` (+ optional `sha256`) for an asset across every worktree: its versions, copies and `rev`. Only `art_register` writes (needs `workdir`). List with `page: {}` (about 8 KB of rows, `total`, `truncated`, `nextOffset`; an `{ id, oversized }` row loads with `art_show`) |
 | `art_import_version` | Copy one version and its dependencies into your worktree (`workdir`); needs `pathId` or `path`, plus `sha256` and `rev` from `art_show`; optional `dest`; `confirm_overwrite` replaces differing files |
@@ -357,7 +383,7 @@ changed file refreshes it.
   kept }`, and registers it as `derived` with the source as parent. The original is never written.
 - **Start and End image (Generate):** each slot fills from the picker or a PNG upload (a reference of
   the character). An empty Start uses the character's primary reference. The **End** slot is enabled
-  only for models whose conditioning includes `start+end` (Veo); for Wan 2.2 on either host it is
+  only for models whose conditioning includes `start+end` (Omni); for Wan 2.2 on either host it is
   disabled, with the reason on hover, and the server refuses it (`END_FRAME_UNSUPPORTED`) before
   any reservation. Picks are frozen like art-gen refs: the provider gets the registry blob, and the
   take's job record keeps `conditioningRefs` (role, sha256, blob, artId or imageId, path).
@@ -619,7 +645,7 @@ without patching studio files:
 
 **Chat:**
 - **Routing.** Each studio tab talks to the session that opened it (`studio_open` records it). **Send to another session** in the chat header moves the conversation. A tab opened with `studio.mjs open` has no opener and uses the fallback order.
-- **Default is pull.** Messages wait for `chat_read`. An idle session wakes within about 1 s while its waiter runs: after every turn and after `/clear`, for up to `"studio": { "wakeHours": 8 }` in `.playdreams/config.json` (the default; 0.15 to 12). The waiter ends early when Claude Code or the studio host exits.
+- **Default is pull.** Messages wait for `chat_read`. An idle session wakes within about 1 s while its waiter runs: after every turn and after `/clear`, for up to `"studio": { "wakeHours": 8 }` in `.playdreams/config.json` (the default; 0.15 to 12). The waiter ends early when Claude Code or the studio host exits. Start a `claude -p` run with `PLAYDREAMS_STUDIO_WAKE=0` in its environment: no waiter, so the run ends when its work does.
 - **Listening notice.** The chat header says whether Jen is listening. If it says she is away, type anything in her terminal.
 - **One dedicated listener.** When you open the studio on request (`studio_open`, `/playdreams-keys`), read `listener` in its result (or run `node .playdreams/scripts/studio-listener.mjs status`). `listener.spawn: true` → start the background Jen listener: run `node .playdreams/scripts/studio-listener.mjs spawn` and pass its `agent` object to the Agent tool as is (`subagent_type: "jen"`, `run_in_background: true`, the router's model, a prompt opening with a `STUDIO-LISTENER` line). `spawn: false` → a listener is live (or a launcher session owns the chat): do not spawn. A PreToolUse gate (`studio-listener-gate.mjs`) denies a second `STUDIO-LISTENER` spawn and names the live one; it fails open, with a warning, if the status cannot be read. While a listener is live, do not `chat_read` each turn (your `chat_read` returns a note and reads nothing) and the rewake waiter does not wake you for studio messages. Alive = its heartbeat (`.playdreams/var/state/studio/listener.json`) is within the long-poll window plus 60 s (30 min while it handles a message) and its MCP process lives. It exits when the studio closes, a launcher session takes the chat, or after 3 h with no message; it also ends when Claude Code restarts.
 - **Two ways to listen.** Background listener: automatic, costs one tool call per 5-minute idle window, ends when Claude Code restarts. Launcher session (below): a separate window with live push, survives this session. A live launcher session counts as the listener, so no background Jen is spawned beside it.
@@ -673,10 +699,14 @@ Sprites picker all run one shared, time-boxed refresh first.
   origin with `register`.
 - A failed provenance write prints one `[art]` line at the next session start.
 
-**Hooks.** They are a guardrail, not a trust boundary:
+**The spending cap is enforced in the generator** (`generator-spend.mjs`): every paid image call,
+by any route, is held to the project's limits and approval line before anything is sent. A run from
+art-gen or the studio draws on its own reservation, so it is charged once.
+
+**Hooks.** They are an early hint, not the enforcement:
 - `art-bypass-gate` denies these, naming the art-gen equivalent:
   - raw paid-API calls;
-  - direct jen-generate-cli runs;
+  - direct jen-generate-cli runs, and a `node -e` line that calls the generator;
   - an agent's `--approve-usd`.
 - `art-actor-gate` stamps `PD_ART_ACTOR`.
 - `art-registry-gate` reports failed provenance writes once, at session start.

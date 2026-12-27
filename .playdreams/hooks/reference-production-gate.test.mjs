@@ -514,7 +514,10 @@ test("unity production gate: source gated, art under Assets/art gated, allowed o
   // ALLOW: complete list, every coverage gap supplied, design passes
   assert.equal(unityGo("Game/Assets/Scripts/Board.cs", COMPLETE).block, false);
   // an OPEN coverage gap blocks a Unity source write (evidence stage unmet)
-  assert.equal(unityGo("Game/Assets/Scripts/Board.cs", withGap({ disposition: "open" })).block, true);
+  assert.equal(
+    unityGo("Game/Assets/Scripts/Board.cs", withGap({ disposition: "open" })).block,
+    true,
+  );
   // art lands under the Unity canonical root (Assets/art) and is classified + gated as art
   assert.equal(writeClass("Game/Assets/art/tile.png", { engine: "unity", gameDir: "Game" }), "art");
   assert.equal(unityGo("Game/Assets/art/tile.png", withGap({ disposition: "open" })).block, true);

@@ -14,6 +14,8 @@
 import nodeFs from "node:fs";
 import nodePath from "node:path";
 import { modelsBanner } from "./codex-models-banner.mjs";
+import { projectGodotVersion } from "./engine-reconcile.mjs";
+import { compareEngineVersions } from "./lib/engine-version.mjs";
 import { launchScheduler } from "./lib/refresh-launch.mjs";
 import { healthBanner, healthScan } from "./lib/tool-health-scan.mjs";
 import { interruptedLines } from "./lib/tool-txn-read.mjs";
@@ -97,10 +99,13 @@ export function assessAll(root, { fs = nodeFs, now = Date.now(), os = osName(), 
   const g = byId.godot;
   if (g?.version && latest.godot?.versions) {
     const n = newerTrack(toolById("godot"), latest.godot.versions, g.version);
-    if (n)
+    const game = projectGodotVersion(root, fs);
+    // A game that is on that version (or a newer one) already has nothing to move to.
+    if (n && !(game && compareEngineVersions("godot", game, n.track) >= 0))
       godotMinor = {
         key: "godot-minor",
         installed: g.version,
+        on: `${game ? `this game is on ${game}, ` : ""}this computer has ${g.version}`,
         status: "info",
         recommended: n.version,
         track: n.track,
@@ -179,7 +184,7 @@ export function toolsBanner(root, { now = Date.now(), fs = nodeFs, record = true
       fresh(`godot-minor@${godotMinor.track}`)
     ) {
       lines.push(
-        `[tools] Godot ${godotMinor.recommended} is out (this project is on ${godotMinor.installed}). A minor switch is deliberate: see /upgrade-engine. To hide: tool-currency.mjs dismiss godot-minor`,
+        `[tools] Godot ${godotMinor.recommended} is out (${godotMinor.on}). The game stays on its version until you choose to move it with /upgrade-engine. To hide: tool-currency.mjs dismiss godot-minor`,
       );
       shown[`godot-minor@${godotMinor.track}`] = new Date(now).toISOString();
     }

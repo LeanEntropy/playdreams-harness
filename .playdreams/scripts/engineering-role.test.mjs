@@ -2,9 +2,9 @@
 // the ownership classifier, and an approved lesson renders into its log with the standard preamble.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { LOG_PREAMBLE, OWNER_CLASSES, renderInsert, routeFor } from "./lesson-routes.mjs";
 import { buildRecord } from "./lib/field-knowledge-nomination.mjs";
 import { AGENTS, recordErrors } from "./lib/field-knowledge-record.mjs";
-import { LOG_PREAMBLE, OWNER_CLASSES, renderInsert, routeFor } from "./lesson-routes.mjs";
 import { classifyPath } from "./ownership.mjs";
 import { ENGINEERING_LOG } from "./paths.mjs";
 

@@ -89,7 +89,30 @@ export function resolveHarnessVersion(
   }
 }
 
+// The project's studio extensions and edited studio files; [] without either. Loaded here only:
+// hooks import this module for the version alone.
+export async function studioStatus(root) {
+  try {
+    const { studioReport, studioLines } = await import("./lib/extension-compat.mjs");
+    const { editedStudioFiles } = await import("./lib/studio-downgrade-guard.mjs");
+    const { resolveProjectEngine } = await import("./game-dir.mjs");
+    const engine = resolveProjectEngine(root);
+    const customizedManaged = editedStudioFiles({ root });
+    const studio = studioReport({ root, engine, sourceRoot: root, report: { customizedManaged } });
+    // A merged edit has no sidecar, so the two kinds are told apart by the file beside it.
+    const beside = (p) => nodeFs.existsSync(nodePath.join(root, `${p}.harness-new`));
+    return studioLines({
+      ...studio,
+      kept: studio.kept.filter(beside),
+      merged: studio.kept.filter((p) => !beside(p)),
+    });
+  } catch {
+    return [];
+  }
+}
+
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(entry).href) {
   console.log(formatStatus(readVersionState(process.cwd())));
+  for (const l of await studioStatus(process.cwd())) console.log(l);
 }

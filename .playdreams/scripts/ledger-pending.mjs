@@ -59,6 +59,7 @@ export const reservedEvent = (r) => ({
   items: r.items,
   idem: r.idempotencyKey,
   ...modelsOf(r),
+  ...(r.calls ? { calls: r.calls } : {}),
 });
 /** The ledger plus every claim in flight it does not show yet (sol review #7), minus `except`. */
 // An uncounted hold is outstanding NOW: it counts in the current run, day and month (`stamp`),
@@ -71,9 +72,10 @@ export const heldEvents = (root, except = null, stamp = null) => {
     kind: "reserved",
     usd: c.usd,
     // Allocation ids are absent here. Only the model list reliably gives the batch size.
-    items: Array.isArray(c.models) && c.models.length
-      ? c.models.map((_, i) => `${c.key}#${i}`)
-      : [c.key],
+    items:
+      Array.isArray(c.models) && c.models.length
+        ? c.models.map((_, i) => `${c.key}#${i}`)
+        : [c.key],
     idem: c.key,
     ...modelsOf(c),
   }));

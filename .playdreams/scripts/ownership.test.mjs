@@ -236,9 +236,7 @@ test("Dani may not write Civi's economy model; nobody but Civi may either", () =
 });
 
 test("writeTrack/readTrack roundtrip; missing marker reads as 'orchestrator'", async () => {
-  const { mkdtempSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
+  const { rmSync } = await import("node:fs");
   const dir = makeTempDir("own-");
   try {
     assert.equal(readTrack(dir), "orchestrator"); // no marker yet

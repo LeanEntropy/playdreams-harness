@@ -2,7 +2,7 @@
 // that `--apply` removes exactly those (with their merged branch) and nothing else.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
@@ -85,6 +85,25 @@ test("unmerged and dirty worktrees are kept with their reason", () => {
   assert.equal(out.removed.length, 0);
   assert.ok(existsSync(dirty));
   assert.deepEqual(branches(r.root), ["dirty", "main", "wip"]);
+});
+
+test("a new file keeps a worktree and its links; removal never deletes what a link points at", () => {
+  const r = repo();
+  const real = join(r.base, "real_modules");
+  mkdirSync(real);
+  writeFileSync(join(real, "index.js"), "real\n");
+  writeFileSync(join(r.root, ".git/info/exclude"), "node_modules\n");
+  const [done, fresh] = ["done", "fresh"].map((n) => worktree(r, n));
+  for (const wt of [done, fresh]) symlinkSync(real, join(wt, "node_modules"), "junction");
+  writeFileSync(join(fresh, "idea.txt"), "new\n");
+  const out = applyHygiene(r.root);
+  assert.deepEqual(
+    out.kept.map((w) => [basename(w.path), w.reason]),
+    [["fresh", "dirty"]],
+  );
+  assert.ok(existsSync(join(fresh, "node_modules/index.js")), "the kept one is as it was");
+  assert.ok(!existsSync(done), "no folder stays behind");
+  assert.ok(existsSync(join(real, "index.js")));
 });
 
 test("the adopted playable checkout is kept even though it is merged and clean", () => {

@@ -12,6 +12,7 @@ import { parseGenerateBody } from "../sprite-studio-api-image-body.mjs";
 import { estimateBatchUsd } from "../sprite-studio-backends.mjs";
 import { costReport, spendCaps } from "../sprite-studio-budget.mjs";
 import { appendEvent } from "../sprite-studio-ledger.mjs";
+import { createPaidWork } from "../sprite-studio-paid-work.mjs";
 import { invoke } from "./action-registry.mjs";
 import { studioApprovals } from "./spend-host-approvals.mjs";
 
@@ -28,7 +29,12 @@ function setup(name, limits) {
   const studio = imageCtx("mcp-line-");
   const { repoRoot, root, now } = studio;
   if (name === "art_generate_take") {
-    addAction(root, TAKE.characterId, { actionId: TAKE.actionId, label: "Walk", kind: "loop", now });
+    addAction(root, TAKE.characterId, {
+      actionId: TAKE.actionId,
+      label: "Walk",
+      kind: "loop",
+      now,
+    });
     studio.deps = { provider, providerCtx: {}, autoDrive: false };
   }
   const costLedger = {
@@ -110,3 +116,25 @@ for (const name of ["art_generate_image", "art_generate_take"]) {
     await check(job, 0);
   });
 }
+
+for (const name of ["art_generate_image", "art_generate_take"])
+  test(`${name}: an approval refused by a closing studio still works on the next one`, async () => {
+    const job = setup(name, { requireApprovalAboveUsd: Q - 0.01 });
+    const ask = await check(job, 0);
+    job.approvals.decide(ask.requestId, { decision: "approve" }, PAGE_KEY);
+    job.studio.paidWork = createPaidWork();
+    job.studio.paidWork.close();
+    await assert.rejects(job.run({ approval_request: ask.requestId }), { code: "STUDIO_CLOSING" });
+    assert.equal(job.reservations().length, 0);
+    assert.equal(getSpendApproval(job.studio.root, ask.requestId).state, "approved", "not used up");
+    job.studio.paidWork = createPaidWork(); // the next host: a new gate over the same store
+    const ctx = { pageKey: "another-page-key" };
+    const approvals = studioApprovals({ ctx, hub: { broadcast() {} }, store: job.studio.root });
+    const deps = { studio: job.studio };
+    const args = {
+      ...(name === "art_generate_take" ? TAKE : GEN),
+      approval_request: ask.requestId,
+    };
+    await invoke(name, args, { via: "mcp" }, { deps, approvals });
+    assert.equal(job.reservations().length, 1);
+  });

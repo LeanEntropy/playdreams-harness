@@ -34,7 +34,8 @@ stamps: `_auto-routes.md`.
 
 - Godot → the `playdreams` server's `godot_*` tools (bundled, in-process) + an OPTIONAL editor bridge, never a gate (`config.json`
   `editorBridge`: absent = GoPeak, `"none"` = off; needs `GODOT_BIN`; preflight
-  `engines/godot/agent-extensions/_godot-mcp-preflight.md`).
+  `engines/godot/agent-extensions/_godot-mcp-preflight.md`). New projects ship `"none"`; to add GoPeak
+  set `"gopeak"`, run `mcp-build.mjs`, restart.
 - Unity → the required user-installed Ivan Murzak MCP (preflight
   `engines/unity/agent-extensions/_unity-preflight.md`).
 - Web → no engine MCP (empty fragment; docs via `context7`, runtime via Playwright from the

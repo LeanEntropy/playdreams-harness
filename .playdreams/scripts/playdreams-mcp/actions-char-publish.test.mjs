@@ -283,3 +283,25 @@ test(
     assert.equal(again.code, "APPROVAL_USED");
   }),
 );
+
+test("a refusal the agent can act on keeps its code and text; any other stays private", async () => {
+  const thrown = (e) =>
+    charPublishEntry({
+      planPublish: () => {
+        throw e;
+      },
+      publishTint,
+      action: publishAction,
+      host: () => ({}),
+    }).resolve({}, { studio: { root: tmpdir() } }, {});
+  for (const code of ["MANIFEST_TOO_LARGE", "VALUES_UNREADABLE"])
+    assert.throws(() => thrown(Object.assign(new Error("why"), { code })), {
+      code,
+      status: 409,
+      message: "why",
+    });
+  assert.throws(() => thrown(Object.assign(new Error("secret"), { code: "EPERM" })), {
+    code: "PUBLISH_REFUSED",
+  });
+  assert.equal(Object.hasOwn(publishAction.schema.properties, "planDigest"), false);
+});

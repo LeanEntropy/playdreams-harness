@@ -14,5 +14,5 @@ Priorities (in order): get it working > get it right > get it clean.
 - Use the simplest solution that works. Don't over-engineer.
 - When stuck, try something and see if it works rather than theorizing.
 - Skip lengthy preambles. Start with the code change.
-- After every meaningful change, run the **live-iterate** loop (console → runtime state → step-time → screenshot-if-visual → regression-check → 3-way verdict → one targeted question); a change is not "done" until it has run. See `_dev-story-harness-wrapper.md`.
+- After every meaningful change, run the **live-iterate** loop (console → runtime state → step-time → screenshot-if-visual → regression-check → 3-way verdict → one targeted question); a change is not "done" until it has run.
 - Commit working states frequently so you can revert if needed.

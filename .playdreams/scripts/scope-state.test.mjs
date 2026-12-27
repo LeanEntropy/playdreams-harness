@@ -40,6 +40,7 @@ test("setTargets rejects unknown platforms and de-dupes", () => {
   const s = initState({}, () => "t");
   assert.throws(() => setTargets(s, ["web", "switch"], () => "t"), GateError);
   assert.deepEqual(setTargets(s, ["web", "web", "ios"], () => "t").targets, ["web", "ios"]);
+  assert.deepEqual(setTargets(s, ["windows"], () => "t").targets, ["windows"]);
 });
 
 test("statusReport surfaces declared targets (or 'unset — ask')", () => {
@@ -481,7 +482,7 @@ test("emitGateAgent forwards the event through appendEvent with a coerced reason
       calls.push({ kind, data });
       return { kind, ...data };
     },
-    codeFor: (agent, code) => code || "",
+    codeFor: (_agent, code) => code || "",
   };
   await emitGateAgent("A_artDirection", "approved", { reason: "palette" }, { telemetry });
   assert.equal(calls.length, 1);

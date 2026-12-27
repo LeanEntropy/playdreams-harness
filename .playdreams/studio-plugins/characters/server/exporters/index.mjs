@@ -54,6 +54,9 @@ export function settingsPatch(body) {
   return {autoPartsPalette:body.autoPartsPalette.map(({part,hex})=>({part,hex}))};
 }
 
+/** The engine an export profile writes for: it decides whose extension values go along. */
+export const profileEngine = profile => [...defaults].find(([,name])=>name===profile)?.[0] ?? null;
+
 export function exportTarget(ctx, override) {
   const engine = ctx.config?.engine;
   const profile = override === undefined ? defaults.get(engine) : override;

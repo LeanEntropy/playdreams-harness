@@ -63,27 +63,29 @@ const stamped = (r) => {
 // the POST and the cursor write, two flushes racing) adds nothing. `inserted` counts real adds.
 // The row label: the name an older client still sends, else the projectId (current clients send no
 // name, only the random id), so every GROUP BY project keys per project; "unknown" with neither.
-// `account` (src/sender.js): pd-auth's userId of the uploading PD key, '' for none (migration 016).
-export async function ingest(body, env, auth = { legacy: false, sender: "", account: "" }) {
+// `account` (src/sender.js): pd-auth's userId of the uploading PD key, '' for none; `keyId`: pd-auth's
+// 8-hex key id of that key, '' for a legacy key (migration 016).
+export async function ingest(body, env, auth = { legacy: false, sender: "", account: "", keyId: "" }) {
   const c = makeClipper();
   const version = c.s(body.version, "version");
   const [telemetry, insights, costs, runs, decisions, replies] = ["telemetry", "insights", "costs", "runs", "decisions", "replies"].map((k) => objectsOf(body[k]));
   const projectId = c.s(body.projectId, "projectId");
   const project = c.s(body.project, "project") || projectId || "unknown";
   const account = typeof auth.account === "string" ? auth.account : "";
+  const keyId = typeof auth.keyId === "string" && /^[0-9a-f]{8}$/.test(auth.keyId) ? auth.keyId : "";
   // Knowledge rows (src/knowledge.js): over the row or byte cap → 413 for the WHOLE request, nothing stored.
   const capErr = body.knowledge === undefined ? null : overCap(body.knowledge);
   if (capErr) return json({ error: capErr }, Array.isArray(body.knowledge) ? 413 : 400);
   const ver = (r) => c.s(rowVersion(r, version), "version");
   const stmts = [];
-  const ev = env.DB.prepare("INSERT OR IGNORE INTO events (project, version, ts, kind, engine, genre, lane, stage, data, event_id, project_id, n, account_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  const ev = env.DB.prepare("INSERT OR IGNORE INTO events (project, version, ts, kind, engine, genre, lane, stage, data, event_id, project_id, n, account_id, key_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
   for (const e of telemetry) {
     const { ts, kind, ctx: rawCtx, eventId: _id, coalesced, ...rest } = stamped(e);
     const ctx = rawCtx && typeof rawCtx === "object" ? rawCtx : {};
-    stmts.push(ev.bind(project, ver(e), c.s(ts, "ts"), c.s(kind, "kind"), c.s(ctx.engine, "ctx"), c.s(ctx.genre, "ctx"), c.s(ctx.lane, "ctx"), c.s(ctx.stage, "ctx"), c.data(rest), idOf(e), projectId, countOf(coalesced), account));
+    stmts.push(ev.bind(project, ver(e), c.s(ts, "ts"), c.s(kind, "kind"), c.s(ctx.engine, "ctx"), c.s(ctx.genre, "ctx"), c.s(ctx.lane, "ctx"), c.s(ctx.stage, "ctx"), c.data(rest), idOf(e), projectId, countOf(coalesced), account, keyId));
   }
   // A skill-nomination attachment is re-checked (src/attachment.js); a failing one is dropped, never the insight.
-  const ins = env.DB.prepare("INSERT OR IGNORE INTO insights (project, version, ts, category, observation, suggestion, severity, fingerprint, event_id, project_id, attachment, account_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+  const ins = env.DB.prepare("INSERT OR IGNORE INTO insights (project, version, ts, category, observation, suggestion, severity, fingerprint, event_id, project_id, attachment, account_id, key_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
   // Capability rows never enter `insights` (src/capability.js): their own keyless-order table,
   // day-only times, no project columns; rejected when the batch names a project.
   const cap = capabilityStatements(env, body, insights.filter(isCapability));
@@ -93,15 +95,15 @@ export async function ingest(body, env, auth = { legacy: false, sender: "", acco
     if (isCapability(i)) continue;
     const attachment = await attachmentColumn(i.attachment);
     if (i.attachment !== undefined && !attachment) attachmentsRejected++;
-    stmts.push(ins.bind(project, ver(i), c.s(i.ts, "ts"), c.s(i.category, "category"), c.s(i.observation, "observation"), c.s(i.suggestion, "suggestion"), c.s(i.severity, "severity") || "info", c.s(i.fingerprint, "fingerprint"), idOf(i), projectId, attachment, account));
+    stmts.push(ins.bind(project, ver(i), c.s(i.ts, "ts"), c.s(i.category, "category"), c.s(i.observation, "observation"), c.s(i.suggestion, "suggestion"), c.s(i.severity, "severity") || "info", c.s(i.fingerprint, "fingerprint"), idOf(i), projectId, attachment, account, keyId));
   }
   // Each row's `version` is its own harnessVersion stamp when it carries one (src/runs.js rowVersion).
   // cost-ledger / model-runs / companion events — source-tagged, engine/genre stamped by the client.
-  const aux = env.DB.prepare("INSERT OR IGNORE INTO aux (project, version, source, ts, engine, genre, data, event_id, project_id, account_id) VALUES (?,?,?,?,?,?,?,?,?,?)");
+  const aux = env.DB.prepare("INSERT OR IGNORE INTO aux (project, version, source, ts, engine, genre, data, event_id, project_id, account_id, key_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
   const pushAux = (rows, source) => {
     for (const r of rows) {
       const { ts, engine, genre, eventId: _id, ...rest } = stamped(r);
-      stmts.push(aux.bind(project, ver(r), source, c.s(ts, "ts"), c.s(engine, "ctx"), c.s(genre, "ctx"), c.data(rest), idOf(r), projectId, account));
+      stmts.push(aux.bind(project, ver(r), source, c.s(ts, "ts"), c.s(engine, "ctx"), c.s(genre, "ctx"), c.data(rest), idOf(r), projectId, account, keyId));
     }
   };
   pushAux(costs, "cost"); pushAux(runs, "run"); pushAux(decisions, "decision"); pushAux(replies, "reply");

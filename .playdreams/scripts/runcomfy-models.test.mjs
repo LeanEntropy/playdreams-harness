@@ -1,11 +1,15 @@
 // Wave 4.1: RunComfy reference/edit models through jen-generate — fixture network only, no spend.
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { estimateCostDetailed } from "./cost-ledger.mjs";
 import { buildConfig } from "./jen-config.mjs";
 import { generate, shapeRequest } from "./jen-generate.mjs";
 import { resolveRefs } from "./jen-generate-cli.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { assertRunComfyRefs, refUri } from "./runcomfy-models.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const FLUX3 = "blackforestlabs/flux-3/image-edit";
 const FLUX2_EDIT = "blackforestlabs/flux-2/dev/edit";

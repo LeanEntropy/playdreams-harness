@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { SHARED_STUDIO, studioRunRoot } from "../sprite-studio-paths.mjs";
 import { createLinkClient, newLinkKey, readLinkToken } from "./link-client.mjs";
 import { linkInfoOf } from "./link-info.mjs";
+import { watchPaid } from "./studio-drain.mjs";
 import {
   acquireHostLock,
   attachToHost,
@@ -22,9 +23,9 @@ import {
 } from "./studio-host.mjs";
 import { startStudioWorker } from "./studio-worker.mjs";
 
-const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-
 export { readBranch } from "./link-info.mjs";
+
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function harnessVersion(root) {
   try {
@@ -37,9 +38,9 @@ function harnessVersion(root) {
 
 /**
  * createStudioRuntime(opts) → { start(), stop(), status(), chat(op, body), action(name, args,
- * meta), refresh(), worker() }. opts: { root, shared, linkId, pid, getClient, env, fs, net,
- * spawnWorker, fetchImpl, pollTimeoutMs, attachWaitMs, intervalMs, onChat(messages), logStream,
- * maxRestarts, now }. `status().generation` is the host's nonce.
+ * meta), refresh(), worker(), draining() }. opts: { root, shared, linkId, pid, getClient, env, fs,
+ * net, spawnWorker, fetchImpl, pollTimeoutMs, attachWaitMs, intervalMs, onChat(messages), logStream,
+ * maxRestarts, now, paidWait (watchPaid's limits) }. `status().generation` is the host's nonce.
  */
 export function createStudioRuntime(o) {
   const { root, getClient = () => null, env = process.env, fs = nodeFs, net } = o;
@@ -55,10 +56,10 @@ export function createStudioRuntime(o) {
   const startedAt = new Date(now()).toISOString();
   const st = { role: "starting", generation: null, port: null, links: [], restarts: 0 };
   let worker = null;
+  let paid = null; // what the worker is paying for right now (studio-drain.mjs)
   let client = null;
-  let lock = null;
-  let stopping = false;
-  let settling = null;
+  let joining = null; // the link client whose registration is in flight
+  let [lock, stopping, settling] = [null, false, null];
 
   const linkInfo = linkInfoOf({ linkId, pid, root, startedAt, env, getClient, getChannel });
 
@@ -74,6 +75,7 @@ export function createStudioRuntime(o) {
       fetchImpl,
       pollTimeoutMs: o.pollTimeoutMs,
     });
+    joining = c;
     try {
       let r = await c.register();
       // `initialize` may have landed while the first register was in flight.
@@ -88,6 +90,8 @@ export function createStudioRuntime(o) {
     } catch {
       c.stop();
       return false;
+    } finally {
+      if (joining === c) joining = null;
     }
     client = c;
     Object.assign(st, { role, generation: host.nonce, port: host.port });
@@ -111,12 +115,14 @@ export function createStudioRuntime(o) {
   }
 
   function launchWorker(nonce, preferredPort) {
+    if (stopping) return Promise.resolve(null); // stop() ended what ran; a new worker would outlive it
     return new Promise((done) => {
       // The worker serves the studio home, whichever checkout launched it (and if that one goes).
       const data = { root: home, generation: nonce, hostLinkId: linkId, preferredPort };
       if (o.osEnvSnapshot) data.osEnvSnapshot = o.osEnvSnapshot; // Keys page pick-up
       const w = spawnWorker(data, { logStream });
       worker = w;
+      paid = watchPaid(w, { log: logStream, ...o.paidWait });
       let settled = false;
       const finish = (port) => {
         if (!settled) {
@@ -129,6 +135,8 @@ export function createStudioRuntime(o) {
         else if (m?.type === "failed") {
           st.error = typeof m.code === "string" ? m.code : "ERROR"; // pd_status names why
           finish(null);
+          // The thread stays up after a failed start and would keep this process alive.
+          Promise.resolve(w.terminate()).catch(() => {});
         } else if (m?.type === "links") st.links = m.links;
         else if (m?.type === "env-changed") {
           // A Keys save: apply the same diff here (names only crossed), then let the save answer.
@@ -183,7 +191,9 @@ export function createStudioRuntime(o) {
     }
     delete st.error;
     await removeLegacyHostFiles(dir, fs);
+    if (stopping) return dropLock().then(() => true);
     const host = await publish(port);
+    if (stopping) return removeHostFile(dir, held.nonce, fs).then(() => true);
     // The role flips with the own-link registration, so a host that reports itself has a client.
     if (!(await connect(host, "host", token())))
       Object.assign(st, { role: "host", generation: held.nonce, port });
@@ -227,7 +237,9 @@ export function createStudioRuntime(o) {
       if (r.held) {
         if (await becomeHost(r)) return;
       } else {
-        const opts = { net, waitMs: o.attachWaitMs };
+        // Once stopping, the wait for the holder's host.json is over at its next look.
+        const clock = () => (stopping ? Number.POSITIVE_INFINITY : now());
+        const opts = { net, waitMs: o.attachWaitMs, now: clock };
         const a = await attachToHost(home, r.holder, opts).catch(() => null);
         if (a?.lock) {
           if (stopping) return a.lock.release();
@@ -257,6 +269,7 @@ export function createStudioRuntime(o) {
     start: () => resettle(),
     status: () => ({ ...st, links: st.links.map((l) => ({ ...l })), linkId }),
     worker: () => worker,
+    draining: () => paid?.draining() ?? false, // stop() waits for a paid call (PAID_WAIT_MS)
     /** A chat call to the host as this link (read, touch, reply, ask). */
     chat: async (op, body) => (await ensureClient()).chat(op, body),
     /** A studio/art tool call, run by the host worker's action registry (via "mcp"). */
@@ -274,8 +287,10 @@ export function createStudioRuntime(o) {
     },
     async stop() {
       stopping = true;
+      joining?.stop();
       client?.stop();
       client = null;
+      if (worker) await paid.drain(); // the lock stays ours meanwhile: no second host starts
       const w = worker;
       worker = null;
       await w?.terminate();

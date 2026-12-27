@@ -57,9 +57,9 @@ async function fullPage({ ctx, hub, studio, chrome }, tab_id) {
   const origin = `http://127.0.0.1:${ctx.port}`;
   const url = new URL(route, origin);
   if (url.origin !== origin) throw fail(400, "BAD_ROUTE", "the page route left the studio");
-  url.hash = `t=${ctx.token}`;
   const shot = await captureUrl({
     url: url.href,
+    token: ctx.token,
     profileRoot: chromeProfileRoot(studio.repoRoot),
     wait: "#ss-root > *", // the shell renders its content after a fetch
     deps: chrome ?? {},

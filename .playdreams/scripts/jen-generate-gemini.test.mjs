@@ -1,13 +1,17 @@
 // Nano Banana 3 on the google transport: the v1beta URL with an explicit background on every
 // request, Google's real output sizes, the final (non-thought) image, and the billed cost from
 // usageMetadata. Mocked fetch only; no network, no spend.
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildConfig, resolveConfig } from "./jen-config.mjs";
 import { generate, shapeRequest } from "./jen-generate.mjs";
 import { geminiImagePart, googleSizeFor } from "./jen-generate-gemini.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { googleActualUsd, googleQuoteUsd } from "./lib/google-image-pricing.mjs";
 import { decodePng, encodePng } from "./png-codec.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 const NB3 = "gemini-nano-banana-3";
 const V1BETA = `https://generativelanguage.googleapis.com/v1beta/models/${NB3}:generateContent`;
@@ -233,7 +237,7 @@ test("live NB3: an opaque reply to a transparent request is written and flagged,
   assert.ok(errors.some((m) => /fully opaque/.test(m)));
 });
 
-test("live NB3: a reply with no image fails and bills nothing", async () => {
+test("live NB3: a reply with no image fails and is still billed", async () => {
   const rows = [];
   await assert.rejects(
     generate(
@@ -251,5 +255,7 @@ test("live NB3: a reply with no image fails and bills nothing", async () => {
     ),
     /Gemini returned no image \(text: blocked\)/,
   );
-  assert.equal(rows.at(-1).actualCostUsd, 0);
+  // The provider answered, so it billed: its own figure when it gave one, else the estimate.
+  const row = rows.at(-1);
+  assert.ok((row.actualCostUsd ?? row.estCostUsd) > 0);
 });

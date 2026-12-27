@@ -99,7 +99,7 @@ async function checkBrowser(browser,origin,token,captures) {
   const page=await browser.newPage({viewport:{width:1440,height:960}});
   try {
     page.setDefaultTimeout(30000);
-    await page.addInitScript(value=>sessionStorage.setItem("ssToken",value),token);
+    await page.addInitScript(value=>{ if (window===top) window.SS_PAGE = {linkToken:value}; },token);
     await page.goto(origin+"/art-studio/characters?id=hope");
     const button=name=>page.getByRole("button",{name,exact:true});
     const bake=button("Bake saved tint"), review=button("Review draft");
@@ -154,7 +154,7 @@ export async function renderSmoke({enableCharacterJobs,blender,...deps}) {
     const stop=await enableCharacterJobs(studio,{blender,reviewed:[pins],pageActor:{type:"human",name:"studio-ui",via:"studio-ui"},actorForLink:()=>null});
     const page=await deps.browser.newPage({viewport:{width:1440,height:960}});
     try {
-      await page.addInitScript(value=>sessionStorage.setItem("ssToken",value),studio.token);
+      await page.addInitScript(value=>{ if (window===top) window.SS_PAGE = {linkToken:value}; },studio.token);
       await page.goto(origin+"/art-studio/characters?id=hope");
       await page.getByRole("button",{name:"Render portrait"}).click();
       const card=page.locator(".cs-outfit section").filter({hasText:"Rest pose"});

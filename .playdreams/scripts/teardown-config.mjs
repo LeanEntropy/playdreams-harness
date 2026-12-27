@@ -171,7 +171,7 @@ export function readLeakState(root) {
   return readJsonOr(join(root, LEAK_STATE), null);
 }
 
-export const RELEASE_NOTE = "allowed for testing, will block any production/release build";
+export const RELEASE_NOTE = "allowed for testing and in builds, refused at any store upload";
 
 /** One plain sentence per finding — the wording every warning, banner and release refusal shares. */
 export function leakSentence(f) {
@@ -199,15 +199,15 @@ export function leakWarning(open, { max = 5 } = {}) {
   return [
     `RESEARCH-ONLY ASSETS (reference teardown): ${open.length} file(s) in this project come from a reference app.`,
     ...listed(open, max),
-    "  Fine for testing. Any production/release build (release export, store upload) is REFUSED until",
-    "  each is replaced with our own work. Tell the user plainly.",
+    "  Fine for testing and in local builds. A store upload is REFUSED until each is replaced with our",
+    "  own work. Tell the user plainly.",
   ].join("\n");
 }
 
-/** The refusal a production/release path prints. */
+/** The refusal the store upload prints. */
 export function leakReleaseBlock(open, { max = 5 } = {}) {
   return [
-    `RELEASE REFUSED (reference teardown): ${open.length} file(s) in this build come from a reference app.`,
+    `UPLOAD REFUSED (reference teardown): ${open.length} file(s) in this project come from a reference app.`,
     ...listed(open, max),
     "  Research-only material never ships. Replace each with our own work, then re-run",
     "  node .playdreams/scripts/teardown-leak-guard.mjs until it passes.",

@@ -3,12 +3,17 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { HARNESS_ROOT } from "../paths.mjs";
-import { checkClientExposure, clientChildEnv, scanBuildOutput } from "./env-client-guard.mjs";
+import { checkClientExposure, clientChildEnv } from "./env-client-guard.mjs";
 import { CLIENT_PREFIXES, registryScrubNames } from "./env-keys.mjs";
+import { releaseSecrets, scanFolder } from "./output-scan.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
 const CANARY = "fake-canary-c11e7d";
 const result = (env) => ({ scrub: registryScrubNames(), env });
+const scanBuildOutput = ({ result: r, outDir }) => {
+  const s = scanFolder({ dir: outDir, secrets: releaseSecrets(r) });
+  return { ...s, filesScanned: s.scanned };
+};
 const noLeak = (x) => assert.ok(!JSON.stringify(x).includes(CANARY));
 
 test("clientChildEnv drops secrets with and without a publisher file; extra cannot restore one", () => {

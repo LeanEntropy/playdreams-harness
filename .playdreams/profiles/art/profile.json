@@ -22,7 +22,8 @@
     ".playdreams/hooks/art-stop-dispatch.mjs",
     ".playdreams/hooks/studio-rewake.mjs",
     ".playdreams/hooks/studio-session.mjs",
-    ".playdreams/hooks/prompt-record.mjs"
+    ".playdreams/hooks/prompt-record.mjs",
+    ".playdreams/hooks/update-recover.mjs"
   ],
   "include": [
     ".playdreams/profiles/art/",
@@ -68,6 +69,10 @@
   ],
   "exclude": [
     "_bmad/",
+    ".playdreams/workers/",
+    ".playdreams/agent-extensions/_implementer-brief.md",
+    ".playdreams/agent-extensions/_reviewer-brief.md",
+    ".playdreams/agent-extensions/_dev-story-harness-wrapper.md",
     ".playdreams/engines/",
     ".playdreams/mcp-servers/",
     ".playdreams/code-templates/",
@@ -81,6 +86,7 @@
     "tests/",
     ".playdreams/harness-doctrine.md",
     ".playdreams/scripts/lib/doctrine-pointers.mjs",
+    ".playdreams/scripts/lib/done-proof.mjs",
     ".playdreams/engine-maps/"
   ],
   "hooks": [
@@ -94,6 +100,7 @@
     "studio-rewake.mjs",
     "studio-session.mjs",
     "prompt-record.mjs",
+    "update-recover.mjs",
     "hook-io.mjs"
   ],
   "seeds": {

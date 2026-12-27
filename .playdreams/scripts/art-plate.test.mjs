@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPlateSidecar } from "./art-plate-emit.mjs";
 import {
+  applyGain,
+  backdropCeiling,
   channelGap,
   conflictBands,
   coverageSummary,
   decidePixel,
-  applyGain,
-  backdropCeiling,
   emptyCounts,
   fitToneGain,
   MASK_LEVELS,
@@ -15,6 +14,7 @@ import {
   quantileFromHistogram,
   stackStats,
 } from "./art-plate.mjs";
+import { buildPlateSidecar } from "./art-plate-emit.mjs";
 
 const stack = (rows) => rows.map((r) => Uint8Array.from(r));
 
@@ -45,13 +45,30 @@ test("the median rejects a transient occluder that covers a minority of frames",
 });
 
 test("a pixel nothing ever crossed reads as zero range and full agreement", () => {
-  const s = stackStats(stack([[9, 9, 9], [9, 9, 9], [9, 9, 9]]), 1);
+  const s = stackStats(
+    stack([
+      [9, 9, 9],
+      [9, 9, 9],
+      [9, 9, 9],
+    ]),
+    1,
+  );
   assert.equal(s.range[0], 0);
   assert.equal(s.agree[0], 3);
 });
 
 test("stackStats refuses a ragged stack rather than reading past the end", () => {
-  assert.throws(() => stackStats(stack([[1, 2, 3], [1, 2]]), 1), /sample length/);
+  assert.throws(
+    () =>
+      stackStats(
+        stack([
+          [1, 2, 3],
+          [1, 2],
+        ]),
+        1,
+      ),
+    /sample length/,
+  );
   assert.throws(() => stackStats([], 1), /empty sample stack/);
 });
 

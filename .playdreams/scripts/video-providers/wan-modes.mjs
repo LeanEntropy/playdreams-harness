@@ -1,5 +1,5 @@
 // Wan 2.2 image-to-video's pure surface: the model/mode table, request validation and the pricing
-// authority — the Wan analogue of veo-modes.mjs, re-exported by wan.mjs so the §5.4 contract is one
+// authority — the Wan analogue of omni-modes.mjs, re-exported by wan.mjs so the §5.4 contract is one
 // import. No network, no filesystem, no side effects.
 //
 // Facts, from the RunComfy Model API (https://www.runcomfy.com/models/wan-ai/wan-2-2/api, catalogue
@@ -10,7 +10,7 @@
 //   - there is no aspect-ratio field: the clip follows the start image's framing (not locked to 16:9).
 //   - output measured at 30 fps, 150 frames per 5 s clip.
 //   - the prompt must be under 800 characters, the negative prompt at most 500.
-import { ProviderError as BaseProviderError } from "./veo-modes.mjs";
+import { ProviderError as BaseProviderError } from "./provider-error.mjs";
 
 export const WAN_MODEL_ID = "wan-ai/wan-2-2/image-to-video";
 // The mode tuple's aspect value for "whatever the start image is". Wan has no aspect field.
@@ -18,13 +18,11 @@ export const SOURCE_ASPECT = "source";
 export const MAX_PROMPT_CHARS = 799;
 export const MAX_NEGATIVE_CHARS = 500;
 
-// Same typed error as Veo's, labelled with this provider. `preNetwork` marks a refusal that provably
-// happened before any fetch, so the take lifecycle may release its reservation (take-submit.mjs).
+// The shared typed error, labelled with this provider.
 export class ProviderError extends BaseProviderError {
   constructor(code, message, extra = {}) {
     super(code, message, extra);
     this.providerId = "runcomfy";
-    if (extra.preNetwork === true) this.preNetwork = true;
   }
 }
 

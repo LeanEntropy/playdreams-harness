@@ -85,7 +85,8 @@ export function silhouetteAgainstPlate(crop, plate, { w, h, tol = 18 }) {
   const mask = new Uint8Array(w * h);
   for (let p = 0; p < w * h; p += 1) {
     let d = 0;
-    for (let c = 0; c < CHANNELS; c += 1) d += Math.abs(crop[p * CHANNELS + c] - plate[p * CHANNELS + c]);
+    for (let c = 0; c < CHANNELS; c += 1)
+      d += Math.abs(crop[p * CHANNELS + c] - plate[p * CHANNELS + c]);
     mask[p] = d / CHANNELS > tol ? 1 : 0;
   }
   const cleaned = largestComponent(openMask(mask, w, h, 1), w, h);

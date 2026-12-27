@@ -41,7 +41,11 @@ import { preparePerceptionItems } from "./jen-generate-perceive.mjs";
 import { projectIdentity } from "./lib/art-project.mjs";
 import { projectTempFile } from "./lib/project-tmp.mjs";
 import { promptFamily, REF_ROLES } from "./prompt-recipes.mjs";
-import { isRunComfyEditModel, RUNCOMFY_EDIT_MODELS } from "./runcomfy-models.mjs";
+import {
+  isRunComfyEditModel,
+  RUNCOMFY_EDIT_MODELS,
+  RUNCOMFY_GPT_IMAGE_2,
+} from "./runcomfy-models.mjs";
 import { storeRoot } from "./sprite-studio-paths.mjs";
 import { assertQuality, OUTPUT_FORMATS, QUALITY_TIERS } from "./transparency.mjs";
 
@@ -285,6 +289,7 @@ export function buildGenerateReq(item, cfg) {
     req.apiBase = g.runcomfy?.apiBase;
     req.model = item.model || g.runcomfy?.defaultModel;
     req.apiKey = cfg._resolved?.runcomfyKey || "";
+    if (req.model === RUNCOMFY_GPT_IMAGE_2.id) req.quality = item.quality || "high";
     req.apiKeys = cfg._resolved?.runcomfyChain ?? []; // primary + spares: submit fails over
   } else if (backend === "openai") {
     req.model = item.model || g.gptImage2?.model;
@@ -422,15 +427,9 @@ export async function probeBackend(
   }
 }
 
-// Run each item through generate(), continuing past failures, and summarize. Gates each item on
-// priceKnown() FIRST, before ever calling generate() — a model absent from the pricing table fails
-// the item loudly instead of being generated and then recorded at an unknown cost.
-//
-// SCOPE, stated plainly: this refusal is CLI-batch-only. `generate` is exported and probeBackend's
-// live stage calls it directly, so neither passes through here. What IS universal is that no spend
-// can be recorded as $0 when nobody can price it — generate() records it as UNKNOWN and overBudget
-// then refuses to certify the ledger (cost-ledger.mjs). That is the property to rely on; this gate
-// is the earlier, friendlier half of it, on the path an operator actually types.
+// Run each item through generate(), continuing past failures, and summarize. An item no table can
+// price fails here first, with a friendlier message; the refusal every route gets, and the spending
+// cap, are generate()'s own (generator-spend.mjs).
 export async function runBatch(items, cfg, deps = {}) {
   const {
     generate: _gen = generate,
@@ -608,9 +607,11 @@ async function main() {
           `[jen-generate] ${preferred} live probe ok (${LIVE_PROBE_SIZE}, est $${(p.estCostUsd ?? 0).toFixed(4)})`,
         );
     }
+    // A backend or model someone named (art-gen always names both) is never swapped for another.
+    const named = items.some((it) => it.backend || it.model);
     const choice = chooseBackend({
       preferred,
-      secretsPresent: sp,
+      secretsPresent: named ? {} : sp,
       probeOk: keyPresent && networkOk,
     });
     if (choice.degraded) {

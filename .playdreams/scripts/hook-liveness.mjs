@@ -123,7 +123,8 @@ export function livenessVerdict(
     return {
       status: "stop-unregistered",
       quietStops,
-      detail: "Stop gates are missing their stop-dispatch.mjs registration in .claude/settings.json",
+      detail:
+        "Stop gates are missing their stop-dispatch.mjs registration in .claude/settings.json",
     };
   }
   if ((r.pretool?.n ?? 0) === 0 && (r.stop?.n ?? 0) === 0) {

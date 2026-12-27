@@ -42,6 +42,17 @@ export function publicUrl(env = process.env) {
   return sub && base ? `https://${sub}-companion.${base}` : null;
 }
 
+/** The public hostnames of this project, as the router forwards them. Empty when none is set up. */
+export function publicHosts(subdomain, env = process.env) {
+  const base = baseDomain(env);
+  const own = publicUrl(env);
+  const hosts = [
+    base && `${subdomain}-companion.${base}`,
+    own && URL.canParse(own) && new URL(own).hostname,
+  ];
+  return [...new Set(hosts.filter(Boolean).map((h) => h.toLowerCase()))];
+}
+
 // Master switch for Cloudflare remote hosting. When false (the default) companion-serve
 // serves locally only and skips registry registration — the COMPANION_CLOUDFLARE_* vars
 // are only consulted when this is true.

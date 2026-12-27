@@ -32,7 +32,7 @@ import { mountProjectAssets } from "./project-assets.js";
 import { apiFetch, dropSkeleton, esc, hydrateImages, mediaBlobUrl, pageHead, skeletonTiles } from "./ss-common.js";
 import "./gallery-record-actions.js"; // the star toggle and Set source, on cards and in the detail
 import "./studio-chat.js";
-import { wireLightbox } from "./studio-lightbox.js";
+import { gridStepper, wireLightbox } from "./studio-lightbox.js";
 import { workOn } from "./studio-thread.js";
 import { FILTERS_BY_TAB, PINNED_FACETS, uiEvent } from "./studio-reducer.js";
 import { home, studio } from "./studio-ui.js";
@@ -63,7 +63,13 @@ const grid = $("g-grid");
 mountProjectAssets($("g-project-assets"));
 const drawer = $("g-drawer");
 // The detail preview opens full screen (the one sanctioned overlay, studio-lightbox.js).
-wireLightbox(drawer); // previews and reference buttons; ref details strips load on open (P2)
+// Arrows browse the grid's images (a clip, a model, a changed/missing file or a bare path is skipped).
+const fullOf = (t) =>
+  PATH_ID_RE.test(t.dataset.art) || /^(video|model)$/.test(t.dataset.kind) || t.matches(".is-changed") || t.querySelector(".g-missing")
+    ? null
+    : `/api/art-studio/gallery/file/${encodeURIComponent(t.dataset.art)}`;
+const step = gridStepper({ grid, tiles: ".g-tile", attr: "art", current: () => studio.get().selection[0], select: (ids) => select(ids), urlOf: fullOf });
+wireLightbox(drawer, { stepFrom: ".g-preview", step }); // previews and reference buttons; ref details strips load on open (P2)
 wireRefInfo(drawer);
 // Dock the detail beside the content (grid column 2), outside the scrolling content column.
 document.querySelector(".app")?.append(drawer);

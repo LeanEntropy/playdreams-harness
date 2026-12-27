@@ -1,9 +1,8 @@
-<!-- The IMPLEMENTER brief (plan 4.3, owner decision D1: a general worker plus a brief; an engineering
-role only after an A/B test shows a gain). hooks/implementer-brief.mjs injects this body at
-SubagentStart for every non-review dispatch carrying a whole `ROLE: impl` line (on by default; off
-switch HARNESS_IMPLEMENTER_BRIEF=0 or config `implementerBrief.enabled: false`). On a Godot project the
-engine digest (engines/godot/agent-extensions/_godot-implementer-digest.md) is appended. Reviewers get
-_reviewer-brief.md instead, never this. Codex: paste `node .playdreams/scripts/implementer-brief.mjs`. -->
+<!-- The start and finish routine of an implementer. It is part of the generated agent pd-implementer
+(after .playdreams/workers/pd-implementer.md, before the engine digest). hooks/implementer-brief.mjs also
+sends it, with the digest, to a `general-purpose` child whose prompt has a whole `ROLE: impl` line (old
+plans); that hook text is limited in length, so new rules go in the workers file. Hook off switch:
+HARNESS_IMPLEMENTER_BRIEF=0 or config `implementerBrief.enabled: false`. A reviewer never gets it. -->
 **Scope: ONE feature per run.** Build the single feature this dispatch names, finish it, hand back.
 Never start a second feature in the same run. A long multi-step feature stays ONE serial session (this
 one); checkpoint before your context degrades rather than splitting it across helpers.

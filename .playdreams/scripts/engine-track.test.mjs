@@ -298,6 +298,16 @@ test("applyTrack (/select-engine web, migration) switches a production install i
   assert.equal(applyTrack({ root, engine: "godot" }).applied, false);
 });
 
+test("applyTrack keeps every command when commands.showAll is set", () => {
+  const root = fakeSource();
+  const cfg = { engine: "godot", commands: { showAll: true } };
+  put(root, ".playdreams/config.json", JSON.stringify(cfg));
+  const { lines } = applyTrack({ root, engine: "web" });
+  assert.ok(fs.existsSync(path.join(root, ".claude/commands/reconcile.md")), lines.join("\n"));
+  const after = JSON.parse(fs.readFileSync(path.join(root, ".playdreams/config.json"), "utf8"));
+  assert.deepEqual(after.commands, { showAll: true });
+});
+
 test("an untouched stock settings.json in a web project is replaced by the web settings", () => {
   const src = fakeSource();
   const tgt = tmp("stock");

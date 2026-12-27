@@ -12,7 +12,7 @@ and labelled untested until verified.
 | Default for new projects | None. A new project takes the active binary's version (`engine-version.mjs`); no binary → the agent asks |
 | Also supported | **4.6** (stable) — existing projects stay on it; still fully supported, never migrated underneath you |
 | 4.8 | **tested** (2026-12-20; evidence: the Character Studio Godot proof, 10 of 10 checks on `4.8.stable.official.6b1d9928d`) |
-| Default policy | **No default version since 2026-12-20** (it was 4.7 from 2026-08-10, 4.6 before). The version comes from the active binary; with none the agent asks which version the user will use, or suggests installing the latest release. Existing projects are UNAFFECTED — the version is per-project and derived from each project's own binary |
+| Default policy | **No default version since 2026-12-20** (it was 4.7 from 2026-08-10, 4.6 before). The version comes from the active binary; with none the agent asks which version the user will use, or suggests installing the latest release. Existing projects are UNAFFECTED — the version is per-project, and only `/upgrade-engine` moves it |
 | Export templates | Version-matched and NOT interchangeable. A 4.7.2 binary needs `export_templates/4.7.2.stable/`; a 4.7.1 binary needs `4.7.1.stable/`; a 4.7 binary needs `4.7.stable/`; a 4.6.2 binary needs `4.6.2.stable/`. Install via Editor → Manage Export Templates, or run `/upgrade-engine` for the checklist |
 | Model training cutoff (approx) | Claude models know ~Godot 4.5 with partial 4.6 coverage; **4.7 postdates all model knowledge entirely** |
 | Risk level | **MEDIUM-HIGH** for 4.6; **HIGH** for 4.7 — 4.7 postdates model knowledge, so verify every API against the 4.7 docs before assuming it exists or behaves as in 4.6 |

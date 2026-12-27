@@ -1,5 +1,5 @@
 // The Wan 2.2 image-to-video adapter — Alibaba's open video model served by the RunComfy Model API.
-// It implements the same spec §5.4 contract as veo.mjs (info, estimateCost, validateRequest, submit,
+// It implements the same spec §5.4 contract as omni.mjs (info, estimateCost, validateRequest, submit,
 // poll, fetchResult, cancel) and the same money posture: no store writes, no retries, no LLM call,
 // and every refusal that can happen before the network does happen before it.
 //
@@ -11,14 +11,15 @@
 // Same request lifecycle as the harness's RunComfy image backend (jen-generate.mjs runRunComfy), and
 // the exact call a field project made for its Wan clips (2026-10-17).
 //
-// ctx: { fetch, apiKey, apiKeys?, tokenSlot?, apiBase?, clock?, probe? } — as Veo's, plus the
+// ctx: { fetch, apiKey, apiKeys?, tokenSlot?, apiBase?, clock?, probe? } — as Omni's, plus the
 // RunComfy token chain (apiKeys, lib/runcomfy-tokens.mjs) and the slot that submitted a polled job
 // (tokenSlot, from the job record). Resolved by the caller; the adapter never reads process.env.
 // A key goes ONLY into the Authorization header to the API origin: never into a download from
 // another host, an error message or a returned value.
 import { readFileSync } from "node:fs";
 import { submitWithFailover } from "../lib/runcomfy-tokens.mjs";
-import { defaultProbe, streamToFile } from "./download.mjs";
+import { paidSubmit, settleJob } from "../video-spend.mjs";
+import { probeClip, streamToFile } from "./download.mjs";
 import { hasMagentaSuffix } from "./prompt-suffix.mjs";
 import {
   auth,
@@ -33,7 +34,7 @@ import {
   tokenFor,
   transport,
 } from "./wan-http.mjs";
-import { ProviderError, validateRequest, WAN_MODEL_ID } from "./wan-modes.mjs";
+import { estimateCost, info, ProviderError, validateRequest, WAN_MODEL_ID } from "./wan-modes.mjs";
 
 export { RUNCOMFY_API_BASE } from "./wan-http.mjs";
 export { estimateCost, info, ProviderError, validateRequest } from "./wan-modes.mjs";
@@ -97,8 +98,14 @@ export async function submit(req, ctx) {
   if (typeof req.clientRequestId !== "string" || req.clientRequestId === "")
     throw early("MISSING_CLIENT_REQUEST_ID", "clientRequestId is required", "clientRequestId");
   const chain = requireChain(ctx);
-  const fetchImpl = transport(ctx);
+  transport(ctx);
   const body = JSON.stringify(buildSubmitBody(req));
+  // The spending cap (video-spend.mjs): the last check, so nothing is reserved for a bad request.
+  const usd = estimateCost(req).upperBoundUsd;
+  return paidSubmit(info.providerId, req, usd, ctx, (f) => post(f, chain, body, ctx));
+}
+
+async function post(fetchImpl, chain, body, ctx) {
   // Walks the token chain only on a pre-acceptance rejection (401/402/403/429); a 5xx, another 4xx
   // or a network error ends it, and once a request_id exists nothing is ever submitted again.
   const { res, slot } = await submitWithFailover(chain, (key) =>
@@ -168,6 +175,12 @@ const outcome = (state, raw, error = null) => ({
 // can report the request completed while the result lags or carries its own failure (the quirk
 // jen-generate.mjs classifyRunComfyResult handles for images).
 export async function poll(providerJobId, ctx) {
+  const status = await pollOnce(providerJobId, ctx);
+  settleJob(info.providerId, providerJobId, status.billing);
+  return status;
+}
+
+async function pollOnce(providerJobId, ctx) {
   const { key } = tokenFor(ctx, providerJobId);
   const s = await getJson(ctx, `/requests/${providerJobId}/status`, "status", key);
   const status = String(s?.status ?? "");
@@ -236,17 +249,11 @@ export async function fetchResult(providerJobId, destPath, ctx) {
   if (!res.ok) throw await httpError(res, "download", ctx);
   if (!res.body) throw new ProviderError("NO_ARTIFACT", "download response had no body");
   const { bytes, sha256 } = await streamToFile(res, destPath);
-  const dims = (ctx.probe ?? defaultProbe)(destPath, ctx) ?? {};
-  return {
-    bytes,
-    sha256,
-    mimeType: res.headers.get("content-type") ?? "video/mp4",
-    durationSec: dims.durationSec ?? null,
-    width: dims.width ?? null,
-    height: dims.height ?? null,
-  };
+  const mimeType = res.headers.get("content-type") ?? "video/mp4";
+  return probeClip(destPath, ctx, { bytes, sha256, mimeType });
 }
 
+const NOT_QUEUED = "RunComfy can only cancel a video that is still waiting in its queue.";
 // Best-effort. RunComfy cancels QUEUED requests only, so the cancel is confirmed (ok:true, which
 // releases the reservation) only when a follow-up status read says `cancelled`.
 export async function cancel(providerJobId, ctx) {
@@ -262,7 +269,12 @@ export async function cancel(providerJobId, ctx) {
         reason: `RunComfy refused the cancel (HTTP ${res.status}); only queued requests can be cancelled`,
       };
     const s = await getJson(ctx, `/requests/${providerJobId}/status`, "status", key);
-    if (STATE[s?.status] === "cancelled") return { ok: true };
+    if (STATE[s?.status] === "cancelled") {
+      settleJob(info.providerId, providerJobId, billingFor("cancelled"));
+      return { ok: true };
+    }
+    const { outcome } = await res.json().catch(() => ({}));
+    if (outcome === "not_cancellable") return { ok: false, reason: NOT_QUEUED };
     return {
       ok: false,
       reason: `RunComfy accepted the cancel but the request is still ${s?.status ?? "unknown"}`,

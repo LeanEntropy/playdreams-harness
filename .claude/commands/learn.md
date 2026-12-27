@@ -1,5 +1,5 @@
 ---
-description: Distill this session's lessons into `lesson:` lines the harness stages, checks and sends automatically (nobody in the project is asked). Doctrine `_lessons.md`.
+description: Distill this session's lessons into `lesson:` lines the harness stages, checks and keeps local (nobody in the project is asked). Doctrine `_lessons.md`.
 allowed-tools: Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run *)
 ---
 !`node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mjs" tool-run --via command --name learn`
@@ -25,10 +25,11 @@ the approver of a lesson; the harness owner reviews what is sent. Read
    (`kind` rule|method|calibration|pitfall|benchmark; `kb-scope` universal|family|genre; `ev=`
    feature:<id>|gate:<g>|verify:<id>, optional). The line carries no role: code files it under its
    owning agent (art → Jen, design → Civi, growth → Dani, tools/code → engineering), applies it to
-   that agent's log at Stop and sends it after its automatic checks. A point that holds only for this
-   game is a DECISION, not a lesson: route it to the owning agent's own log. A harness defect is an
-   insight: `node .playdreams/scripts/harness-insights.mjs <category> "<obs>"`. An event that taught
-   nothing: `lesson-propose.mjs dismiss-event <edge-id> --reason "…"`.
+   that agent's log at Stop and queues it on this machine once it passes the automatic checks
+   (sharing is paused, so nothing is sent). A point that holds only for this game is a DECISION, not a
+   lesson: route it to the owning agent's own log. A harness defect is an insight:
+   `node .playdreams/scripts/harness-insights.mjs <category> "<obs>"`. An event that taught nothing:
+   `lesson-propose.mjs dismiss-event <edge-id> --reason "…"`.
 4. Lessons emitted by background dispatches before capture reached them:
    `node .playdreams/scripts/lesson-propose.mjs stage --transcripts --since <YYYY-MM-DD>` (automatic,
    deduped; `--dry-run` counts only).

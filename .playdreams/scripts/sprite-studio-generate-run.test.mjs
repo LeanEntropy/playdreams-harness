@@ -1,11 +1,12 @@
 // The in-process poll loop (Task 10 driveTakes): a generate → reserve → submit → poll → succeed run
 // against a stub provider drives the take to `succeeded`, books the reserved upper bound as the
-// charge (Veo reports no per-call figure), and hands the finished clip to the injected extraction
+// charge (this stub reports no per-call figure), and hands the finished clip to the injected extraction
 // seam. No live network, $0.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { makeTempDir } from "./lib/test-tmp.mjs";
+import { ROOMY } from "./lib/generator-spend-testkit.mjs";
+import { makeTempDir, writeTestBudget } from "./lib/test-tmp.mjs";
 import { addAction } from "./sprite-studio-actions.mjs";
 import { generateTakes } from "./sprite-studio-generate.mjs";
 import { driveTakes, takeRunFields } from "./sprite-studio-generate-run.mjs";
@@ -16,10 +17,12 @@ import { readTakeJob } from "./sprite-studio-take-run.mjs";
 
 const ISO = () => "2026-09-15T10:00:00.000Z";
 const T0 = Date.parse(ISO());
-const MODEL = "veo-3.1-fast-generate-preview";
+const MODEL = "gemini-omni-1.2-flash";
 
 function store(prefix) {
-  const root = join(makeTempDir(prefix), STORE_REL);
+  const repo = makeTempDir(prefix);
+  writeTestBudget(repo, ROOMY); // generateTakes applies the project's own limits
+  const root = join(repo, STORE_REL);
   initStore(root, { exec: () => ({ status: 0 }) });
   createCharacter(root, { id: "goblin", displayName: "Goblin", kind: "character" }, { now: ISO });
   addAction(root, "goblin", { actionId: "walk", label: "Walk", kind: "loop", now: ISO });

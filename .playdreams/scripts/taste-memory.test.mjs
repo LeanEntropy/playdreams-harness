@@ -3,8 +3,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { handleReply } from "./companion-serve.mjs";
 import { generate, tasteClause } from "./jen-generate.mjs";
+import { enterBudgetProject } from "./lib/generator-spend-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { appendApproved, lastApproved, readApproved, recordApproval } from "./taste-memory.mjs";
+
+enterBudgetProject(); // generate() holds every run to a real budget
 
 test("appendApproved + lastApproved returns last N for a key", () => {
   const p = join(makeTempDir("taste-"), "approved.jsonl");

@@ -6,7 +6,7 @@ allowed-tools: Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mj
 
 You are the orchestrator. Produce the status screen — read-only: change nothing, dispatch nothing.
 
-1. `node .playdreams/scripts/scope-state.mjs --status` — the ledger panel (project, lane, stage, gates with dates/notes, engine, economy verdict, feature, next action), then `offers:` — every pending advisory offer (env, ui, vfx, economy, growth, playable, lessons, knowledge, reconcile, measure) as its full line, the ones the SessionStart banner collapses into `[offers] N pending (…)`.
+1. `node .playdreams/scripts/scope-state.mjs --status` — the ledger panel (project, lane, stage, gates with dates/notes, engine, economy verdict, feature, next action; a feature the user closed without proof reads `done, not verified` with their reason: keep that label), then `offers:` — every pending advisory offer (env, ui, vfx, economy, growth, playable, lessons, knowledge, reconcile, measure) as its full line, the ones the SessionStart banner collapses into `[offers] N pending (…)`.
 2. `node .playdreams/scripts/gdk-cache.mjs discovery` — one line: whether discovery used pd-game-design-knowledge (and which catalogue version).
 3. `node .playdreams/scripts/decision-companion.mjs --unread-banner` — companion inbox (silent at 0).
 4. `node .playdreams/scripts/migrations/gds-stories.mjs --check` — one line naming any unfinished legacy GDS story and its bridge plan (silent when none).

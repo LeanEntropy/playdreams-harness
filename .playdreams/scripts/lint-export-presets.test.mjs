@@ -204,5 +204,5 @@ gradle_build/export_format=1
 test("parseExcludeFilters is absent-tolerant and never throws", () => {
   assert.deepEqual(parseExcludeFilters(""), []);
   assert.deepEqual(parseExcludeFilters(undefined), []);
-  assert.deepEqual(parseExcludeFilters("[preset.0]\nname=\"X\""), [], "no exclude_filter ⇒ no rows");
+  assert.deepEqual(parseExcludeFilters('[preset.0]\nname="X"'), [], "no exclude_filter ⇒ no rows");
 });

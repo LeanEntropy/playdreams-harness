@@ -33,12 +33,17 @@ const lum = (d, o) => 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2];
 
 /** Mean |Laplacian| of luma over one patch. The patch must sit fully inside the image. */
 export function patchDetail({ width: w, data }, x0, y0, size = PATCH) {
-  let sum = 0, n = 0;
+  let sum = 0,
+    n = 0;
   for (let y = y0 + 1; y < y0 + size - 1; y++)
     for (let x = x0 + 1; x < x0 + size - 1; x++) {
       const o = (y * w + x) * 4;
       sum += Math.abs(
-        4 * lum(data, o) - lum(data, o - 4) - lum(data, o + 4) - lum(data, o - w * 4) - lum(data, o + w * 4),
+        4 * lum(data, o) -
+          lum(data, o - 4) -
+          lum(data, o + 4) -
+          lum(data, o - w * 4) -
+          lum(data, o + w * 4),
       );
       n += 1;
     }
@@ -55,8 +60,15 @@ export function detailProfile(png, { patch = PATCH, stride = STRIDE } = {}) {
   values.sort((a, b) => a - b);
   const q = (t) => values[Math.min(values.length - 1, Math.floor(t * values.length))];
   return {
-    tooSmall: false, patch, count: values.length, values,
-    min: values[0], p25: q(0.25), median: q(0.5), p75: q(0.75), max: values.at(-1),
+    tooSmall: false,
+    patch,
+    count: values.length,
+    values,
+    min: values[0],
+    p25: q(0.25),
+    median: q(0.5),
+    p75: q(0.75),
+    max: values.at(-1),
   };
 }
 
@@ -67,11 +79,19 @@ export function detailProfile(png, { patch = PATCH, stride = STRIDE } = {}) {
 export function smoothnessVerdict(png, { floor = FLOOR, ceiling = CEILING, ...opts } = {}) {
   const p = detailProfile(png, opts);
   if (p.tooSmall)
-    return { ...p, ok: null, reason: `smaller than one ${p.patch}px patch — not a full-screen plate` };
+    return {
+      ...p,
+      ok: null,
+      reason: `smaller than one ${p.patch}px patch — not a full-screen plate`,
+    };
   const flat = p.values.filter((v) => v < floor).length;
   const ok = flat === 0 && p.median <= ceiling;
   return {
-    ...p, floor, ceiling, flat, ok,
+    ...p,
+    floor,
+    ceiling,
+    flat,
+    ok,
     reason: flat
       ? `${flat} of ${p.count} patches are flatter than any bare reference patch (< ${floor})`
       : p.median > ceiling

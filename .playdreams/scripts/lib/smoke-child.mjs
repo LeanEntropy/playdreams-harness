@@ -9,7 +9,8 @@
 // ever firing). Windows: `taskkill /PID <pid> /T /F`; POSIX: the child is spawned as a process-group
 // leader (spawnSmokeChild) and the group is signalled. The timeout verdict resolves only after the
 // child has closed (bounded by CLOSE_GRACE_MS so a wedged kill can never hang the runner).
-import { spawn, spawnCmd } from "./env-child.mjs";
+import { spawn } from "./env-child.mjs";
+import { systemTool } from "./windows-tools.mjs";
 
 export const TAIL_LINES = 40;
 export const CLOSE_GRACE_MS = 5000;
@@ -48,10 +49,8 @@ export function killTree(child, { platform = process.platform } = {}) {
   return new Promise((resolve) => {
     let k;
     try {
-      k = spawnCmd("taskkill", ["/PID", String(pid), "/T", "/F"], {
-        stdio: "ignore",
-        windowsHide: true,
-      });
+      const { file, options } = systemTool("taskkill");
+      k = spawn(file, ["/PID", String(pid), "/T", "/F"], { ...options, stdio: "ignore" });
     } catch {
       fallback();
       resolve();

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { REQUIREMENTS } from "../release-policy.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 import {
   compareVersion,
@@ -54,6 +55,20 @@ test("compareVersion + releaseNoticeLines: only versions crossed (from < v <= to
     [],
     "unknown from crosses nothing",
   );
+});
+
+// The release rules that were there before the update summary named new ones.
+const OLD_RULES =
+  "manifestGate packageAudit placeholderGate launchSmoke humanAck deviceSignal conformanceGate devicePerf featureVerify layerDVerdict";
+
+test("every rule that can refuse a release is announced by the update that brings it", () => {
+  const { notices } = readNotices({ sourceRoot: join(import.meta.dirname, "../../..") });
+  const said = new Set([...OLD_RULES.split(" "), ...notices.flatMap((n) => n.rules ?? [])]);
+  const silent = REQUIREMENTS.map((r) => r.id).filter((id) => !said.has(id));
+  assert.deepEqual(silent, [], "add a notice with this id in `rules` to lib/release-notices.json");
+  const lines = releaseNoticeLines("1.193.2", "1.222.0", notices).join("\n");
+  assert.match(lines, /exportSmoke.*only a warning/);
+  assert.match(releaseNoticeLines("1.222.0", "1.222.1", notices).join(), /secretsInApp/);
 });
 
 test("readNotices: the fetched source's file wins; the shipped copy carries the Art Studio rename", () => {

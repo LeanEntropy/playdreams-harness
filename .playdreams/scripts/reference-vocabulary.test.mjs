@@ -4,17 +4,19 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { repoRoot } from "./paths.mjs";
-import { DISPOSITIONS as ABSENCE_DISPOSITIONS, LIMIT_KINDS as ABSENCE_LIMITS } from "./reference-absence.mjs";
 import { TAGS as GDD_TAGS } from "./gdd-provenance.mjs";
-import { KINDS as MEASUREMENT_KINDS_OWNER } from "./reference-measurements.mjs";
+import { repoRoot } from "./paths.mjs";
+import {
+  DISPOSITIONS as ABSENCE_DISPOSITIONS,
+  LIMIT_KINDS as ABSENCE_LIMITS,
+} from "./reference-absence.mjs";
 import { MODES as ISOLATION_MODES_OWNER } from "./reference-isolation.mjs";
+import { KINDS as MEASUREMENT_KINDS_OWNER } from "./reference-measurements.mjs";
 
 import {
   BOUND_KINDS,
   CITATION_PARTS,
   CLOSURE_BASES,
-  COMPLETION_CHECKS,
   DISPOSITIONS,
   EARLY_ANCHORED_PROPERTIES,
   ISOLATION_MODES,
@@ -80,13 +82,18 @@ test("every disposition the prose names is a real one", () => {
   const suspicious = /`(no-further-[a-z-]+|declined-[a-z-]+|supplied|requested|open)`/g;
   for (const s of SURFACES)
     for (const m of read(s).matchAll(suspicious))
-      assert.ok(known.has(m[1]), `${s} names disposition "${m[1]}", which is not one of ${DISPOSITIONS.join(", ")}`);
+      assert.ok(
+        known.has(m[1]),
+        `${s} names disposition "${m[1]}", which is not one of ${DISPOSITIONS.join(", ")}`,
+      );
 });
 
 test("every provenance tag the prose names is a real one", () => {
   const known = new Set(PROVENANCE_TAGS);
   for (const s of SURFACES)
-    for (const m of read(s).matchAll(/\[(observed|inferred|user-specified|unknown-unfilmed|assumed|measured|verified)\]/g))
+    for (const m of read(s).matchAll(
+      /\[(observed|inferred|user-specified|unknown-unfilmed|assumed|measured|verified)\]/g,
+    ))
       assert.ok(
         known.has(m[1]),
         `${s} uses provenance tag [${m[1]}], which gdd-provenance would reject — the prose and the linter must not disagree`,
@@ -112,9 +119,15 @@ test("every temporal property declares an anchor, and the split is 2 early / 6 l
   for (const p of TEMPORAL_PROPERTIES) {
     const e = TEMPORAL_PROPERTY_ANCHOR[p];
     assert.ok(["early", "late"].includes(e.anchor), `${p} must anchor early or late`);
-    assert.ok(typeof e.what === "string" && e.what.trim().length > 20, `${p} must say what it measures`);
+    assert.ok(
+      typeof e.what === "string" && e.what.trim().length > 20,
+      `${p} must say what it measures`,
+    );
   }
-  assert.equal(EARLY_ANCHORED_PROPERTIES.length + LATE_ANCHORED_PROPERTIES.length, TEMPORAL_PROPERTIES.length);
+  assert.equal(
+    EARLY_ANCHORED_PROPERTIES.length + LATE_ANCHORED_PROPERTIES.length,
+    TEMPORAL_PROPERTIES.length,
+  );
 });
 
 test("the reveal channels, closure bases and bound kinds are the sizes the rule is written against", () => {
@@ -124,12 +137,18 @@ test("the reveal channels, closure bases and bound kinds are the sizes the rule 
   // The two closure bases that mean LOWER BOUND, which the temporal rule keys off by name.
   for (const b of ["open", "lattice-complete"]) assert.ok(CLOSURE_BASES.includes(b), b);
   // The channels whose evidential weight is decisive, and the ones that are corroborating only.
-  for (const c of ["destruction-reveal", "rotation-reveal"]) assert.ok(REVEAL_CHANNELS.includes(c), c);
-  for (const c of ["occlusion-order-change", "apparent-size", "shadow-separation"]) assert.ok(REVEAL_CHANNELS.includes(c), c);
+  for (const c of ["destruction-reveal", "rotation-reveal"])
+    assert.ok(REVEAL_CHANNELS.includes(c), c);
+  for (const c of ["occlusion-order-change", "apparent-size", "shadow-separation"])
+    assert.ok(REVEAL_CHANNELS.includes(c), c);
 });
 
 test("the CLI publishes the temporal family — a surface that cannot read it will restate it wrong", () => {
-  const r = spawnSync(process.execPath, [join(ROOT, ".playdreams/scripts/reference-vocabulary.mjs")], { windowsHide: true, encoding: "utf8" });
+  const r = spawnSync(
+    process.execPath,
+    [join(ROOT, ".playdreams/scripts/reference-vocabulary.mjs")],
+    { windowsHide: true, encoding: "utf8" },
+  );
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   for (const k of [

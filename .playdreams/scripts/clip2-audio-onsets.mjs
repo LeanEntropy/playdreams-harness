@@ -11,34 +11,35 @@
 // one onset. Pure Node, no deps.
 
 import "./lib/script-run.mjs";
-import { readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 export function parseWav(buf) {
-  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
-    throw new Error('not a RIFF/WAVE file');
+  if (buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") {
+    throw new Error("not a RIFF/WAVE file");
   }
   let pos = 12;
   let fmt = null;
   let data = null;
   while (pos + 8 <= buf.length) {
-    const id = buf.toString('ascii', pos, pos + 4);
+    const id = buf.toString("ascii", pos, pos + 4);
     const size = buf.readUInt32LE(pos + 4);
     const body = pos + 8;
-    if (id === 'fmt ') {
+    if (id === "fmt ") {
       fmt = {
         format: buf.readUInt16LE(body),
         channels: buf.readUInt16LE(body + 2),
         sampleRate: buf.readUInt32LE(body + 4),
         bitsPerSample: buf.readUInt16LE(body + 14),
       };
-    } else if (id === 'data') {
+    } else if (id === "data") {
       data = buf.subarray(body, Math.min(body + size, buf.length));
     }
     pos = body + size + (size % 2);
   }
-  if (!fmt || !data) throw new Error('missing fmt or data chunk');
-  if (fmt.bitsPerSample !== 16) throw new Error(`only 16-bit PCM supported, got ${fmt.bitsPerSample}`);
+  if (!fmt || !data) throw new Error("missing fmt or data chunk");
+  if (fmt.bitsPerSample !== 16)
+    throw new Error(`only 16-bit PCM supported, got ${fmt.bitsPerSample}`);
   return { ...fmt, data };
 }
 
@@ -51,7 +52,7 @@ export function rmsFrames(wav, hopS) {
   for (let f = 0; f < n; f += 1) {
     let sum = 0;
     for (let i = 0; i < hop; i += 1) {
-      const s = wav.data.readInt16LE(((f * hop + i) * ch) * 2) / 32768;
+      const s = wav.data.readInt16LE((f * hop + i) * ch * 2) / 32768;
       sum += s * s;
     }
     const rms = Math.sqrt(sum / hop);
@@ -66,7 +67,11 @@ export function median(arr) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-export function detectOnsets(db, hopS, { rise = 9, window = 40, refractory = 0.08, floor = -60 } = {}) {
+export function detectOnsets(
+  db,
+  hopS,
+  { rise = 9, window = 40, refractory = 0.08, floor = -60 } = {},
+) {
   const onsets = [];
   const guard = Math.round(refractory / hopS);
   let last = -Infinity;
@@ -79,7 +84,12 @@ export function detectOnsets(db, hopS, { rise = 9, window = 40, refractory = 0.0
     // peak within the next few hops decides the reported strength
     let peak = db[i];
     for (let j = i; j < Math.min(db.length, i + guard); j += 1) if (db[j] > peak) peak = db[j];
-    onsets.push({ timeS: +(i * hopS).toFixed(4), db: +db[i].toFixed(2), riseDb: +(db[i] - base).toFixed(2), peakDb: +peak.toFixed(2) });
+    onsets.push({
+      timeS: +(i * hopS).toFixed(4),
+      db: +db[i].toFixed(2),
+      riseDb: +(db[i] - base).toFixed(2),
+      peakDb: +peak.toFixed(2),
+    });
     last = i;
   }
   return onsets;
@@ -89,16 +99,16 @@ export function parseArgs(argv) {
   const out = { hop: 0.005, rise: 9, window: 40, refractory: 0.08 };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (!a.startsWith('--')) continue;
+    if (!a.startsWith("--")) continue;
     const key = a.slice(2);
     const val = argv[i + 1];
-    if (val === undefined || val.startsWith('--')) throw new Error(`flag --${key} needs a value`);
-    if (['hop', 'rise', 'window', 'refractory'].includes(key)) out[key] = Number(val);
-    else if (['wav', 'out'].includes(key)) out[key] = val;
+    if (val === undefined || val.startsWith("--")) throw new Error(`flag --${key} needs a value`);
+    if (["hop", "rise", "window", "refractory"].includes(key)) out[key] = Number(val);
+    else if (["wav", "out"].includes(key)) out[key] = val;
     else throw new Error(`unknown flag --${key}`);
     i += 1;
   }
-  if (!out.wav) throw new Error('--wav is required');
+  if (!out.wav) throw new Error("--wav is required");
   return out;
 }
 
@@ -112,7 +122,7 @@ export function main(argv) {
     wav: args.wav,
     sampleRate: wav.sampleRate,
     channels: wav.channels,
-    durationS: +((wav.data.length / 2 / wav.channels) / wav.sampleRate).toFixed(3),
+    durationS: +(wav.data.length / 2 / wav.channels / wav.sampleRate).toFixed(3),
     hopS: args.hop,
     params: { rise: args.rise, window: args.window, refractory: args.refractory },
     onsetCount: onsets.length,

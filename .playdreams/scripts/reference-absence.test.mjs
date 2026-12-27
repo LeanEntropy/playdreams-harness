@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   absenceRateProblems,
-  asksForAShot,
   absenceVerdict,
+  asksForAShot,
   citationProblems,
   DISPOSITIONS,
   LIMIT_KINDS,
@@ -19,7 +19,9 @@ const BAD = {
   schemaVersion: 1,
   sweepFps: null,
   extraction: null,
-  screens: [{ id: "gameplay", citation: { clip: "clip1", frame: 40 }, note: "the title screen is absent" }],
+  screens: [
+    { id: "gameplay", citation: { clip: "clip1", frame: 40 }, note: "the title screen is absent" },
+  ],
   gaps: [
     {
       id: "tray-capacity",
@@ -168,7 +170,14 @@ test("a coverage gap is load-bearing by DEFAULT, and opting out carries its reas
 // below pass vacuously on an empty document, which is exactly how four instruments in
 // the first build reported success while measuring less than they claimed.
 test("an EMPTY document fails on the enumeration, not silently on nothing", () => {
-  const v = absenceVerdict({ schemaVersion: 1, sweepFps: 30, extraction: "x", screens: [], families: [], gaps: [] });
+  const v = absenceVerdict({
+    schemaVersion: 1,
+    sweepFps: 30,
+    extraction: "x",
+    screens: [],
+    families: [],
+    gaps: [],
+  });
   assert.equal(v.ok, false);
   assert.match(joined(v), /screens\[\] is empty/);
   assert.match(joined(v), /families\[\] is empty/);
@@ -184,13 +193,17 @@ test("an ABSENT absence list is blocked, never all-clear", () => {
 
 test("a family may record that NO coverage argument exists — that is a fact, not a pass", () => {
   const doc = structuredClone(GOOD);
-  doc.families = [{ id: "boss-portrait", noArgument: "nothing in the rules forces the boss on camera" }];
+  doc.families = [
+    { id: "boss-portrait", noArgument: "nothing in the rules forces the boss on camera" },
+  ];
   const v = absenceVerdict(doc);
   assert.equal(v.ok, true);
   assert.equal(v.counts.familiesWithoutArgument, 1);
   assert.equal(v.counts.coverageArguments, 0);
   // Both at once is a contradiction, not a belt-and-braces.
-  doc.families = [{ id: "x", noArgument: "none", coverageArgument: GOOD.families[0].coverageArgument }];
+  doc.families = [
+    { id: "x", noArgument: "none", coverageArgument: GOOD.families[0].coverageArgument },
+  ];
   assert.match(joined(absenceVerdict(doc)), /has BOTH a coverageArgument and a noArgument/);
 });
 
@@ -216,7 +229,11 @@ test("an absence claim carrying its rate passes; the same claim without one does
   assert.deepEqual(absenceRateProblems("no pause button at 30 fps", "w"), []);
   assert.deepEqual(absenceRateProblems("never appears in the native-rate sweep", "w"), []);
   assert.equal(absenceRateProblems("the pause button never appears", "w").length, 1);
-  assert.deepEqual(absenceRateProblems("the pause button is on the HUD", "w"), [], "no absence claim, no rule");
+  assert.deepEqual(
+    absenceRateProblems("the pause button is on the HUD", "w"),
+    [],
+    "no absence claim, no rule",
+  );
   assert.deepEqual(absenceRateProblems(undefined, "w"), []);
 });
 

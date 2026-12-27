@@ -11,7 +11,8 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/art-pretool-dispatch.mjs\"",
-            "timeout": 10000
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       }
@@ -23,7 +24,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/prompt-record.mjs\"",
-            "timeout": 5000
+            "timeout": 30
           }
         ]
       }
@@ -42,6 +43,16 @@
       }
     ],
     "SessionStart": [
+      {
+        "matcher": "startup|clear|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/update-recover.mjs\"",
+            "timeout": 60
+          }
+        ]
+      },
       {
         "matcher": "clear|resume",
         "hooks": [

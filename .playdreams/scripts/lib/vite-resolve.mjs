@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "./env-child.mjs";
+import { judgeKnown } from "./secret-shapes.mjs";
 import { escapesDir } from "./win-cmd.mjs";
 
 const CHILD = fileURLToPath(new URL("./vite-resolve-child.mjs", import.meta.url));
@@ -43,7 +44,7 @@ export function resolveViteConfig(dir, mode, { scrub = [], command = "serve" } =
 // `forms(v)` gives every encoding of a secret value worth seeking (env-client-guard's encodedForms).
 export function checkResolvedVite(resolved, dir, { names, values, forms }) {
   const findings = [];
-  const flag = (key, file, reason) => findings.push({ key, file, reason });
+  const flag = (key, file, reason, about) => findings.push({ key, file, reason, ...about });
   if (resolved.error) {
     flag("vite.config", "vite.config", "Vite could not resolve the config — refused (fail-closed)");
     return findings;
@@ -63,12 +64,20 @@ export function checkResolvedVite(resolved, dir, { names, values, forms }) {
   const carries = (s) => values.find(([, v]) => forms(v).some((f) => String(s).includes(f)));
   for (const [k, v] of Object.entries(resolved.define ?? {})) {
     const hit = carries(v);
-    if (hit) flag("define", "vite.config", `define ${k} carries the value of ${hit[0]}`);
+    if (hit)
+      flag("define", "vite.config", `define ${k} carries the value of ${hit[0]}`, {
+        secret: hit[0],
+      });
   }
   for (const [k, v] of Object.entries(resolved.exposed ?? {})) {
     const hit = carries(v);
-    if (names.has(k)) flag(k, "the resolved Vite env", `exposes the secret ${k}`);
-    else if (hit) flag(k, "the resolved Vite env", `resolves to the value of ${hit[0]}`);
+    if (names.has(k))
+      flag(k, "the resolved Vite env", `exposes the secret ${k}`, {
+        secret: k,
+        level: judgeKnown(k, v),
+      });
+    else if (hit)
+      flag(k, "the resolved Vite env", `resolves to the value of ${hit[0]}`, { secret: hit[0] });
   }
   return findings;
 }

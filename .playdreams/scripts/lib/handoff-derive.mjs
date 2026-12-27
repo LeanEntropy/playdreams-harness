@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { proseLines } from "../../hooks/summary-extractive.mjs";
+import { withoutWipPaths } from "../../hooks/transcript-anchors.mjs";
 import { HARNESS_ROOT, SCOPE_STATE } from "../paths.mjs";
 
 const NEXT_RE =
@@ -152,5 +153,6 @@ export function deriveHandoff({ messages = [], root = HARNESS_ROOT, scope } = {}
   if (blocker) f.blockers = blocker;
   const where = wherePart(messages, root);
   if (where) f.where = where;
+  for (const k of Object.keys(f)) f[k] = withoutWipPaths(f[k]);
   return f;
 }

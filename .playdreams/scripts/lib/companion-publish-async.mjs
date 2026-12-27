@@ -171,7 +171,7 @@ export async function publishSiteAsync({
   const bucket = env.COMPANION_CLOUDFLARE_R2_BUCKET ?? "companion-sites";
   let files;
   try {
-    files = collectPublishFiles(root, companionDir ?? join(root, COMPANION_DIR));
+    files = collectPublishFiles(root, companionDir ?? join(root, COMPANION_DIR), log);
   } catch (e) {
     return summary([{ ok: false, message: `collect failed: ${e.message}` }]);
   }

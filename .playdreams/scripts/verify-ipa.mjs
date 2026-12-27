@@ -2,7 +2,11 @@
 // anything is uploaded. It is the closest honest analogue of the Android Tier-0 manifest gate — same
 // question ("are the shipped bytes structurally shippable?"), different container.
 //
-//   node verify-ipa.mjs --artifact <path.ipa> [--bundle-id <id>] [--team-id <id>] [--json]
+//   node verify-ipa.mjs --artifact <path.ipa> [--bundle-id <id>] [--team-id <id>] [--sdk-floor <n>] [--json]
+//
+// It also refuses for what the build itself only warned about: the findings of the source preflight and of
+// export-ios.mjs (lib/ios-upload-findings.mjs), and an iOS SDK below --sdk-floor (default: the workflow's
+// XCODE_SDK_FLOOR).
 //
 // WHAT IT DOES NOT DO, stated here because the omission is the point. It does NOT prove the app
 // launches or renders. There is no iOS analogue of the Android Tier-1 launch+render smoke in this
@@ -15,12 +19,14 @@
 // that ships to every device. It never reads a keychain, a `.p12`, a `.p8`, or a private key, and it
 // prints no key material. The team id it compares against is a public identifier.
 import "./lib/script-run.mjs";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { listAabEntries, readAabEntriesBytes } from "./audit-package-io.mjs";
 import { execFileSync } from "./lib/env-child.mjs";
+import { iosUploadFindings } from "./lib/ios-upload-findings.mjs";
 import { makeProjectTempDir } from "./lib/project-tmp.mjs";
+import { repoRoot } from "./paths.mjs";
 import {
   block,
   extractProfileXml,
@@ -32,6 +38,7 @@ import {
   plistString,
   profileField,
   profileFindings,
+  sdkFindings,
   unasserted,
 } from "./verify-ipa-core.mjs";
 
@@ -66,7 +73,14 @@ export function decodePlist(bytes, { runner = execFileSync } = {}) {
 
 export function verifyIpa(
   artifactPath,
-  { bundleId = null, teamId = null, now = new Date(), readFileFn = readFileSync } = {},
+  {
+    bundleId = null,
+    teamId = null,
+    sdkFloor = null,
+    buildFindings = [],
+    now = new Date(),
+    readFileFn = readFileSync,
+  } = {},
 ) {
   if (!existsSync(artifactPath))
     return { ok: false, findings: [block("artifact", `no artifact at ${artifactPath}`)] };
@@ -80,6 +94,7 @@ export function verifyIpa(
     };
   }
   const { findings, appDir } = layoutFindings(entries);
+  for (const text of buildFindings) findings.push(block("build-finding", text));
   if (!appDir) return { ok: false, findings };
   let blobs;
   try {
@@ -103,7 +118,11 @@ export function verifyIpa(
           `${decoded.reason} — every Info.plist check was SKIPPED, not passed`,
         ),
       );
-    else if (decoded.obj) findings.push(...infoFindings(decoded.obj, { bundleId }));
+    else if (decoded.obj)
+      findings.push(
+        ...infoFindings(decoded.obj, { bundleId }),
+        ...sdkFindings(decoded.obj.DTSDKName, sdkFloor),
+      );
     else
       findings.push(
         ...infoFindings(
@@ -122,6 +141,7 @@ export function verifyIpa(
           },
           { bundleId },
         ),
+        ...sdkFindings(plistString(decoded.xml, "DTSDKName"), sdkFloor),
       );
   }
   const prof = blobs.find((b) => b.name.endsWith("embedded.mobileprovision"));
@@ -149,6 +169,7 @@ export function parseArgs(argv) {
     else if (v === "--field") a.field = argv[++i];
     else if (v === "--bundle-id") a.bundleId = argv[++i];
     else if (v === "--team-id") a.teamId = argv[++i];
+    else if (v === "--sdk-floor") a.sdkFloor = argv[++i];
     else if (v === "--json") a.json = true;
     else throw new Error(`verify-ipa: unknown argument "${v}"`);
   }
@@ -183,9 +204,13 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     console.log(value);
     process.exit(0);
   }
-  const r = verifyIpa(path.resolve(args.artifact), {
+  const file = path.resolve(args.artifact);
+  const builtAt = existsSync(file) ? statSync(file).mtimeMs : Date.now();
+  const r = verifyIpa(file, {
     bundleId: args.bundleId,
     teamId: args.teamId,
+    sdkFloor: args.sdkFloor ?? process.env.XCODE_SDK_FLOOR ?? null,
+    buildFindings: iosUploadFindings(repoRoot(import.meta.url), builtAt),
   });
   if (args.json) console.log(JSON.stringify(r, null, 2));
   else {

@@ -3,17 +3,18 @@
 // its lifecycle lives in take.json in the take directory: reserved -> submitting -> submitted ->
 // running -> downloading -> succeeded, with timed-out-unknown and submitted-without-job-id exactly as
 // an image has them. There is NO second job system — only a different record file. It owns NO provider
-// code and NO pricing: the Veo adapter is driven through the injected `provider` + `ctx`, and every
+// code and NO pricing: the adapter is driven through the injected `provider` + `ctx`, and every
 // terminal path records the spend through sprite-studio-take-resolve.mjs (which can never turn an
 // `unknown` into a zero). The browser never calls any of this; only the runner does.
 
+import { randomUUID } from "node:crypto";
 import { ctxForJob } from "./lib/runcomfy-tokens.mjs";
 import { newBilling } from "./sprite-studio-billing.mjs";
 import { markBatchSubmitted } from "./sprite-studio-budget.mjs";
 import { readJson, withLock } from "./sprite-studio-fs.mjs";
+import { recordAccepted } from "./sprite-studio-image-item.mjs";
 import { beginLease as beginLeaseDefault } from "./sprite-studio-image-run.mjs";
 import {
-  claimLease,
   createJobRecord,
   markSubmitted,
   markSubmitting,
@@ -25,21 +26,24 @@ import {
 } from "./sprite-studio-jobs.mjs";
 import { recoverOne } from "./sprite-studio-jobs-recover.mjs";
 import { paths } from "./sprite-studio-paths.mjs";
+import { underLease } from "./sprite-studio-take-lease.mjs";
 import { snapshotTakeRefs, storeRepoRoot } from "./sprite-studio-take-provenance.mjs";
 import {
-  DEFAULT_LEASE_TTL_MS,
+  defaultImport,
+  dispatchPoll,
+  onSubmitError,
+  releaseUnsubmittedTake,
+} from "./sprite-studio-take-resolve.mjs";
+import {
+  askCtx,
   DEFAULT_MAX_PROVIDER_ERRORS,
   DEFAULT_TIMEOUT_MS,
   defaultBackoff,
-  defaultImport,
-  dispatchPoll,
   onProviderTrouble,
-  onSubmitError,
-  releaseUnsubmittedTake,
-  toUnknown,
-} from "./sprite-studio-take-resolve.mjs";
+} from "./sprite-studio-take-wait.mjs";
 
 const isoNow = () => new Date().toISOString();
+const OWNED_ELSEWHERE = { action: "owned-elsewhere" };
 
 /** Where a take's job record and lock live: take.json in the take dir, NOT jobs/<imageId>.json. */
 export function takeLocator(root, { characterId, actionId, takeId }) {
@@ -116,6 +120,7 @@ export async function submitTake(root, ids, opts, deps) {
     characterId = ids.characterId,
     actor,
     checkout,
+    choiceAtSend,
   } = opts;
   const before = newBilling({ estimatedUsd, reservedUsd });
   // The create-only claim: refuse to clobber a record that may already be paid for, never re-POST.
@@ -159,6 +164,8 @@ export async function submitTake(root, ids, opts, deps) {
         },
         // The checkout the finished take is auto-selected in (absent: main), frozen with the job.
         ...(checkout ? { checkout } : {}),
+        // What was chosen then: a late take replaces no later choice (sprite-studio-take-choice.mjs).
+        ...(choiceAtSend ? { choiceAtSend } : {}),
       },
       { now: iso, locator: loc },
     );
@@ -184,22 +191,29 @@ export async function submitTake(root, ids, opts, deps) {
   }
   let res = null;
   try {
-    res = await provider.submit(request, ctx);
+    // The adapter pays from this take's own reservation (video-spend.mjs), once.
+    res = await provider.submit(request, {
+      ...ctx,
+      spendItem: `${operationId}/${ids.takeId}`,
+      spendCwd: storeRepoRoot(root) ?? undefined,
+    });
   } catch (e) {
     stopLease?.();
     return onSubmitError(root, { operationId, ids, before, error: e, iso, loc });
   }
+  // The job number goes to disk before anything else: with it any later host collects the video,
+  // without it a paid job is lost. A busy lock is retried, and the last resort is an audit line.
+  const { providerJobId, tokenSlot } = res;
+  const receipt = { backend: opts.providerId, requestId: providerJobId, tokenSlot };
+  const mark = (r, id, o) => markSubmitted(r, id, { ...o, locator: loc });
+  const saved = await recordAccepted(root, ids.takeId, receipt, iso, { mark, ids });
   stopLease?.();
-  const rec = markSubmitted(root, ids.takeId, {
-    providerJobId: res.providerJobId,
-    tokenSlot: res.tokenSlot,
-    now: iso,
-    locator: loc,
-  });
   // Free the lease so the poller (this process or a fresh one) can claim it. The persisted
   // providerJobId is the guard against a second submit — recovery resumes, never re-submits.
-  releaseLease(root, ids.takeId, { locator: loc });
-  return { ok: true, jobState: rec.jobState, providerJobId: rec.providerJobId };
+  releaseLease(root, ids.takeId, { locator: loc, owner: clientRequestId });
+  if (saved) return { ok: true, jobState: "submitted", providerJobId };
+  const error = `the provider accepted job ${providerJobId}, but it could not be saved with the take; it is kept in jobs/accept-receipts.jsonl`;
+  return { ok: false, jobState: "submitting", error };
 }
 
 /** The restart decision for ONE take — recoverOne verbatim through the take locator. */
@@ -207,73 +221,50 @@ export function recoverTake(root, ids, { now = Date.now, iso = isoNow } = {}) {
   return recoverOne(root, ids.takeId, now, iso, takeLocator(root, ids));
 }
 
+/** What the poll handlers of one take need; reconcile uses the same defaults. */
+export const pollOpts = (deps, rec, loc, renew) => ({
+  provider: deps.provider,
+  // poll / download with the token that submitted it
+  ctx: askCtx(ctxForJob(deps.ctx, rec), rec),
+  now: deps.now ?? Date.now,
+  iso: deps.iso ?? isoNow,
+  importFn: deps.importFn ?? defaultImport,
+  timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  maxProviderErrors: deps.maxProviderErrors ?? DEFAULT_MAX_PROVIDER_ERRORS,
+  backoffMs: deps.backoffMs ?? defaultBackoff,
+  ...{ loc, renew },
+});
+
 // Advance ONE take one step. Lease-owned and idempotent: only the lease owner polls, downloads or
 // finalizes, so two runners never double-poll or double-charge. A restart calls this and it RESUMES
-// from the persisted state (providerJobId) — it never submits.
+// from the persisted state (providerJobId) — it never submits. It always asks first: a job that was
+// finished while nobody could ask is collected, however long ago that was.
 export async function advanceTake(root, ids, deps) {
-  const {
-    provider,
-    ctx,
-    now = Date.now,
-    iso = isoNow,
-    importFn = defaultImport,
-    timeoutMs = DEFAULT_TIMEOUT_MS,
-    maxProviderErrors = DEFAULT_MAX_PROVIDER_ERRORS,
-    owner = "runner",
-    backoffMs = defaultBackoff,
-  } = deps;
+  // The default owner is unique per call: two hosts never share a lease.
+  const { now = Date.now, iso = isoNow, owner = `runner_${randomUUID()}` } = deps;
   const loc = takeLocator(root, ids);
-  // Renew our lease using the SAME injected clock the claim uses, so a heartbeat extends the lease as
-  // wall-time advances (in prod `now` is Date.now; in a test with a fixed clock it is a harmless no-op).
-  const renew = () => {
-    try {
-      claimLease(root, ids.takeId, { owner, ttlMs: DEFAULT_LEASE_TTL_MS, now, locator: loc });
-    } catch (e) {
-      console.error(`[sprite-studio] take lease renewal failed for ${ids.takeId}: ${e.message}`);
-    }
-  };
-  const opts = { provider, ctx, iso, importFn, loc, now, maxProviderErrors, backoffMs, renew };
+  let out;
   try {
-    claimLease(root, ids.takeId, { owner, ttlMs: DEFAULT_LEASE_TTL_MS, now, locator: loc });
+    out = await underLease(root, ids, { owner, now, loc }, async (renew) => {
+      const rec = readJobRecord(root, ids.takeId, loc);
+      if (TERMINAL.has(rec.jobState)) return { jobState: rec.jobState, done: true };
+      if (!rec.providerJobId) return null;
+      const opts = pollOpts(deps, rec, loc, renew);
+      let status;
+      try {
+        status = await opts.provider.poll(rec.providerJobId, opts.ctx);
+      } catch (e) {
+        console.error(`[sprite-studio] poll failed for ${ids.takeId}: ${e.message}`);
+        return onProviderTrouble(root, ids, rec, opts, e);
+      }
+      if (!renew()) return OWNED_ELSEWHERE;
+      return await dispatchPoll(root, ids, rec, status, opts);
+    });
   } catch (e) {
-    if (e.code === "LEASE_HELD") return { action: "owned-elsewhere" };
+    if (e.code === "LEASE_HELD") return OWNED_ELSEWHERE;
     throw e;
   }
-  // A single advance can outlast the base TTL (a slow poll, a minutes-long download, a long
-  // extraction). Renew on a timer AND at each blocking boundary (onSucceeded calls opts.renew), so a
-  // second runner can never claim the lock mid-advance and double-poll or double-charge (I6).
-  const beat = setInterval(renew, DEFAULT_LEASE_TTL_MS / 5);
-  beat.unref?.();
-  let released = false;
-  try {
-    const rec = readJobRecord(root, ids.takeId, loc);
-    if (TERMINAL.has(rec.jobState)) return { jobState: rec.jobState, done: true };
-    opts.ctx = ctxForJob(ctx, rec); // poll / download / cancel with the token that submitted it
-    if (!rec.providerJobId) {
-      // submitting / reserved with no handle is not a polling state — release our lease and hand it
-      // to recovery, which decides manual-vs-resume WITHOUT ever resubmitting.
-      releaseLease(root, ids.takeId, { locator: loc });
-      released = true;
-      return recoverTake(root, ids, { now, iso });
-    }
-    const submittedMs = Date.parse(rec.submittedAt ?? rec.createdAt);
-    if (Number.isFinite(submittedMs) && now() - submittedMs > timeoutMs)
-      return await toUnknown(root, ids, rec, { provider, ctx: opts.ctx, iso, loc });
-    let status;
-    try {
-      status = await provider.poll(rec.providerJobId, opts.ctx);
-    } catch (e) {
-      console.error(`[sprite-studio] poll failed for ${ids.takeId}: ${e.message}`);
-      return onProviderTrouble(root, ids, rec, opts);
-    }
-    return await dispatchPoll(root, ids, rec, status, opts);
-  } finally {
-    clearInterval(beat);
-    if (!released)
-      try {
-        releaseLease(root, ids.takeId, { locator: loc });
-      } catch (e) {
-        console.error(`[sprite-studio] could not release take lease ${ids.takeId}: ${e.message}`);
-      }
-  }
+  // submitting / reserved with no handle is not a polling state — hand it, with the lease released, to
+  // recovery, which decides manual-vs-resume WITHOUT ever resubmitting.
+  return out ?? recoverTake(root, ids, { now, iso });
 }

@@ -85,6 +85,21 @@ test("open starts a host, opens the stub with a one-time code that redeems once"
   }
 });
 
+test("a browser that cannot be opened ends the host and says why", async () => {
+  const root = makeProject({ git: true });
+  const opener = () => {
+    throw new Error("no browser was found");
+  };
+  await assert.rejects(
+    openStudio({ root, cwd: root, opener, log: () => {} }),
+    /no browser was found/,
+  );
+  assert.equal(existsSync(studioPaths(root).hostFile), false);
+  const s = await openStudio({ root, cwd: root, opener: stubOpener(), log: () => {} });
+  assert.equal(s.role, "host", "the lock is free again");
+  await s.close();
+});
+
 test("open reuses a host another playdreams process already runs", async () => {
   const root = makeProject({ git: true });
   const hostOpener = stubOpener();

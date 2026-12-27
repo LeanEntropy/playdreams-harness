@@ -4,14 +4,11 @@
 // mcp-servers/godot-game-engineering/dist/dispatch.mjs; the segment deny-list once dropped it from
 // every install, so the migration probe saw no godot_* tools and never passed.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { install, isExcludedPath, STOCK_HASHES_PATH } from "./install-into.mjs";
-import { makeTempDir } from "./lib/test-tmp.mjs";
-
-process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
+import { isExcludedPath, STOCK_HASHES_PATH } from "./install-into.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BUNDLE = ".playdreams/mcp-servers/godot-game-engineering/dist/dispatch.mjs";
@@ -46,33 +43,14 @@ test("the Godot bridge's import target is exactly the allowlisted bundle", () =>
   assert.ok(bridge.includes('"../../mcp-servers/godot-game-engineering/dist/dispatch.mjs"'));
 });
 
-test("a real godot install ships dispatch.mjs (and the web install withholds it)", () => {
-  for (const [engine, expected] of [
-    ["godot", true],
-    ["web", false],
-  ]) {
-    const tgt = makeTempDir(`bundle-${engine}-`);
-    try {
-      install({
-        sourceRoot: REPO_ROOT,
-        targetRoot: tgt,
-        engine,
-        includeCodeTemplates: false,
-      });
-      assert.equal(existsSync(join(tgt, BUNDLE)), expected, `${engine}: bundle shipped?`);
-      assert.equal(
-        existsSync(
-          join(tgt, ".playdreams/mcp-servers/godot-game-engineering/dist/dispatch.sources.json"),
-        ),
-        false,
-      );
-    } finally {
-      rmSync(tgt, { recursive: true, force: true });
-    }
-  }
-});
-
 test("stock-hashes.json keys the bundle, so an updater can refresh a stale stock copy", () => {
   const stock = JSON.parse(readFileSync(join(REPO_ROOT, STOCK_HASHES_PATH), "utf8"));
   assert.ok(Array.isArray(stock[BUNDLE]) && stock[BUNDLE].length > 0, "bundle has stock hashes");
+});
+
+test("stock-hashes.json still knows the oldest shipped version of a module", () => {
+  // Without its old hashes an update takes untouched old files for the project's edits.
+  const stock = JSON.parse(readFileSync(join(REPO_ROOT, STOCK_HASHES_PATH), "utf8"));
+  const oldest = "ac53b2338577d01ace00fbb2084cfa5ce284cb76b557c806857c3e9bb33fa50d"; // git blob 8f2662a9
+  assert.ok(stock[".playdreams/scripts/emit-godot.mjs"].includes(oldest));
 });

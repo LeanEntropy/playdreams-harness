@@ -5,11 +5,14 @@
 //     time the user adds a model; the tab itself works through its HTTP routes regardless.
 //   - char_sketchfab_*: SKETCHFAB_API_KEY is set in the project's own .env/.env.local (never the
 //     publisher file, the OS environment or any config), independent of the char_ group.
+//   - char_extensions, char_extension_preview (Unity and Godot only), and char_draft's kind `extension`: a studio extension folder is installed for
+//     the project's engine (lib/studio-extension-folders.mjs), on top of the char_ group's rule.
 // The facts ride on the registry's config under a Symbol, so they never serialize. They are read
 // when the server starts (and when config.json changes): new tools appear after an MCP restart.
 import nodeFs from "node:fs";
 import { join } from "node:path";
 import { resolveEnv } from "../lib/env-layers.mjs";
+import { hasExtensions } from "../lib/studio-extension-folders.mjs";
 
 export const PROJECT_FACTS = Symbol.for("playdreams.projectFacts");
 export const SKETCHFAB_KEY = "SKETCHFAB_API_KEY";
@@ -44,6 +47,7 @@ export function projectFacts(root, opts = {}) {
   return Object.freeze({
     characters: hasCharacters(root, opts),
     sketchfab: hasSketchfabKey(root, opts),
+    ...(hasExtensions(root, opts.engine, opts) ? { extensions: true } : {}),
   });
 }
 
@@ -58,5 +62,21 @@ export const factsOf = (config) => config?.[PROJECT_FACTS] ?? {};
 export function charToolListed(name, config) {
   const facts = factsOf(config);
   if (String(name).startsWith(SKETCHFAB_PREFIX)) return facts.sketchfab === true;
+  if (String(name).startsWith("char_extension") && facts.extensions !== true) return false;
+  if (name === "char_extension_preview" && !["unity", "godot"].includes(config?.engine))
+    return false;
   return facts.characters === true;
+}
+
+/** `def` as listed: char_draft offers its kind `extension` only in a project with an extension. */
+export function charToolShape(def, config) {
+  if (def.name !== "char_draft" || factsOf(config).extensions === true) return def;
+  const { kind, payload } = def.inputSchema.properties;
+  const { extension: _e, values: _v, ...fields } = payload.properties;
+  const properties = {
+    ...def.inputSchema.properties,
+    kind: { ...kind, enum: kind.enum.filter((k) => k !== "extension") },
+    payload: { ...payload, properties: fields },
+  };
+  return { ...def, inputSchema: { ...def.inputSchema, properties } };
 }

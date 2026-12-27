@@ -1,0 +1,8 @@
+Built from '6000.7/respin/6000.7.0f1-b7846be941b4' branch; Version is '6000.7.0f1 (ea2b73bb28cf) revision 15346547'; Using compiler version '195136248'; Build Type 'Release'
+Initialize engine version: 6000.7.0f1 (ea2b73bb28cf)
+Begin MonoManager ReloadAssembly
+*** Tundra requires additional run (1.15 seconds), 2 items updated, 202 evaluated
+Assets/Broken.cs(1,31): error CS0103: The name 'nope' does not exist in the current context
+*** Tundra build failed (0.97 seconds), 3 items updated, 232 evaluated
+Assets/Broken.cs(1,31): error CS0103: The name 'nope' does not exist in the current context
+Assets/Broken.cs(1,31): error CS0103: The name 'nope' does not exist in the current context

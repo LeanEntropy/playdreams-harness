@@ -21,6 +21,15 @@ namespace PlayDreams.Characters
             public FaceClip[] faceClips;
             public FileRef eyeAtlasFile;
             public HeadOffsetRef headOffsetRef;
+            public ExtensionValues[] extensions;
+
+            /// <summary>The saved settings of one game effect as a JSON object, or null when none were published.</summary>
+            public string ValuesJson(string extensionId)
+            {
+                foreach (var extension in extensions ?? System.Array.Empty<ExtensionValues>())
+                    if (extension.id == extensionId) return extension.valuesJson;
+                return null;
+            }
         }
 
         // Bone-local socket, metres, glTF axes.
@@ -81,6 +90,13 @@ namespace PlayDreams.Characters
         public sealed class HeadOffsetRef
         {
             public string take, joint;
+        }
+
+        // The settings of the game's own effects (Game look in the studio); see ICharacterExtension.
+        [System.Serializable]
+        public sealed class ExtensionValues
+        {
+            public string id, valuesJson;
         }
 
         public Entry[] characters;

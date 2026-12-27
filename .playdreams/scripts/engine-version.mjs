@@ -52,6 +52,27 @@ export function versionFromBin(bin, { execFn = execFileSync, fsLike = nodeFs } =
   return parsed ? { ...parsed, bin } : null;
 }
 
+/**
+ * What is wrong with the configured Godot program, in plain words, or null when it resolves. It names
+ * only GODOT_BIN (or GODOT_EDITOR_PATH) and that one value, never another line of the env files.
+ */
+export function binProblem({ root = ".", baseEnv = process.env, onlyWhenSet = false, ...io } = {}) {
+  const env = loadEnvInto(root, { ...baseEnv }, { warn: () => {} });
+  const bin = resolveActiveBin(env);
+  const fix =
+    'Set it with: node .playdreams/scripts/set-godot-bin.mjs "<path to the Godot program>"';
+  if (!bin) return onlyWhenSet ? null : `no Godot program is set (GODOT_BIN in .env). ${fix}`;
+  if (versionFromBin(bin, io)) return null;
+  const name = env.GODOT_BIN ? "GODOT_BIN" : "GODOT_EDITOR_PATH";
+  if (DOUBLED.test(bin))
+    return `${name} has its name twice: ${name}=${bin}. Only the path belongs after the first "=". ${fix}`;
+  if (!(io.fsLike ?? nodeFs).existsSync(bin))
+    return `${name} points at a program that does not exist: ${bin}. ${fix}`;
+  return `${name} points at a file that is not a Godot program: ${bin}. ${fix}`;
+}
+// "GODOT_BIN=GODOT_BIN=C:/..." — the name pasted along with the value.
+export const DOUBLED = /^\s*["']?GODOT_(?:BIN|EDITOR_PATH)\s*=\s*/i;
+
 // Overlay .env/.env.local with LOCAL-.env-wins semantics (identical to every run-*.mjs), then
 // resolve — a project's own .env GODOT_BIN now overrides a stale global OS var.
 export function resolveEngineVersion({
@@ -149,7 +170,7 @@ function printActive() {
   console.log(
     v
       ? `[engine-version] active: ${v.majorMinor} (templates dir: ${v.full}) — ${v.bin}`
-      : "[engine-version] no Godot binary resolved (set GODOT_BIN in .env)",
+      : `[engine-version] ${binProblem({ root: process.cwd() })}`,
   );
   process.exit(0);
 }

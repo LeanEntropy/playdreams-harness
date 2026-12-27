@@ -97,7 +97,7 @@ export function applyDiff(d, ctx) {
       return { ok: true };
     }
     if (op === "add") {
-      if (!d.element || !d.element.id || !d.element.node)
+      if (!d.element?.id || !d.element.node)
         return { ok: false, reason: "add diff needs element {id, node, ...}" };
       if (findById(t.elements, d.element.id))
         return {

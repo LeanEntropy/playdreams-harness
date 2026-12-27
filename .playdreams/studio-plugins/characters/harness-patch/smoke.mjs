@@ -70,7 +70,7 @@ export async function smoke({ handlePrivateRequest, actions, reducer, browser, r
       const {character} = await (await fetch(show,{headers})).json();
       assert.equal(character.stage,"animated");
       assert.deepEqual(character.tripo,{tasks:9,credits:155,usdEst:1.55});
-      const filtered = await (await fetch(api+"?approved=true&kind=quadruped",{headers})).json();
+      const filtered = await (await fetch(api+"?designSignedOff=true&kind=quadruped",{headers})).json();
       assert.deepEqual(filtered.characters.map(c=>c.id),["stag"]);
       const { stats } = characters.find(c => c.id === "hope");
       assert.equal(stats.meshes,1);
@@ -118,7 +118,7 @@ export async function smoke({ handlePrivateRequest, actions, reducer, browser, r
     page.setDefaultTimeout(5000);
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
-    await page.addInitScript(token => sessionStorage.setItem("ssToken",token), ctx.token);
+    await page.addInitScript(token=>{ if (window===top) window.SS_PAGE = {linkToken:token}; }, ctx.token);
     const url = base + "/art-studio/characters?id=hope&pane=anim";
     await page.goto(url);
     await page.locator(characters.length ? ".cs-layout article h2" : ".cs-empty h2").waitFor();

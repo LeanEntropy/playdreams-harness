@@ -76,7 +76,6 @@ test("a single * stays inside one path segment; backslashes normalize", () => {
 
 test("never members: seeds, generated index, sidecars, junk", () => {
   for (const rel of [
-    ".playdreams/scripts/model-router.mjs",
     ".claude/commands/new-game.md",
     ".playdreams/agent-extensions/scripts-index.md",
     ".playdreams/agent-extensions/scripts-index.json",
@@ -94,6 +93,7 @@ test("never members: seeds, generated index, sidecars, junk", () => {
   for (const rel of [
     ".playdreams/scripts/art-gen.mjs",
     ".playdreams/scripts/backup.mjs",
+    ".playdreams/scripts/model-router.mjs", // a normal harness file: its model choice is a setting
     ".claude/commands/game-status.md",
   ])
     assert.equal(isNeverMember(rel), false, rel);

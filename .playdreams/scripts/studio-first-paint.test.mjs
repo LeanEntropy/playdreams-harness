@@ -174,7 +174,10 @@ test("images hydrate as they scroll into view, not all at once", async () => {
   const imgs = [img("/m/1.png"), img("/m/2.png")];
   const scope = { querySelectorAll: () => imgs.filter((i) => i.attrs["data-src"]) };
   const deps = {
-    fetch: async (u) => (fetched.push(u), { ok: true, blob: async () => new Blob(["x"]) }),
+    fetch: async (u) => {
+      fetched.push(u);
+      return { ok: true, blob: async () => new Blob(["x"]) };
+    },
     token: "t",
   };
   try {
@@ -213,8 +216,14 @@ test("the 3D runtime and model downloads are dynamic and wait until the chat has
   const calls = [];
   const deps = {
     afterChat: () => gate,
-    apiFetch: async (u) => (calls.push(u), { state: "ready" }),
-    load: async () => (calls.push("three"), { three: {}, addons: {} }),
+    apiFetch: async (u) => {
+      calls.push(u);
+      return { state: "ready" };
+    },
+    load: async () => {
+      calls.push("three");
+      return { three: {}, addons: {} };
+    },
   };
   const run = ensureRuntime([], { deps });
   await new Promise((r) => setImmediate(r));

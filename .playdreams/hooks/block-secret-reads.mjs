@@ -31,11 +31,21 @@
  * boundary. Path tools and existing Bash operands are judged by the file they resolve to, so a
  * symlink or an 8.3 short name (ENV~1) cannot rename a secret, and Win32 spellings — trailing dots or
  * spaces (`.env.`, `.env `) and NTFS streams (`.env::$DATA`, `.env:s`) — are judged as the name they
- * open, on every platform. These are spelling-based like the sibling gates and NONE is introduced by this change
- * (the old whole-string code missed them too): command prefixes / assignments / compound syntax that
- * relocate the read verb (`env`, `X=1 cmd`, `time`, `!`, `{ … }`, `if…then`); a reader outside
- * READ_VERBS (`wc .env`); non-literal obfuscation of the name (`.e[n]v`, `.{env}`, ANSI-C `$'…'`,
- * `.\env`); and `grep -f FILE` (the pattern-file option). A determined caller can always read a file;
+ * open, on every platform. Prefixes, more readers, piped names, uploads and variables in inline code
+ * are lib/secret-operands.mjs; `bash -c`, a script fed to a shell and a literal `F=.env` are
+ * shell-unwrap.mjs. A folder copy that takes a .env along is lib/local-copy.mjs: on this computer it runs
+ * with a notice; sent elsewhere, or printed as an archive (`tar cz .`), it is refused.
+ * Left open on purpose: `node --env-file=.env` (the normal way to run an app) and an archive of the
+ * file itself kept here (`tar cf x .env`, `zip x .env`: a local copy, the owner's decision).
+ * KNOWN LIMITS, not defects: a git alias defined on the spot; `git hash-object -w .env`; a name built at
+ * runtime (`$'\\x2eenv'`, PowerShell `Join-Path . .env`); names fed to a `while read` loop; a program
+ * started by another's option (`zip -TT`); a script or an archive written by an earlier command;
+ * `find -exec sh -c 'cat "$1"'`; `docker build .`; a reader neither module lists.
+ * An unquoted `grep .*`, which bash turns into the file names here; an apostrophe in a comment before
+ * the line that reads the file; commands after `cat <<<'E'`; `trap … EXIT`; GIT_EDITOR; `env -S`;
+ * `. /dev/stdin`; PowerShell backticks and cmd carets inside a name; `netlify deploy` without --dir;
+ * a one-letter host in rsync or scp (`h:/x`, taken for a drive).
+ * A determined caller can always read a file;
  * the point is to stop it landing in the transcript by ACCIDENT. It is one layer of several (Keys plan
  * G7): Claude Code's own `permissions.deny` rules for `.env` / `.env.local` (stock settings.json) and
  * the linked publisher file (settings.local.json, written at set-up) sit beside it, and an internal
@@ -46,55 +56,35 @@ import nodeFs from "node:fs";
 import { basename, isAbsolute, resolve } from "node:path";
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
 import { bashIoTargets } from "../scripts/lib/bash-io-targets.mjs";
+import { withPart } from "../scripts/lib/blocked-part.mjs";
+import { limitDenial, limited, limitedDispatch } from "../scripts/lib/guard-limits.mjs";
+import { judgeShapes } from "../scripts/lib/harmless-shapes.mjs";
+import { refusedForm } from "../scripts/lib/shell-unwrap.mjs";
+import { isScreen } from "./lib/archive-output.mjs";
+import { clearAnswer, runGuard } from "./lib/clear-answer.mjs";
 import { operandReachesKeyFile } from "./lib/key-path-glob.mjs";
+import { folderCopy } from "./lib/local-copy.mjs";
 import { publisherGuard } from "./lib/publisher-path.mjs";
-import { globMayMatchSecret } from "./lib/secret-glob.mjs";
+import { globFindsSecret } from "./lib/secret-glob.mjs";
+import { ENV_NAME, isTemplateName, nameIsSecret } from "./lib/secret-names.mjs";
+import { printsKeys, searchedNames, showsSecret } from "./lib/secret-operands.mjs";
+import {
+  hasUnresolvableConstruct,
+  inlineReadsMatching,
+  mentionsSecret,
+} from "./lib/secret-text.mjs";
 
-// Example TEMPLATES stay readable: a name whose LAST dot-segment is a template word, optionally
-// followed by ONE sidecar suffix — `.env.example`, `.env.local.example`, `x.example`,
-// `.env.publisher.example.harness-new`, `.env.example.bak`. Case-sensitive, so `.ENV.EXAMPLE` stays
-// secret, and `.env.example.local` stays secret (`.local` marks real values). Every other `.env` or
-// `.env.<a>.<b>…` name is secret, case-insensitively. A real secret cannot be renamed INTO a template
-// name without first being read, and that `cp`/`mv .env …` read is blocked below.
-const TEMPLATE_WORD = /^(?:example|sample|template|dist)$/;
-const SIDECAR_SUFFIX = /^(?:harness-new|bak|orig)$/;
-export function isTemplateName(raw) {
-  const segs = String(raw).split(".");
-  let end = segs.length;
-  if (end > 2 && SIDECAR_SUFFIX.test(segs[end - 1])) end--;
-  return end >= 2 && TEMPLATE_WORD.test(segs[end - 1]);
-}
-const ENV_NAME = /^\.env(?:\.[\w-]+)*$/i;
-
-// Signing/credential material this harness's own release lane handles: .p8 (Apple App
-// Store Connect), .jks/.keystore (Android signing), service-account*.json (Google Play).
-const KEY_EXT = "pem|key|p12|pfx|p8|jks|keystore";
-const KEY_FILE = new RegExp(`\\.(${KEY_EXT})$`, "i");
-const KEY_NAME = /^(id_rsa|id_ed25519|id_ecdsa|id_dsa)$/i;
-const SERVICE_ACCOUNT = /service[-_]account[\w.-]*\.json$/i;
-// The user's PD key file, its device-flow `.pending` sibling and the writer's temp files.
-const PD_KEY_FILE = /^pd-key\.json(?:\.[\w-]+)*$/i;
-
-// Win32 opens `.env.`, `.env ` and `.env::$DATA` (an NTFS stream) as `.env`: judge the name with its
-// stream suffix cut off and trailing dots/spaces stripped. Applied on every platform (fail-closed).
-const win32Name = (raw) => {
-  const colon = raw.indexOf(":");
-  return (colon > 0 ? raw.slice(0, colon) : raw).replace(/[. ]+$/, "");
+export {
+  hasUnresolvableConstruct,
+  inlineReadsMatching,
+  isTemplateName,
+  limitDenial,
+  limitedDispatch, // the art dispatcher loads no other guard module
+  mentionsSecret,
+  runGuard,
+  withPart,
 };
 
-function nameIsSecret(raw) {
-  const n = win32Name(raw);
-  return rawNameIsSecret(raw) || (n !== raw && n !== "" && rawNameIsSecret(n));
-}
-
-function rawNameIsSecret(raw) {
-  if (isTemplateName(raw)) return false;
-  if (ENV_NAME.test(raw)) return true;
-  const name = raw.toLowerCase();
-  if (KEY_FILE.test(name) || KEY_NAME.test(name) || SERVICE_ACCOUNT.test(name)) return true;
-  if (PD_KEY_FILE.test(name)) return true;
-  return name === ".npmrc" || name === "credentials";
-}
 const isLink = (p, fs) => {
   try {
     return fs.lstatSync(p).isSymbolicLink();
@@ -125,45 +115,9 @@ export function pathIs(p, test, { fs = nodeFs, cwd = process.cwd() } = {}) {
   try {
     return test(fs.realpathSync.native(abs).replaceAll("\\", "/"));
   } catch {
-    return isLink(abs, fs);
+    // The screen, when it is a pipe (`/dev/stdout` on Linux): a link that leads to no file, and no secret.
+    return !isScreen(s) && isLink(abs, fs);
   }
-}
-
-// A secret token counts only at a path/argument BOUNDARY (start, or after whitespace ' " = : , ( `
-// / \) — never after a word char or ) ] }, which mark a property access (v.env, item.key). Used by
-// the inline-region and fail-closed layers below, NOT the precise operand layer.
-const BOUNDARY = "(?:^|[\\s'\"=:,(`\\\\/])";
-export function mentionsSecret(text) {
-  const s = String(text ?? "");
-  const envRe = new RegExp(`${BOUNDARY}(\\.env(?:\\.[A-Za-z0-9_-]+)*)\\b`, "gi");
-  for (const m of s.matchAll(envRe)) if (!isTemplateName(m[1])) return true;
-  if (new RegExp(`${BOUNDARY}[\\w.-]+\\.(${KEY_EXT})\\b`, "i").test(s)) return true;
-  if (new RegExp(`${BOUNDARY}[\\w.-]*service[-_]account[\\w.-]*\\.json\\b`, "i").test(s))
-    return true;
-  if (/\b(id_rsa|id_ed25519|id_ecdsa|id_dsa)\b/.test(s)) return true;
-  if (new RegExp(`${BOUNDARY}(?:\\.npmrc|credentials)\\b`, "i").test(s)) return true;
-  if (new RegExp(`${BOUNDARY}pd-key\\.json\\b`, "i").test(s)) return true;
-  return false;
-}
-
-// Inline read call (`open(`, `readFileSync(`, …) whose ARGUMENT REGION names a secret ANYWHERE — a
-// raw string, template literal, concatenation or `os.path.join(...)`, not just a bare literal. This
-// is fail-CLOSED on purpose: over-blocking inline scratch that literally names a secret is fine, a
-// missed secret read is a leak. `open('img.png')` still passes (its region names no secret).
-const READ_CALL_OPEN =
-  /\b(?:readfile|readfilesync|createreadstream|read_text|read_bytes|readalltext|readalllines|get_contents|open)\s*\(/gi;
-export function inlineReadsMatching(cmd, mentions = mentionsSecret) {
-  const s = String(cmd);
-  for (const m of s.matchAll(READ_CALL_OPEN)) {
-    let depth = 1;
-    let j = m.index + m[0].length;
-    for (; j < s.length && depth > 0; j++) {
-      if (s[j] === "(") depth++;
-      else if (s[j] === ")") depth--;
-    }
-    if (mentions(s.slice(m.index + m[0].length, depth === 0 ? j - 1 : j))) return true;
-  }
-  return false;
 }
 
 // A glob whose STEM (after stripping trailing `[...]`/`{...}` groups and trailing `* ? .`) is a
@@ -203,26 +157,6 @@ function rawOperands(cmd, targets) {
   );
 }
 
-// Constructs the parser cannot resolve to a concrete file: command/variable expansion, `eval`, a
-// shell interpreter (`bash/sh/zsh -c`, `pwsh/powershell -Command`) running a string, and a shell
-// interpreter fed a HEREDOC (`bash <<EOF … EOF`) whose body stripHeredocs removed. Interpreter inline
-// code (`python -c`, `node -e`) is deliberately NOT here — it is handled by inlineReadsMatching.
-const SHELL_INTERP = "(?:bash|zsh|dash|ksh|pwsh|powershell|sh)";
-export function hasUnresolvableConstruct(s) {
-  if (/`|\$\(|\$\{|\$[A-Za-z_]|%[^%\s]+%/.test(s)) return true;
-  if (/(?:^|[\s;&|(])eval(?:\s|$)/i.test(s)) return true;
-  if (
-    new RegExp(
-      `(?:^|[\\s;&|(/\\\\])${SHELL_INTERP}(?:\\.exe)?\\s[^\\n]*?\\s-c(?:ommand)?\\b`,
-      "i",
-    ).test(s)
-  )
-    return true;
-  if (new RegExp(`(?:^|[\\s;&|(/\\\\])${SHELL_INTERP}(?:\\.exe)?\\s[^\\n]*<<`, "i").test(s))
-    return true;
-  return false;
-}
-
 // True if a shell command READS a secret FILE. Three layers, all fail toward BLOCK:
 //   1. PRECISE — the genuine read operands from the shared extractor (a secret inside a grep/regex
 //      pattern, an attribute access, or a different segment is NOT a read operand). cp/mv operands
@@ -238,6 +172,8 @@ export function commandTouchesSecret(cmd, opts = {}) {
   if (readTargets.some((t) => isSecretPath(t, opts) || globStemIsSecret(t))) return true;
   if ([...readTargets, ...rawOperands(cmd, readTargets)].some((t) => mayReachKeyFile(t, opts)))
     return true;
+  if (searchedNames(cmd).some((t) => isSecretPath(t, opts) || globStemIsSecret(t))) return true;
+  if (showsSecret(cmd, (p) => isSecretPath(p, opts))) return true;
   const mentions = (t) => mentionsSecret(t) || Boolean(opts.publisherMention?.(t));
   if (inlineReadsMatching(cmd, mentions)) return true;
   if (hasUnresolvableConstruct(cmd) && mentions(cmd)) return true;
@@ -245,15 +181,28 @@ export function commandTouchesSecret(cmd, opts = {}) {
 }
 
 const REASON =
-  "BLOCKED: this would surface secret file contents (.env / private key / signing key) " +
-  "into the conversation. " +
-  "If you genuinely need it, run the command yourself with the `!` prefix in the prompt. " +
-  "Adjust protection in .playdreams/hooks/block-secret-reads.mjs.";
+  "BLOCKED: this would read, copy, send or replace a secret file (.env / private key / signing key), " +
+  "so to allow it the user runs the command with the `!` prefix in the prompt.\n" +
+  "Protected names: .playdreams/hooks/lib/secret-names.mjs.";
+const KEYS_REASON =
+  "BLOCKED: this filter prints the session's environment variables, keys included, so to allow it the " +
+  "user runs the command with the `!` prefix in the prompt.\nA field is fine: `.env`, `.environments[]`.";
+const SENT_REASON = (files) =>
+  `BLOCKED: this would send ${files.join(", ")} off this computer inside a folder copy, so to allow ` +
+  "it the user runs the command with the `!` prefix in the prompt.\n" +
+  "Leaving the file out (`--exclude .env`) needs no approval, and neither does a copy on this computer.";
+const PRINT_REASON = (files) =>
+  `BLOCKED: this would print ${files.join(", ")} into the conversation inside an archive, so to allow ` +
+  "it the user runs the command with the `!` prefix in the prompt.\n" +
+  "Writing the archive to a file on this computer, or leaving the file out (`--exclude=.env`), needs no approval.";
+const COPY_NOTICE = (files) =>
+  `Note: this folder copy includes ${files.join(", ")}, which holds secrets. The copy stays on this ` +
+  "computer, so it runs; leave the file out before sharing the copy.";
 
 // FAIL CLOSED (studio Keys plan G7): an internal error blocks a call whose input names a secret-ish
 // file, and any Grep with a glob, instead of the dispatcher's per-core fail-open. Spelling-based.
 const SECRETISH =
-  /\.env|publisher|pd-key|\.(?:pem|key|p12|pfx|p8|jks|keystore)\b|service[-_]account|credentials|\.npmrc|id_(?:rsa|ed25519|ecdsa|dsa)/i;
+  /\.env|publisher|pd-key|client_secret|secrets\.json|netrc|pypirc|\.(?:pem|key|p12|pfx|p8|jks|keystore)\b|service[-_]account|credentials|\.npmrc|id_(?:rsa|ed25519|ecdsa|dsa)/i;
 function failClosed(tool, ti) {
   try {
     if (tool === "Grep" && ti?.glob) return { block: true, reason: REASON };
@@ -265,8 +214,32 @@ function failClosed(tool, ti) {
   }
 }
 
-/** `deps.guard` is a test seam for the publisher lookup (lib/publisher-path.mjs). */
-export function decide(payload, { guard = publisherGuard } = {}) {
+/** The folder-copy check sees no secret name in its input, so its own error must refuse, never pass. */
+function checkedCopy(copyOf, command, opts) {
+  try {
+    return copyOf(command, opts);
+  } catch (e) {
+    if (limitDenial("block-secret-reads", e)) throw e;
+    return { printed: ["a file that could not be checked"] };
+  }
+}
+
+const grepReaches = (ti, cwd, pub) =>
+  globFindsSecret(ti.glob, {
+    bases: [cwd, ...(ti.path ? [resolve(cwd, ti.path)] : [])],
+    extraNames: pub.names,
+    isSecret: nameIsSecret,
+  });
+
+/**
+ * The verdict; a refusal is lifted for a command that only mentions a name (harmless-shapes.mjs).
+ * `deps` are test seams: the publisher lookup (lib/publisher-path.mjs), the folder copy check and the
+ * file system the paths are looked up in.
+ */
+export const decide = (payload, { guard = publisherGuard, copyOf = folderCopy, fs } = {}) =>
+  judgeShapes((p) => judge(p, guard, copyOf, fs), payload);
+
+function judge(payload, guard, copyOf, fs) {
   const tool = payload?.tool_name ?? "";
   const ti = payload?.tool_input ?? {};
   if (!["Read", "Edit", "Grep", "Bash", "PowerShell"].includes(tool)) return { block: false };
@@ -274,24 +247,48 @@ export function decide(payload, { guard = publisherGuard } = {}) {
     const cwd = payload?.cwd || process.cwd();
     // The declared publisher file is secret whatever its name (lib/publisher-path.mjs, no spawn).
     const pub = guard(cwd);
-    const opts = { cwd, publisher: pub.matches, publisherMention: pub.mentions };
+    const opts = { cwd, fs, publisher: pub.matches, publisherMention: pub.mentions };
     if ((tool === "Read" || tool === "Edit") && isSecretPath(ti.file_path, opts))
       return { block: true, reason: REASON };
     // A recursive Grep skips .env (hidden, git-ignored), but a glob overrides that (lib/secret-glob.mjs).
-    if (tool === "Grep" && (isSecretPath(ti.path, opts) || globMayMatchSecret(ti.glob, pub.names)))
+    if (tool === "Grep" && (isSecretPath(ti.path, opts) || grepReaches(ti, cwd, pub)))
       return { block: true, reason: REASON };
-    if ((tool === "Bash" || tool === "PowerShell") && commandTouchesSecret(ti.command, opts))
-      return { block: true, reason: REASON };
-    return { block: false };
-  } catch {
-    return failClosed(tool, ti);
+    if ((tool !== "Bash" && tool !== "PowerShell") || typeof ti.command !== "string")
+      return { block: false };
+    if (commandTouchesSecret(ti.command, opts)) return { block: true, reason: REASON };
+    if (printsKeys(ti.command)) return { block: true, reason: KEYS_REASON };
+    // As typed: what the copy is told to leave out counts here.
+    const typed = payload.cleared ?? ti.command;
+    const copy = checkedCopy(copyOf, typed, {
+      cwd,
+      isEnv: (n) => ENV_NAME.test(n) && !isTemplateName(n),
+    });
+    if (copy?.sent) return { block: true, reason: SENT_REASON(copy.sent) };
+    if (copy?.printed) return { block: true, reason: PRINT_REASON(copy.printed) };
+    const inner = payload.unwrapped
+      ? null
+      : refusedForm((p) => judge(p, guard, copyOf, fs), payload);
+    if (inner?.block) return inner;
+    const notice = copy ? COPY_NOTICE(copy.kept) : inner?.notice;
+    return { block: false, ...(notice ? { notice } : {}) };
+  } catch (e) {
+    return limitDenial("block-secret-reads", e) ?? failClosed(tool, ti);
   }
 }
 
 if (isEntrypoint(import.meta.url)) {
-  const { readStdinJson, writeDeny } = await import("./hook-io.mjs");
-  const d = decide(await readStdinJson());
-  if (!d.block) process.exit(0);
+  const { readStdinJson, writeDeny, writeNotice } = await import("./hook-io.mjs");
+  let d;
+  try {
+    const payload = await readStdinJson();
+    d = clearAnswer(limited(payload, () => decide(payload)));
+  } catch (e) {
+    d = limitDenial("block-secret-reads", e) ?? { block: true, reason: REASON };
+  }
+  if (!d.block) {
+    if (d.notice) writeNotice(d.notice);
+    process.exit(0);
+  }
   writeDeny(d.reason); // JSON deny + exit 0 — never exit 2 (see hook-io.mjs)
   process.exit(0);
 }

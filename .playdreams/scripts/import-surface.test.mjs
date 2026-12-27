@@ -85,7 +85,8 @@ test("bare and package specifiers are OUT OF POPULATION, never a pass over them"
   assert.equal(isLocalSpec("node:fs"), false);
   assert.equal(isLocalSpec("playwright"), false);
   const dir = tree({
-    "consumer.mjs": 'const { readFileSync } = await import("node:fs");\nexport default readFileSync;\n',
+    "consumer.mjs":
+      'const { readFileSync } = await import("node:fs");\nexport default readFileSync;\n',
   });
   assert.deepEqual(collectSites([dir]), [], "a package surface is not ours to read");
   assert.equal(runCheck([dir], { root: dir }).v.status, "unverifiable");
@@ -137,7 +138,10 @@ test("surfaceProblems is pure — it decides from the resolver it is handed", ()
   const problems = surfaceProblems(sites, () => new Set(["ok"]));
   assert.equal(problems.length, 1);
   assert.equal(problems[0].name, "missing");
-  assert.deepEqual(surfaceProblems(sites, () => new Set(["ok", "missing"])), []);
+  assert.deepEqual(
+    surfaceProblems(sites, () => new Set(["ok", "missing"])),
+    [],
+  );
 });
 
 // THE REGRESSION. `footage-quality.mjs` destructures `extractWindowFrames` out of
@@ -145,9 +149,12 @@ test("surfaceProblems is pure — it decides from the resolver it is handed", ()
 // on every run while the whole suite stayed green — a dynamic import is not load-checked.
 test("the shipped tree has no dynamic import naming an export that does not exist", () => {
   const root = process.cwd();
-  const { v, problems } = runCheck([join(root, ".playdreams", "scripts"), join(root, ".playdreams", "hooks")], {
-    root,
-  });
+  const { v, problems } = runCheck(
+    [join(root, ".playdreams", "scripts"), join(root, ".playdreams", "hooks")],
+    {
+      root,
+    },
+  );
   assert.deepEqual(
     problems.map((p) => `${p.file}:${p.line} ${p.reason}`),
     [],

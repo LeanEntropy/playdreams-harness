@@ -92,7 +92,11 @@ test("update check: no token goes to the retired URL; a retired stamp checks the
   writeFileSync(join(root, PD, "update-source.json"), JSON.stringify({ repo: OLD, private: true }));
   await refresh(root, deps);
   assert.ok(seen[2].url.includes(`/repos/${def}/contents`), seen[2].url);
-  assert.equal(seen[2].auth, null, "private stamp of a retired repo: still no token for the default");
+  assert.equal(
+    seen[2].auth,
+    null,
+    "private stamp of a retired repo: still no token for the default",
+  );
 });
 
 test("update check: a public install with the org-URL stamp checks it WITH the token", async () => {

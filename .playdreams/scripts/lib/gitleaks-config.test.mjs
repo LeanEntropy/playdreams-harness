@@ -19,6 +19,7 @@ import {
   INSTALL_BASE_ALLOW_ENTRY,
   INSTALL_BASE_ALLOW_REGEX,
 } from "./gitleaks-config.mjs";
+import { smallSource } from "./prepared-project-testkit.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -65,14 +66,18 @@ test("projects receive the config: managed, and merged rather than copied", () =
     assert.equal(copyDecision(GITLEAKS_REL, opts), "gitleaks");
 });
 
-// One real install (they are slow): the merge path. Absent-file and idempotency are the pure
+// One real install: the merge path. Absent-file and idempotency are the pure
 // merge's, tested below.
 test("install(): merges the allowlist into the project's own config, keeping its rules", () => {
   const own = '[extend]\nuseDefault = true\n\n[[rules]]\nid = "mine"\n';
   const tmp = makeTempDir("pd-gitleaks-install-");
   try {
     writeFileSync(join(tmp, GITLEAKS_REL), own);
-    const report = install({ sourceRoot: REPO_ROOT, targetRoot: tmp, includeCodeTemplates: false });
+    const report = install({
+      sourceRoot: smallSource(),
+      targetRoot: tmp,
+      includeCodeTemplates: false,
+    });
     const out = readFileSync(join(tmp, GITLEAKS_REL), "utf8");
     assert.equal(report.gitleaksMerged, true);
     assert.ok(out.startsWith(own), "the project's own rules survive");

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  corroborate,
   DEFAULT_DEVICE_CLASS,
   DEVICE_CLASSES,
-  corroborate,
   devicePerfVerdict,
   EXIT,
   mergeMetrics,
@@ -41,7 +41,10 @@ test("the declared device class is mid-range Android ~3yr and every budget carri
   assert.equal(b.budgets.drawCalls.value, 120);
   assert.equal(b.budgets.memoryMb.value, 256);
   for (const [k, v] of Object.entries(b.budgets))
-    assert.ok(["assumed", "measured"].includes(v.provenance), `${k} must state assumed vs measured`);
+    assert.ok(
+      ["assumed", "measured"].includes(v.provenance),
+      `${k} must state assumed vs measured`,
+    );
   assert.match(DEVICE_CLASSES[DEFAULT_DEVICE_CLASS].exemplars, /Pixel 6a/);
 });
 
@@ -87,8 +90,14 @@ test("a software-GL emulator is refused as a perf source exactly as launch refus
 });
 
 test("a dummy/headless renderer cannot issue a perf verdict at all", () => {
-  assert.equal(rendererIsRepresentative({ rendererName: "headless/gl_compatibility/Dummy" }).ok, false);
-  const v = devicePerfVerdict({ engine: engineGood({ rendererName: "headless" }), device: DEVICE_OK });
+  assert.equal(
+    rendererIsRepresentative({ rendererName: "headless/gl_compatibility/Dummy" }).ok,
+    false,
+  );
+  const v = devicePerfVerdict({
+    engine: engineGood({ rendererName: "headless" }),
+    device: DEVICE_OK,
+  });
   assert.equal(v.status, "unverifiable");
   assert.match(v.reason, /dummy\/headless/);
 });
@@ -107,7 +116,11 @@ test("a STATIC LINT can never produce a passing verdict on its own", () => {
   });
   assert.equal(v.status, "unverifiable");
   assert.match(v.reason, /in-engine probe produced no sample/);
-  assert.equal(v.advisory[0].canPass, false, "an advisory source is explicitly marked non-deciding");
+  assert.equal(
+    v.advisory[0].canPass,
+    false,
+    "an advisory source is explicitly marked non-deciding",
+  );
 });
 
 test("a clean lint alongside a FAILING device run still fails", () => {
@@ -129,8 +142,16 @@ test("a healthy corroborated run passes and names which source supplied each met
   assert.equal(v.ok, true);
   assert.equal(v.confidence, "corroborated");
   assert.equal(v.provenance.drawCalls, "engine");
-  assert.equal(v.provenance.gpuCompletionMsP95, "os", "the GPU bucket is only visible from outside the engine");
-  assert.equal(v.provenance.memoryMb, "os", "peak resident PSS beats the engine's static-memory counter");
+  assert.equal(
+    v.provenance.gpuCompletionMsP95,
+    "os",
+    "the GPU bucket is only visible from outside the engine",
+  );
+  assert.equal(
+    v.provenance.memoryMb,
+    "os",
+    "peak resident PSS beats the engine's static-memory counter",
+  );
 });
 
 test("each budget breach is reported with its value, budget and direction", () => {

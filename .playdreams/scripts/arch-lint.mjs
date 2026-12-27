@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveGameRoot } from "./game-dir.mjs";
+import { stripGdComments } from "./lib/gdscript-comments.mjs";
 
 // Cheap static pre-smoke lint. Catches problems that guarantee a boot failure
 // (an unresolved preload/load resource path) before the expensive runtime smoke
@@ -17,9 +18,8 @@ export function lintVerdict(files, opts = {}) {
   const exists = opts.existsFn ?? existsSync;
   const violations = [];
   for (const f of files) {
-    const lines = f.content.split(/\r?\n/);
-    lines.forEach((line, idx) => {
-      const code = line.replace(/#.*/, ""); // ignore GDScript line comments
+    const lines = stripGdComments(f.content).split(/\r?\n/);
+    lines.forEach((code, idx) => {
       PRELOAD_RE.lastIndex = 0;
       for (const m of code.matchAll(PRELOAD_RE)) {
         const rel = m[1].replace(/^res:\/\//, "");

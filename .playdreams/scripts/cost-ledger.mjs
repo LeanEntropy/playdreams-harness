@@ -64,6 +64,9 @@ export const providerFor = (backend) =>
         : "openai";
 
 export function priceKnown({ provider, model, size, quality, pricing = {} }) {
+  // A RunComfy model priced per quality is known only at a quality its table has.
+  if (provider === "runcomfy" && pricing[model]?.perQualityUsd)
+    return pricing[model].perQualityUsd[quality] != null;
   if (provider === "runcomfy" || provider === "comfyui-local") return true;
   if (provider === "google") return googleImageUsd(pricing[model], size) != null;
   if (provider === "openai")
@@ -108,8 +111,13 @@ export function estimateCostDetailed({
   // Flat-rate and genuinely-free providers: a missing entry is a config gap, not an unknown price.
   // A RunComfy model with its own published per-image price (e.g. FLUX.3 image-edit) bills at
   // that; every other RunComfy model at the flat rate.
+  if (provider === "runcomfy" && !priceKnown({ provider, model, quality, pricing })) {
+    if (declaredUnitCostUsd != null)
+      return { estCostUsd: Number(declaredUnitCostUsd) * n, basis: "declared" };
+    return { estCostUsd: null, basis: "unknown" };
+  }
   if (provider === "runcomfy") {
-    const own = pricing[model]?.perImageUsd;
+    const own = pricing[model]?.perQualityUsd?.[quality] ?? pricing[model]?.perImageUsd;
     if (own != null) return { estCostUsd: own * n, basis: "table" };
     return { estCostUsd: (pricing.runcomfy?.perImageUsd ?? 0) * n, basis: "flat" };
   }

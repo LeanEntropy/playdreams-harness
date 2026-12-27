@@ -2,8 +2,8 @@
 // engineering-fallback lines classify to no domain.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyDomain, DOMAINS, scoreDomain } from "./domain-classifier.mjs";
 import * as advisory from "../../hooks/domain-routing-advisory.mjs";
+import { classifyDomain, DOMAINS, scoreDomain } from "./domain-classifier.mjs";
 
 // [label, claim]; label null = engineering or ambiguous (expected: no single domain).
 // biome-ignore format: fixture table

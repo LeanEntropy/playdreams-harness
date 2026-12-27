@@ -28,6 +28,7 @@ export const KNOWLEDGE_KINDS = [
 export const KNOWLEDGE_RULES = [
   { kind: "doctrine", exact: "CLAUDE.md" },
   { kind: "doctrine", exact: ".playdreams/harness-doctrine.md" },
+  { kind: "doctrine", exact: ".claude/engine-manual.md" },
   { kind: "memory", exact: "MEMORY.md" },
   // mcp-quick-reference.md and scripts-index.md live in here too — they are agent-extension
   // knowledge like the rest of the directory, not a separate category.

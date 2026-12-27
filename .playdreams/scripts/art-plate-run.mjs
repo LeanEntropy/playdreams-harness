@@ -12,10 +12,18 @@
 //
 // EXTRACTION IS REFUSED WITHOUT A RIGHTS DECLARATION — same gate as its siblings.
 import "./lib/script-run.mjs";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync } from "node:fs";
-import { writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkRights } from "./art-extract-rights.mjs";
 import {
   applyGain,
   backdropCeiling,
@@ -32,11 +40,10 @@ import {
   PLATE_DEFAULTS,
   stackStats,
 } from "./art-plate.mjs";
-import { checkRights } from "./art-extract-rights.mjs";
 import {
   buildRunSidecar,
-  encodePlatePng,
   DEFAULT_REJECT_DILATION,
+  encodePlatePng,
   gateAlpha,
   opaquePlane,
 } from "./art-plate-emit.mjs";
@@ -140,7 +147,9 @@ function statsPass(spec, fd, bandRows, ckPath) {
       const s = stackStats(loadStack(fd, idx, y0, rows, width, height), pixels, tune);
       side.median.set(s.median, y0 * width * 3);
       side.range.set(s.range, y0 * width);
-      s.alt.forEach((plane, k) => side.alt[k].set(plane, y0 * width * 3));
+      s.alt.forEach((plane, k) => {
+        side.alt[k].set(plane, y0 * width * 3);
+      });
     }
     writeFileSync(
       ckPath,

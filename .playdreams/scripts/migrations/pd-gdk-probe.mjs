@@ -21,11 +21,14 @@ const LOCAL_FIX = {
 export const fixFor = (reason, pending) =>
   Object.hasOwn(LOCAL_FIX, reason) ? LOCAL_FIX[reason](pending) : fixLine(reason);
 
+/** No key was found, so no request was sent (a server that refuses a key gives its own reason). */
+export const noKey = (v) => /^no key/.test(String(v?.reason ?? ""));
+
 /** A probe verdict → its reason code: a local cause, a PD key reason, else missing/unreachable. */
 export const codeOf = (v) => {
   const why = String(v?.reason ?? "");
   if (REASONS.includes(why) || Object.hasOwn(LOCAL_FIX, why)) return why;
-  return /^no key/.test(why) ? "missing" : "unreachable";
+  return noKey(v) ? "missing" : "unreachable";
 };
 
 /**

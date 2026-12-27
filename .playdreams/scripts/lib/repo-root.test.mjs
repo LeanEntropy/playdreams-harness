@@ -50,7 +50,9 @@ test("a Git-Bash-shaped answer is normalized to the Windows spelling", () => {
     "C:/projects/studio/harness",
   );
   assert.equal(
-    harnessRoot("/mnt/c/projects/studio/harness", { runGit: git("/mnt/c/projects/studio/harness/.git") }),
+    harnessRoot("/mnt/c/projects/studio/harness", {
+      runGit: git("/mnt/c/projects/studio/harness/.git"),
+    }),
     "C:/projects/studio/harness",
   );
 });

@@ -60,6 +60,7 @@ function inertStage(words0, entry) {
     return GIT_INERT.has(sub);
   }
   if (verb === "rg" && words.some((w) => /^--pre(?:=|$)/.test(w))) return false;
+  if (verb === "printf" && /^-v/.test(words[1] ?? "")) return false; // sets a variable
   if (verb === "sort" && words.some((w) => /^--compress-prog/.test(w))) return false;
   if (verb === "biome" && words.some((w) => /^--(?:write|fix|apply)\b/.test(w))) return false;
   if (entry && verb === "sed") return readOnlySed(words.slice(1));

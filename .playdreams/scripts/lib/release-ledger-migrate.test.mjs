@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { run } from "../migrations/release-ledger.mjs";
 import { classifyPath } from "../ownership.mjs";
 import { ledgerPath, readLedger, recordPublish } from "../publish-ledger.mjs";
+import { spawnSync } from "./env-child.mjs";
 import {
   LEGACY_LEDGER,
   LEGACY_SNAPSHOTS,
@@ -42,7 +43,8 @@ test("migration moves the old ledger and snapshots to var/release, content kept"
     "read-through before the move",
   );
   const lines = run(root);
-  assert.match(lines[0], /moved 2 item/);
+  assert.match(lines[0], /moved 2 file.*git shows them as deleted/);
+  assert.equal(lines.length, 1, "no script names the old place");
   assert.equal(existsSync(join(root, LEGACY_LEDGER)), false);
   assert.equal(existsSync(join(root, LEGACY_SNAPSHOTS)), false);
   assert.equal(readFileSync(join(root, RELEASE_LEDGER), "utf8"), `${ROW1}\n${ROW2}\n`);
@@ -50,6 +52,31 @@ test("migration moves the old ledger and snapshots to var/release, content kept"
     existsSync(join(root, RELEASE_SNAPSHOTS, "20260101T000000Z-play-internal", "manifest.json")),
   );
   assert.deepEqual(run(root), [], "idempotent: a second run moves nothing");
+});
+
+test("the move names the project's scripts that still use the old place, and leaves them alone", () => {
+  const root = oldProject();
+  const put = (rel, text) => {
+    mkdirSync(join(root, rel, ".."), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  const parts = 'join(root, "var", "dani", "publish-ledger.jsonl")';
+  put("tools/a.mjs", parts);
+  put(".playdreams/var/dani/tools/lib.mjs", 'const LEDGER = "publish-ledger.jsonl"');
+  put("tools/both.mjs", `${parts}; join(root, "var", "release", "publish-ledger.jsonl")`);
+  put("tools/other.mjs", 'join("logs", "publish-ledger.jsonl")');
+  put(".playdreams/scripts/ours.mjs", parts);
+  put(
+    ".playdreams/template-manifest.json",
+    JSON.stringify({ managed: { files: [".playdreams/scripts/ours.mjs"] } }),
+  );
+  spawnSync("git", ["init", "-q"], { cwd: root });
+  const lines = run(root);
+  assert.deepEqual(
+    lines.slice(1).map((l) => /\] (\S+) still/.exec(l)[1]),
+    [".playdreams/var/dani/tools/lib.mjs", "tools/a.mjs"],
+  );
+  assert.equal(readFileSync(join(root, "tools/a.mjs"), "utf8"), parts);
 });
 
 test("both ledgers present: legacy rows first, then the new rows it lacks; nothing overwritten", () => {
@@ -84,4 +111,15 @@ test("the ownership classifier no longer returns dani for the publish ledger", (
     "dani",
     "her own var dir is hers",
   );
+});
+
+test("a ledger that moved with an earlier update: a script naming the old place is still listed", () => {
+  const root = makeTempDir("pd-relmig-");
+  recordPublish({ root, store: "play", track: "internal", mode: "upload" });
+  mkdirSync(join(root, "tools"), { recursive: true });
+  writeFileSync(join(root, "tools/a.mjs"), 'join(root, "var", "dani", "publish-ledger.jsonl")');
+  spawnSync("git", ["init", "-q"], { cwd: root });
+  const lines = run(root);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /tools\/a\.mjs still names the old place.*var\/release\//);
 });

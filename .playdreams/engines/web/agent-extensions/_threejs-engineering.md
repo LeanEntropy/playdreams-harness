@@ -52,7 +52,7 @@ The sim is the source of truth; the 3D scene is a **read-only mirror** of it. `g
 engine-free logic advanced in fixed 60 Hz steps on a flat `[0,width] x [0,depth]` ground plane
 (positions are `(x, z)`; `y`/up is a render concern). Each frame `render/scene.ts` copies sim positions
 onto meshes — `mesh.position.set(x - halfW, y, z - halfD)` re-centres sim space on the world origin.
-Juice (orb collect-pop, emissive pulse, camera shake, screen flash) reads *drained sim events* and
+Juice (orb collect-pop, emissive pulse, camera shake, player flash) reads *drained sim events* and
 never writes sim state, so runs stay deterministic and portable at promotion time. In `testMode` the
 RAF loop renders but does NOT step the sim — only `advanceTime` does.
 
@@ -108,7 +108,9 @@ on unload: `renderer.dispose()`.
 ## Juice (the 3D feel layer, non-blocking)
 
 Tween a scale-pop on pickup (scale up then hide the orb), spike a material's `emissiveIntensity`,
-shake the camera, and flash a full-screen DOM overlay on hit/win/lose. All of it reads drained sim
+and shake the camera. How strong, how long, in what order, and flash limits:
+`../../../agent-extensions/_game-feel.md`. Never flash a full-screen overlay: brighten the object, as the
+starter's `arena.flashPlayer()` does. All of it reads drained sim
 events; none of it touches sim state. This is the layer Jen plans in `vfx-plan.json`.
 A looping background or shape animation (`recipe: motion-loop-catalog`) sets transforms and uniforms
 from a 12 s loop clock: `../../../agent-extensions/_motion-loops.md`.

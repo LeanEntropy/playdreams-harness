@@ -104,7 +104,7 @@ test("/report filters by projectId and by account, and lists events per project 
   await post(env(DB, { PD_AUTH: userOf("acc-2") }), nameless("p-bbb", 1));
   const e = env(DB);
   const all = (await report(e, "")).body;
-  assert.deepEqual(all.projectAccounts.map((r) => [r.project_id, r.account_id, r.n]).sort(), [["p-aaa", "acc-1", 1], ["p-aaa", "acc-2", 1], ["p-bbb", "acc-2", 1]]);
+  assert.deepEqual(all.projectKeys.map((r) => [r.project_id, r.account_id, r.n]).sort(), [["p-aaa", "acc-1", 1], ["p-aaa", "acc-2", 1], ["p-bbb", "acc-2", 1]]);
   const byProject = (await report(e, "?projectId=p-aaa")).body;
   assert.deepEqual([...new Set(byProject.insightRows.map((r) => r.project_id))], ["p-aaa"]);
   assert.equal(byProject.insightRows.length, 2);

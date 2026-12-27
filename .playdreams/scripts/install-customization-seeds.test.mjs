@@ -1,23 +1,24 @@
 // @policy-exempt: real-filesystem installer end-to-end tests, slow; the full suite runs them
 // REAL-FILESYSTEM installer tests. The mock-fs tests in install-into*.test.mjs assert the SHAPE
-// of a decision; these run the actual CLIs and the actual install() over the actual repo, on
+// of a decision; these run the actual CLIs and the actual install() over real files, on
 // disk. That distinction is the point: a mock fs will happily accept a wrong-but-consistent
 // path, and a green unit test over a mocked runner is what let the original incident ship.
 //
-// HARNESS-REPO-ONLY (the harness-dev/ marker, same as install-into.test.mjs) — these need two
-// real harness trees, so they never run in a consumer project's CI. Each install() copies
-// ~1300 files, so the set is split across install-customization-*.test.mjs to keep every file
-// well under the suite's per-file timeout.
+// HARNESS-REPO-ONLY (the harness-dev/ marker, same as install-into.test.mjs). The source is cut down
+// (lib/prepared-project-testkit.mjs); install-customization-smoke.test.mjs installs all of it.
 import assert from "node:assert/strict";
 import { existsSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { install } from "./install-into.mjs";
-import { appendT, isHarnessRepo, MARKER, REPO_ROOT, readT, SHOT } from "./install-into-testkit.mjs";
+import { appendT, isHarnessRepo, MARKER, readT, SHOT } from "./install-into-testkit.mjs";
+import { smallSource } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
 process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
+const ROUTER = ".playdreams/scripts/model-router.mjs";
+const SRC = isHarnessRepo ? smallSource(ROUTER) : null;
 const tmp = (tag) => makeTempDir(`pd-${tag}-`);
 
 test("REAL FS: a game-facing seed lands under gameDir, and a decline keeps it deleted", (t) => {
@@ -25,7 +26,7 @@ test("REAL FS: a game-facing seed lands under gameDir, and a decline keeps it de
   const proj = tmp("gamedir-decline");
   // engine explicit: a fresh target declares none, and the harness's own config is no fallback.
   const opts = {
-    sourceRoot: REPO_ROOT,
+    sourceRoot: SRC,
     targetRoot: proj,
     includeCodeTemplates: false,
     engine: "godot",
@@ -56,18 +57,17 @@ test("REAL FS: a game-facing seed lands under gameDir, and a decline keeps it de
   }
 });
 
-test("REAL FS: a seed under a managed prefix keeps exactly ONE disposition", (t) => {
+test("REAL FS: an edited model-router.mjs keeps exactly ONE disposition", (t) => {
   if (!isHarnessRepo) return t.skip("installed project");
   const proj = tmp("seed-precedence");
-  const opts = { sourceRoot: REPO_ROOT, targetRoot: proj, includeCodeTemplates: false };
-  const ROUTER = ".playdreams/scripts/model-router.mjs";
+  const opts = { sourceRoot: SRC, targetRoot: proj, includeCodeTemplates: false };
   try {
     install(opts);
-    appendT(proj, ROUTER, MARKER); // project-owned by contract, and under a scope prefix
+    appendT(proj, ROUTER, MARKER); // an edit outside its table: not convertible to a setting
     const report = install(opts);
 
     assert.ok(readT(proj, ROUTER).includes("PROJECT_MARKER"), "the project's router survives");
-    assert.ok(report.keptLocal.includes(ROUTER), "kept against its recorded seed base");
+    assert.ok(report.keptLocal.includes(ROUTER), "kept against its recorded base");
     assert.ok(!report.customized.includes(ROUTER), "upstream did not change it: no seed sidecar");
     assert.ok(
       !report.customizedManaged.includes(ROUTER) && !report.unknownManaged.includes(ROUTER),

@@ -6,6 +6,7 @@ import { DEFAULT_IMPORT_TIMEOUT_MS, importFailure, runGodotImport } from "./lib/
 import { parseGutTotals } from "./lib/gut-totals.mjs";
 import { withIsolatedUser } from "./lib/isolated-user-dir.mjs";
 import { spawnSmokeChild, superviseChild } from "./lib/smoke-child.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { ERROR_RE, runBootOnly } from "./run-smoke-boot-only.mjs";
 import { defaultWarningAllowlist, warningVerdict } from "./smoke-warnings.mjs";
 
@@ -124,7 +125,7 @@ export function parseSmokeProgress(output) {
 // the moment a feature is actually claimed done (migration rule — existing hand-rolled smokes
 // that never print the line keep passing an ad-hoc run, with a loud, actionable warning).
 export function progressFloor(progress, { featureClaimed = false } = {}) {
-  if (!progress || progress.found !== true) {
+  if (progress?.found !== true) {
     return featureClaimed
       ? { ok: false, status: "hollow", note: PROGRESS_MISSING_NOTE }
       : { ok: true, warning: PROGRESS_MISSING_NOTE };
@@ -339,10 +340,9 @@ export function runSmoke({
 
 export const DEFAULT_BOOT_SMOKE = "res://tests/integration/test_boot_smoke.gd";
 export const DEFAULT_TEST_SUITE = "res://tests/";
-// Timeouts (owner decision): the boot smoke keeps 120 s; the --record-tests suite gets 900 s.
-export const DEFAULT_SMOKE_TIMEOUT_MS = 120000;
-export const DEFAULT_SUITE_TIMEOUT_MS = 900000;
-
+// Limits (lib/time-limits.mjs): one start of the game, and the --record-tests suite.
+export const DEFAULT_SMOKE_TIMEOUT_MS = timeLimits().startMs;
+export const DEFAULT_SUITE_TIMEOUT_MS = timeLimits().totalMs;
 // CLI: run-smoke.mjs [testPathOrDir] [--record-tests] [--timeout-ms N] [--isolate-user]. The driver (argv, runSmoke, record) lives in
 // run-smoke-cli.mjs (300-line cap); it statically imports this module, so the entry guard reaches it
 // by dynamic import to avoid a cycle. Both records stay TOOL-AUTHORED (G1).

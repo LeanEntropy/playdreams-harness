@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
+import { isNewerPack } from "./lib/newer-pack.mjs";
 import {
   entryBytes,
   FILE_DELTA,
@@ -109,9 +110,20 @@ test("an encrypted directory THROWS (unreadable without the key — never guesse
   assert.throws(() => openPck(buf), /encrypted/);
 });
 
-test("an unknown pack format version THROWS (a future v4 layout is never guessed)", () => {
+test("format v4 (Godot 4.7+) reads like v3; a newer one THROWS and is marked as newer", () => {
   const buf = buildPckV3({ files: FILES, version: 4 });
-  assert.throws(() => openPck(buf), /unsupported pack format version 4/);
+  const v3 = openPck(buildPckV3({ files: FILES }));
+  assert.deepEqual(openPck(buf).entries, v3.entries);
+  const next = buildPckV3({ files: FILES, version: 5 });
+  assert.throws(
+    () => openPck(next),
+    (e) => isNewerPack(e) && /format version 5/.test(e.message),
+  );
+  const old = buildPckV3({ files: FILES, version: 1 });
+  assert.throws(
+    () => openPck(old),
+    (e) => !isNewerPack(e) && /format version 1/.test(e.message),
+  );
   assert.throws(() => readPckHeader(Buffer.alloc(200, 1)), /bad GDPC magic/);
 });
 

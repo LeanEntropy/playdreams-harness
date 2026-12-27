@@ -35,7 +35,9 @@ test("empty or malformed lock stays held until its mtime is stale", () => {
   }
 });
 
-test("a publisher paused for 10 s before link keeps contenders out", { timeout: 30000 }, async (t) => {
+test("a publisher paused for 10 s before link keeps contenders out", {
+  timeout: 30000,
+}, async (t) => {
   const root = makeTempDir("update-lock-publish-");
   const p = join(root, UPDATE_LOCK);
   const code = `

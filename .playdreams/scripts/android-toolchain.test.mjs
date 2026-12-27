@@ -63,7 +63,7 @@ test("findApksigner picks the highest build-tools and the right exe per OS", () 
     "no sdk → null",
   );
   assert.equal(
-    findApksigner("C:/sdk", (p) => false),
+    findApksigner("C:/sdk", (_p) => false),
     null,
     "no build-tools dir → null",
   );
@@ -210,4 +210,14 @@ test("signingEnv {release:true} but no release keystore configured sets NO blank
   assert.equal(env.GODOT_ANDROID_KEYSTORE_RELEASE_PATH, undefined);
   assert.equal(env.GODOT_ANDROID_KEYSTORE_RELEASE_USER, undefined);
   assert.equal(env.GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD, undefined);
+});
+
+test("apksigner starts from its .jar on Windows, whose .bat takes no escaped argument", async () => {
+  const { apksignerLaunch } = await import("./android-toolchain.mjs");
+  const tools = { apksigner: { path: "/sdk/36/apksigner.bat" }, jdk: "/jdk" };
+  const [cmd, args] = apksignerLaunch(tools, { existsFn: () => true, platform: "win32" });
+  assert.match(cmd, /java\.exe$/);
+  assert.match(args.join(" "), /^-jar .*apksigner\.jar$/);
+  const bat = apksignerLaunch(tools, { existsFn: () => false, platform: "win32" });
+  assert.deepEqual(bat, ["/sdk/36/apksigner.bat", []]);
 });

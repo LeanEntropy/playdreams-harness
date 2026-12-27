@@ -38,6 +38,11 @@ design doc (web engine lane, 2026-07-03) lives in the harness source repo, not i
 - **`skills/web-validate`, `skills/web-smoke`, `skills/web-capture`** — overlay skills (projected
   to `.claude/skills/` by `projection-build.mjs`) for the three on-request checks: static
   validation, the runtime smoke test, and screenshot capture.
+- **`skills/web-release`** and **`release/`** — the release lane, separate from prototyping: a static
+  folder for any web host (`web-release.mjs`), an Android app and a signed AAB through Capacitor 8 or 9
+  (`mobile-release.mjs`). It builds from a copy and changes nothing in `prototypes/`. The owner uploads;
+  no harness command sends a JS game to a store. iOS goes through
+  Capacitor on a Mac or a service such as GitHub Actions. See `docs/publishing.md`.
 
 ## Module layout
 
@@ -59,6 +64,8 @@ engines/web/
     web-validate/SKILL.md               # typecheck + lint + advisory v3-API scan
     web-smoke/SKILL.md                  # runtime check (run-web-smoke.mjs)
     web-capture/SKILL.md                # screenshot (run-web-capture.mjs)
+    web-release/SKILL.md                # static folder, Android app, signed AAB, Play hand-off
+  release/                              # the starting files of a release (web and mobile)
   templates/                            # owned by another workstream (phaser-vite, ...)
 ```
 

@@ -1,5 +1,24 @@
 # 3D Character Studio changelog
 
+## 0.170.0 - 2026-12-24
+
+- **Layout:** the model, play bar and tabs stay in view on a laptop with the chat open. The stage has front, side and back views, spin, zoom and reset, and marks the view it is in. The first view fills the free part of the stage and keeps every clip in the picture where it can.
+- **Clips:** the Animation tab lists every clip. Step by frame, type a frame, set speed and Loop, or use Space and the arrow keys on the stage.
+- **Drafts:** Workspace and Draft switch at the same moment, so one frame can be compared before and after an edit.
+- **Unsaved edits:** opening another character, version or tab asks first when that would lose work, and marks the character you are editing.
+- **Messages:** a missing, changed or unreadable model says so, with Try again where that can help.
+- **Save image** downloads the stage as a PNG.
+- **Face** frames the whole head, ears and muzzle included, on characters without a separate head mesh.
+- **Game look:** a game can add settings for its own effects under `.playdreams/studio-extensions/`. In a three.js game the effect runs live on the stage. Publishing writes the values into the manifest, and the Godot and Unity runtimes read them.
+- **Sketchfab:** in a project with a studio extension, a model opens on Sketchfab in a new tab instead of inside the page.
+- The Unity catalog, the Godot addon and the manifest schema gained extension values. Games that keep the 0.169.0 runtime still import the new manifest and ignore them.
+- **Unity picture:** with the editor open, Refresh on the stage draws the game's own prefab with the current settings. The badge names the published version, warns about an older one and says when the picture is out of date.
+- **Godot picture:** on Windows, Refresh draws the game's own scene in a hidden, protected Godot that cannot change the game. It stays open while Game look is in use and closes after 5 minutes without a picture. **Import in Godot** imports the game, only on your click.
+- **Fixed in Godot games:** clips keep their small body movements. Godot's import removed them from models whose armature is scaled by 100, by up to 15 cm on the fox. Update the addon with `characters-engine.mjs install`, then **Reimport** each character. This affects every earlier version.
+- **Windows checkouts:** an unedited engine file is updated even when git changed its line endings. Before, the import script could look edited and stay old.
+- **Jen's tools:** `char_extensions` reads the settings, `char_extension_preview` draws one picture in Unity or Godot.
+- Since harness v1.212.0: publishing again with an unchanged model updates sockets, loadouts, springs and face clips in a Godot game, and a harness update no longer overwrites a file you edited in this folder.
+
 ## 0.169.0 - 2026-12-15
 
 - The viewer box is resizable: drag its right edge, bottom edge or corner, or use the arrow keys on a focused handle (Shift for bigger steps). The toolbar adds S, M, L, Fit and reset. The default is 600 × 520 and the size is saved in this browser. In the PlayDreams harness the default is Fit, the size stays under `cs.viewerSize` and a double-click on a handle resets to Fit.

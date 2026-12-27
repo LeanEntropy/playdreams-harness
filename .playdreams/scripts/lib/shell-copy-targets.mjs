@@ -1,7 +1,5 @@
 // Copy / move write targets for shell-write-targets.mjs (cp, mv, install, Copy-Item, rsync, scp,
-// robocopy, xcopy): the destination and its landings, a tree copy's landings for the guards (treeHits),
-// and the fail-closed glob rules (hasGlob, globReaches, globHits). Pure, no spawn, no fs.
-import { resolve } from "node:path";
+// robocopy, xcopy): the destination and its landings. Pure, no spawn, no fs.
 
 const isOpt = (v) => v.length > 1 && v.startsWith("-");
 const baseOf = (p) => String(p).replaceAll("\\", "/").replace(/\/+$/, "").split("/").pop();
@@ -16,98 +14,13 @@ const isMerge = (s, rsync) =>
 const recursiveOpt = (v) =>
   /^--(?:recursive|archive|mirror)$/i.test(v) || (/^-[A-Za-z]+$/.test(v) && /[rRa]/.test(v));
 
-// Wildcards, brace lists/ranges and unquoted paren groups (bash extglob and zsh qualifiers).
-export const hasGlob = (p, globs = []) => globAt(String(p), globs) !== -1;
-
-// Scan nested braces once. A comma or range separator must be inside braces.
-function globAt(s, globs) {
-  const all = [s.search(/[*?[\]]/), ...globs.map((g) => s.indexOf(g))];
-  const open = [];
-  for (let i = 0, end = s.lastIndexOf("}"); i < end; i++) {
-    if (s[i] === "{") open.push(i);
-    else if (s[i] === "}") open.pop();
-    else if (open.length && (s[i] === "," || s.startsWith("..", i))) {
-      all.push(open[0]);
-      break;
-    }
-  }
-  const hits = all.filter((i) => i !== -1);
-  return hits.length ? Math.min(...hits) : -1;
-}
-
-// Glob tails can form dot names through braces, dot-led segments, bracket sets or paren groups.
-const DOT_REACH = /\{|(?:^|\/)(?:\.[^/]*[*?[\]()]|\[[^\]/]*\.|[@+*?]?\([^/)]*[.[(]|[@+*?]*!\()/;
-
-/**
- * A globbed SUSPECT (an operand an unseen command MAY write: `node --test scripts/*.test.mjs`): it
- * hits when its literal directory prefix (the path up to the first segment holding a metacharacter,
- * resolved against cwd) is the project root, a protected dir (`dirs`) or an ancestor of one, is
- * unresolvable, or a protected dir's name or `..` follows the glob — or a later segment can CLIMB
- * or name a dot dir (see DOT_REACH). A plain `dist/*` cannot. `inside` includes protected subdirs.
- */
-export function globReaches(p, cwd, dirs, inside = false, globs = []) {
-  const s = String(p).replaceAll("\\", "/");
-  const at = globAt(s, globs);
-  if (at === -1) return false;
-  const rest = s.slice(at).toLowerCase();
-  if (/[$%`]|^~/.test(s) || rest.includes("..")) return true;
-  const tail = s.slice(s.lastIndexOf("/", at) + 1); // from the first globbed segment on
-  if (DOT_REACH.test(tail.replaceAll("{}", ""))) return true;
-  const fold = (x) => resolve(cwd, x).replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
-  const r = fold(s.slice(0, at).replace(/[^/]*$/, "") || ".");
-  const root = fold(".");
-  return dirs.some((d) => {
-    const pd = `${root}/${d.toLowerCase()}`;
-    return (
-      r === pd ||
-      pd.startsWith(`${r}/`) ||
-      (inside && r.startsWith(`${pd}/`)) ||
-      r.endsWith(`/${d.toLowerCase()}`) ||
-      rest.includes(d.toLowerCase())
-    );
-  });
-}
-
-/**
- * A globbed WRITE TARGET or tree landing hits the protected files when globReaches does (a prefix
- * inside a protected dir included) or, relative, the directory was lost (`lost`). A protected file
- * name can only be matched where the path so far could be the root or a protected dir — a prefix
- * globReaches already denies, or a dot-led segment it denies. Otherwise (`rm dist/*.js`,
- * `rm -rf dist/*`) the caller judges the ordinary path it spells.
- */
-export const globHits = (p, cwd, dirs, lost = false, globs = []) =>
-  hasGlob(p, globs) &&
-  ((lost && !/^(?:[A-Za-z]:)?[\\/]/.test(String(p))) || globReaches(p, cwd, dirs, true, globs));
-
-/**
- * Does a tree-copy LANDING { p, kind } reach a protected dir (`dirs`, relative to the project root
- * `cwd`)? kind: "merge" (a source's CONTENTS poured into p), "into" (p is the copy's destination),
- * "named" (p = destination/<source name>). Resolved against cwd, case-folded; an unresolvable p (a
- * variable, `~`, a relative p after the directory was lost) reaches one: fail closed. A glob hits
- * where globHits says; otherwise it is judged as the ordinary path it spells.
- */
-export function treeHits(t, cwd, dirs, lost = false, globs = []) {
-  const p = String(t?.p ?? "");
-  if (/[$%`]|^~/.test(p) || globHits(p, cwd, dirs, lost, globs)) return true;
-  if (lost && !/^(?:[A-Za-z]:)?[\\/]/.test(p)) return true;
-  const fold = (x) => resolve(cwd, x).replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
-  const r = fold(p);
-  const root = fold(".");
-  for (const d of dirs) {
-    const pd = `${root}/${d.toLowerCase()}`;
-    // Landing ON the project's protected dir (its files sit directly in it; a subdir is harmless).
-    if (r === pd) return true;
-    if (t.kind === "named") continue; // `cp -r .playdreams /tmp/b`: a copy OUT is not a write
-    if (r.endsWith(`/${d.toLowerCase()}`)) return true; // another checkout's protected dir
-    if (t.kind === "merge" && pd.startsWith(`${r}/`)) return true; // the root or an ancestor
-  }
-  return false;
-}
+// The guards import the judging of a glob or a landing from here too.
+export { globHits, globReaches, hasGlob, treeHits } from "./shell-tree-hits.mjs";
 
 // robocopy SRC DST [FILE…] [/OPT…] and xcopy SRC DST [/OPT…]: `/X`, `/X:v` options are never paths.
 const WIN_OPT = /^\/[A-Za-z0-9+]+(?::.*)?$/;
 const WIN_LOG = /^\/(?:UNI)?LOG\+?:(.+)$/i;
-function winCopyTargets(w, robo, push, land) {
+function winCopyTargets(w, robo, push, land, from) {
   const pos = [];
   let recursive = false;
   let move = "";
@@ -130,8 +43,8 @@ function winCopyTargets(w, robo, push, land) {
     if (!files.length || recursive) land(dst, "merge"); // robocopy pours src's contents into dst
     if (move && src) {
       const s = trimSlash(src);
-      push(...(files.length && !recursive ? files.map((f) => `${s}/${f}`) : [`${s}/*`]));
-      if (move === "/MOVE") push(src);
+      from(...(files.length && !recursive ? files.map((f) => `${s}/${f}`) : [`${s}/*`]));
+      if (move === "/MOVE") from(src);
     }
     return;
   }
@@ -224,10 +137,19 @@ function psParam(v) {
  * A cp / mv / Copy-Item / rsync / robocopy / xcopy: `push` its targets, `land` its tree landings.
  * `dialect` ("ps" | "gnu") reads every word both dialects accept one way: one shell runs the whole
  * command, so the two whole-command readings are the only real ones (linear, never per word).
+ * `from` takes what a move removes from its old place (default: a target like the others).
  */
-export function copyTargets(w, move, push, name = "", land = () => {}, dialect = null) {
+export function copyTargets(
+  w,
+  move,
+  push,
+  name = "",
+  land = () => {},
+  dialect = null,
+  from = push,
+) {
   if (name === "robocopy" || name === "xcopy")
-    return winCopyTargets(w, name === "robocopy", push, land);
+    return winCopyTargets(w, name === "robocopy", push, land, from);
   const srcs = [];
   let dest = null;
   let tree = move;
@@ -245,7 +167,7 @@ export function copyTargets(w, move, push, name = "", land = () => {}, dialect =
     if (both && !dialect) {
       // Nothing was pushed yet (targets are pushed after the loop): restart as two full passes.
       land(null, "uncertain");
-      for (const r of ["ps", "gnu"]) copyTargets(w, move, push, name, land, r);
+      for (const r of ["ps", "gnu"]) copyTargets(w, move, push, name, land, r, from);
       return;
     }
     if (both && dialect === "gnu") ps = null;
@@ -283,7 +205,7 @@ export function copyTargets(w, move, push, name = "", land = () => {}, dialect =
     } else srcs.push(v);
   }
   if (dest == null && srcs.length > 1) dest = srcs.pop();
-  if (move) push(...srcs);
+  if (move) from(...srcs);
   if (dest == null) return;
   push(dest);
   const d = dest.replace(/[\\/]+$/, "");

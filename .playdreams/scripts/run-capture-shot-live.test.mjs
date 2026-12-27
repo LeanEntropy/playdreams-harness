@@ -1,6 +1,6 @@
 // LIVE determinism proof for named Godot shots, on a synthetic fixture project (never a game
 // project). Opt-in: runs only with PD_GODOT_LIVE=1 and GODOT_BIN pointing at a Godot 4.6/4.7
-// binary; otherwise it SKIPS with the reason. The fixture is built to be hard to reproduce by
+// binary; unasked it SKIPS, asked without an engine it FAILS. The fixture is built to be hard to reproduce by
 // accident: seeded-random rigid bodies falling under physics, a physics-driven spinner and shadows.
 // Claim under test: the same shot captured twice is PIXEL-EXACT (tolerance 0). That holds because
 // the driver pins the frame delta (--fixed-fps), seeds the global RNG, sends no input and draws one
@@ -15,16 +15,12 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { compareRgba } from "./godot-shots.mjs";
 import { spawnSync } from "./lib/env-child.mjs";
+import { liveGodot } from "./lib/godot-live-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { decodePng } from "./png-codec.mjs";
+import { DRIVER_GD, runShot } from "./run-capture-shot.mjs";
 
-const BIN = process.env.GODOT_BIN;
-const skip =
-  process.env.PD_GODOT_LIVE !== "1"
-    ? "set PD_GODOT_LIVE=1 (and GODOT_BIN) to run the live Godot proof"
-    : !BIN || !existsSync(BIN)
-      ? `GODOT_BIN ${BIN ?? "(unset)"} does not exist`
-      : false;
+const { bin: BIN, skip } = liveGodot();
 const CLI = fileURLToPath(new URL("./run-capture.mjs", import.meta.url));
 
 const MAIN_GD = `extends Node3D
@@ -131,4 +127,29 @@ test("the same named shot captured twice is pixel-exact; another seed is not", {
     false,
     "seed must matter",
   );
+});
+
+test("the driver, godot/shot_driver.gd, names what it could not find and saves no picture", {
+  skip,
+}, async () => {
+  assert.match(DRIVER_GD, /[\\/]godot[\\/]shot_driver\.gd$/);
+  const dir = fixture();
+  const shot = { id: "s", scene: "res://main.tscn", frames: 2, fps: 30, seed: 1 };
+  for (const [wrong, error] of [
+    [{ scene: "res://gone.tscn" }, "scene_load_failed:res://gone.tscn"],
+    [{ camera: { node: "Gone" } }, "camera_not_found:Gone"],
+    [{ apply: "res://main.gd" }, "apply_missing_method:res://main.gd"],
+  ]) {
+    const outPath = path.join(dir, "failed.png");
+    const r = await runShot({
+      godotBin: BIN,
+      projectDir: dir,
+      resolved: { ...shot, ...wrong, viewport: { width: 320, height: 200 } },
+      outPath,
+      runId: "r1",
+      timeoutMs: 60_000,
+    });
+    assert.deepEqual([r.status, r.error], ["error", error]);
+    assert.equal(existsSync(outPath), false);
+  }
 });

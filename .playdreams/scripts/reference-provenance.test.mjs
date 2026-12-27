@@ -50,7 +50,9 @@ const load = (n) => JSON.parse(readFileSync(join(FIX, n), "utf8"));
 // it — a plain measurement with no provenance, no facets and no sampling — was legal.
 const strip = (doc) => ({
   ...doc,
-  measurements: doc.measurements.map(({ visualReference, animation, behavioural, ...rest }) => rest),
+  measurements: doc.measurements.map(
+    ({ visualReference, animation, behavioural, ...rest }) => rest,
+  ),
 });
 const problemsFor = (doc, id) => measurementsVerdict(doc).problems.filter((p) => p.includes(id));
 
@@ -179,7 +181,11 @@ test("`no-reference-in-footage` stays CHEAP — a state and one gapKind, nothing
   const p = visualReferenceProblems(
     {
       confidence: "medium",
-      visualReference: { state: "no-reference-in-footage", subject: "Coin reward flight", gapKind: "coverage" },
+      visualReference: {
+        state: "no-reference-in-footage",
+        subject: "Coin reward flight",
+        gapKind: "coverage",
+      },
     },
     "here",
   );
@@ -187,14 +193,18 @@ test("`no-reference-in-footage` stays CHEAP — a state and one gapKind, nothing
 });
 
 test("an invented state is refused — the enum cannot be widened by spelling", () => {
-  assert.ok(problemsFor(load("bad.json"), "M-959").some((p) => p.includes(VISUAL_REFERENCE_STATES[0])));
+  assert.ok(
+    problemsFor(load("bad.json"), "M-959").some((p) => p.includes(VISUAL_REFERENCE_STATES[0])),
+  );
 });
 
 // ── the facet partition ──────────────────────────────────────────────────────
 
 test("every facet must be placed — an omitted one is a question nobody asked", () => {
   assert.ok(
-    problemsFor(load("bad.json"), "M-955").some((p) => p.includes('"direction"') && p.includes("unplaced")),
+    problemsFor(load("bad.json"), "M-955").some(
+      (p) => p.includes('"direction"') && p.includes("unplaced"),
+    ),
     "the confetti defect exactly: a checklist with no row for which way it falls",
   );
   // A facet in BOTH lists is established and undetermined at once; a facet listed twice inflates
@@ -203,7 +213,10 @@ test("every facet must be placed — an omitted one is a question nobody asked",
     {
       visualReference: { state: "from-visual-reference" },
       behavioural: {},
-      animation: { name: "x", facets: { established: ["direction"], undetermined: ANIMATION_FACETS } },
+      animation: {
+        name: "x",
+        facets: { established: ["direction"], undetermined: ANIMATION_FACETS },
+      },
     },
     "here",
   );
@@ -323,7 +336,11 @@ test("an invalid ledger backs no state", () => {
   // refusal that nothing performed, which is a green test proving nothing. Those rules are landed, so
   // the corpus refuses itself and the bridge is proved on the evidence it was always meant to use:
   // an unvalidatable ledger must take the state down with it rather than being read past.
-  assert.equal(measurementsVerdict(load("bad.json")).ok, false, "the frozen bad corpus must actually be invalid");
+  assert.equal(
+    measurementsVerdict(load("bad.json")).ok,
+    false,
+    "the frozen bad corpus must actually be invalid",
+  );
   const v = provenanceVerdict({ root: FIX, docsDir: ".", measurementsPath: "bad.json" });
   const c = v.concepts.find((x) => x.concept === "measurementLedger");
   assert.equal(c.status, "violated");
@@ -337,7 +354,11 @@ test("an invalid ledger backs no state", () => {
 
 test("KNOWN UNFIXED: a resolvable citation proves the frames were NAMED, not that anyone looked", () => {
   const v = measurementsVerdict(load("still-passes.json"));
-  assert.equal(v.ok, true, `these must keep passing until somebody closes the hole: ${v.problems.join(" · ")}`);
+  assert.equal(
+    v.ok,
+    true,
+    `these must keep passing until somebody closes the hole: ${v.problems.join(" · ")}`,
+  );
   // M-981 is the central limit and the one most likely to be overstated in a report. Seventeen
   // correct frame filenames are typeable from the extractor's directory listing without opening one
   // image, and downward-falling confetti can be built beside them. What the state buys is
@@ -381,10 +402,15 @@ test("KNOWN UNFIXED: an animation the inventory omits is invisible, and under-wr
   // over a game with four animations reports a clean 1 of 1. NOTHING HERE FIXES THAT — it is the
   // honest ceiling of deriving recall from a document a human wrote. What the enumeration buys is
   // that the missing rows are a DOCUMENT problem somebody can see, not a silence nobody can.
-  const md = "## Animation inventory\n\n| # | Animation | Kind |\n|---|---|---|\n| A1 | **Win confetti** | burst |\n";
+  const md =
+    "## Animation inventory\n\n| # | Animation | Kind |\n|---|---|---|\n| A1 | **Win confetti** | burst |\n";
   const inv = animationInventory(md);
   assert.equal(inv.ok, true);
-  assert.equal(inv.entries.length, 1, "one row, and the other three animations are simply not asked about");
+  assert.equal(
+    inv.entries.length,
+    1,
+    "one row, and the other three animations are simply not asked about",
+  );
 });
 
 // ── the additive guarantee, against FROZEN ledgers ──────────────────────────
@@ -413,7 +439,9 @@ test("SAFE NOW: the corpora frozen BEFORE this change still validate", () => {
   // and neither has ever heard of `visualReference`. If the new fields had leaked a requirement into
   // `recordProblems`, these would be the first things to break.
   for (const rel of ["behavioural-sampling/good.json", "shading-claims/good.json"]) {
-    const doc = JSON.parse(readFileSync(join(ROOT, ".playdreams/scripts/__fixtures__", rel), "utf8"));
+    const doc = JSON.parse(
+      readFileSync(join(ROOT, ".playdreams/scripts/__fixtures__", rel), "utf8"),
+    );
     const v = measurementsVerdict(doc);
     assert.equal(v.ok, true, `${rel}: ${v.problems.slice(0, 3).join(" · ")}`);
     assert.equal(v.counts.visualReference, 0, `${rel} predates the field`);

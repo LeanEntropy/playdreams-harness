@@ -135,11 +135,11 @@ recording: `_art-direction.md` (Art Source Selection).
 themselves, and hand-made art goes through `art-studio.mjs register`. Generation runs through
 `art-gen.mjs`, studio open or not, and every run is recorded (`_art-studio.md`, the Art Studio help).
 
-**When the user defers, GenAI is the default** — `runcomfy` (RunComfy Models API) or
-`comfyui-local` give the control levers, LoRA/style consistency, and pipeline fit the four filters
+**When the user defers, GenAI is the default** — `openai` unless the project's `JEN_DEFAULT_ART_TOOL`
+says otherwise; references and the pinned art direction carry the consistency the four filters
 demand. Within GenAI, the harness's own **deterministic SVG / derive-from-generator** path is the
-true LAST resort, used only when no ComfyUI backend is reachable — placeholder-grade, no style
-identity; when forced to it, **flag the user explicitly** (say no ComfyUI backend was available and
+true LAST resort, used only when no image backend is configured — placeholder-grade, no style
+identity; when forced to it, **flag the user explicitly** (say no image backend was available and
 that the output is a deterministic placeholder) so they can wire a backend or pick another source.
 
 ### The procedural surface bake is a production METHOD, not a fallback

@@ -134,3 +134,10 @@ test("cropAlphaMargins is a no-op when there is no margin, and safe on a fully t
   const empty = cropAlphaMargins({ data: Buffer.alloc(2 * 2 * 4, 0), width: 2, height: 2 });
   assert.equal(empty.cropped, false); // nothing to crop to — return the image untouched
 });
+
+test("a key colour may be written #F0F, and one that is no colour is refused", () => {
+  assert.deepEqual(hexToRgb("#F0F"), { r: 255, g: 0, b: 255 });
+  assert.deepEqual(hexToRgb("0f8"), { r: 0, g: 255, b: 136 });
+  for (const bad of ["#FF00F", "magenta", "", "#GG00FF"])
+    assert.throws(() => hexToRgb(bad), /not a colour/, bad);
+});

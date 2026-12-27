@@ -70,7 +70,9 @@ export function roleRevOf(name, { root = HARNESS_ROOT, fsLike = nodeFs } = {}) {
   const memo = fsLike === nodeFs;
   if (memo && revs.has(key)) return revs.get(key);
   const text = head(fsLike, nodePath.join(root, ".claude", "agents", `${n}.md`), 16384);
-  const r = text === null ? null : markerRevs(text);
+  // The generated workers (pd-implementer, pd-reviewer) are not personas: no role revision.
+  const worker = text?.includes("<!-- GENERATED from .playdreams/workers/");
+  const r = text === null || worker ? null : markerRevs(text);
   const out = r && typeof r === "object" ? r.role : r === "legacy" ? "legacy" : "none";
   if (memo) revs.set(key, out);
   return out;

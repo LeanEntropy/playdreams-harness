@@ -29,6 +29,7 @@ import { spawnSync } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { runGodotImport } from "./lib/godot-import.mjs";
 import { guardRunnerCli } from "./lib/runner-cli.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { latestMarker } from "./probe-markers.mjs";
 import { readContract } from "./release-contract.mjs";
 import { recordConformanceGate, sha256File } from "./release-verify-record.mjs";
@@ -51,7 +52,12 @@ export { bindingVerdict, buildObservations, EXIT, gateConformance, observationFo
 
 function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...opts });
-  return { code: r.status ?? 1, stdout: r.stdout || "", stderr: r.stderr || "" };
+  return {
+    code: r.status ?? 1,
+    stdout: r.stdout || "",
+    stderr: r.stderr || "",
+    timedOut: r.error?.code === "ETIMEDOUT",
+  };
 }
 
 // Source-bound: a headless Godot replay of the project. Honest about what it is — the returned run
@@ -84,13 +90,13 @@ export async function runHeadlessReplay({
       `--out=${outPath}`,
       ...(scenarios.length ? [`--scenarios=${scenarios.join(",")}`] : []),
     ],
-    { timeout: 180000 },
+    { timeout: timeLimits().startMs },
   );
   if (!existsSync(outPath))
     return {
       ok: false,
       binding: "source",
-      reason: `the headless probe wrote no result (${(r.stderr || r.stdout).trim().split(/\r?\n/).slice(-3).join(" | ")})`,
+      reason: `the headless probe ${r.timedOut ? "did not finish in time" : "wrote no result"} (${(r.stderr || r.stdout).trim().split(/\r?\n/).slice(-3).join(" | ")})`,
     };
   const raw = JSON.parse(readFileSync(outPath, "utf8"));
   return { ok: true, binding: "source", project, ...raw };

@@ -23,6 +23,8 @@ import { isEntrypoint } from "./entrypoint.mjs";
 import { spawnSync } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { projectTempFile } from "./lib/project-tmp.mjs";
+import { LIMIT_HINT, spell, timeLimits } from "./lib/time-limits.mjs";
+import { unityMismatchWarning } from "./lib/unity-mismatch.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { detectProjectLock } from "./unity-project-lock.mjs";
 import { writeBatchCompileRecord } from "./unity-verify-record.mjs";
@@ -180,7 +182,7 @@ export function runBatchCompile({
   projectPath,
   logFile,
   expectArtifact = null,
-  timeoutMs = 1_800_000,
+  timeoutMs = timeLimits().totalMs,
   deps = {},
 }) {
   const lock = detectProjectLock(projectPath, deps.lock ?? {});
@@ -220,6 +222,11 @@ export function runBatchCompile({
     artifact,
     spawnError,
   });
+  // A time limit says nothing about the project. Compile errors that are already in the log do.
+  if (res?.error?.code === "ETIMEDOUT" && !verdict.errors.length) {
+    verdict.status = "unverifiable";
+    verdict.reason = `not finished: Unity reached the limit of ${spell(timeoutMs)} (${LIMIT_HINT})`;
+  }
   if (verdict.status === "blocked") verdict.reason = `blocked: ${verdict.reason}`;
   return { ...verdict, projectPath, logFile, runStartedAt: new Date(runStartedMs).toISOString() };
 }
@@ -257,6 +264,8 @@ function main(argv) {
     mkdirSync(dir, { recursive: true });
     logFile = path.join(dir, `compile-${process.pid}-${Date.now()}.log`);
   }
+  const warning = unityMismatchWarning({ project: projectPath, unity: a.unity });
+  if (warning) console.error(`[unity-batch-compile] ${warning}`);
   const result = runBatchCompile({
     unity: a.unity,
     projectPath,

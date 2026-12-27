@@ -50,14 +50,14 @@ async function defaultRunCheck(ctx, contract, checkId) {
 }
 
 /**
- * Verify before the export. opts: { root, projectDir, distribution, release, track, godotBin,
- * deps: { runCheck, git, now, dispatchRows, lockOpts } }. Returns { state, refused, record, lines }.
+ * Run the checks on the game as it is now. opts: { root, projectDir, distribution, release, track,
+ * godotBin, startedAt, deps: { runCheck, git, now, dispatchRows, lockOpts } }. Returns { state, lines }.
  */
 export async function preExport(opts) {
   const root = harnessRoot(opts.root);
   const projectDir = opts.projectDir ?? resolveGameRoot(root);
   const d = opts.deps ?? {};
-  const startedAt = (d.now ?? (() => new Date().toISOString()))();
+  const startedAt = opts.startedAt ?? (d.now ?? (() => new Date().toISOString()))();
   const engine = d.engine ?? resolveProjectEngine(root) ?? "godot";
   const events = readEvents(eventsRoot(root));
   const ctx = {
@@ -111,11 +111,7 @@ export async function preExport(opts) {
     body,
     deps: d,
   };
-  if (state.distribution && !body.ok) {
-    const record = appendBuildRecord(root, toRecord(state, body.failures, null), d.lockOpts);
-    return { state, refused: true, record, lines: summary(record) };
-  }
-  return { state, refused: false, record: null, lines: summary(toRecord(state, body.failures)) };
+  return { state, lines: summary(toRecord(state, body.failures)) };
 }
 
 const unsupported = (engine, id) => ({
@@ -129,7 +125,7 @@ function toRecord(s, failures, artifact = null, post = null) {
   const b = s.body;
   const label = s.distribution
     ? failures.length
-      ? LABELS.refused
+      ? LABELS.unverified
       : LABELS.distribution
     : LABELS.diagnostic;
   return {
@@ -167,7 +163,7 @@ function toRecord(s, failures, artifact = null, post = null) {
   };
 }
 
-/** After the export: re-snapshot, hash the artifact, append the record. Returns { record, blocked, lines }. */
+/** After the export: re-snapshot, hash the artifact, append the record. Returns { record, lines }. */
 export function postExport(state, { artifactPath }) {
   const again = snapshot(state.projectDir, state.deps);
   const failures = [...state.body.failures];
@@ -183,15 +179,14 @@ export function postExport(state, { artifactPath }) {
     toRecord(state, failures, artifact, again.snapshotDigest),
     state.deps.lockOpts,
   );
-  return { record, blocked: record.label === LABELS.refused, lines: summary(record) };
+  return { record, lines: summary(record) };
 }
 
-/** pre -> exportFn() -> post; a refused distribution build never reaches exportFn. */
+/** pre -> exportFn() -> post. Failed checks label the build, they never stop it. */
 export async function verifiedExport(opts, exportFn) {
   const pre = await preExport(opts);
-  if (pre.refused) return { ...pre, blocked: true, exported: false };
   const artifactPath = await exportFn();
-  return { ...postExport(pre.state, { artifactPath }), exported: true };
+  return postExport(pre.state, { artifactPath });
 }
 
 /** Human lines for the export log. */
@@ -199,8 +194,8 @@ export function summary(r) {
   const head =
     r.label === LABELS.distribution
       ? `${TAG} distribution build VERIFIED`
-      : r.label === LABELS.refused
-        ? `${TAG} distribution build REFUSED`
+      : r.label === LABELS.unverified
+        ? `${TAG} release build NOT VERIFIED`
         : r.failures.length
           ? `${TAG} DIAGNOSTIC build — not verified`
           : `${TAG} DIAGNOSTIC build (all checks pass; not a distribution build)`;

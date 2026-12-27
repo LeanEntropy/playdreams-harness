@@ -5,7 +5,7 @@
 // submitted-without-job-id, still-unknown takes, and `reconcileNeeded` (lost-ledger-write)
 // settlements that finalized under an ordinary status. Every provider call is a stub — no net, $0.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { ISO, PRICE, REQUEST, store } from "./lib/sprite-studio-take-fixtures.mjs";
 import { markBatchSubmitted, reserve } from "./sprite-studio-budget.mjs";
@@ -74,6 +74,7 @@ const stub = (pollAnswer) => ({
   async poll() {
     return pollAnswer;
   },
+  fetchResult: async (_id, dest) => writeFileSync(dest, "MP4"),
 });
 const CTX = { fetch: () => {}, apiKey: "k" };
 

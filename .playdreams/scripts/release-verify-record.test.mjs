@@ -684,6 +684,7 @@ test("NEGATIVE: an override cannot substitute for conformance, perf or the Layer
           store: "play",
           track: "production",
           approvedBy: "civi",
+          requirements: ["launchSmoke"],
           acknowledgedRisk: true,
           expiresAt: "2099-01-01T00:00:00.000Z",
         },
@@ -754,6 +755,7 @@ test("a valid internal override substitutes for the local Tier-1 launch smoke", 
           store: "play",
           track: "internal",
           approvedBy: "civi",
+          requirements: ["launchSmoke"],
           expiresAt: "2999-01-01T00:00:00.000Z",
         },
       },
@@ -848,6 +850,7 @@ test("an internal-scoped override does NOT satisfy a production upload (no promo
           store: "play",
           track: "internal", // scoped to internal, not production
           approvedBy: "civi",
+          requirements: ["launchSmoke"],
           acknowledgedRisk: true,
           expiresAt: "2999-01-01T00:00:00.000Z",
         },
@@ -905,6 +908,7 @@ test("a production override still needs a real-device signal — override + huma
           store: "play",
           track: "production",
           approvedBy: "civi",
+          requirements: ["launchSmoke:failed"],
           acknowledgedRisk: true,
           expiresAt: "2999-01-01T00:00:00.000Z",
         },
@@ -944,6 +948,7 @@ test("a production override with NO device evidence at all is BLOCKED (override 
           store: "play",
           track: "production",
           approvedBy: "civi",
+          requirements: ["launchSmoke"],
           acknowledgedRisk: true,
           expiresAt: "2999-01-01T00:00:00.000Z",
         },
@@ -1381,6 +1386,7 @@ const unityOverride = (art, track, extra = {}) => ({
   store: "play",
   track,
   approvedBy: "civi",
+  requirements: ["launchSmoke"],
   expiresAt: "2999-01-01T00:00:00.000Z",
   ...extra,
 });
@@ -1500,4 +1506,13 @@ test("UNITY: an internal override is rejected on closed/open too, and never subs
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a launch record says which blank-screen limits it was judged with", () => {
+  const root = tmp();
+  const limits = { minColors: 48, minEdgeDensity: 0.009 };
+  recordLaunchSmoke({ artifactHash: "sha256:limits", limits }, { root });
+  assert.deepEqual(latestRecordFor(readRecords(root), "sha256:limits").launchSmoke.limits, limits);
+  recordLaunchSmoke({ artifactHash: "sha256:none" }, { root });
+  assert.equal("limits" in latestRecordFor(readRecords(root), "sha256:none").launchSmoke, false);
 });

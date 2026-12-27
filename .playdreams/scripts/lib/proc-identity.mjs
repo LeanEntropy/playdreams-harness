@@ -9,7 +9,8 @@
 // signals synchronously (no spawn, no await); macOS does one `ps` read, then the signal; Windows runs
 // one PowerShell that opens the process, compares its start time and kills while holding that
 // handle (descendants only when they were created after the root). Results:
-//   signalled | gone | not-ours | unverifiable
+//   signalled | gone | not-ours | unverifiable, and on Windows also survivors (the root was killed,
+//   part of its tree was not)
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { linuxStartTicks } from "./codex-proc.mjs";
@@ -156,11 +157,17 @@ export function posixSignalIfOurs(
   return sendSignal(pid, signal, group, kill) ? "signalled" : "gone";
 }
 
+// Get-CimInstance gives a creation time in whole microseconds, cut off; .NET gives the same moment in
+// units of 100 ns. So for one and the same process the exact time is 0 to 9 units later, never more.
+const CIM_ROUNDING = 9;
+const EXIT_WAIT_MS = 5_000;
+
 /**
  * The Windows compare-and-kill script. It opens the root process (the handle pins the pid), compares
  * its start time with `expectedFiletime`, and kills while holding it. A descendant is killed only
  * when its creation time is after the root's (an older "child" is a stranger that inherited a reused
- * parent pid) and its own handle still shows that creation time. Prints one word.
+ * parent pid) and its own handle still shows that creation time. Prints one word: `survivors` when the
+ * root was killed but part of its tree was not, or could not be seen.
  */
 export function winKillScript(pid, expectedFiletime) {
   if (!okPid(pid) || !/^\d+$/.test(String(expectedFiletime))) throw new Error("bad lease identity");
@@ -170,20 +177,29 @@ export function winKillScript(pid, expectedFiletime) {
     "try { $null = $p.Handle; $st = $p.StartTime.ToFileTimeUtc() } catch { 'unverifiable'; exit 0 }",
     `if ($st -ne ${expectedFiletime}) { 'not-ours'; exit 0 }`,
     "$all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue);",
+    "$left = 0; if (-not $all.Count) { $left = 1 }",
     `$tree = @(); $front = @(${pid});`,
     "while ($front.Count) { $next = @(); foreach ($f in $front) { foreach ($c in $all) {",
     "  if ($c.ParentProcessId -eq $f -and $c.ProcessId -ne $f -and $c.CreationDate -and",
     "      $c.CreationDate.ToFileTimeUtc() -gt $st) { $tree += $c; $next += $c.ProcessId } } }",
     "  $front = $next }",
-    "[array]::Reverse($tree);",
-    "foreach ($c in $tree) { try { $d = [System.Diagnostics.Process]::GetProcessById([int]$c.ProcessId);",
-    "  $null = $d.Handle; if ($d.StartTime.ToFileTimeUtc() -eq $c.CreationDate.ToFileTimeUtc()) { $d.Kill() } } catch {} }",
+    "[array]::Reverse($tree); $held = @();",
+    "foreach ($c in $tree) {",
+    "  try { $d = [System.Diagnostics.Process]::GetProcessById([int]$c.ProcessId) } catch { continue }",
+    "  try { $null = $d.Handle; $gap = $d.StartTime.ToFileTimeUtc() - $c.CreationDate.ToFileTimeUtc() }",
+    "  catch { try { if (-not $d.HasExited) { $left++ } } catch { $left++ }; continue }",
+    `  if ($gap -lt 0 -or $gap -gt ${CIM_ROUNDING}) { continue }`, // the pid is a stranger's now
+    "  $held += $d; try { $d.Kill() } catch {} }",
     // Verified above: if the root already exited (its tree went first), that is still our kill.
-    "try { $p.Kill(); 'signalled' } catch { if ($p.HasExited) { 'signalled' } else { 'unverifiable' } }",
+    "try { $p.Kill() } catch { if (-not $p.HasExited) { 'unverifiable'; exit 0 } }",
+    `foreach ($d in $held + $p) { if (-not $d.WaitForExit(${EXIT_WAIT_MS})) { $left++ } }`,
+    "if ($left) { 'survivors' } else { 'signalled' }",
   ].join(" ");
 }
 
-/** Windows: run the compare-and-kill script once. Returns signalled | gone | not-ours | unverifiable. */
+const WIN_WORDS = ["signalled", "survivors", "gone", "not-ours", "unverifiable"];
+
+/** Windows: run the compare-and-kill script once. Returns one of WIN_WORDS. */
 export function winKillIfOurs({ pid, identity: expected }, { exec = execFileSync } = {}) {
   const ft = /^win:(\d+)$/.exec(String(expected ?? ""))?.[1];
   if (!ft) return pidAlive(pid) ? "unverifiable" : "gone";
@@ -196,7 +212,7 @@ export function winKillIfOurs({ pid, identity: expected }, { exec = execFileSync
       }),
     ).trim();
     const word = out.split(/\r?\n/).pop();
-    return ["signalled", "gone", "not-ours", "unverifiable"].includes(word) ? word : "unverifiable";
+    return WIN_WORDS.includes(word) ? word : "unverifiable";
   } catch {
     return "unverifiable";
   }

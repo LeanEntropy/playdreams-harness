@@ -20,6 +20,7 @@ import { PLAYABLE_STATE } from "../playable-worktree.mjs";
 import { checkoutSignature } from "./art-project.mjs";
 import { spawnSync } from "./env-child.mjs";
 import { mainCheckoutRootFs } from "./env-worktree.mjs";
+import { unlinkLinks } from "./unlink-links.mjs";
 
 export const CACHE = `${STATE_DIR}/worktree-hygiene.json`;
 export const KEEP_REASONS = ["unmerged", "dirty", "playable", "locked-live", "detached-unknown"];
@@ -42,6 +43,23 @@ export function runGit(cwd, args) {
     .trim()
     .split("\n")[0];
   return { ok: r.status === 0, code: r.status, out: String(r.stdout ?? "").trim(), why };
+}
+
+// New files count as work. No lock: asking must not look like using the worktree.
+const STATUS = ["--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"];
+
+/**
+ * `git worktree remove`, never forced. On Windows its links come out first, because some Git versions
+ * delete through a junction (lib/unlink-links.mjs); a worktree that git would refuse keeps them.
+ */
+export function removeWorktree(main, path) {
+  const s = runGit(path, STATUS);
+  if (!s.ok) return s;
+  if (s.out)
+    return { ...s, ok: false, why: `new or changed files: ${s.out.split("\n")[0].trim()}` };
+  const left = process.platform === "win32" ? unlinkLinks(path) : [];
+  if (left.length) return { ...s, ok: false, why: `${left.length} link(s) would not come out` };
+  return runGit(main, ["worktree", "remove", path]);
 }
 
 export function parsePorcelain(text) {
@@ -148,7 +166,7 @@ export function classifyWorktrees(root = ".", { cheap = false, fs = nodeFs, cwd 
       if (!a.ok) return keep("detached-unknown");
     }
     if (!cheap) {
-      const s = runGit(e.path, ["status", "--porcelain", "--untracked-files=no"]);
+      const s = runGit(e.path, STATUS);
       if (!s.ok && fs.existsSync(e.path)) return keep("detached-unknown");
       if (s.out) return keep("dirty");
     }

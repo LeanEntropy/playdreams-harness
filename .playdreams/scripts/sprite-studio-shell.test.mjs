@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import vm from "node:vm";
+import { makeTempDir } from "./lib/test-tmp.mjs";
 import { ASSET_PREFIX, handleShell, SHELL_ASSETS, SHELL_PATHS } from "./sprite-studio-shell.mjs";
 
 const PORT = 4178;
@@ -48,15 +50,28 @@ test("the character page mounts its module and alone permits same-origin camera 
   assert.match(page.body, /\bmount\(\{ root: [^}]*apiFetch: [^}]*fetchModel \}\)/);
   assert.equal(page.headers["Permissions-Policy"], "camera=(self)");
   const generation = "01abcdef0123456789abcdef01234567";
-  const stored = { ssToken: TOKEN, ssGen: generation, ssPageKey: "page" };
+  const stored = {};
   const window = {};
   const bootstrap = /<script type="module">([\s\S]*?)<\/script>/.exec(page.body)[1];
   vm.runInNewContext(bootstrap, {
     window,
     URLSearchParams,
-    location: { hash: "", search: "" },
-    sessionStorage: { getItem: (key) => stored[key] ?? null },
+    crypto,
+    setTimeout,
+    location: { hash: "", search: "?code=c", pathname: "/" },
+    history: { replaceState() {} },
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ ok: true, linkToken: TOKEN, pageKey: "page", generation }),
+    }),
+    sessionStorage: {
+      getItem: (key) => stored[key] ?? null,
+      setItem: (key, value) => (stored[key] = value),
+      removeItem: (key) => delete stored[key],
+    },
   });
+  assert.equal((await window.SS_READY).ok, true);
+  assert.deepEqual(Object.keys(stored).sort(), ["ssGen", "ssTab"], "no key is stored");
   assert.equal(window.SS_PAGE.generation, generation);
   for (const path of Object.values(SHELL_PATHS)) {
     if (path === "/art-studio/characters") continue;
@@ -88,6 +103,45 @@ test("handleShell serves all shells as HTML with the security headers", async ()
     assert.equal(r.headers["Cross-Origin-Resource-Policy"], "same-origin");
     assert.equal(r.headers["Cache-Control"], "no-store");
   }
+});
+
+test("a studio page may hold no frame that loads a page; assets carry no such header", async () => {
+  for (const url of Object.values(SHELL_PATHS)) {
+    const r = res();
+    await handleShell(req(url), r, ctx);
+    const loose = url === SHELL_PATHS.characters;
+    assert.equal(
+      r.headers["Content-Security-Policy"],
+      loose ? "frame-src https://sketchfab.com/models/" : "frame-src 'none'",
+      url,
+    );
+    assert.match(r.body, loose ? /<html [^>]*data-frames="sketchfab"/ : /data-frames="none"/, url);
+  }
+  const asset = res();
+  await handleShell(req(`${ASSET_PREFIX}theme.js`), asset, ctx);
+  assert.equal(asset.headers["Content-Security-Policy"], undefined);
+});
+
+test("with a studio extension of any engine, the character page may hold no other site", async () => {
+  const root = makeTempDir("shell-frames-");
+  const read = async () => {
+    const r = res();
+    await handleShell(req("/art-studio/characters"), r, { ...ctx, repoRoot: root, root });
+    return [r.headers["Content-Security-Policy"], /data-frames="(\w+)"/.exec(r.body)[1]];
+  };
+  assert.deepEqual(await read(), ["frame-src https://sketchfab.com/models/", "sketchfab"]);
+  for (const dir of ["studio-extensions/local-x", "engines/unity/studio-extensions/x"]) {
+    const path = join(root, ".playdreams", dir);
+    mkdirSync(path, { recursive: true });
+    writeFileSync(join(path, "extension.json"), "{ not even valid");
+    assert.deepEqual(await read(), ["frame-src 'none'", "none"], dir);
+    rmSync(path, { recursive: true });
+  }
+  // A folder that cannot be listed counts as an extension.
+  mkdirSync(join(root, ".playdreams"), { recursive: true });
+  rmSync(join(root, ".playdreams/studio-extensions"), { recursive: true, force: true });
+  writeFileSync(join(root, ".playdreams/studio-extensions"), "a file");
+  assert.deepEqual(await read(), ["frame-src 'none'", "none"]);
 });
 
 test("every allowlist name is a bare leaf — the URL never contributes a path segment", () => {
@@ -172,13 +226,9 @@ test("a near-miss is somebody else's 404, never this handler's business", async 
 });
 
 test("routing is off the RAW path — nothing in this module parses or decodes a URL", () => {
-  // Reading a parsed URL's path component resolves the dot-dot escape. The ONLY `.pathname` this
-  // module may contain is the browser's own address bar, inside the shell's bootstrap script.
-  assert.deepEqual(
-    [...new Set(SRC.match(/[\w.)\]]+\.pathname/g) ?? [])],
-    ["location.pathname"],
-    "server-side routing must never read a parsed path",
-  );
+  // Reading a parsed URL's path component resolves the dot-dot escape. The browser's own address bar
+  // is read only by the sign-in script, which is in sprite-studio-shell-session.mjs.
+  assert.equal(/\.pathname/.test(SRC), false, "server-side routing must never read a parsed path");
   assert.equal(/new URL\(/.test(SRC), false);
   assert.equal(/decodeURI|decodeURIComponent|unescape\(/.test(SRC), false);
   assert.equal(/normalize\(|resolve\(/.test(SRC), false);

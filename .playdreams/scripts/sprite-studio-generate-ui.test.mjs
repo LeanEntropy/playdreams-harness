@@ -17,8 +17,8 @@ import { MAGENTA_PROMPT_SUFFIX } from "./video-providers/prompt-suffix.mjs";
 
 const MODELS = [
   {
-    id: "veo-3.1-fast-generate-preview",
-    label: "Veo 3.1 Fast",
+    id: "gemini-omni-1.2-flash",
+    label: "Gemini Omni 1.2 Flash",
     modes: [
       { durationSec: 4, usd: 0.4 },
       { durationSec: 8, usd: 0.8 },
@@ -85,18 +85,41 @@ test("a live take with a provider handle gets a Cancel affordance; a reserved on
   );
 });
 
-test("the `[?]` timed-out row says the take may have been charged and names its reserved amount", () => {
-  const html = renderTakeRow({
-    takeId: "t-004",
-    jobState: "timed-out-unknown",
-    reservedUsd: 0.5,
-    billingStatus: "unknown",
-  });
+test("an overdue take is still open: its price stays counted, and Cancel shows where it is possible", () => {
+  const take = {
+    ...{ takeId: "t-004", jobState: "timed-out-unknown", reservedUsd: 0.5 },
+    ...{ billingStatus: "unknown", canCancel: true },
+  };
+  const html = renderTakeRow(take);
   assert.match(html, /gt-term gt-unknown/, "theme-token unknown tone");
-  assert.match(html, /\[\?\]/);
-  assert.match(html, /may still have run and billed/);
-  assert.match(html, /\$0\.50 stays reserved/);
-  assert.match(html, /--reconcile/, "the row points at the reconcile verb");
+  assert.match(html, /takes unusually long/);
+  assert.match(html, /keeps asking/);
+  assert.match(html, /You may be charged for it, so \$0\.50 stays counted in your limits\./);
+  assert.match(html, /data-cancel="t-004">Cancel this video</);
+  const no = renderTakeRow({ ...take, canCancel: false });
+  assert.doesNotMatch(no, /data-cancel=/);
+  assert.match(no, /Can't be cancelled at this provider\./);
+  assert.match(
+    renderTakeRow({ ...take, cancelNote: "Not cancelled: <b>" }),
+    /Not cancelled: &lt;b/,
+  );
+  assert.match(renderInflightRow({ ...take, jobState: "running", canCancel: false }), /Can't be/);
+});
+
+test("a clip that is saved but can't be opened says so, not 'downloading'", () => {
+  const problem = "the video is saved, but ffprobe is not <installed>";
+  const html = renderTakeRow({
+    ...{ takeId: "t-004", jobState: "downloading", reservedUsd: 0.5, problem },
+  });
+  assert.match(html, /gt-unknown/);
+  assert.match(html, /ffprobe is not &lt;installed/);
+  assert.match(html, /\$0\.50 stays counted/);
+  assert.doesNotMatch(html, /downloading|data-cancel=/);
+});
+
+test("a video that arrived late says which take stays chosen", () => {
+  const html = renderTakeRow({ takeId: "t-001", jobState: "succeeded", keptTake: "t-002" });
+  assert.match(html, /t-001 ready.*t-002 stays the chosen take/);
 });
 
 test("the `[?]` submitted-without-job-id row warns it may have been charged and will NOT resubmit", () => {

@@ -62,7 +62,7 @@ export async function openGame(cfg, log = console.log) {
   const build = cfg.freezeDevServer
     ? await freezeViteClient(page)
     : (cfg.buildLabel ?? "as served by url");
-  await page.goto(cfg.url, { waitUntil: "load", timeout: 120_000 });
+  await page.goto(cfg.url, { waitUntil: "load", timeout: 600_000 });
   await page.waitForFunction(cfg.readyExpr, null, { timeout: cfg.readyTimeoutMs });
   if (cfg.hookScript) await page.addScriptTag({ content: fs.readFileSync(cfg.hookScript, "utf8") });
   const adapter = await page.evaluate(

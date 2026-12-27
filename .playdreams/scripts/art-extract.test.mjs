@@ -284,10 +284,10 @@ test("the frozen bad separation DISQUALIFIES — its own numbers refuse it", () 
   const g = gradeSeparation(FROZEN_BAD);
   assert.equal(g.separation, "unclean");
   assert.equal(g.keyUsable, false);
-  assert.deepEqual(
-    g.disqualifiers.map((d) => d.code).sort(),
-    ["background-not-flat", "runs-to-crop-edge"],
-  );
+  assert.deepEqual(g.disqualifiers.map((d) => d.code).sort(), [
+    "background-not-flat",
+    "runs-to-crop-edge",
+  ]);
   assert.match(g.disqualifiers[0].message, /border spread 69\.2 > 14/);
   assert.match(g.disqualifiers[1].message, /94% of the border survived/);
 });
@@ -301,7 +301,10 @@ test("the fixed separation passes with NO disqualifiers", () => {
 
 test("a region that is all background disqualifies on its own code", () => {
   const g = gradeSeparation({ ...FIXED_GOOD, keptFraction: 0.001 });
-  assert.deepEqual(g.disqualifiers.map((d) => d.code), ["region-is-background"]);
+  assert.deepEqual(
+    g.disqualifiers.map((d) => d.code),
+    ["region-is-background"],
+  );
 });
 
 // The one finding that deliberately stays advisory. Condemning an otherwise-correct

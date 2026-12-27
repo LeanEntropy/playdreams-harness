@@ -141,6 +141,13 @@ test("a non-allowlisted evidence ref, a row the scrub would alter and a scanner 
   assert.match(a.withheld[0].reason, /not on the central allowlist/);
   const b = knowledgeEntries(root, [{ lineNo: 0, rec: env }], { userNames: ["Pool"] });
   assert.match(b.withheld[0].reason, /scrub would alter/);
+  const named = {
+    userNames: [],
+    projectNames: [env.record.claim.split(" ").slice(0, 3).join("-")],
+  };
+  const c = knowledgeEntries(root, [{ lineNo: 0, rec: env }], named);
+  assert.deepEqual(c.entries, [], "a lesson naming the project is withheld, not altered");
+  assert.match(c.withheld[0].reason, /scrub would alter/);
   const boom = () => {
     throw new Error("inventory truncated");
   };

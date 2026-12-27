@@ -3,7 +3,7 @@
 // given, else the most recently focused tab. The page applies it through studio-reducer.js, the
 // same reducer its own buttons call, and the schemas below come from that module's constants.
 
-import { quickRange } from "../sprite-studio-assets/gallery-view.js";
+import { quickRange } from "../sprite-studio-assets/list-toolbar.js";
 import { PANE_IDS, PANES } from "../sprite-studio-assets/studio-panes.js";
 import {
   APPROVED,
@@ -82,7 +82,7 @@ export const STUDIO_UI_ACTIONS = [
   {
     ...entry(
       "studio_filter",
-      "Filter the gallery or the images page in the focused studio tab. `tab` names whose filters (gallery: category, kind, origin, actor, model, text, from / to as local days YYYY-MM-DD, or range today | yesterday | this-week, or clear: true for the Clear button; images: subject, tag, op, approved, model, text; models: gallery's but kind); without it the facets must belong to one tab and apply to the page shown. Only the facets given change; an empty string clears one.",
+      "Filter the gallery, 3D, images or sprites page in the focused studio tab. `tab` names whose filters (gallery: category, kind, origin, actor, model, text; images: subject, tag, op, approved, model, text; sprites (clips): character, action, origin, actor, model, text; models: gallery's but kind). All also take from / to (local days YYYY-MM-DD), range or clear. Without `tab` the facets must be of one tab and apply to the page shown. Only given facets change; an empty string clears one.",
       {
         tab: { type: "string", enum: Object.keys(FILTERS_BY_TAB) },
         category: {
@@ -97,24 +97,28 @@ export const STUDIO_UI_ACTIONS = [
           description: "gallery, legacy: build = category game, marketing = marketing, else All",
         },
         kind: text("gallery: art kind, e.g. sprite"),
-        origin: text("gallery: how it was made: generated, derived, imported, unknown, ..."),
-        actor: text("gallery: who made it"),
-        subject: text("images: the subject slug"),
-        tag: text("images: a tag"),
-        op: text("images: how it was made, e.g. generate"),
+        origin: text(
+          "how it was made; gallery: generated, derived, imported, unknown, ...; sprites: generated-video, imported-video, imported-frames",
+        ),
+        actor: text("gallery, sprites: who made it"),
+        character: text("sprites: character (subject) id"),
+        action: text("sprites: action id, e.g. walk"),
+        subject: text("images: subject slug"),
+        tag: text("images: tag"),
+        op: text("images: how made, e.g. generate"),
         approved: { type: "string", enum: [...APPROVED], description: "images: yes, no or all" },
-        model: text("the generating model"),
+        model: text("generating model"),
         text: text("free-text search"),
-        from: { ...DAY, description: "gallery: made or changed on or after this local day" },
-        to: { ...DAY, description: "gallery: made or changed on or before this local day" },
+        from: { ...DAY, description: "made (gallery: or changed) on or after this day" },
+        to: { ...DAY, description: "made (gallery: or changed) on or before this day" },
         range: {
           type: "string",
           enum: Object.keys(RANGES),
-          description: "gallery: a quick range, as its button sets From and To",
+          description: "quick range: sets From and To",
         },
         clear: {
           type: "boolean",
-          description: "gallery: true clears From and To (the Clear button)",
+          description: "true clears From and To",
         },
       },
     ),
@@ -149,7 +153,7 @@ export const STUDIO_UI_ACTIONS = [
         "BAD_ARGS",
         args.tab
           ? `${off.join(", ")} ${off.length === 1 ? "is not a facet" : "are not facets"} of the ${args.tab} tab`
-          : `${off.join(", ")} mix the gallery and images facets: name the tab`,
+          : `${off.join(", ")} mix facets of different tabs: name the tab`,
       );
     },
   },

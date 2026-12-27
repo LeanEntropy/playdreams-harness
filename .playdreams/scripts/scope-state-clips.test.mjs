@@ -21,8 +21,8 @@ import {
   migrateReferenceClips,
   normalizeClip,
   referenceClip,
-  referenceClips,
   referenceClipSpans,
+  referenceClips,
   referenceCorpusProblems,
   referenceIntakeLine,
   stampReferenceClipSpans,
@@ -30,7 +30,10 @@ import {
 } from "./scope-state-reference.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const fixture = (n) => JSON.parse(readFileSync(path.join(HERE, "__fixtures__", "reference-corpus", `${n}.json`), "utf8"));
+const fixture = (n) =>
+  JSON.parse(
+    readFileSync(path.join(HERE, "__fixtures__", "reference-corpus", `${n}.json`), "utf8"),
+  );
 
 const EXTRACTIONS = fixture("extractions-bad");
 const BAD_STATE = fixture("scope-state-bad");
@@ -50,9 +53,19 @@ const evidenced = () =>
 test("CORPUS C1: the frozen ledger cannot say what footage the project is built from", () => {
   const problems = referenceCorpusProblems(BAD_STATE, EXTRACTIONS);
   // Seven stamped extractions; the ledger names none of them.
-  for (const clipId of ["clip-01", "clip-02", "clip-03", "clip-04", "clip-05", "clip-06", "clip-07"])
+  for (const clipId of [
+    "clip-01",
+    "clip-02",
+    "clip-03",
+    "clip-04",
+    "clip-05",
+    "clip-06",
+    "clip-07",
+  ])
     assert.ok(
-      problems.some((p) => p.includes(`clip "${clipId}"`) && p.includes("does NOT appear in the gate ledger")),
+      problems.some(
+        (p) => p.includes(`clip "${clipId}"`) && p.includes("does NOT appear in the gate ledger"),
+      ),
       `${clipId} was frozen as absent from the ledger and is no longer reported`,
     );
   assert.ok(problems.some((p) => p.includes("ONE `video` string for a 7-clip corpus")));
@@ -92,7 +105,12 @@ test("CORPUS C4: a clip with no integrity witness is refused, not recorded as a 
     (e) => e instanceof GateError && /integrity witness/.test(e.message),
   );
   // ...and the weak witness is accepted, because a huge or remote source may not be hashable.
-  const weak = normalizeClip({ id: "clip-09", source: "C:/clips/nine.mov", bytes: 12, mtimeMs: 34 });
+  const weak = normalizeClip({
+    id: "clip-09",
+    source: "C:/clips/nine.mov",
+    bytes: 12,
+    mtimeMs: 34,
+  });
   assert.equal(integrityWitness(weak).kind, "size+mtime");
 });
 
@@ -113,7 +131,11 @@ test("COMPAT: a pre-clips ledger reads as a ONE-CLIP corpus, never as no corpus"
 test("COMPAT: a single-video project still validates exactly as before", () => {
   // The 2D mahjong lane's shape: one video, flat --spans, a clean matrix. No clips anywhere.
   let s = initState({ name: "Mahjong Ref", mode: "reference" });
-  s = stampReferenceIntake(s, { status: "in-progress", title: "Mahjong", video: "C:/clips/one.mov" });
+  s = stampReferenceIntake(s, {
+    status: "in-progress",
+    title: "Mahjong",
+    video: "C:/clips/one.mov",
+  });
   s = stampReferenceIntake(s, {
     status: "validated",
     title: "Mahjong",
@@ -132,7 +154,8 @@ test("COMPAT: a single-video project still validates exactly as before", () => {
 test("COMPAT: `validated` still refuses an empty span set, with or without clips", () => {
   const s = initState({ name: "Ref", mode: "reference" });
   assert.throws(
-    () => stampReferenceIntake(s, { status: "validated", title: "T", spans: [], matrix: evidenced() }),
+    () =>
+      stampReferenceIntake(s, { status: "validated", title: "T", spans: [], matrix: evidenced() }),
     (e) => e instanceof GateError && /USER-VALIDATED footage span/.test(e.message),
   );
 });
@@ -153,7 +176,7 @@ test("CLIPS: spans stamped per clip satisfy `validated` without re-passing them 
 });
 
 test("CLIPS: an empty per-clip span set is a refusal, not a stamp", () => {
-  let s = migrateReferenceClips(initState({ name: "R", mode: "reference" }), EXTRACTIONS);
+  const s = migrateReferenceClips(initState({ name: "R", mode: "reference" }), EXTRACTIONS);
   assert.throws(() => stampReferenceClipSpans(s, "clip-01", []), GateError);
   assert.throws(() => stampReferenceClipSpans(s, "clip-99", ["a-b"]), GateError);
 });
@@ -182,6 +205,8 @@ test("CLIPS: a ledger clip citing an extraction nothing produced is reported", (
     extraction: "clip-08@native/30.000fps/720x1558",
   });
   assert.ok(
-    referenceCorpusProblems(s, EXTRACTIONS).some((p) => p.includes("points at a frame set nothing produced")),
+    referenceCorpusProblems(s, EXTRACTIONS).some((p) =>
+      p.includes("points at a frame set nothing produced"),
+    ),
   );
 });

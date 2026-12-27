@@ -63,3 +63,9 @@ test("timeout kills the child's descendants and waits for close", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the tree is ended by Windows' own taskkill, by its full path", () => {
+  const source = readFileSync(new URL("./smoke-child.mjs", import.meta.url), "utf8");
+  assert.match(source, /systemTool\("taskkill"\)/);
+  assert.doesNotMatch(source, /spawnCmd\("taskkill"/);
+});

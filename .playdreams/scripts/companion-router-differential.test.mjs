@@ -13,9 +13,9 @@
 //
 //     resolve(R, relOf(T)) === resolve(R, normalizeTarget(T).join("/"))
 //
-// SCOPE, precisely: that is a WIN32-semantic claim, and this file measures it on whatever
-// platform it runs on — so on a Windows runner it is win32 that is checked, and the
-// "/posix/style/root" entry below is checked with win32 semantics too rather than exercising
+// SCOPE, precisely: that is a WIN32-semantic claim, so this file resolves with `path.win32` on
+// every host (the host's own `resolve` made it fail on Linux, where `..\\c` is one file name), and
+// the "/posix/style/root" entry below is checked with win32 semantics too rather than exercising
 // POSIX. The two do diverge, because `hasRootDesignator` uses `win32.parse` deliberately: a
 // POSIX runner refuses targets POSIX would treat as ordinary names (`C:foo`, `\x`). That
 // divergence is OVER-DENY only — more refused, never less — so it costs the ability to serve
@@ -28,7 +28,7 @@
 // here rather than in a review.
 
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
+import { win32 } from "node:path";
 import { test } from "node:test";
 import { hasRootDesignator, isPrivatePath, normalizeTarget } from "./companion-private-path.mjs";
 import { STORE_REL } from "./sprite-studio-paths.mjs";
@@ -42,11 +42,12 @@ const ROOTS = [
   "C:/",
   "C:/deep/nest/of/several/levels/proj",
   "C:/a/b/sprite-studio",
-  // Rooted-form root. On a Windows runner this is still resolved with win32 semantics, so it
+  // Rooted-form root. This is still resolved with win32 semantics, so it
   // varies the SHAPE of the root, not the platform — see the scope note in the header.
   "/posix/style/root",
 ];
 
+const { resolve } = win32;
 const relOf = (url) => decodeURIComponent(url.split("?")[0].split("#")[0]).replace(/^\/+/, "");
 
 const CORPUS = [

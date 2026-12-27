@@ -1,6 +1,6 @@
 # Recommended add-ons: MCP servers and services
 
-A fresh install starts at most three MCP servers: `playdreams`, `context7` and, on Godot, the GoPeak editor bridge. Unity adds its own editor bridge. Everything on this page is optional. Each extra server costs startup time and a trust prompt, and if it cannot connect, you get a "failed to connect" line in every session. Add only what you will use.
+A fresh install starts two MCP servers: `playdreams` and `context7`. Unity adds its own editor bridge, and a Figma token adds the Figma bridge (Godot, Unity). Everything on this page is optional. Each extra server costs startup time and a trust prompt, and if it cannot connect, you get a "failed to connect" line in every session. Add only what you will use.
 
 ## How to add a server
 

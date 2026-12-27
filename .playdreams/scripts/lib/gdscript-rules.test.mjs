@@ -212,3 +212,22 @@ test("ignoreAcks reports what an acknowledgement would hide", () => {
     "security/os-kill",
   ]);
 });
+
+test("a # inside a string starts no comment; one after it does", () => {
+  const code = (line) => ids(`func f():\n\t${line}\n`).filter((id) => id.startsWith("security/"));
+  for (const line of [
+    'var s = "#"; OS.execute("a", [])',
+    "var s = '#fff'; OS.execute(\"a\", [])",
+    'var s = "\\"#"; OS.execute("a", [])',
+    'var s = r"\\#"; OS.execute("a", [])',
+    'var s = """a\n# b"""; OS.execute("a", [])',
+  ])
+    assert.ok(code(line).includes("security/os-execute"), line);
+  for (const line of [
+    '# OS.execute("a", [])',
+    'var s = "a" # OS.execute("a", [])',
+    'pass # it\'s here; OS.execute("a", [])',
+    'var s = "#" # OS.execute("a", [])',
+  ])
+    assert.deepEqual(code(line), [], line);
+});

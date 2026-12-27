@@ -46,7 +46,8 @@ export function validateBalancing(text) {
   const errors = [];
   const warnings = [];
   const { rows } = parseCsv(text);
-  if (!rows.length) return { ok: false, errors: ["the sheet is empty (no header row)."], warnings, rows: [] };
+  if (!rows.length)
+    return { ok: false, errors: ["the sheet is empty (no header row)."], warnings, rows: [] };
 
   const header = rows[0].map((h) => h.trim());
   const missing = BASE_HEADER.filter((h) => !header.includes(h));

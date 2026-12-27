@@ -4,6 +4,7 @@ import { hash, readJson } from "./node-compat.mjs";
 import { read, safe } from "./draft-files.mjs";
 import { matches } from "./schema.mjs";
 import { current as socketPointer, samplePin, valid as validSocketSet } from "./items.mjs";
+import { publishedValues } from "./extension-values.mjs";
 import { springSchema } from "./springs.mjs";
 import { valid as validPose, validClip } from "./poses.mjs";
 const loadoutSchema = readJson("schemas/loadout.json");
@@ -108,8 +109,8 @@ function faceClips(root,id,model) {
   return clips.length ? clips : null;
 }
 
-/** Host default for publishExtras: (ctx, character, tint lineage) => the v2 payload or null. */
-export function storeExtras(ctx,character,lineage) {
+/** Host default for publishExtras: (ctx, character, tint lineage, engine) => the v2 payload or null. */
+export function storeExtras(ctx,character,lineage,engine) {
   const root=ctx.paths.characters, glb=lineage.inputs.glb, model=glb.slice(7), rev=lineage.parent;
   const extras={};
   const set=socketSet(root,character,model);
@@ -133,5 +134,7 @@ export function storeExtras(ctx,character,lineage) {
   if (chains) extras.springs=chains;
   const clips=faceClips(root,character,model);
   if (clips) extras.faceClips=clips;
+  const looks=engine ? publishedValues(ctx,character,engine) : null;
+  if (looks) extras.extensions=looks;
   return Object.keys(extras).length ? extras : null;
 }

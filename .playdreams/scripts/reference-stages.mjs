@@ -61,7 +61,8 @@ export function stageState({ root = "." } = {}) {
   const measurements = measurementsVerdict(measurementsFile.doc);
 
   const blockers = [];
-  if (!absenceDoc) blockers.push(`no absence list at ${ABSENCE_LIST} — production may not start without one`);
+  if (!absenceDoc)
+    blockers.push(`no absence list at ${ABSENCE_LIST} — production may not start without one`);
   else if (!absence.productionMayStart)
     blockers.push(
       `the absence list does not permit production: ${[...absence.problems, ...absence.blockers].slice(0, 2).join(" · ")}`,
@@ -98,17 +99,37 @@ export function stageState({ root = "." } = {}) {
     blockers,
     // Evidence, not a stamp: what was found and whether it holds.
     artifacts: {
-      absenceList: { path: ABSENCE_LIST, present: Boolean(absenceDoc), valid: absence.productionMayStart },
-      measurements: { path: MEASUREMENTS, present: measurementsFile.state === "present", valid: measurements.ok },
-      mechanicsManifest: { path: work.manifest.path, present: work.manifest.present, valid: work.ok },
-      routeResult: { path: ROUTE_RESULT, present: Boolean(routeResult), ok: routeResult?.ok === true },
+      absenceList: {
+        path: ABSENCE_LIST,
+        present: Boolean(absenceDoc),
+        valid: absence.productionMayStart,
+      },
+      measurements: {
+        path: MEASUREMENTS,
+        present: measurementsFile.state === "present",
+        valid: measurements.ok,
+      },
+      mechanicsManifest: {
+        path: work.manifest.path,
+        present: work.manifest.present,
+        valid: work.ok,
+      },
+      routeResult: {
+        path: ROUTE_RESULT,
+        present: Boolean(routeResult),
+        ok: routeResult?.ok === true,
+      },
     },
     // Outstanding work does NOT block production — a build with work left is the normal
     // state of a build. It blocks FINISHING, which is the claim that was being made falsely.
     workRemaining: work.workRemaining,
     work,
     mayFinish: routeResult?.ok === true && work.workRemaining.length === 0,
-    terminal: routeResult ? (routeResult.mayClaimVerified === true ? "done" : "done-unvalidated") : "not-run",
+    terminal: routeResult
+      ? routeResult.mayClaimVerified === true
+        ? "done"
+        : "done-unvalidated"
+      : "not-run",
   };
 }
 
@@ -124,7 +145,9 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     process.exit(s.productionMayStart ? 0 : 1);
   }
   for (const [name, a] of Object.entries(s.artifacts))
-    console.log(`  ${a.present ? (a.valid ?? a.ok ? "[V]" : "[X]") : "[ ]"} ${name.padEnd(18)} ${a.path}${a.present ? "" : " — absent"}`);
+    console.log(
+      `  ${a.present ? ((a.valid ?? a.ok) ? "[V]" : "[X]") : "[ ]"} ${name.padEnd(18)} ${a.path}${a.present ? "" : " — absent"}`,
+    );
   console.log(
     `[stages] productionMayStart=${s.productionMayStart}  workRemaining=${s.workRemaining.length}  mayFinish=${s.mayFinish}  terminal=${s.terminal}`,
   );

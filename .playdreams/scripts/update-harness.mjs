@@ -90,7 +90,7 @@ try {
 } catch {
   /* pre-feature project — the resolved count line alone */
 }
-// Base advance for --adopt and the model-router pending entry (lib/base-advance.mjs) — newer too.
+// Base advance for --adopt (lib/base-advance.mjs) — newer too.
 let baseAdvance = null;
 try {
   baseAdvance = await import("./lib/base-advance.mjs");
@@ -113,6 +113,24 @@ let heldGroupLines = () => [];
 try {
   ({ indexLockLines } = await import("./lib/git-index-lock.mjs"));
   ({ heldGroupLines } = await import("./lib/import-group.mjs"));
+} catch {
+  /* pre-feature project */
+}
+
+// The studio downgrade check (lib/studio-downgrade-guard.mjs) — newer too, loaded the same way.
+export let studioDowngradeStop = () => [];
+try {
+  ({ studioDowngradeStop } = await import("./lib/studio-downgrade-guard.mjs"));
+} catch {
+  /* pre-feature project */
+}
+
+// What an earlier update left behind (lib/update-held.mjs) — newer too, loaded the same way.
+let trackedRecord = (record) => ({ record, line: null });
+let heldFileLines = () => [];
+let regenerateAfterMerge = () => {};
+try {
+  ({ trackedRecord, heldFileLines, regenerateAfterMerge } = await import("./lib/update-held.mjs"));
 } catch {
   /* pre-feature project */
 }
@@ -199,7 +217,11 @@ export function sourceLine(source, sourceFlag, recorded) {
 }
 
 // A fresh cache starts empty so we never download a moving branch just to discover tags.
-export function fetchSource(source, cacheDir, { gitRunner, fsLike = nodeFs, log = console.log, ref }) {
+export function fetchSource(
+  source,
+  cacheDir,
+  { gitRunner, fsLike = nodeFs, log = console.log, ref },
+) {
   if (source.kind === "local") return source.value;
   if (ref != null && !/^[\w][\w./-]*$/.test(ref)) throw new Error("Invalid --ref");
   const git = (...args) => gitRunner(args, cacheDir);
@@ -254,6 +276,7 @@ export async function loadInstaller(sourceRoot, { log = console.log, importFn } 
     pruneObsoleteTemplates: installInto.pruneObsoleteTemplates,
     renderSettingsHooksReport: installInto.renderSettingsHooksReport ?? null,
     buildMcpConfig,
+    scopes: installInto.MANAGED_HASH_SCOPES,
     from: "installed",
   };
   const imp = importFn || ((u) => import(u));
@@ -273,6 +296,7 @@ export async function loadInstaller(sourceRoot, { log = console.log, importFn } 
       // Newer than most installed projects: feature-detected, never required.
       renderSettingsHooksReport: mod.renderSettingsHooksReport ?? null,
       buildMcpConfig: mcpMod.buildMcpConfig,
+      scopes: mod.MANAGED_HASH_SCOPES,
       from: "fetched",
     };
   } catch (e) {
@@ -440,6 +464,10 @@ async function runUpdateLocked(opts = {}) {
     cacheDir = harnessCacheDir(),
     reconcileEnvFn = reconcileEnv,
     importFn,
+    // lib/update-flow.mjs runs this on a copy of the project: { sourceRoot, version } of the release the
+    // old updater already fetched and verified. The flow does the clean-tree check, the projection and
+    // the import check itself.
+    prepared = null,
   } = opts;
   const J = (p) => nodePath.join(cwd, p);
 
@@ -460,14 +488,17 @@ async function runUpdateLocked(opts = {}) {
 
   // 2. The git cleanliness gate runs at 4c: its untracked half needs the update's write plan.
   // 3. resolve + fetch source
-  const recorded = readJson(fsLike, J(VERSION_FILE));
+  const trackedVersion =
+    readJson(fsLike, J(".playdreams/template-manifest.json"))?.templateVersion ?? null;
+  const { record: recorded, line: rolledBack } = trackedRecord(
+    readJson(fsLike, J(VERSION_FILE)),
+    trackedVersion,
+  );
+  if (rolledBack) log(rolledBack);
   // The version this tree came FROM. A project installed before the installer wrote the marker has
   // none, so fall back to its own manifest — read now, before install() overwrites it. Display and
   // merge-base only: up-to-date still keys on recorded.commit (no commit known → not up to date).
-  const fromVersion =
-    recorded?.version ??
-    readJson(fsLike, J(".playdreams/template-manifest.json"))?.templateVersion ??
-    null;
+  const fromVersion = recorded?.version ?? trackedVersion;
   const stamp = readUpdateSource(cwd, { fsLike });
   let source = resolveSource(
     { sourceFlag, distribution: stamp.distribution, log },
@@ -492,7 +523,10 @@ async function runUpdateLocked(opts = {}) {
   log(sourceLine(source, sourceFlag, recorded));
   let fetchedRoot;
   try {
-    fetchedRoot = fetchSource(source, cacheDir, { gitRunner, fsLike, log, ref: opts.ref });
+    const fetched = source.kind === "local" ? source.value : cacheDir;
+    fetchedRoot = prepared
+      ? fetched
+      : fetchSource(source, cacheDir, { gitRunner, fsLike, log, ref: opts.ref });
   } catch (e) {
     log(
       stamp.private
@@ -506,20 +540,30 @@ async function runUpdateLocked(opts = {}) {
   const sourceCommit = safeGit(gitRunner, ["rev-parse", "HEAD"], fetchedRoot);
   if (compareVersions(recorded?.commit, sourceCommit, force) === "up-to-date") {
     log(`[update] Already up to date (v${fromVersion ?? "?"}).`);
+    try {
+      const report = readJson(fsLike, J(REPORT_FILE));
+      const gameDir = gameDirMod.gameDirRel(readJson(fsLike, J(".playdreams/config.json")));
+      const held = resolveSidecarsFns?.findSidecars({ fsLike, root: cwd, report, gameDir }) ?? [];
+      for (const l of heldFileLines(held)) log(l);
+    } catch {
+      /* reporting only */
+    }
     return { ok: true, upToDate: true };
   }
 
   const allowUnsigned = opts.allowUnsigned === true;
-  const verified = verifyAndStage({
-    fetchedRoot,
-    cwd,
-    fsLike,
-    fromVersion,
-    allowUnsigned,
-    log,
-    createStage: opts.createStage,
-    isExcludedPath: installInto.isExcludedPath,
-  });
+  const verified = prepared
+    ? { ok: true, ...prepared }
+    : await verifyAndStage({
+        fetchedRoot,
+        cwd,
+        fsLike,
+        fromVersion,
+        allowUnsigned,
+        log,
+        createStage: opts.createStage,
+        isExcludedPath: installInto.isExcludedPath,
+      });
   if (!verified.ok) return { ok: false };
   const { sourceRoot, version: toV } = verified;
   log(
@@ -528,6 +572,12 @@ async function runUpdateLocked(opts = {}) {
 
   // 4b. Run the FETCHED installer, not this project's installed one (see loadInstaller).
   const installer = await loadInstaller(sourceRoot, { log, importFn });
+  // An older installer may not protect an edited studio file: stop before it runs.
+  const stop = adoptAll
+    ? []
+    : studioDowngradeStop({ root: cwd, sourceRoot, scopes: installer.scopes, fsLike });
+  for (const l of stop) log(l);
+  if (stop.length) return { ok: false };
 
   // 5 (inputs). engine-aware install: install() withholds engine-foreign files and removes their
   // stock copies, lib/engine-files.mjs. The engine comes from config.json, then the
@@ -543,46 +593,43 @@ async function runUpdateLocked(opts = {}) {
   const gameDir = gameDirMod.gameDirRel(cfg);
   const installOpts = { fsLike, sourceRoot, targetRoot: cwd, includeCodeTemplates, gameDir };
   Object.assign(installOpts, { writeSeedSidecars: true, force: adoptAll });
+  if (prepared) installOpts.externalNpm = () => ({ ok: false, output: "runs after the update" });
   const destOf = (r) => installInto.resolveDest?.(r, gameDir) ?? r;
 
   // 4c. Clean-tree gate (lib/update-clean-tree.mjs): blocks on tracked changes the update did not
   // make and on untracked paths it would overwrite — never on other untracked material. A dry run
   // reports the verdict and still exits 0; --force reports it and proceeds.
   let porcelain = null;
-  {
-    try {
-      porcelain = gitRunner(["status", "--porcelain"], cwd);
-    } catch {
-      if (!dryRun)
-        log(
-          "[update] WARNING: could not check Git status. Keep a backup of this project.",
-        );
-    }
-    if (porcelain !== null) {
-      const planWrites = () =>
-        cleanTree.plannedWrites(installer.install({ ...installOpts, dryRun: true }), destOf);
-      const verdict = cleanTree.evaluateCleanTree
-        ? cleanTree.evaluateCleanTree({
-            porcelain,
-            root: cwd,
-            hash: installInto.hashContent,
-            fsLike,
-            planWrites,
-          })
-        : {
-            blocking: cleanTree
-              .dirtyPaths(porcelain)
-              .filter((p) => !cleanTree.isVolatile(p))
-              .map((path) => ({ path, reason: "dirty" })),
-          };
-      const mode = dryRun ? "dry-run" : force ? "force" : "block";
-      const lines =
-        cleanTree.cleanTreeLines?.(verdict, mode) ??
-        verdict.blocking.map((b) => `[update] ${mode}: ${b.path}`);
-      for (const l of lines) log(l);
-      if (mode === "block" && verdict.blocking.length)
-        return { ok: false, blocking: verdict.blocking };
-    }
+  try {
+    porcelain = gitRunner(["status", "--porcelain"], cwd);
+  } catch {
+    if (!dryRun)
+      log("[update] WARNING: could not check Git status. Keep a backup of this project.");
+  }
+  if (porcelain !== null && !prepared) {
+    const planWrites = () =>
+      cleanTree.plannedWrites(installer.install({ ...installOpts, dryRun: true }), destOf);
+    const verdict = cleanTree.evaluateCleanTree
+      ? cleanTree.evaluateCleanTree({
+          porcelain,
+          root: cwd,
+          hash: installInto.hashContent,
+          fsLike,
+          planWrites,
+        })
+      : {
+          blocking: cleanTree
+            .dirtyPaths(porcelain)
+            .filter((p) => !cleanTree.isVolatile(p))
+            .map((path) => ({ path, reason: "dirty" })),
+        };
+    const mode = dryRun ? "dry-run" : force ? "force" : "block";
+    const lines =
+      cleanTree.cleanTreeLines?.(verdict, mode) ??
+      verdict.blocking.map((b) => `[update] ${mode}: ${b.path}`);
+    for (const l of lines) log(l);
+    if (mode === "block" && verdict.blocking.length)
+      return { ok: false, blocking: verdict.blocking };
   }
 
   // 5. safe install
@@ -633,7 +680,7 @@ async function runUpdateLocked(opts = {}) {
   // runs, not the old in-memory one. Defensive: a failure never blocks the update —
   // the drift gate will surface it with the fix.
   let reprojected = false;
-  if (!dryRun) {
+  if (!dryRun && !prepared) {
     try {
       execFileSync("node", [J(".playdreams/scripts/projection-build.mjs"), "--prune"], {
         cwd,
@@ -663,43 +710,7 @@ async function runUpdateLocked(opts = {}) {
     /* else: base/engine fragment not present yet — skip */
   }
 
-  // 6b. model-router.mjs is PROJECT-OWNED — each project tunes its own model tier map.
-  // install() (seed-if-absent) preserved a present one; if the incoming version DIFFERS,
-  // write it alongside as a sidecar for the user to diff/adopt — never overwrite. Mirrors .mcp.json.
-  let modelRouterSidecar = false;
-  try {
-    const rel = ".playdreams/scripts/model-router.mjs";
-    const incoming = fsLike.readFileSync(nodePath.join(sourceRoot, rel), "utf8");
-    let current = null;
-    try {
-      current = fsLike.readFileSync(J(rel), "utf8");
-    } catch {
-      /* absent — install() copied it */
-    }
-    // hashContent, NOT a raw `!==`: normalizeForHash strips BOM/CRLF/trailing whitespace, so a
-    // Windows checkout of the byte-identical stock router used to fabricate a sidecar on every
-    // single update. Every other comparison in the install path already normalizes; this one didn't.
-    if (current != null && installInto.hashContent(current) !== installInto.hashContent(incoming)) {
-      if (!dryRun) {
-        fsLike.writeFileSync(J(rel + ".harness-new"), incoming);
-        // Written after install finalized its record: register the upstream bytes as pending here,
-        // so a hand resolution (merge, delete the sidecar) advances the base on the next run.
-        try {
-          baseAdvance?.registerPending(cwd, rel, incoming, {
-            fsLike,
-            hash: installInto.hashContent,
-          });
-        } catch {
-          /* no record to attach it to — the sidecar alone, as before */
-        }
-      }
-      modelRouterSidecar = true;
-    }
-  } catch {
-    /* source has no model-router.mjs — skip */
-  }
-
-  // 6c. Managed harness code the install classified as locally-modified. Kept separate from the
+  // 6b. Managed harness code the install classified as locally-modified. Kept separate from the
   // seed sidecars below: a customized seed is expected and normal, while a customized MODULE means
   // the project has extended harness machinery and should decide deliberately.
   const customizedManaged = report.customizedManaged ?? [];
@@ -742,7 +753,7 @@ async function runUpdateLocked(opts = {}) {
   // must not become the thing that stops a project from updating. Loaded from the fetched source
   // for the same reason as loadInstaller, and defensively: absent module => gate simply skipped.
   let smokeReport = null;
-  if (!dryRun) {
+  if (!dryRun && !prepared) {
     try {
       const url = pathToFileURL(
         nodePath.join(sourceRoot, ".playdreams/scripts/smoke-import.mjs"),
@@ -785,6 +796,8 @@ async function runUpdateLocked(opts = {}) {
             formattingOnly,
             unknownManaged,
             heldWithDependency: report.heldWithDependency ?? [],
+            backedUp: report.backedUp ?? [],
+            backupFailed: report.backupFailed ?? [],
             declined: report.declined,
             engineForeignRemoved: report.engineForeignRemoved ?? [],
             engineForeignKept: report.engineForeignKept ?? [],
@@ -884,7 +897,11 @@ async function runUpdateLocked(opts = {}) {
     );
   }
   // Files the project resolved by hand (sidecar deleted) are named with the auto-resolved ones.
-  const handRows = (report.handResolved ?? []).map((file) => ({ file, verdict: "HAND_RESOLVED" }));
+  // The questions of an update from one command don't need them again.
+  const handRows = (prepared ? [] : (report.handResolved ?? [])).map((file) => ({
+    file,
+    verdict: "HAND_RESOLVED",
+  }));
   const namedRows = [...(resolution?.applied ?? []), ...handRows];
   for (const l of resolvedNames?.resolvedLines(namedRows) ?? []) log(l);
   // Harness hook wiring merged into a customized .claude/settings.json (old-shape tolerant: an
@@ -894,7 +911,6 @@ async function runUpdateLocked(opts = {}) {
       log(line);
   const sidecars = pending(report.customized)
     .concat(pending(mcpSidecar ? [".mcp.json"] : []))
-    .concat(pending(modelRouterSidecar ? [".playdreams/scripts/model-router.mjs"] : []))
     .map((f) => `${f}.harness-new`);
   // Files held back WITH a dependency kept at the project's version (lib/install-held-group.mjs).
   const heldGroup = new Map(
@@ -1011,7 +1027,9 @@ async function runUpdateLocked(opts = {}) {
     const writes = [
       VERSION_FILE,
       REPORT_FILE,
-      ...[...report.copied, ...report.refreshed].map((p) => destOf(String(p).replaceAll("\\", "/"))),
+      ...[...report.copied, ...report.refreshed].map((p) =>
+        destOf(String(p).replaceAll("\\", "/")),
+      ),
       ...report.removed,
       ...(report.engineForeignRemoved ?? []),
       ...pruned,
@@ -1019,7 +1037,6 @@ async function runUpdateLocked(opts = {}) {
       ...(resolution?.applied ?? []).map((a) => a.file),
     ];
     if (mcpSidecar) writes.push(".mcp.json.harness-new");
-    if (modelRouterSidecar) writes.push(".playdreams/scripts/model-router.mjs.harness-new");
     if (envAppended.length) writes.push(".env");
     if (report.gitignoreMerged) writes.push(".gitignore");
     if (report.gitleaksMerged) writes.push(".gitleaks.toml");
@@ -1027,7 +1044,15 @@ async function runUpdateLocked(opts = {}) {
     log(rollback(writes.map((p) => String(p).replaceAll("\\", "/"))));
   }
   log("[update] Restart Claude Code to load MCP/hook changes.");
-  return { ok: true, report, sidecars, rootBefore, reportRollback: dryRun ? null : reportRollback };
+  const more = { fromVersion, fetchedRoot, gameDir, previousCommit: recorded?.commit ?? null };
+  return {
+    ok: true,
+    report,
+    sidecars,
+    rootBefore,
+    reportRollback: dryRun ? null : reportRollback,
+    more,
+  };
 }
 
 // --- per-file adopt ---
@@ -1153,6 +1178,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   if (adoptTargets.length || flag("--adopt-formatting-only")) {
     const dryRun = flag("--dry-run");
     const { adopted } = adoptSidecars({ paths: adoptTargets, dryRun });
+    if (!dryRun) regenerateAfterMerge(process.cwd(), adopted);
     console.log(`[update] ${dryRun ? "would adopt" : "adopted"} ${adopted.length} sidecar(s).`);
     process.exit(0);
   }

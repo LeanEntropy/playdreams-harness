@@ -116,7 +116,6 @@ test("a new file in a managed scope is added; a shipped test in managed.files is
 test("seeds, generated index, sidecars and junk are never members", () => {
   const root = project();
   for (const rel of [
-    ".playdreams/scripts/model-router.mjs",
     ".claude/commands/new-game.md",
     ".playdreams/agent-extensions/scripts-index.md",
     ".playdreams/agent-extensions/scripts-index.json",

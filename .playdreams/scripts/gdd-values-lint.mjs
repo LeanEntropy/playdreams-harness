@@ -60,7 +60,12 @@ export function scanMarkdown(md, file) {
       continue;
     }
     // A table: a header row, a separator row, then >=1 data rows.
-    if (TABLE_ROW_RE.test(line) && i + 1 < lines.length && SEPARATOR_RE.test(lines[i + 1]) && !SEPARATOR_RE.test(line)) {
+    if (
+      TABLE_ROW_RE.test(line) &&
+      i + 1 < lines.length &&
+      SEPARATOR_RE.test(lines[i + 1]) &&
+      !SEPARATOR_RE.test(line)
+    ) {
       const header = cells(line);
       const valueColIdx = header.findIndex((c) => VALUE_COL_RE.test(c));
       // Caption exemption: the heading, or one of the two lines above the table, names an example.
@@ -87,7 +92,10 @@ export function scanMarkdown(md, file) {
       continue;
     }
     // Prose "<param> <number><unit>" bullet — ADVISORY only.
-    const m = /^\s*[-*+]\s+([A-Za-z][A-Za-z0-9 _-]{2,40}?)[:\s]+(-?\d+(?:\.\d+)?)\s*([A-Za-z%]{1,12})?\s*$/.exec(line);
+    const m =
+      /^\s*[-*+]\s+([A-Za-z][A-Za-z0-9 _-]{2,40}?)[:\s]+(-?\d+(?:\.\d+)?)\s*([A-Za-z%]{1,12})?\s*$/.exec(
+        line,
+      );
     if (m && NUM_RE.test(m[2]) && !EXAMPLE_TAG_RE.test(line) && !EXAMPLE_RE.test(heading)) {
       advisory.push(
         `${file}:${i + 1} — prose value "${m[1].trim()} ${m[2]}${m[3] ? ` ${m[3]}` : ""}" reads like a spec number. If it is the source of truth, move it to docs/balancing.csv; if illustrative, mark it (example). (advisory)`,

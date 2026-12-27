@@ -8,7 +8,7 @@ import "./lib/script-run.mjs";
 import { isEntrypoint } from "./entrypoint.mjs";
 import { STUDIO_PRELOAD_QUERY, STUDIO_PRELOAD_TOOLS } from "./lib/studio-inbox-context.mjs";
 import { LISTENER_MARKER, listenerStatus } from "./lib/studio-listener.mjs";
-// Namespace import: model-router.mjs is project-owned (a seed), so an older copy lacking an export
+// Namespace import: a project may keep an edited, older model-router.mjs, and an export it lacks
 // must not break this shipped module (ship-boundary MIXED-VERSION rule).
 import * as router from "./model-router.mjs";
 import { projectRoot } from "./playdreams-mcp/config.mjs";

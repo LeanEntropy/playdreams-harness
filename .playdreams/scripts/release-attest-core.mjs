@@ -54,14 +54,19 @@ const SELF = "node .playdreams/scripts/release-attest.mjs";
 // (2026-08-17 external review, finding #5): "the script exists" was never the same claim as "this
 // command runs".
 export const REMEDIES = {
+  jsPackageAudit: "node .playdreams/scripts/mobile-release.mjs release --id <id>",
+  jsOwnerUpload:
+    "the owner uploads it in the Play Console. The folder for it: node .playdreams/scripts/store-deploy.mjs bundle --store play --release new --artifact <aab>",
   manifestGate:
     "node .playdreams/scripts/verify-manifest.mjs <aab> --project <dir containing project.godot>",
   packageAudit:
     "node .playdreams/scripts/audit-package.mjs <aab> --project <dir containing project.godot>",
   placeholderGate: "node .playdreams/scripts/placeholder-verify.mjs <aab> --track <track>",
   launchSmoke: "node .playdreams/scripts/local-launch-smoke.mjs --artifact <aab>",
+  secretsInApp:
+    "take it out of the game and build again. To upload it anyway, the user types: ! node .playdreams/scripts/secret-in-build.mjs record-unverified --platform <platform> --step upload --file <file> --name <name> --reason <why>",
   exportSmoke:
-    "node .playdreams/scripts/export-smoke.mjs   (builds every declared target; a partial run stays unverifiable unless the user approves a release override)",
+    "node .playdreams/scripts/export-smoke.mjs   (only the platform of this build counts; one you already built or released needs none)",
   humanAck: `${SELF} human-device --artifact <aab> --who <name> --screenshot <png>   (or: test-lab --run-ref <matrix> --device <model> --device-type physical --logcat <ref>)`,
   deviceSignal: `${SELF} human-device --artifact <aab> --who <name> --screenshot <png>`,
   conformanceGate:

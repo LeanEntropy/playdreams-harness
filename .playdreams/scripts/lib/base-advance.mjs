@@ -35,7 +35,7 @@ export function advanceBase(
   return updateBaseRecord(root, updates, { fsLike, version, commit });
 }
 
-// A sidecar written AFTER install finalized its record (update-harness's model-router sidecar):
+// A sidecar written AFTER install finalized its record (an older updater's model-router sidecar):
 // register its upstream bytes as pending directly. No record => nothing to attach it to.
 export function registerPending(root, rel, theirs, { fsLike = nodeFs, hash }) {
   const rec = readBaseRecord(root, { fsLike });

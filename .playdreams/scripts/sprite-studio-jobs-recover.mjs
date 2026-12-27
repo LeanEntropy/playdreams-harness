@@ -116,6 +116,29 @@ export function inspectJobRecord(root, itemId, locator) {
   return fault ? { reason: fault } : { rec };
 }
 
+/**
+ * The result of an image another host closed while this one stood still (it collected the image by
+ * its request id), or null while the record is still open. That host stored and billed it already.
+ */
+export function closedElsewhere(root, imageId) {
+  const { rec } = inspectJobRecord(root, imageId);
+  if (!TERMINAL.has(rec?.jobState)) return null;
+  return {
+    imageId,
+    ok: rec.jobState === "succeeded",
+    slug: rec.result?.slug ?? null,
+    boundTo: rec.result?.boundTo ?? null,
+    error: rec.error,
+    verdict: null,
+    billingStatus: rec.billingStatus,
+    actualUsd: rec.actualUsd,
+  };
+}
+
+/** Did a sweep hand this image to a human as "outcome unknown" while its own host stood still? */
+export const givenUpElsewhere = (root, imageId) =>
+  inspectJobRecord(root, imageId).rec?.jobState === "submitted-without-job-id";
+
 // EXPORTED so a video take reuses the identical crash-recovery decision on its take.json (Task 9),
 // passing a `locator`; the image sweep calls it with none (jobs/<imageId>.json). The decision, the
 // submitted-without-job-id demotion and the dead-lease clear are all one place for both kinds.

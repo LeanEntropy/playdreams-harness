@@ -258,3 +258,16 @@ test("redactSecrets is idempotent — a second pass changes nothing", () => {
     assert.equal(redactSecrets(once), once);
   }
 });
+
+test("every key shape with a provider's prefix is known to the scrub and to findings too", async () => {
+  const { scrubString } = await import("./outbound-scrub.mjs");
+  const { sourceUrlRefusals } = await import("./research-finding.mjs");
+  const tail = "0a1b2c3d4e5f6a7b"; // a stand-in, no key
+  for (const prefix of ["cc_", "glpat-", "sk_live_", "sk-"]) {
+    const key = `${prefix}${tail}`;
+    assert.ok(!redactSecrets(`x ${key} y`).includes(tail), prefix);
+    assert.ok(!scrubString(`x ${key} y`, {}).includes(tail), prefix);
+    assert.ok(sourceUrlRefusals(`https://example.com/${key}`).length > 0, prefix);
+  }
+  assert.equal(scrubString("cc_compiler_flags_debug", {}), "cc_compiler_flags_debug");
+});

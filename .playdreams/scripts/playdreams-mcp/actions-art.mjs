@@ -6,6 +6,7 @@
 import { generateJob, JOB_SHAPE } from "../art-gen-job.mjs";
 import { isJob, jobQuote, resolveJobPlan } from "../art-gen-job-plan.mjs";
 import { blobPath, freezePlan } from "../art-plan-store.mjs";
+import { withBackend } from "../image-backend-choice.mjs";
 import {
   parseEstimateBody,
   parseGenerateBody,
@@ -17,6 +18,7 @@ import { spendCaps } from "../sprite-studio-budget.mjs";
 import { assertBindable, readImage } from "../sprite-studio-collection.mjs";
 import { spawnGenerateCli } from "../sprite-studio-image-run.mjs";
 import { generateImage, readArtDirection } from "../sprite-studio-images.mjs";
+import { runPaid } from "../sprite-studio-paid-work.mjs";
 import { paths } from "../sprite-studio-paths.mjs";
 import { FRAME_SCHEMA } from "../sprite-studio-take-frames.mjs";
 import { takeOffer, takeQuote } from "../sprite-studio-take-plan.mjs";
@@ -62,9 +64,12 @@ const TAKE_SHAPE = {
 
 /** The image body as the route parses it, plus its upper-bound quote. */
 function imagePlan(args, deps) {
-  const b = parseGenerateBody(args);
+  const b = parseGenerateBody(withBackend(args, deps?.studio?.cfg));
   const est = estimateBatchUsd({ ...b, cfg: deps?.studio?.cfg ?? {} });
-  return { b, quote: { usd: est.upperBoundUsd, model: b.model, count: b.count } };
+  return {
+    b,
+    quote: { usd: est.upperBoundUsd, backend: b.backend, model: b.model, count: b.count },
+  };
 }
 
 /**
@@ -99,6 +104,8 @@ const entry = (name, description, schema, handler, over = {}) => ({
   ...over,
 });
 
+const imageLabel = (a) => `image for ${a.subject ?? a.characterId ?? "the gallery"}`;
+
 export const ART_ACTIONS = [
   entry(
     "art_quote",
@@ -110,7 +117,7 @@ export const ART_ACTIONS = [
     }),
     ({ kind, ...a }, deps) => {
       if (kind === "take") return takeQuote(takeOffer(deps?.studio ?? {}, a));
-      const { backend, model, size, quality, count } = a;
+      const { backend, model, size, quality, count } = withBackend(a, deps?.studio?.cfg);
       const b = parseEstimateBody({ backend, model, size, quality, count });
       if (deps?.studio?.cfg?.secretsPresent) assertBackendKey(deps.studio.cfg, b.backend);
       const est = estimateBatchUsd({ ...b, cfg: deps?.studio?.cfg ?? {} });
@@ -136,14 +143,16 @@ export const ART_ACTIONS = [
     async (args, deps, meta) => {
       const studio = studioOf(deps);
       if (meta.plan?.job || isJob(args)) {
-        const { results, ...rest } = await generateJob(studio, meta.plan, meta.planDigest, {
-          idempotencyKey: keyOf(meta),
-          actor: actorOf(deps, meta),
-          actorEnv: actorEnv(actorOf(deps, meta)),
-          approved: approvedOf(meta),
-          // A job's --out lands in the call's resolved checkout only (plan 2026-11-18 §9).
-          target: meta.target,
-        });
+        const job = () =>
+          generateJob(studio, meta.plan, meta.planDigest, {
+            idempotencyKey: keyOf(meta),
+            actor: actorOf(deps, meta),
+            actorEnv: actorEnv(actorOf(deps, meta)),
+            approved: approvedOf(meta),
+            // A job's --out lands in the call's resolved checkout only (plan 2026-11-18 §9).
+            target: meta.target,
+          });
+        const { results, ...rest } = await runPaid(studio.paidWork, imageLabel(args), job);
         return { ...rest, ...untrusted({ results: results ?? [] }) };
       }
       const repoRoot = studio.repoRoot ?? ".";
@@ -156,29 +165,32 @@ export const ART_ACTIONS = [
         : readArtDirection(repoRoot);
       const env = actorEnv(actorOf(deps, meta));
       const runCli = studio.runCli ?? spawnGenerateCli;
-      const out = await generateImage(
-        studio.root,
-        {
-          ...b,
-          fromImagePath: refs?.[0] ? blobPath(repoRoot, refs[0]) : undefined,
-          artDirectionPath: art.path,
-          artDirectionFingerprint: art.fingerprint,
-          idempotencyKey: keyOf(meta),
-          requestDigest: requestDigest(b),
-          operationId: opId(),
-          runStartedAt: studio.runStartedAt,
-          caps: studio.caps ?? spendCaps(studio.repoRoot ?? ".", process.env),
-          approved: approvedOf(meta),
-          cfg: studio.cfg,
-          now: studio.now,
-          actor: actorOf(deps, meta),
-        },
-        {
-          runCli: (x) => runCli({ ...x, actorEnv: env }),
-          repoRoot: studio.repoRoot,
-          now: studio.now,
-        },
-      );
+      const generate = () =>
+        generateImage(
+          studio.root,
+          {
+            ...b,
+            fromImagePath: refs?.[0] ? blobPath(repoRoot, refs[0]) : undefined,
+            artDirectionPath: art.path,
+            artDirectionFingerprint: art.fingerprint,
+            idempotencyKey: keyOf(meta),
+            requestDigest: requestDigest(b),
+            operationId: opId(),
+            runStartedAt: studio.runStartedAt,
+            caps: studio.caps ?? spendCaps(studio.repoRoot ?? ".", process.env),
+            approved: approvedOf(meta),
+            cfg: studio.cfg,
+            now: studio.now,
+            actor: actorOf(deps, meta),
+          },
+          {
+            runCli: (x) => runCli({ ...x, actorEnv: env }),
+            repoRoot: studio.repoRoot,
+            now: studio.now,
+            paid: studio.paidWork,
+          },
+        );
+      const out = await runPaid(studio.paidWork, imageLabel(args), generate);
       const { results, ...rest } = batchEnvelope(out);
       return { ...rest, ...untrusted({ results: results ?? [] }) };
     },
@@ -217,12 +229,16 @@ export const ART_ACTIONS = [
   ),
   entry(
     "art_retake",
-    "Generate a new take from a stored take's own request (prompt, model, duration); prompt and count may override. Paid, same approval flow.",
-    closed({ ...TAKE_IDS, prompt: str(4000, "a replacement prompt"), count: int(1, 4, "takes") }, [
-      "characterId",
-      "actionId",
-      "takeId",
-    ]),
+    "Redo a stored take with its own request; prompt, model and count may override. Paid, same approval flow.",
+    closed(
+      {
+        ...TAKE_IDS,
+        prompt: str(4000, "a new prompt"),
+        model: str(64, "once the user agreed"),
+        count: int(1, 4, "takes"),
+      },
+      ["characterId", "actionId", "takeId"],
+    ),
     (args, deps, meta) => runTakes(retakeBody(args, deps), deps, meta),
     {
       paid: true,

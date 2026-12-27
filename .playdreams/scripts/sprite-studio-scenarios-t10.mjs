@@ -1,15 +1,15 @@
 // Task 10's browser scenario: the in-page Generate flow drives reserve → submit → poll → succeed
 // against a STUB provider registered only in this scratch project (injected as ss.deps, never a live
-// call — $0). The stub reuses Veo's real, pure estimateCost so the reserved cost the modal and the
+// call — $0). The stub reuses Omni's real, pure estimateCost so the reserved cost the modal and the
 // server agree on is the mode-table figure; only the network calls (submit/poll/fetchResult) are
 // faked, and the extraction seam is a no-op so no ffmpeg is needed. The phase's `steps`/`expect` run
 // in the browser; `fixture` and `ssDeps` run in the scenario's own node process.
 import { writeFileSync } from "node:fs";
 import { makeScratchRepo } from "./sprite-studio-fixture.mjs";
-import { estimateCost, info } from "./video-providers/veo.mjs";
+import { estimateCost, info } from "./video-providers/omni.mjs";
 
 // A stub video provider: submit accepts, the first poll is still running (no progress → the UI shows
-// an indeterminate bar), the second reports success. `info` and `estimateCost` are Veo's own (pure,
+// an indeterminate bar), the second reports success. `info` and `estimateCost` are Omni's own (pure,
 // no network) so the offerable models/modes and the reserved price are the real ones; only the
 // network calls are faked.
 // The stub consumes no frames, so its models declare no conditioning: the route then skips resolving

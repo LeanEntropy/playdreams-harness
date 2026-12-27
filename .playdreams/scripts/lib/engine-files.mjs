@@ -12,6 +12,7 @@
 //                                                     its other readers are Godot/reference-lane only
 //                                                     or degrade gracefully when it is absent)
 //   .playdreams/code-templates/**                   -> godot (GDScript helpers + the catalog's clone target)
+//   .claude/commands/upgrade-engine.md              -> godot (it verifies and pins a Godot version)
 //   an engine-tagged GAME_FACING_SEEDS entry        -> its tag (via opts.seedEngineTag)
 import nodeFs from "node:fs";
 import nodePath from "node:path";
@@ -32,6 +33,7 @@ const OWNED_TREES = [
   [".playdreams/mcp-servers/godot-game-engineering/", "godot"],
   [".playdreams/code-templates/", "godot"],
 ];
+const OWNED_FILES = new Map([[".claude/commands/upgrade-engine.md", "godot"]]);
 
 const norm = (rel) =>
   String(rel ?? "")
@@ -47,6 +49,7 @@ export function engineOwnerOf(rel, { seedEngineTag = () => null } = {}) {
   const m = p.match(/^\.playdreams\/engines\/([^/]+)\/(.+)$/);
   if (m) return ENGINES.includes(m[1]) && !SHARED_ENGINE_FILES.has(m[2]) ? m[1] : null;
   for (const [prefix, owner] of OWNED_TREES) if (p.startsWith(prefix)) return owner;
+  if (OWNED_FILES.has(p)) return OWNED_FILES.get(p);
   const tag = seedEngineTag(p);
   return ENGINES.includes(tag) ? tag : null;
 }
@@ -101,7 +104,7 @@ function removeEmptyParents(fsLike, targetRoot, rel) {
 
 /**
  * Settle the copies of an engine-foreign file the target already holds. `dests` are
- * target-relative paths; `isStock(text)` says whether a copy's bytes are a shipped stock version.
+ * target-relative paths; `isStock(text, bytes)` says whether a copy is a shipped stock version.
  * Stock copies are removed (with the dirs that removal empties); anything else — including a copy
  * that cannot be read or proven — is kept. A dry run reports the same split and touches nothing.
  */
@@ -119,7 +122,8 @@ export function settleForeignCopies({
     if (!fsLike.existsSync(abs)) continue;
     let stock = false;
     try {
-      stock = isStock(String(fsLike.readFileSync(abs, "utf8")));
+      const bytes = fsLike.readFileSync(abs);
+      stock = isStock(String(bytes), bytes);
     } catch {
       stock = false;
     }

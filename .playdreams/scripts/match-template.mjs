@@ -7,7 +7,7 @@ import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { fixLine } from "./lib/pd-key-reasons.mjs";
 import { templatesToken } from "./lib/pd-key-resolve.mjs";
 import { PD_TEMPLATES_ORIGIN, pdOriginOf } from "./lib/pd-origins.mjs";
-import { loadState, saveState, stampTemplateScan, STATE_PATH } from "./scope-state.mjs";
+import { loadState, STATE_PATH, saveState, stampTemplateScan } from "./scope-state.mjs";
 import { report, unverifiable, verdict } from "./verdict.mjs";
 
 // Matches a free-text game idea (and/or an explicit genre id) against the code-
@@ -246,9 +246,13 @@ export function parseCliArgs(argv) {
 if (isEntrypoint(import.meta.url)) {
   loadEnvOrExit(process.cwd());
   const refuse = (reason) => report("templates", verdict({ status: "fail", reason }));
-  const { asJson, genreId, engineFlag, query, recordNone: record } = parseCliArgs(
-    process.argv.slice(2),
-  );
+  const {
+    asJson,
+    genreId,
+    engineFlag,
+    query,
+    recordNone: record,
+  } = parseCliArgs(process.argv.slice(2));
   // Discovery may explore another engine. A ledger write must use the project's catalog.
   const projectEngine = record || !engineFlag ? loadState()?.engine?.engine : undefined;
   const engine = engineFlag || projectEngine;

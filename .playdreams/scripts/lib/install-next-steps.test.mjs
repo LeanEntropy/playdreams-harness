@@ -60,7 +60,10 @@ test("external tools are explained per engine, with how to install them later", 
   const godot = text({ engine: "godot", tools: { ran: false } });
   assert.match(godot, /helper tools from other developers \("external tools"\)/);
   assert.match(godot, /context7: looks up current documentation/);
-  assert.match(godot, /GoPeak: connects Claude to a running Godot editor/);
+  assert.match(
+    godot,
+    /GoPeak: connects Claude to a running Godot editor.*off until you set "editorBridge": "gopeak"/,
+  );
   assert.match(godot, /node \.playdreams\/scripts\/tool-currency\.mjs install/);
   assert.match(godot, /cd \.playdreams\/mcp-servers && npm install/);
   const web = text({ engine: "web", tools: { ran: true, ok: true } });

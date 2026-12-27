@@ -5,8 +5,10 @@
 //
 // The invariant the lifecycle exists to hold: EVERY failure path records the spend. Nothing
 // silently becomes zero, and nothing that provably never reached the provider stays pinned.
+
+import { spendCall } from "./generator-spend.mjs";
 import { canonicalModelId } from "./image-model-profiles.mjs";
-import { DEFAULT_MODEL } from "./sprite-studio-backends.mjs";
+import { DEFAULT_BACKEND, DEFAULT_MODEL } from "./sprite-studio-backends.mjs";
 import { reserve, spendCaps } from "./sprite-studio-budget.mjs";
 import { allocateImageIds } from "./sprite-studio-collection.mjs";
 import { releaseUnsubmitted, runOne } from "./sprite-studio-image-item.mjs";
@@ -14,6 +16,7 @@ import { estimateImageRequest } from "./sprite-studio-image-plan.mjs";
 import { beginLease as beginLeaseDefault, spawnGenerateCli } from "./sprite-studio-image-run.mjs";
 import { readJobRecord } from "./sprite-studio-jobs.mjs";
 import { inspectJobRecord } from "./sprite-studio-jobs-recover.mjs";
+import { NOT_STARTED } from "./sprite-studio-paid-work.mjs";
 import { readCharacter } from "./sprite-studio-store-core.mjs";
 
 // Request shaping and pricing live next door; re-exported so this module remains the one public
@@ -43,6 +46,12 @@ function replayResult(root, itemId, characterId) {
     : { ...base, jobState: null, reason };
 }
 
+/** An item a closing host released before anything was sent for it. */
+const notStarted = (imageId) => ({
+  ...{ imageId, ok: false, slug: null, boundTo: null, verdict: null },
+  ...{ error: NOT_STARTED, billingStatus: "not-charged", actualUsd: 0 },
+});
+
 /**
  * A batch of images, with or without a subject.
  *
@@ -60,6 +69,7 @@ export async function generateImage(root, opts, deps = {}) {
     now = opts.now ?? (() => new Date().toISOString()),
     leaseTtlMs,
     heartbeatMs,
+    paid, // the host's paid work (sprite-studio-paid-work.mjs); none for a command
   } = deps;
   // Reading the subject here is also the fail-fast: an unknown character is refused before the
   // ledger is touched, exactly as it was when the document was a required parameter.
@@ -91,6 +101,14 @@ export async function generateImage(root, opts, deps = {}) {
     runStartedAt: opts.runStartedAt,
     now,
     models: canonicalModelId(opts.model ?? DEFAULT_MODEL),
+    calls: Array(opts.count).fill([
+      spendCall({
+        provider: opts.backend ?? DEFAULT_BACKEND,
+        model: opts.model ?? DEFAULT_MODEL,
+        size: opts.size,
+        quality: opts.quality,
+      }),
+    ]),
     // The allocation takes images.lock and NOTHING else now: no character, so no store.lock and
     // no ifMatchRev interaction. The lock order ledger.lock -> images.lock is unchanged in shape.
     allocate: () => allocateImageIds(root, opts.count, { now }).imageIds,
@@ -106,7 +124,12 @@ export async function generateImage(root, opts, deps = {}) {
 
   const results = [];
   try {
-    for (const imageId of reservation.items)
+    for (const imageId of reservation.items) {
+      if (paid?.closing) {
+        releaseUnsubmitted(root, opts.operationId, imageId, perItemUsd, NOT_STARTED);
+        results.push(notStarted(imageId));
+        continue;
+      }
       results.push(
         await runOne(root, item, imageId, {
           runCli,
@@ -118,6 +141,7 @@ export async function generateImage(root, opts, deps = {}) {
           heartbeatMs,
         }),
       );
+    }
   } catch (e) {
     // runOne resolves its own item on every path it can foresee; this is the unforeseen one.
     // Items run in order, so results.length indexes the one that threw — left alone deliberately,

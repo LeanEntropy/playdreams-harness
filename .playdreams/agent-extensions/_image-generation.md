@@ -1,6 +1,6 @@
 # Image Generation Guide
 
-AI image generation runs through the harness tool `jen-generate.mjs`, NOT a
+AI image generation runs through `art-gen.mjs`, on the user's own provider keys, NOT a
 hosted service. The pd-asset-bank MCP is still the place to **search** for CC0 art —
 it is no longer the generation path.
 
@@ -25,12 +25,11 @@ agent's direct `jen-generate-cli.mjs` call; the deny prints the matching art-gen
 
 ## Backends
 
-`jen-generate.mjs` is one interface over three backends, selected by
-`JEN_DEFAULT_ART_TOOL` in `.env` (legacy `JEN_BACKEND` still honored; resolved via `jen-config.mjs`):
+A run uses the `--backend` given, else the backend of the `--model` given, else
+`JEN_DEFAULT_ART_TOOL` in `.env` (`openai`, `google` or `runcomfy`; legacy `JEN_BACKEND` still
+honored), else `openai`. The quote names the backend and model that will be charged.
 
-- `runcomfy` — RunComfy Models API (default; key `RUNCOMFY_TOKEN`).
-- `comfyui-local` — a local ComfyUI instance (no per-image cost).
-- `openai` — OpenAI-direct GPT-Image (default `gpt-image-2.5-flare`; `gpt-image-2.6-sunburst`,
+- `openai` (default) — OpenAI-direct GPT-Image (default `gpt-image-2.5-flare`; `gpt-image-2.6-sunburst`,
   `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst` and `gpt-image-2` via `--model`; key
   `OPENAI_API_KEY`). Quality tiers are PER MODEL: the 2.5 and 2.6 families take
   `low|medium|high|xhigh|max|auto`, `gpt-image-2` takes `low|medium|high|auto`. Every model and tier
@@ -41,6 +40,11 @@ agent's direct `jen-generate-cli.mjs` call; the deny prints the matching art-gen
   `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`; key `GEMINI_API_KEY`).
   Google quotes are one total: image output + estimated input and thinking tokens. After each call
   the cost ledger records what Google billed (usageMetadata), and that is the figure shown.
+- `runcomfy` — RunComfy Models API (key `RUNCOMFY_TOKEN`): FLUX by default. `gpt-image-2` runs here
+  too as an opt-in, `--backend runcomfy --model gpt-image-2` ($0.02 / $0.059 / $0.27 for low /
+  medium / high at 1k, no references, flat key).
+- `comfyui-local` — not usable yet: it needs a prebuilt ComfyUI workflow that art-gen does not build,
+  so it is refused before the quote.
 
 **Per-model facts live in ONE module:** `image-model-profiles.mjs` (data in
 `image-model-profiles-openai.mjs` and `-google.mjs`) holds each model's API, ref cap, alpha method,
@@ -72,12 +76,10 @@ file. Check `secretsPresent` before relying on a backend:
 node -e "import('./.playdreams/scripts/jen-config.mjs').then(m=>{const c=m.loadJenConfig('.');console.log(JSON.stringify(c.secretsPresent))})"
 ```
 
-**Backend preference (once the source is `genai`): ComfyUI first.** Generate real mockups + assets
-through `runcomfy` or `comfyui-local`. Only if NO ComfyUI backend is reachable, fall back to the
-harness's own deterministic SVG / derive-from-generator path — placeholder-grade, NOT a preferred
-method: when you resort to it, **flag the user explicitly** ("no ComfyUI backend available — using
-deterministic SVG placeholders; wire RUNCOMFY_TOKEN or a local ComfyUI to generate real art, or pick
-the asset-bank / web CC0 source instead").
+**No usable backend.** With no provider key, the last resort is the harness's own deterministic SVG /
+derive-from-generator path. It is placeholder-grade: **flag the user explicitly** ("no image backend
+is configured, using deterministic SVG placeholders; add OPENAI_API_KEY, GEMINI_API_KEY or
+RUNCOMFY_TOKEN for real art, or pick the asset-bank / web CC0 source instead").
 
 ## How to Generate
 
@@ -229,9 +231,8 @@ them as `inline_data` parts; openai sends them as `image[]` multipart parts on `
 `--model` — `blackforestlabs/flux-3/image-edit` (1-10 refs, $0.055 at 1k) or
 `blackforestlabs/flux-2/dev/edit` (1-3 refs); registry in `runcomfy-models.mjs`. A local ref goes
 as a data URI, `--ref role:https://…` passes a hosted URL through; name images by position in the
-prompt ("image 1", "image 2"). A RunComfy text-to-image model and `comfyui-local` take no refs: the
-CLI warns and drops them, and the library refuses such a request rather than billing a text-only
-generation.
+prompt ("image 1", "image 2"). A RunComfy text-to-image model, `gpt-image-2` on RunComfy included,
+takes no refs: art-gen refuses the job rather than billing a text-only generation.
 
 **An edit that changes the canvas SHAPE is an early reject.** On an edit, the output's aspect is
 compared with the base image (the first ref). Off by more than 2% (a 1672x941 base back as
@@ -241,11 +242,11 @@ compared with the base image (the first ref). Off by more than 2% (a 1672x941 ba
 to the frame. A hosted-URL ref has no bytes to read, so it is not checked.
 
 **What a dry run can and cannot catch.** It runs every precondition decidable *without a network*:
-the format/background rules, an unknown backend, a `comfyui-local` request with no `workflow`, a
+the format/background rules, an unknown backend, `comfyui-local`,
 refs on a model that takes none (or an edit model with none), and a ref request that breaks
 the transport's own limits (more than 16 refs, a ref with no bytes, an unsupported MIME type).
 It cannot know anything needing the network — whether a key is valid, whether a model
-exists, quota, whether the backend is up — and it deliberately skips the CLI's key/probe/fallback
+exists, quota, whether the backend is up — and it skips the CLI's key and probe
 preflight, which makes backend calls. A dry run is a proof about the *request*, never the *service*.
 
 **What native alpha is and is not good for.** Measured against the real API: soft edges and
@@ -331,7 +332,8 @@ cheap part.
 ## Cost approval gate
 
 Every generation costs money. `art-gen.mjs quote` (or `generate --dry-run`) prices the job, and
-art-gen enforces the gate itself. The limits are in `.playdreams/config.json` under `costLedger`;
+art-gen enforces the gate itself. The generator checks the same limits again before every paid call,
+whatever starts it, so no other route gets round them. The limits are in `.playdreams/config.json` under `costLedger`;
 an env var can only lower one. The full rules are in `_art-studio.md` § Cost and approvals:
 
 - `requireApprovalAboveUsd`: above it, the job answers `APPROVAL_REQUIRED`. **Ask the human.**
@@ -339,29 +341,21 @@ an env var can only lower one. The full rules are in `_art-studio.md` § Cost an
   Never raise one yourself: file `budget.mjs request` and ask the human (§ Budget requests there).
 - Report spend with `node .playdreams/scripts/cost-ledger.mjs --report`.
 
-## RunComfy reliability (built into `jen-generate`)
+## When a generation fails
 
-FLUX-2-dev on RunComfy fails transiently a lot (field data: empty `output.image`, or
-`status:'completed'` whose result body carries `status:'failed'`+code 3043). `jen-generate`
-now handles this so callers don't see opaque failures or corrupt files:
+- **One paid submit, never repeated.** `jen-generate` has no retry loop. On RunComfy a spare token is
+  tried only when the submit is refused before acceptance (401, 402, 403, 429). Once a job is
+  accepted, a failed, empty or timed-out result ends with an error naming the request id: decide
+  whether to pay again. The poll waits at most 240 s.
+- **A failure can still cost money.** It counts as $0 only when the provider refused the request
+  (400, 401, 402, 403, 404, 422, 429) or was never reached. A server error, a timeout, a dropped
+  connection or an unreadable answer keeps its estimate against the cap.
+- **The real error surfaces**, with the provider's `errorCode` (FLUX-2-dev often reports 3043).
+- **The format is checked on write.** RunComfy can return JPEG when PNG was asked for; the file gets
+  the right extension, so use the returned `imagePath`.
 
-- **Transient retry/requeue** — a failed/empty result is classified `retryable` and a fresh job
-  is requeued (`maxAttempts`, default 3); the poll waits past the result-body lag (timeout 240s).
-- **A wall-clock budget across the WHOLE retry loop** — `totalBudgetMs`, default **360 s**. A
-  per-attempt timeout is not a budget: a reachable-but-stuck backend fails every job, so 3 × 240 s
-  (plus a caller's second pass) burned ~40 min for nothing. No attempt now *starts* past the
-  deadline and each poll is clamped to what remains, so the loop fails within `totalBudgetMs` with
-  `RunComfy budget exhausted after Xms (limit Yms)` rather than `maxAttempts × timeoutMs`.
-- **Real errors surface** — a `failed` result reports its `errorCode` (e.g. 3043), not a generic
-  "no output.image".
-- **Format is verified on write** — RunComfy returns JPEG even when PNG is requested; the writer
-  sniffs magic bytes and saves under the correct extension (use the **returned `imagePath`**, which
-  may differ from the requested `outPath`), so Godot never hits `ERR_FILE_CORRUPT`.
-- **Failures aren't billed** — a failed generation records `actualCostUsd:0`, so the monthly budget
-  gate isn't inflated by phantom spend.
-
-When the backend is down across attempts, prefer the deterministic path (e.g. `recolor.mjs` for
-faction-twin assets) and flag the user, rather than burning the attempt budget.
+When a backend keeps failing, name another one, or use a deterministic path (`recolor.mjs` for
+faction twins) and tell the user.
 
 A cutout the flat key cannot separate, a normal map for lit 2D art, or a depth map for parallax
 comes from Nano Banana 3 perception: `_art-perception.md`.
@@ -369,8 +363,8 @@ comes from Nano Banana 3 perception: `_art-perception.md`.
 ## After generating — import into the engine
 
 Run the import-preset writer so the asset lands with correct Godot settings
-(texture filter, mipmaps, sRGB vs. linear, WebGL2-safe compression — auto-detected
-from the path):
+(mipmaps, normal-map and WebGL2-safe compression, audio looping), detected from the folder and file
+name. Texture filter is a project or node setting in Godot 4, not an import one:
 
 ```bash
 node .playdreams/scripts/jen-import-presets.mjs art/dragon_enemy.png
@@ -386,9 +380,9 @@ refs, cost). Art made anywhere else — by hand or in an external tool — is re
 
 ## Rules
 
-- **Source first, then ComfyUI** — only generate when the chosen source is `genai`; then prefer `runcomfy` / `comfyui-local`; the deterministic SVG / derive fallback is a last resort, and you must flag the user when you use it.
+- **Source first** — only generate when the chosen source is `genai`; the deterministic SVG / derive fallback is a last resort, and you must flag the user when you use it.
 - **Single-frame only** — never request sprite sheets or animations.
-- **Always pass `--art-direction`** so palette/style stay consistent across assets.
+- **Keep the art direction current**: art-gen pins `art-direction.json` to every job, so palette and style stay consistent.
 - **One output image per item** — each generate call/batch item yields one image; a batch may contain multiple items.
 - **Honor the cost gate** — approval above `requireApprovalAboveUsd`; stop at budget.
 - **Exact text is never generated** — render it with the `text-overlay` skill and composite it. The CLI refuses a prompt that quotes words and calls them text — a sign, title, label, caption (`--allow-painted-text` only for deliberate unreadable in-world text).
@@ -406,7 +400,7 @@ refs, cost). Art made anywhere else — by hand or in an external tool — is re
 Every generated image should match the project's art direction:
 - Read `.playdreams/var/jen/art-direction.json` (the only art-direction path) for
   `palette`, `artStyle`, `visualVibe`, and `mood`.
-- Pass it via `--art-direction`; the de-sloppify pass injects the palette into the
-  prompt head so the model honors it.
+- art-gen passes it along; the de-sloppify pass adds the palette to the prompt so the model
+  honors it.
 - Don't mix sourced (asset-bank) and generated sprites in the same visual category
   — single source per layer.

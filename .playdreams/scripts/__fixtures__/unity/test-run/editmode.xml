@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="18" result="Failed(Child)" total="18" passed="5" failed="10" inconclusive="1" skipped="2" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.0845727">
+  <test-suite type="TestSuite" id="1000" name="proj" fullname="proj" runstate="Runnable" testcasecount="18" result="Failed" site="Child" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.084573" total="18" passed="5" failed="10" inconclusive="1" skipped="2" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1025" name="Game.EditTests.dll" fullname="C:/unity-b1/proj/Library/ScriptAssemblies/Game.EditTests.dll" runstate="Runnable" testcasecount="18" result="Failed" site="Child" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.072119" total="18" passed="5" failed="10" inconclusive="1" skipped="2" asserts="0">
+      <properties>
+        <property name="_PID" value="52128" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1026" name="Game" fullname="Game" runstate="Runnable" testcasecount="18" result="Failed" site="Child" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.071645" total="18" passed="5" failed="10" inconclusive="1" skipped="2" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1027" name="Tests" fullname="Game.Tests" runstate="Runnable" testcasecount="18" result="Failed" site="Child" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.071456" total="18" passed="5" failed="10" inconclusive="1" skipped="2" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestFixture" id="1001" name="EditSamples" fullname="Game.Tests.EditSamples" classname="Game.Tests.EditSamples" runstate="Runnable" testcasecount="15" result="Failed" site="Child" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.063798" total="15" passed="4" failed="8" inconclusive="1" skipped="2" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="ParameterizedMethod" id="1010" name="Cases" fullname="Game.Tests.EditSamples.Cases" classname="Game.Tests.EditSamples" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.032247" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1008" name="Cases(1,&quot;a,b&quot;,0)" fullname="Game.Tests.EditSamples.Cases(1,&quot;a,b&quot;,0)" methodname="Cases" classname="Game.Tests.EditSamples" runstate="Runnable" seed="68281665" result="Passed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.016423" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1009" name="Cases(2,&quot;x\&quot;y&quot;,7)" fullname="Game.Tests.EditSamples.Cases(2,&quot;x\&quot;y&quot;,7)" methodname="Cases" classname="Game.Tests.EditSamples" runstate="Runnable" seed="1160123125" result="Failed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.008492" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: 7
+  But was:  0
+]]></message>
+                  <stack-trace><![CDATA[at Game.Tests.EditSamples.Cases (System.Int32 a, System.String b, System.Int32 want) [0x00000] in C:\unity-b1\proj\Assets\Tests\Edit\EditSamples.cs:13]]></stack-trace>
+                </failure>
+              </test-case>
+            </test-suite>
+            <test-suite type="ParameterizedMethod" id="1012" name="Expected" fullname="Game.Tests.EditSamples.Expected" classname="Game.Tests.EditSamples" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.001064" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1011" name="Expected(3)" fullname="Game.Tests.EditSamples.Expected(3)" methodname="Expected" classname="Game.Tests.EditSamples" runstate="Runnable" seed="889088288" result="Passed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000421" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-case id="1003" name="FailsAssert" fullname="Game.Tests.EditSamples.FailsAssert" methodname="FailsAssert" classname="Game.Tests.EditSamples" runstate="Runnable" seed="34665858" result="Failed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000673" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[  a <grace> & "day"
+  Expected: 2
+  But was:  0
+]]></message>
+                <stack-trace><![CDATA[at Game.Tests.EditSamples.FailsAssert () [0x00000] in C:\unity-b1\proj\Assets\Tests\Edit\EditSamples.cs:8]]></stack-trace>
+              </failure>
+            </test-case>
+            <test-case id="1016" name="FrameFailsAssert" fullname="Game.Tests.EditSamples.FrameFailsAssert" methodname="FrameFailsAssert" classname="Game.Tests.EditSamples" runstate="Runnable" seed="676330896" result="Failed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.005783" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[  Expected: 5
+  But was:  0
+]]></message>
+                <stack-trace><![CDATA[at Game.Tests.EditSamples+<FrameFailsAssert>d__11.MoveNext () [0x0002e] in C:\unity-b1\proj\Assets\Tests\Edit\EditSamples.cs:18]]></stack-trace>
+              </failure>
+            </test-case>
+            <test-case id="1015" name="FramePasses" fullname="Game.Tests.EditSamples.FramePasses" methodname="FramePasses" classname="Game.Tests.EditSamples" runstate="Runnable" seed="1795001966" result="Passed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000833" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1017" name="FrameThrows" fullname="Game.Tests.EditSamples.FrameThrows" methodname="FrameThrows" classname="Game.Tests.EditSamples" runstate="Runnable" seed="1797332694" result="Failed" label="Error" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.002017" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[System.InvalidOperationException : boom & <bang> "q"]]></message>
+                <stack-trace><![CDATA[  at Game.Tests.EditSamples+<FrameThrows>d__12.MoveNext () [0x0002e] in C:\unity-b1\proj\Assets\Tests\Edit\EditSamples.cs:19 ]]></stack-trace>
+              </failure>
+            </test-case>
+            <test-case id="1005" name="Ignored" fullname="Game.Tests.EditSamples.Ignored" methodname="Ignored" classname="Game.Tests.EditSamples" runstate="Ignored" seed="54567019" result="Skipped" label="Ignored" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000195" asserts="0">
+              <properties>
+                <property name="_SKIPREASON" value="later" />
+              </properties>
+              <reason>
+                <message><![CDATA[later]]></message>
+              </reason>
+            </test-case>
+            <test-case id="1006" name="IgnoredInside" fullname="Game.Tests.EditSamples.IgnoredInside" methodname="IgnoredInside" classname="Game.Tests.EditSamples" runstate="Runnable" seed="447717199" result="Skipped" label="Ignored" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000457" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <reason>
+                <message><![CDATA[inside]]></message>
+              </reason>
+            </test-case>
+            <test-case id="1007" name="Inconclusive" fullname="Game.Tests.EditSamples.Inconclusive" methodname="Inconclusive" classname="Game.Tests.EditSamples" runstate="Runnable" seed="61435168" result="Inconclusive" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000373" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <reason>
+                <message><![CDATA[dunno]]></message>
+              </reason>
+            </test-case>
+            <test-case id="1013" name="LogsError" fullname="Game.Tests.EditSamples.LogsError" methodname="LogsError" classname="Game.Tests.EditSamples" runstate="Runnable" seed="1025874769" result="Failed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.002727" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[Unhandled log message: '[Error] bad log'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                <stack-trace><![CDATA[Game.Tests.EditSamples:LogsError () (at Assets/Tests/Edit/EditSamples.cs:15)]]></stack-trace>
+              </failure>
+              <output><![CDATA[bad log
+]]></output>
+            </test-case>
+            <test-case id="1014" name="MissingLog" fullname="Game.Tests.EditSamples.MissingLog" methodname="MissingLog" classname="Game.Tests.EditSamples" runstate="Runnable" seed="859990032" result="Failed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000990" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[Expected log did not appear: [Error] never]]></message>
+              </failure>
+            </test-case>
+            <test-case id="1002" name="Passes" fullname="Game.Tests.EditSamples.Passes" methodname="Passes" classname="Game.Tests.EditSamples" runstate="Runnable" seed="223558589" result="Passed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000140" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1004" name="Throws" fullname="Game.Tests.EditSamples.Throws" methodname="Throws" classname="Game.Tests.EditSamples" runstate="Runnable" seed="392155416" result="Failed" label="Error" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000192" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[System.InvalidOperationException : boom & <bang> "q"]]></message>
+                <stack-trace><![CDATA[  at Game.Tests.EditSamples.Throws () [0x00000] in C:\unity-b1\proj\Assets\Tests\Edit\EditSamples.cs:9 ]]></stack-trace>
+              </failure>
+            </test-case>
+            <test-case id="1018" name="UnityAssert" fullname="Game.Tests.EditSamples.UnityAssert" methodname="UnityAssert" classname="Game.Tests.EditSamples" runstate="Runnable" seed="748897857" result="Failed" label="Error" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.001268" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[UnityEngine.Assertions.AssertionException : Assertion failure. Values are not equal.
+Expected: 2 == 1]]></message>
+                <stack-trace><![CDATA[  at UnityEngine.Assertions.Assert.Fail (System.String message, System.String userMessage) [0x00043] in <c0fd8ae8787643afae5d87e919fa7291>:0 ]]></stack-trace>
+              </failure>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1023" name="EditSamples+Nested" fullname="Game.Tests.EditSamples+Nested" classname="Game.Tests.EditSamples+Nested" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.001621" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1024" name="InNested" fullname="Game.Tests.EditSamples+Nested.InNested" methodname="InNested" classname="Game.Tests.EditSamples+Nested" runstate="Runnable" seed="1301886109" result="Passed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.000597" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <reason>
+                <message><![CDATA[]]></message>
+              </reason>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1021" name="EditSamplesOneTime" fullname="Game.Tests.EditSamplesOneTime" classname="Game.Tests.EditSamplesOneTime" runstate="Runnable" testcasecount="1" result="Failed" label="Error" site="SetUp" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.001889" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[System.Exception : one time]]></message>
+              <stack-trace><![CDATA[  at Game.Tests.EditSamplesOneTime.Up () [0x00000] in C:\unity-b1\proj\Assets\Tests\Edit\EditSamples.cs:28 ]]></stack-trace>
+            </failure>
+            <test-case id="1022" name="AfterOneTime" fullname="Game.Tests.EditSamplesOneTime.AfterOneTime" methodname="AfterOneTime" classname="Game.Tests.EditSamplesOneTime" runstate="Runnable" seed="1633330792" result="Failed" label="Error" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[OneTimeSetUp: System.Exception : one time]]></message>
+              </failure>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1019" name="EditSamplesSetUp" fullname="Game.Tests.EditSamplesSetUp" classname="Game.Tests.EditSamplesSetUp" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.003028" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-case id="1020" name="AfterSetUp" fullname="Game.Tests.EditSamplesSetUp.AfterSetUp" methodname="AfterSetUp" classname="Game.Tests.EditSamplesSetUp" runstate="Runnable" seed="1891037770" result="Failed" start-time="2026-12-24 22:12:08Z" end-time="2026-12-24 22:12:08Z" duration="0.002118" asserts="0">
+              <properties>
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <failure>
+                <message><![CDATA[SetUp : in setup]]></message>
+                <stack-trace><![CDATA[at Game.Tests.EditSamplesSetUp.Up () [0x00000] in C:\unity-b1\proj\Assets\Tests\Edit\EditSamples.cs:24]]></stack-trace>
+              </failure>
+              <output><![CDATA[Saving results to: C:\unity-b1/out/edit.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

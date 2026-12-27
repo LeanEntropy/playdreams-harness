@@ -22,6 +22,8 @@ export const POST_STEPS = Object.freeze([
   [".playdreams/scripts/migrations/release-ledger.mjs"],
   // The GDS production half is retired: an unfinished legacy story becomes a plan (lib/gds-story-bridge.mjs).
   [".playdreams/scripts/migrations/gds-stories.mjs"],
+  // Says once which lines of the project's own iOS workflow still stop a build over a finding.
+  [".playdreams/scripts/migrations/ios-workflow-notice.mjs"],
 ]);
 
 // The steps for a project's install profile (config.json installProfile): a full install runs them

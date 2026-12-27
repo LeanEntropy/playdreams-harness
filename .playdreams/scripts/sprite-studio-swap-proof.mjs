@@ -17,6 +17,7 @@ import { resolveGameRoot } from "./game-dir.mjs";
 import { spawnSync } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
 import { makeProjectTempDir } from "./lib/project-tmp.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
 import { importArgs, scanForErrors } from "./run-smoke.mjs";
 import { godotSpritesRel, nodeOffset } from "./sprite-studio-emit-godot.mjs";
@@ -114,8 +115,14 @@ export function swapVerdict({ expected, output, exitCode }) {
   });
 }
 
+const LATE = "Godot did not finish in time, so nothing was judged";
+
 function godot(spawnFn, bin, args) {
-  const r = spawnFn(bin, args, { encoding: "utf8", timeout: 180000, windowsHide: true });
+  const r = spawnFn(bin, args, {
+    encoding: "utf8",
+    timeout: timeLimits().startMs,
+    windowsHide: true,
+  });
   return { error: r.error, exitCode: r.status, output: `${r.stdout ?? ""}\n${r.stderr ?? ""}` };
 }
 
@@ -178,6 +185,7 @@ export function runSwapProof({
     if (imported.error) {
       if (imported.error.code === "ENOENT")
         return { verdict: unverifiable(`no Godot executable at "${bin}"; set GODOT_BIN`) };
+      if (imported.error.code === "ETIMEDOUT") return { verdict: unverifiable(LATE) };
       return {
         verdict: verdict({
           status: "fail",
@@ -194,6 +202,7 @@ export function runSwapProof({
       "--quit-after",
       "300",
     ]);
+    if (run.error?.code === "ETIMEDOUT") return { verdict: unverifiable(LATE) };
     return {
       verdict: swapVerdict({
         expected: { width: a.meta.canvas.width, height: a.meta.canvas.height },

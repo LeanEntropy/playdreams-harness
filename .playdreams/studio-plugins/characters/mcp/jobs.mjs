@@ -4,10 +4,13 @@ import { matches } from "../server/schema.mjs";
 import { openJobs, sameActor, validActor } from "../server/jobs.mjs";
 import { exportPreview } from "../server/exporters/index.mjs";
 import { review } from "../server/registration.mjs";
-import { planPublish, publishTint } from "../server/publish.mjs";
+import { planDigest, planPublish, publishTint } from "../server/publish.mjs";
 const spring = readJson("schemas/spring.json");
 const schema = readJson("schemas/job.json");
 const publishSchema = readJson("schemas/publish-request.json");
+
+// The digest is the page's: its click has no approval card. The tool's caller gets the card instead.
+const {planDigest:_pageOnly,...toolArgs}=publishSchema.properties;
 
 // Separate from the stock action table: the host registers char_publish itself, behind its own
 // approval card, and publishes only the plan it froze (planPublish, publishTint).
@@ -15,7 +18,7 @@ export const publishAction={
   name:"char_publish",kind:"domain",scope:"write",target:"checkout",button:false,
   paid:false,destructive:true,annotations:{readOnlyHint:false,destructiveHint:true},
   description:"Publish a reviewed tint job's revision into the game's export folder. Destructive: the first call returns needs_confirmation and the human approves the card in the studio; retry with approval_request to publish once.",
-  schema:publishSchema
+  schema:{...publishSchema,properties:toolArgs}
 };
 
 const closed=(properties,required=Object.keys(properties))=>({type:"object",additionalProperties:false,properties,required});
@@ -120,23 +123,37 @@ export async function startLocalJobs(host) {
 
 // POST publish: the host's approvePublish(req, plan) freezes the plan and answers the human's
 // approval ({status:"approved", approval, plan}); the package never approves or publishes alone.
+const refusal=e=>{ if (e.status===409) return {ok:false,status:409,code:e.code,error:e.message}; throw e; };
+
+// POST publish-plan: what a publish would do, for the list beside the button. Writes nothing.
+function planRoute(ctx,req,args) {
+  try {
+    const plan=planPublish(ctx,req,args);
+    return {ok:true,plan,planDigest:planDigest(plan)};
+  } catch (e) { return refusal(e); }
+}
+
 async function publishRoute(ctx,req,args) {
-  const plan=planPublish(ctx,req,args);
+  let plan;
+  try { plan=planPublish(ctx,req,args); } catch (e) { return refusal(e); }
+  // The page's button is the approval, so extension values go only with the list that was shown.
+  if (args.planDigest===undefined ? plan.includes?.extensions : args.planDigest!==planDigest(plan))
+    return {ok:false,status:409,code:"PLAN_CHANGED",error:"What would be published changed. Check the list, then publish again."};
   const gate=await ctx.approvePublish(req,plan);
   if (gate?.status==="needs_confirmation")
     return {ok:false,status:428,code:"NEEDS_CONFIRMATION",error:"confirm the publish card in the studio"};
   if (gate?.status!=="approved") return {ok:false,status:403,code:String(gate?.code ?? "APPROVAL_UNAVAILABLE"),error:"publish not approved"};
   try { return await publishTint(ctx,gate.plan,gate.approval,req); }
-  catch (e) { if (e.status===409) return {ok:false,status:409,code:e.code,error:e.message}; throw e; }
+  catch (e) { return refusal(e); }
 }
 
 export function bindJobs(ctx) {
   const endpoints=[...routes,"job-model","job-preview","job-rig","job-spring","job-render","job-image"];
-  if (!ctx.mcp && ctx.localJobs && typeof ctx.approvePublish==="function") endpoints.push("publish");
+  if (!ctx.mcp && ctx.localJobs && typeof ctx.approvePublish==="function") endpoints.push("publish","publish-plan");
   for (const [index,route] of endpoints.entries()) {
     if (ctx.mcp && index>=routes.length) continue;
-    const publish=route==="publish";
-    const {name,schema}=publish ? publishAction : index===0 ? {name:jobActions[0].name,schema:start} : jobActions[index] ?? {schema:route==="job-render"?closed({id:char,rev:baseRev,model:digest,mask:digest,uvHash:digest}):route==="job-rig"?rigStart:route==="job-spring"?closed({id,settings:spring}):lookup};
+    const publish=route==="publish" ? publishRoute : route==="publish-plan" ? planRoute : null;
+    const {name,schema}=publish ? {schema:publishSchema} : index===0 ? {name:jobActions[0].name,schema:start} : jobActions[index] ?? {schema:route==="job-render"?closed({id:char,rev:baseRev,model:digest,mask:digest,uvHash:digest}):route==="job-rig"?rigStart:route==="job-spring"?closed({id,settings:spring}):lookup};
     function run(args,req) {
       if (ctx.mcp && index===0) {
         const job=jobRoute(args);
@@ -147,7 +164,7 @@ export function bindJobs(ctx) {
         return ctx.localJobs.dispatch(ctx,req,...job);
       }
       if (!matches(schema,args)) throw Error();
-      if (publish) return publishRoute(ctx,req,args);
+      if (publish) return publish(ctx,req,args);
       if (route==="job-preview") return exportPreview(ctx,ctx.localJobs.dispatch(ctx,req,"job-model",args));
       return ctx.localJobs.dispatch(ctx,req,route,args);
     }

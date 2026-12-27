@@ -47,7 +47,9 @@ export function signedTestSource(root, project) {
     fs.copyFileSync(join(root, rel), join(source, rel));
   }
   const { templateVersion: version } = JSON.parse(fs.readFileSync(join(source, template)));
-  const { distribution } = JSON.parse(fs.readFileSync(join(source, ".playdreams/update-source.json")));
+  const { distribution } = JSON.parse(
+    fs.readFileSync(join(source, ".playdreams/update-source.json")),
+  );
   const { keys, manifest } = signed(buildManifestDoc(source, { files, version, distribution }));
   fs.writeFileSync(join(project, pins), keys);
   fs.writeFileSync(join(source, envelope), manifest);

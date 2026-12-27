@@ -207,7 +207,7 @@ test("settings.json missing a stock hook entry stays MERGE and names the missing
   }
 });
 
-// --- case 3: model-router KEEP_LOCAL with upstream unchanged ---
+// --- case 3: KEEP_LOCAL with upstream unchanged; ADOPT only where a file may be adopted ---
 
 test("case 3: model-router KEEP_LOCAL (upstream unchanged) -> auto, out of the residue, file untouched", () => {
   const stock = "export const route = 'stock';\n";
@@ -224,12 +224,18 @@ test("case 3: model-router KEEP_LOCAL (upstream unchanged) -> auto, out of the r
   assert.equal(existsSync(join(root, `${ROUTER}.harness-new`)), false);
 });
 
-test("case 3 guard: model-router ADOPT stays NEVER-AUTO and in the residue with its reason", () => {
-  const stock = "export const route = 'v1';\n";
-  const root = tree({ [ROUTER]: stock, [`${ROUTER}.harness-new`]: "export const route = 'v2';\n" });
-  const p = plan(root, { [ROUTER]: stock });
-  const e = p.entries.find((x) => x.file === ROUTER);
-  assert.equal(e.verdict, "ADOPT");
-  assert.equal(e.auto, false);
-  assert.match(p.residueDetail.find((r) => r.file === ROUTER).why, /reviewer floor/);
+test("case 3 guard: an ADOPT lands for the router, a normal harness file, and never for .env*", () => {
+  const LOCAL = ".env.local";
+  const root = tree({
+    [ROUTER]: "export const route = 'v1';\n",
+    [`${ROUTER}.harness-new`]: "export const route = 'v2';\n",
+    [LOCAL]: "A=1\n",
+    [`${LOCAL}.harness-new`]: "A=2\n",
+  });
+  const p = plan(root, { [ROUTER]: "export const route = 'v1';\n", [LOCAL]: "A=1\n" });
+  const by = Object.fromEntries(p.entries.map((e) => [e.file, e]));
+  assert.equal(by[ROUTER].verdict, "ADOPT");
+  assert.equal(by[ROUTER].auto, true);
+  assert.equal(by[LOCAL].auto, false);
+  assert.match(p.residueDetail.find((r) => r.file === LOCAL).why, /never resolved automatically/);
 });

@@ -122,11 +122,15 @@ export function ratioVerdict(p, rolesDoc) {
     if (seen.has(r.id)) problems.push(`${where}: duplicate role id`);
     seen.add(r.id);
     if (!r.containerMask) {
-      problems.push(`${where}: no containerMask — the denominator must be DETECTED in this capture, not declared as a rectangle. A declared box is the defect this check exists to catch, one level up.`);
+      problems.push(
+        `${where}: no containerMask — the denominator must be DETECTED in this capture, not declared as a rectangle. A declared box is the defect this check exists to catch, one level up.`,
+      );
       continue;
     }
     if (!r.ink) {
-      problems.push(`${where}: no ink mask spec — the mask is what got this wrong last time, so it must be declared per role, never assumed`);
+      problems.push(
+        `${where}: no ink mask spec — the mask is what got this wrong last time, so it must be declared per role, never assumed`,
+      );
       continue;
     }
 
@@ -147,14 +151,32 @@ export function ratioVerdict(p, rolesDoc) {
 
     const container = detectContainer(p, r);
     if (!container) {
-      problems.push(`${where}: the containerMask found NOTHING in the search region — the container could not be detected, and a role whose denominator cannot be measured is UNVERIFIED, not passing`);
-      results.push({ id: r.id, width: null, height: null, band, bandSource, status: "NOT MEASURED" });
+      problems.push(
+        `${where}: the containerMask found NOTHING in the search region — the container could not be detected, and a role whose denominator cannot be measured is UNVERIFIED, not passing`,
+      );
+      results.push({
+        id: r.id,
+        width: null,
+        height: null,
+        band,
+        bandSource,
+        status: "NOT MEASURED",
+      });
       continue;
     }
     const ink = inkBoxWithin(p, container, makeInk(r.ink));
     if (!ink) {
-      problems.push(`${where}: the ink mask found NOTHING inside the detected container — UNVERIFIED, not passing`);
-      results.push({ id: r.id, width: null, height: null, band, bandSource, status: "NOT MEASURED" });
+      problems.push(
+        `${where}: the ink mask found NOTHING inside the detected container — UNVERIFIED, not passing`,
+      );
+      results.push({
+        id: r.id,
+        width: null,
+        height: null,
+        band,
+        bandSource,
+        status: "NOT MEASURED",
+      });
       continue;
     }
 
@@ -167,7 +189,16 @@ export function ratioVerdict(p, rolesDoc) {
       ["width", width],
       ["height", height],
     ].filter(([, v]) => v < band.min || v > band.max);
-    results.push({ id: r.id, width, height, inkBox: ink, container, band, bandSource, status: bad.length ? "FAIL" : "PASS" });
+    results.push({
+      id: r.id,
+      width,
+      height,
+      inkBox: ink,
+      container,
+      band,
+      bandSource,
+      status: bad.length ? "FAIL" : "PASS",
+    });
     for (const [axis, v] of bad)
       problems.push(
         `${where}: content/container ${axis} = ${v}, outside ${band.min}-${band.max} (${bandSource}). ` +
@@ -176,7 +207,13 @@ export function ratioVerdict(p, rolesDoc) {
             : `The content is too SMALL for its container on ${axis}.`),
       );
   }
-  return { ok: problems.length === 0, problems, results, band: GLOBAL_BAND, bandDerivation: BAND_DERIVATION };
+  return {
+    ok: problems.length === 0,
+    problems,
+    results,
+    band: GLOBAL_BAND,
+    bandDerivation: BAND_DERIVATION,
+  };
 }
 
 const entry = process.argv[1];
@@ -215,7 +252,9 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     );
   if (v.ok) {
     console.log(`[content-ratio] [V] ${v.results.length} role(s) within band`);
-    console.log("[content-ratio]     contentRatio: PASS — rendered content fits its rendered container; it makes NO claim about identity, position or colour");
+    console.log(
+      "[content-ratio]     contentRatio: PASS — rendered content fits its rendered container; it makes NO claim about identity, position or colour",
+    );
     process.exit(0);
   }
   console.error(`[content-ratio] [X] ${v.problems.length} problem(s):`);

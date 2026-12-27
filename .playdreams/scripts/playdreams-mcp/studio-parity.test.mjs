@@ -20,7 +20,7 @@ import { parityProblems, ruleProblems } from "./studio-parity-rules.mjs";
 import { scanPage } from "./studio-parity-scan.mjs";
 
 const SCRIPTS = join(HARNESS_ROOT, ".playdreams", "scripts");
-const SHELLS = ["sprite-studio-shell.mjs", "studio-nav.mjs"];
+const SHELLS = ["sprite-studio-shell.mjs", "sprite-studio-shell-session.mjs", "studio-nav.mjs"];
 const CHAR_CLIENT = join(HARNESS_ROOT, ".playdreams", "studio-plugins", "characters", "client");
 
 function pageSources() {

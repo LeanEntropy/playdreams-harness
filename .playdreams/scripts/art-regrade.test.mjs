@@ -39,7 +39,10 @@ test("no baseline is reported as null rather than as a zero", () => {
 // it is the same ambiguity wearing a different hat, and the summary must not hide it.
 test("ambiguous assets are surfaced, not folded into the headline", () => {
   const s = summarize(
-    { ...REPORT, assetCoverage: { total: 13, oneSlot: 11, noSlot: [], ambiguous: ["badge-disc", "shelf-bar"] } },
+    {
+      ...REPORT,
+      assetCoverage: { total: 13, oneSlot: 11, noSlot: [], ambiguous: ["badge-disc", "shelf-bar"] },
+    },
     BASELINE,
   );
   assert.equal(s.oneSlot, 11);

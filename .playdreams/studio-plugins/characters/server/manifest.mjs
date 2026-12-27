@@ -8,7 +8,7 @@ const pathFor=(id,digest)=>id+"/"+id+"."+digest+".glb";
 const limit=1024*1024;
 const reserved=/^(con|prn|aux|nul|com[1-9]|lpt[1-9]|constructor|prototype)$/;
 // v2 fields of a character entry. A v1 manifest carries none of them and no items.
-const V2=["sockets","loadouts","defaultLoadout","springs","faceClips","eyeAtlas","headOffset"];
+const V2=["sockets","loadouts","defaultLoadout","springs","faceClips","eyeAtlas","headOffset","extensions"];
 export const assetPaths={item:(id,d)=>"items/"+id+"."+d+".glb",
   face:(id,d)=>id+"/face."+d+".json",eyes:(id,d)=>id+"/eyes."+d+".png"};
 
@@ -50,7 +50,13 @@ export function encodeManifest(manifest) {
     checkEntry(id,entry,manifest.items);
   }
   const bytes=Buffer.from(JSON.stringify(manifest,null,2)+"\n");
-  if (bytes.length>limit) throw Error("Manifest too large");
+  if (bytes.length>limit) {
+    const using=Object.entries(manifest.characters).filter(([,entry])=>entry.extensions)
+      .map(([id,entry])=>id+" ("+Object.keys(entry.extensions).join(", ")+")");
+    throw Object.assign(Error(`The manifest would be ${bytes.length.toLocaleString("en-US")} bytes. The limit is ${limit.toLocaleString("en-US")}.`+
+      (using.length ? " Extension settings in it: "+using.slice(0,20).join(", ")+(using.length>20 ? ` and ${using.length-20} more` : "")+"." : "")),
+      {code:"MANIFEST_TOO_LARGE",status:409});
+  }
   return bytes;
 }
 
@@ -68,6 +74,9 @@ function addExtras(id,entry,extras,items,glbs,assets) {
   if (!extras) return;
   for (const key of ["sockets","loadouts","defaultLoadout","springs","headOffset"])
     if (extras[key]!==undefined) entry[key]=structuredClone(extras[key]);
+  // Only the values travel. The label and the list text are for the person who approves.
+  if (extras.extensions) entry.extensions=Object.fromEntries(Object.entries(extras.extensions)
+    .map(([key,{values}])=>[key,{values:{...values}}]));
   for (const {id:itemId,rev,license,glb} of extras.items ?? []) {
     const bytes=Buffer.from(glb), digest=sha(bytes);
     inspectExport(bytes);

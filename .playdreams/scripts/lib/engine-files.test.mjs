@@ -41,6 +41,9 @@ test("engineOwnerOf: one row per ownership rule", () => {
     [".playdreams/code-templates/popup_kit/popup.gd", "godot"],
     // engine-tagged game-facing seeds take their tag
     ["autoloads/screenshot.gd", "godot"],
+    // a command only one engine can use; the other commands are nobody's
+    [".claude/commands/upgrade-engine.md", "godot"],
+    [".claude/commands/game-status.md", null],
     // shared framework
     [".playdreams/scripts/run-web-smoke.mjs", null],
     [".playdreams/scripts/install-into.mjs", null],

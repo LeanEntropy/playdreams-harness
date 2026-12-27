@@ -14,7 +14,7 @@ Pick or change the engine with `/select-engine`. Engines differ in a few channel
 
 - **From an idea:** `/new-game`.
 - **From existing code:** `/test-existing-game <path>` (read-only check), `/install-to-existing-game <path>`, then `/setup-game`. Godot and Unity.
-- **From a reference game:** `/start-from-reference`. Needs a gameplay video. Godot only.
+- **From a reference game:** `/start-from-reference`. Needs a gameplay video. Validated on Godot; Unity and web builds end marked unvalidated.
 
 ## Agents, gates and lanes
 
@@ -40,11 +40,11 @@ Game-design knowledge, the CC0 Assets Library and the template catalog come from
 ## Art
 
 - **Art Studio:** a local page beside your session with every image, sprite, 3D model and character, and a docked chat with Jen. Tell Claude "start the art studio". Guide: [Art Studio](art-studio.md).
-- **Generation:** OpenAI, Gemini, FLUX and ComfyUI images; Wan 2.2 and Veo video for sprites. Every paid job is priced first and recorded ([Costs and budget](costs-and-budget.md)).
+- **Generation:** OpenAI, Gemini and FLUX images; Wan 2.2 and Gemini Omni video for sprites. Every paid job is priced first and recorded ([Costs and budget](costs-and-budget.md)).
 - **Consistent characters:** an approved baseline is pinned and later views start from it.
 - **Sprite animation:** takes from video, frame picking, sheets, export to Godot, Phaser and Aseprite JSON.
 - **Blender (optional):** directional sprite sheets and audited low-poly props.
-- **VFX plan:** Jen plans effects per game moment in `vfx-plan.json`. An offer, never a gate.
+- **VFX plan:** Jen plans effects per game moment in `vfx-plan.json`, with a guide to game feel (how strong, how long, in what order). An offer, never a gate.
 
 ## Economy and growth
 
@@ -57,9 +57,13 @@ Both models are advisory: they never block a build.
 
 ## Store, Figma, verification
 
-- **Store deployment:** Google Play and the App Store via `store-deploy.mjs` and Fastlane; Dani writes the listing and makes store images from real captures. iOS cloud builds via GitHub Actions (`ios-ci-init`). Signing secrets are never committed. Guide: [Publishing](publishing.md).
+- **Store deployment (Godot and Unity):** Google Play and the App Store via `store-deploy.mjs` and Fastlane; Dani writes the listing and makes store images from real captures. iOS cloud builds via GitHub Actions (`ios-ci-init`). Signing secrets are never committed. Guide: [Publishing](publishing.md).
+- **Windows (Godot):** `export-windows.mjs` makes a checked `.zip` for players. Guide: [Publishing](publishing.md#windows-godot).
+- **Unity builds:** `unity-build.mjs` builds for Android and Windows from the command line. Guide: [Publishing](publishing.md#unity-builds).
+- **Web release:** for Phaser and three.js games, `web-release.mjs` makes a checked static folder. You upload it. Guide: [Publishing](publishing.md#web-release-phaser-and-threejs).
+- **Android app from a web game:** for Phaser and three.js games, `mobile-release.mjs` makes a test app for your phone and a signed, checked AAB. You upload it. iOS goes through Capacitor too, on a Mac or a service such as GitHub Actions. Guide: [Publishing](publishing.md#phaser-and-threejs-games).
 - **Figma:** round trip with full editable layers, both ways (`figma-ui-compose`, `figma-screen-sync`); Unity and web UI come from the same UI spec. Needs a Figma token ([Figma round trip](figma-round-trip.md)).
-- **Verification:** compile gate (`validate`, `unity-validate`, `web-validate`), runtime smoke (`boot-smoke`, `unity-playmode-smoke`, `web-smoke`), screenshots Jen judges against the art direction (`capture-screenshot`, `unity-capture`, `web-capture`), GUT tests, and a turn-end gate for features marked done.
+- **Verification:** compile gate (`validate`, `unity-validate`, `web-validate`), runtime smoke (`boot-smoke`, `unity-playmode-smoke`, `web-smoke`), screenshots Jen judges against the art direction (`capture-screenshot`, `unity-capture`, `web-capture`), GUT and Unity tests, and a turn-end gate for features marked done.
 - **Companion:** a browser page to compare art, playtest and send feedback to the agents.
 - **Reviews:** opt-in; a fresh dispatch on a model never weaker than the author. Codex can give a cross-provider second opinion (`codex-review.mjs`).
 

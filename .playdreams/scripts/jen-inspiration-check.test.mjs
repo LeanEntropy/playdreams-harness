@@ -227,7 +227,10 @@ test("a cited pattern spec outside the project root is rejected", () => {
     );
     for (const cited of ["../outside.json", join(parent, "outside.json")]) {
       const errors = checkRecord({ ...good(), patternSpecs: [cited] }, schema, { root });
-      assert.match(errors.join("\n"), /patternSpecs: ".*outside\.json" is outside the project root/);
+      assert.match(
+        errors.join("\n"),
+        /patternSpecs: ".*outside\.json" is outside the project root/,
+      );
     }
     writeFileSync(join(root, "inside.json"), "{}");
     assert.doesNotMatch(

@@ -4,20 +4,19 @@
 // already satisfies is never materialised in mcp-external. `--no-tools` reaches no install path.
 import assert from "node:assert/strict";
 import nodeFs, { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import { before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { install } from "../install-into.mjs";
 import { toolFlags } from "./install-tools-step.mjs";
 import { resolveExternal } from "./local-pkg.mjs";
 import { readJson, writeJson } from "./mcp-external.mjs";
 import { beforeCopy, readJournal } from "./mcp-external-migrate.mjs";
 import { writeNpmShim } from "./npm-fixtures.mjs";
+import { smallSource } from "./prepared-project-testkit.mjs";
 import { npmWorld } from "./tool-apply-fixtures.mjs";
 
 const C7 = "@upstash/context7-mcp";
 const MS = ".playdreams/mcp-servers";
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const WIN = process.platform === "win32";
 let W;
 
@@ -80,7 +79,7 @@ test("--no-tools reaches no external-tool install path (the migration does not r
   assert.deepEqual(toolFlags(["x"]), { noTools: false, migrateExternal: undefined });
   const root = legacy("3.2.3");
   const report = install({
-    sourceRoot: REPO,
+    sourceRoot: smallSource(),
     targetRoot: root,
     includeCodeTemplates: false,
     migrateExternal: toolFlags(["--no-tools"]).migrateExternal,

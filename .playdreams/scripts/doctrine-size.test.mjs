@@ -87,7 +87,12 @@ const DOCTRINE_REL = ".playdreams/harness-doctrine.md";
 //             visual loop's per-engine commands, VFX planning, the turn-end gate's record list, the
 //             balancing-sheet tooling, the LSP note and dispatch telemetry — to
 //             agent-extensions/_workflow-detail.md. Every rule keeps its doctrine line. -1,956 B.)
-const DOCTRINE_BUDGET_BYTES = 28150;
+//   27,249 B (2026-12-24, ratcheted to 27,250 — package 2.3: the engine-only rules moved to
+//             engines/godot/doctrine.md and engines/unity/doctrine.md. A project loads its own part
+//             through .claude/engine-manual.md, so each part has its own limit below.)
+const DOCTRINE_BUDGET_BYTES = 27250;
+// What a Unity project loads (common + part) stays under the 28,148 B it loaded before the split.
+const ENGINE_PART_BUDGET_BYTES = { godot: 1650, unity: 720 };
 // Rendered CLAUDE.md model-routing block (table + reviewer-floor footnote). 666 B since the footnote
 // was cut to the one claim the table can't make for itself plus a doctrine pointer (was ~980 B).
 const ROUTING_BLOCK_BUDGET_BYTES = 1000;
@@ -106,6 +111,22 @@ test(`harness-doctrine.md stays within its always-on byte budget (${DOCTRINE_BUD
       `Adding something new? Put the ADDITION in .playdreams/agent-extensions/ and leave a one-line ` +
       `pointer in the doctrine — the headroom here is tens of bytes, not a paragraph.`,
   );
+});
+
+for (const [engine, budget] of Object.entries(ENGINE_PART_BUDGET_BYTES))
+  test(`the ${engine} engine manual stays within its always-on byte budget (${budget}B)`, () => {
+    const rel = `.playdreams/engines/${engine}/doctrine.md`;
+    const text = readFileSync(nodePath.join(REPO_ROOT, rel), "utf8").replaceAll("\r\n", "\n");
+    const size = Buffer.byteLength(text);
+    assert.ok(
+      size <= budget,
+      `${rel} is ${size} bytes, over its ${budget}-byte budget. It loads into every ${engine} ` +
+        `session: put detail in .playdreams/engines/${engine}/agent-extensions/ and name the file.`,
+    );
+  });
+
+test("a Unity project loads less than the 28,148 B it loaded before the split", () => {
+  assert.ok(DOCTRINE_BUDGET_BYTES + ENGINE_PART_BUDGET_BYTES.unity < 28148);
 });
 
 test(`CLAUDE.md's generated model-routing block stays within budget (${ROUTING_BLOCK_BUDGET_BYTES}B)`, () => {

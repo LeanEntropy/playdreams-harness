@@ -1,6 +1,6 @@
 // @policy-test skip: ^install delivers
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,18 @@ const DEV_PATTERNS = [
   /(^|\/)GETTING-STARTED\.md$/,
   /(^|\/)MEMORY\.md$/,
 ];
+// What install() copies into a new project. A dry run decides that for every file and writes nothing;
+// one serves all the tests below.
+let copiedFiles;
+const shipped = () => {
+  copiedFiles ??= install({
+    sourceRoot: REPO_ROOT,
+    targetRoot: makeTempDir("ship-boundary-"),
+    includeCodeTemplates: true,
+    dryRun: true,
+  }).copied.map((rel) => rel.replaceAll("\\", "/"));
+  return copiedFiles;
+};
 const isDev = (p) => DEV_PATTERNS.some((re) => re.test(p.replaceAll("\\", "/")));
 
 test("the manifest allowlist names no dev-surface path", () => {
@@ -50,7 +62,7 @@ test("SHIP-COMPLETENESS: every runtime script + hook is in the manifest allowlis
   // harness-dev/, never here.
   const shippedFiles = new Set((manifest.managed.files || []).map((p) => p.replaceAll("\\", "/")));
   const shippedDirs = (manifest.managed.directories || []).map(
-    (d) => d.replaceAll("\\", "/").replace(/\/+$/, "") + "/",
+    (d) => `${d.replaceAll("\\", "/").replace(/\/+$/, "")}/`,
   );
   const isShipped = (rel) => shippedFiles.has(rel) || shippedDirs.some((d) => rel.startsWith(d));
   const missing = [];
@@ -89,7 +101,11 @@ test("MIXED-VERSION: no shipped module NAMED-imports from a project-owned (seed)
   // DEFAULT_REVIEW_TIER killed projection-build.mjs, and the projection-drift-gate Stop hook fails
   // OPEN on a crash → a gate silently stops gating). Namespace-import project-owned modules and
   // feature-detect (`router.X ?? fallback`), so a missing export degrades instead of detonating.
-  const seedModules = [...SEED_IF_ABSENT].filter((p) => p.endsWith(".mjs"));
+  // model-router.mjs is no seed any more, but a project that edited it beyond its table keeps it.
+  const seedModules = [
+    ...[...SEED_IF_ABSENT].filter((p) => p.endsWith(".mjs")),
+    ".playdreams/scripts/model-router.mjs",
+  ];
   const offenders = [];
   const walk = (dir, relBase) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -133,7 +149,7 @@ test("SHIP-COMPLETENESS: every engines/ file ships (wholesale managed directory,
   // are structurally excluded by isExcludedPath (see install-into.mjs) and skipped here too.
   const shippedFiles = new Set((manifest.managed.files || []).map((p) => p.replaceAll("\\", "/")));
   const shippedDirs = (manifest.managed.directories || []).map(
-    (d) => d.replaceAll("\\", "/").replace(/\/+$/, "") + "/",
+    (d) => `${d.replaceAll("\\", "/").replace(/\/+$/, "")}/`,
   );
   const isShipped = (rel) => shippedFiles.has(rel) || shippedDirs.some((d) => rel.startsWith(d));
   const root = join(REPO_ROOT, ".playdreams", "engines");
@@ -186,7 +202,7 @@ const FILE_LISTED_SURFACES = [
 test("SHIP-COMPLETENESS: every file in a FILE-LISTED ship surface reaches a project", () => {
   const shippedFiles = new Set((manifest.managed.files || []).map((p) => p.replaceAll("\\", "/")));
   const shippedDirs = (manifest.managed.directories || []).map(
-    (d) => d.replaceAll("\\", "/").replace(/\/+$/, "") + "/",
+    (d) => `${d.replaceAll("\\", "/").replace(/\/+$/, "")}/`,
   );
   const isShipped = (rel) => shippedFiles.has(rel) || shippedDirs.some((d) => rel.startsWith(d));
   const missing = [];
@@ -216,25 +232,14 @@ test("SHIP-COMPLETENESS: every file in a FILE-LISTED ship surface reaches a proj
 });
 
 test("a dry-run install copies nothing dev-only (generate-and-assert)", () => {
-  const tmp = makeTempDir("ship-boundary-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: false,
-      dryRun: true,
-    });
-    assert.ok(report.copied.length > 0, "sanity: install copies the framework");
-    for (const rel of report.copied) {
-      assert.ok(!isDev(rel), `install would LEAK a dev-only path into a project: ${rel}`);
-    }
-    assert.ok(
-      !report.copied.some((r) => r.replaceAll("\\", "/").startsWith("harness-dev/")),
-      "harness-dev/ must never ship",
-    );
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
+  assert.ok(shipped().length > 0, "sanity: install copies the framework");
+  for (const rel of shipped()) {
+    assert.ok(!isDev(rel), `install would LEAK a dev-only path into a project: ${rel}`);
   }
+  assert.ok(
+    !shipped().some((r) => r.replaceAll("\\", "/").startsWith("harness-dev/")),
+    "harness-dev/ must never ship",
+  );
 });
 
 test("no shipped file's CONTENT references a dev-only harness-dev/ path (leak-class guard)", () => {
@@ -242,87 +247,53 @@ test("no shipped file's CONTENT references a dev-only harness-dev/ path (leak-cl
   // harness-dev/ either — a dangling pointer in a game project where it doesn't
   // exist (the leak the user flagged). inHarnessRepo() uses the literal
   // "harness-dev" WITHOUT a slash, so it is not matched here.
-  const tmp = makeTempDir("ship-content-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: true,
-      dryRun: true,
-    });
-    const TEXT = /\.(mjs|md|json|gd|tscn|tres|cfg|css|js|txt|ya?ml|example|svg|gitignore)$/i;
-    // Test files reference harness-dev/ as the guarded pattern (fixtures), and the
-    // manifest changelog is a historical record — neither is a navigable pointer.
-    const SKIP = (rel) =>
-      /\.test\.mjs$/.test(rel) ||
-      rel.replaceAll("\\", "/") === ".playdreams/template-manifest.json";
-    const offenders = [];
-    for (const rel of report.copied) {
-      if (!TEXT.test(rel) || SKIP(rel)) continue;
-      let content;
-      try {
-        content = readFileSync(join(REPO_ROOT, rel), "utf8");
-      } catch {
-        continue;
-      }
-      if (content.includes("harness-dev/")) offenders.push(rel);
+  const TEXT = /\.(mjs|md|json|gd|tscn|tres|cfg|css|js|txt|ya?ml|example|svg|gitignore)$/i;
+  // Test files reference harness-dev/ as the guarded pattern (fixtures), and the
+  // manifest changelog is a historical record — neither is a navigable pointer.
+  const SKIP = (rel) =>
+    /\.test\.mjs$/.test(rel) || rel.replaceAll("\\", "/") === ".playdreams/template-manifest.json";
+  const offenders = [];
+  for (const rel of shipped()) {
+    if (!TEXT.test(rel) || SKIP(rel)) continue;
+    let content;
+    try {
+      content = readFileSync(join(REPO_ROOT, rel), "utf8");
+    } catch {
+      continue;
     }
-    assert.deepEqual(
-      offenders,
-      [],
-      `shipped files must not reference harness-dev/ (it doesn't exist in a game project): ${offenders.join(", ")}`,
-    );
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    if (content.includes("harness-dev/")) offenders.push(rel);
   }
+  assert.deepEqual(
+    offenders,
+    [],
+    `shipped files must not reference harness-dev/ (it doesn't exist in a game project): ${offenders.join(", ")}`,
+  );
 });
 
 test("install delivers the UI-template feature files (resolver, schemas, engine map)", () => {
-  const tmp = makeTempDir("ui-ship-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: false,
-      dryRun: true,
-    });
-    const copied = new Set(report.copied.map((r) => r.replaceAll("\\", "/")));
-    for (const f of [
-      ".playdreams/scripts/ui-resolve.mjs",
-      ".playdreams/ui-schemas/ui-tokens-schema.json",
-      ".playdreams/ui-schemas/ui-template-schema.json",
-      ".playdreams/ui-schemas/ui-instance-schema.json",
-      ".playdreams/engine-maps/godot.json",
-    ])
-      assert.ok(copied.has(f), `install must deliver ${f} to a project`);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  const copied = new Set(shipped());
+  for (const f of [
+    ".playdreams/scripts/ui-resolve.mjs",
+    ".playdreams/ui-schemas/ui-tokens-schema.json",
+    ".playdreams/ui-schemas/ui-template-schema.json",
+    ".playdreams/ui-schemas/ui-instance-schema.json",
+    ".playdreams/engine-maps/godot.json",
+  ])
+    assert.ok(copied.has(f), `install must deliver ${f} to a project`);
 });
 
 test("install delivers the store-deploy feature (script, specs, doc, skill)", () => {
-  const tmp = makeTempDir("store-deploy-ship-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: false,
-      dryRun: true,
-    });
-    const copied = new Set(report.copied.map((r) => r.replaceAll("\\", "/")));
-    for (const f of [
-      ".playdreams/scripts/store-deploy.mjs",
-      ".playdreams/scripts/store-spec.mjs",
-      ".playdreams/scripts/store-bundle.mjs",
-      ".playdreams/store-specs/play.json",
-      ".playdreams/store-specs/apple.json",
-      ".playdreams/agent-extensions/_store-deployment.md",
-      ".playdreams/skills/publish-to-mobile-store/SKILL.md",
-    ])
-      assert.ok(copied.has(f), `install must deliver ${f} to a project`);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  const copied = new Set(shipped());
+  for (const f of [
+    ".playdreams/scripts/store-deploy.mjs",
+    ".playdreams/scripts/store-spec.mjs",
+    ".playdreams/scripts/store-bundle.mjs",
+    ".playdreams/store-specs/play.json",
+    ".playdreams/store-specs/apple.json",
+    ".playdreams/agent-extensions/_store-deployment.md",
+    ".playdreams/skills/publish-to-mobile-store/SKILL.md",
+  ])
+    assert.ok(copied.has(f), `install must deliver ${f} to a project`);
 });
 
 test("install delivers the growth measurement layer (engine, schemas, skill, knowledge pack)", () => {
@@ -330,58 +301,36 @@ test("install delivers the growth measurement layer (engine, schemas, skill, kno
   // completeness guards above cannot see _growth-design.md — an unregistered knowledge pack would
   // silently not ship and every "see _growth-design.md" pointer in Dani's persona/skills would
   // dangle in a game project. Assert the whole feature reaches a project.
-  const tmp = makeTempDir("growth-ship-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: false,
-      dryRun: true,
-    });
-    const copied = new Set(report.copied.map((r) => r.replaceAll("\\", "/")));
-    for (const f of [
-      ".playdreams/scripts/growth-validate.mjs",
-      ".playdreams/scripts/growth-join.mjs",
-      ".playdreams/scripts/growth-review.mjs",
-      ".playdreams/scripts/growth-readiness.mjs",
-      ".playdreams/ui-schemas/growth-model-schema.json",
-      ".playdreams/ui-schemas/growth-observations-schema.json",
-      ".playdreams/agent-extensions/_growth-design.md",
-      ".playdreams/agent-extensions/_growth-research.md",
-      ".playdreams/agent-extensions/_growth-measurement.md",
-      ".playdreams/agent-extensions/_metrics-pull.md",
-      ".playdreams/scripts/growth-observe.mjs",
-      ".playdreams/ui-schemas/ua-spend-schema.json",
-      ".playdreams/agent-extensions/_retention-benchmarks.md",
-      ".playdreams/agent-extensions/_retention-benchmarks-data.md",
-      ".playdreams/skills/growth-model-generation/SKILL.md",
-    ])
-      assert.ok(copied.has(f), `install must deliver ${f} to a project`);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  const copied = new Set(shipped());
+  for (const f of [
+    ".playdreams/scripts/growth-validate.mjs",
+    ".playdreams/scripts/growth-join.mjs",
+    ".playdreams/scripts/growth-review.mjs",
+    ".playdreams/scripts/growth-readiness.mjs",
+    ".playdreams/ui-schemas/growth-model-schema.json",
+    ".playdreams/ui-schemas/growth-observations-schema.json",
+    ".playdreams/agent-extensions/_growth-design.md",
+    ".playdreams/agent-extensions/_growth-research.md",
+    ".playdreams/agent-extensions/_growth-measurement.md",
+    ".playdreams/agent-extensions/_metrics-pull.md",
+    ".playdreams/scripts/growth-observe.mjs",
+    ".playdreams/ui-schemas/ua-spend-schema.json",
+    ".playdreams/agent-extensions/_retention-benchmarks.md",
+    ".playdreams/agent-extensions/_retention-benchmarks-data.md",
+    ".playdreams/skills/growth-model-generation/SKILL.md",
+  ])
+    assert.ok(copied.has(f), `install must deliver ${f} to a project`);
 });
 
 test("install delivers the VFX orchestration system (schema, skill, both engine router docs)", () => {
-  const tmp = makeTempDir("vfx-ship-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: false,
-      dryRun: true,
-    });
-    const copied = new Set(report.copied.map((r) => r.replaceAll("\\", "/")));
-    for (const f of [
-      ".playdreams/ui-schemas/vfx-plan-schema.json",
-      ".playdreams/skills/vfx-plan-generation/SKILL.md",
-      ".playdreams/engines/godot/agent-extensions/_godot-vfx-effects.md",
-      ".playdreams/engines/unity/agent-extensions/_unity-vfx-effects.md",
-    ])
-      assert.ok(copied.has(f), `install must deliver ${f} to a project`);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  const copied = new Set(shipped());
+  for (const f of [
+    ".playdreams/ui-schemas/vfx-plan-schema.json",
+    ".playdreams/skills/vfx-plan-generation/SKILL.md",
+    ".playdreams/engines/godot/agent-extensions/_godot-vfx-effects.md",
+    ".playdreams/engines/unity/agent-extensions/_unity-vfx-effects.md",
+  ])
+    assert.ok(copied.has(f), `install must deliver ${f} to a project`);
 });
 
 test("install delivers the Unity mcp-wrap accelerator (runtime + C# templates, minus unit tests)", () => {
@@ -389,38 +338,23 @@ test("install delivers the Unity mcp-wrap accelerator (runtime + C# templates, m
   // directory, so the scripts/hooks completeness guard above can't see it. Assert the runtime
   // modules + owned C# templates ship (a missing one ERR_MODULE_NOT_FOUNDs in a project or breaks
   // the reflection contract), and that the *.test.mjs unit tests do NOT ship (dev surface only).
-  const tmp = makeTempDir("mcpwrap-ship-");
-  try {
-    const report = install({
-      sourceRoot: REPO_ROOT,
-      targetRoot: tmp,
-      includeCodeTemplates: false,
-      dryRun: true,
-    });
-    const copied = new Set(report.copied.map((r) => r.replaceAll("\\", "/")));
-    const base = ".playdreams/engines/unity/mcp-wrap";
-    for (const f of [
-      `${base}/client.mjs`,
-      `${base}/batch.mjs`,
-      `${base}/gate.mjs`,
-      `${base}/cli.mjs`,
-      `${base}/install.mjs`,
-      `${base}/setup.mjs`,
-      `${base}/verify.mjs`,
-      `${base}/templates/Editor/McpBatch.cs`,
-      `${base}/templates/Editor/McpAssetBatch.cs`,
-      `${base}/templates/Editor/PlayDreams.MCP.Editor.asmdef`,
-    ])
-      assert.ok(copied.has(f), `install must deliver ${f} to a project`);
-    const leakedTests = [...copied].filter((r) => r.startsWith(base) && r.endsWith(".test.mjs"));
-    assert.deepEqual(
-      leakedTests,
-      [],
-      `mcp-wrap unit tests must not ship: ${leakedTests.join(", ")}`,
-    );
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
+  const copied = new Set(shipped());
+  const base = ".playdreams/engines/unity/mcp-wrap";
+  for (const f of [
+    `${base}/client.mjs`,
+    `${base}/batch.mjs`,
+    `${base}/gate.mjs`,
+    `${base}/cli.mjs`,
+    `${base}/install.mjs`,
+    `${base}/setup.mjs`,
+    `${base}/verify.mjs`,
+    `${base}/templates/Editor/McpBatch.cs`,
+    `${base}/templates/Editor/McpAssetBatch.cs`,
+    `${base}/templates/Editor/PlayDreams.MCP.Editor.asmdef`,
+  ])
+    assert.ok(copied.has(f), `install must deliver ${f} to a project`);
+  const leakedTests = [...copied].filter((r) => r.startsWith(base) && r.endsWith(".test.mjs"));
+  assert.deepEqual(leakedTests, [], `mcp-wrap unit tests must not ship: ${leakedTests.join(", ")}`);
 });
 
 // FIXTURE-DEPENDENCE: a shipped test whose fixtures do not ship cannot run, and a test that cannot
@@ -445,7 +379,7 @@ const FIXTURE_REF = new RegExp(`${FIXTURE_DIR}[^"'\`)\\s,]*`, "g");
 test("SHIP-BOUNDARY: no shipped test depends on a fixture tree that does not ship", () => {
   const shippedFiles = new Set((manifest.managed.files || []).map((p) => p.replaceAll("\\", "/")));
   const shippedDirs = (manifest.managed.directories || []).map(
-    (d) => d.replaceAll("\\", "/").replace(/\/+$/, "") + "/",
+    (d) => `${d.replaceAll("\\", "/").replace(/\/+$/, "")}/`,
   );
   const isShipped = (rel) => shippedFiles.has(rel) || shippedDirs.some((d) => rel.startsWith(d));
   const offenders = [];
@@ -478,6 +412,7 @@ test("SHIP-BOUNDARY: the fixture-dependent tests are the ones held out, and they
   // decision rather than a coincidence. Remove a name here only when its fixtures start shipping.
   const HELD_OUT = [
     ".playdreams/scripts/emit-web.test.mjs",
+    ".playdreams/scripts/lib/manifest-switches.test.mjs",
     ".playdreams/scripts/playable-worktree.test.mjs",
     ".playdreams/scripts/reference-corpus.test.mjs",
     ".playdreams/scripts/reference-measurements.test.mjs",

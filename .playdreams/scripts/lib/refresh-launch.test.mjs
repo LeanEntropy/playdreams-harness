@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { launchScheduler, resetLaunchForTests, SCHEDULER } from "./refresh-launch.mjs";
+import { makeTempDir } from "./test-tmp.mjs";
 
 test("launchScheduler: spawns node on refresh-scheduler.mjs detached, once per process", () => {
   resetLaunchForTests();
@@ -18,5 +19,12 @@ test("launchScheduler: spawns node on refresh-scheduler.mjs detached, once per p
   assert.equal(calls[0].opts.detached, true);
   assert.equal(calls[0].opts.stdio, "ignore");
   assert.match(SCHEDULER, /refresh-scheduler\.mjs$/);
+  resetLaunchForTests();
+});
+
+test("launchScheduler: a test never starts the real refresh, which asks npm and GitHub", () => {
+  resetLaunchForTests();
+  assert.ok(process.env.NODE_TEST_CONTEXT);
+  assert.equal(launchScheduler(makeTempDir("refresh-launch-")), false);
   resetLaunchForTests();
 });

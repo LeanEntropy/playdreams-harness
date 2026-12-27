@@ -14,6 +14,16 @@ import {
   STOCK_HASHES_PATH,
 } from "./install-into.mjs";
 import { REPO_ROOT } from "./install-into-testkit.mjs";
+import { readBaseRecord, writeBaseRecord } from "./lib/install-base.mjs";
+import {
+  get,
+  put,
+  STUDIO,
+  startStudio,
+  studioProject,
+  studioSource,
+  text,
+} from "./lib/studio-protect-testkit.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
 process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
@@ -38,6 +48,11 @@ test("inManagedHashScope covers the protected surfaces and nothing else", () => 
     ".playdreams/engine-maps/godot.json",
     ".claude/commands/upgrade-engine.md",
     ".playdreams/mcp-base.json",
+    ".playdreams/economy-kb/genre-map.json",
+    ".playdreams/economy-presets/x.json",
+    ".playdreams/store-specs/play.json",
+    ".playdreams/ui-schemas/x.json",
+    ".playdreams/genre-ids.json",
   ])
     assert.ok(inManagedHashScope(p), `${p} should be protected`);
 
@@ -55,10 +70,9 @@ test("inManagedHashScope covers the protected surfaces and nothing else", () => 
 });
 
 test("SEED_IF_ABSENT wins over the managed scope — one file, one disposition", () => {
-  // model-router.mjs and eleven .claude/commands/*.md sit in SEED_IF_ABSENT *and* under a scope
-  // prefix. Without this precedence they would be classified twice with conflicting
-  // dispositions, and model-router.mjs's project-owned contract would break.
-  for (const p of [".playdreams/scripts/model-router.mjs", ".claude/commands/reconcile.md"]) {
+  // Some .claude/commands/*.md sit in SEED_IF_ABSENT *and* under a scope prefix. Without this
+  // precedence they would be classified twice with conflicting dispositions.
+  for (const p of [".claude/commands/reconcile.md", ".claude/commands/new-game.md"]) {
     assert.ok(SEED_IF_ABSENT.has(p), `${p} is a seed`);
     assert.ok(!inManagedHashScope(p), `${p} must be owned by the seed branch alone`);
     assert.equal(copyDecision(p, { targetExists: true }), "skip", "and it still preserves");
@@ -217,4 +231,72 @@ test("stock-hashes.json is listed in the manifest — without it the feature sil
     manifest.managed.files.includes(STOCK_HASHES_PATH),
     `${STOCK_HASHES_PATH} must be in managed.files or it never reaches a project`,
   );
+});
+
+// --- the character studio still starts after an update that met an edit ---
+
+const PLUGIN_JSON = `${STUDIO}/plugin.json`;
+const PLUGIN_MJS = `${STUDIO}/plugin.mjs`;
+// A release that adds an MCP action and a route. The host refuses an action the manifest lacks.
+const NEXT_RELEASE = {
+  "plugin.json": (t) => {
+    const m = JSON.parse(t);
+    m.version = "0.170.0";
+    m.actions.push("char_extension_preview");
+    m.routes.push("GET extensions");
+    return `${JSON.stringify(m, null, 2)}\n`;
+  },
+  "plugin.mjs": (t) =>
+    `// next release\n${t}
+actions.push({ ...definition, name: "char_extension_preview" });\n`,
+  "client/main.js": (t) => `${t}\n// next release\n`,
+};
+const EDITS = {
+  // The version line changes on both sides, so no clean merge exists.
+  [PLUGIN_JSON]: (t) => t.replace(/"version": *"[^"]*"/, '"version": "0.0.0-mine"'),
+  [PLUGIN_MJS]: (t) => `// my own first line\n${t}`,
+};
+
+for (const [file, edit] of Object.entries(EDITS))
+  test(`the studio starts after an edited ${file.split("/").pop()} meets a release with a new action and route`, () => {
+    const v1 = studioSource();
+    const v2 = studioSource({ edits: NEXT_RELEASE, version: "1.1.0", previous: [v1] });
+    const target = studioProject();
+    install({ sourceRoot: v1, targetRoot: target });
+    put(target, file, edit(text(target, file)));
+    const mine = get(target, file);
+    const main = get(target, `${STUDIO}/client/main.js`);
+    assert.notDeepEqual(mine, get(v1, file), "the fixture really edits the file");
+    const report = install({ sourceRoot: v2, targetRoot: target });
+    const started = startStudio(target);
+    assert.ok(started.ok, started.out);
+    assert.deepEqual(get(target, file), mine, "the edit survives");
+    assert.deepEqual(get(target, `${file}.harness-new`), get(v2, file));
+    // The rest of the plugin's code waits with it, each new version beside the old one.
+    assert.deepEqual(get(target, `${STUDIO}/client/main.js`), main);
+    const held = report.heldWithDependency.map((h) => h.file);
+    const other = file === PLUGIN_JSON ? PLUGIN_MJS : PLUGIN_JSON;
+    assert.deepEqual(held.sort(), [`${STUDIO}/client/main.js`, other].sort());
+  });
+
+test("an edited studio file merges in place when the common version is known", () => {
+  const v1 = studioSource();
+  const v2 = studioSource({ edits: NEXT_RELEASE, version: "1.1.0", previous: [v1] });
+  const target = studioProject();
+  install({ sourceRoot: v1, targetRoot: target });
+  const main = `${STUDIO}/client/main.js`;
+  // The base text as a project's own git history would give it.
+  const base = text(v1, main);
+  writeBaseRecord(target, {
+    version: "1.0.0",
+    files: { ...readBaseRecord(target).files, [main]: hashContent(base) },
+    blobs: new Map([[hashContent(base), base]]),
+  });
+  put(target, main, `// mine\n${base}`);
+  const report = install({ sourceRoot: v2, targetRoot: target });
+  assert.deepEqual(report.mergedClean, [main]);
+  assert.equal(text(target, main), `// mine\n${text(v2, main)}`, "both changes are in the file");
+  assert.deepEqual(get(target, PLUGIN_MJS), get(v2, PLUGIN_MJS), "and the rest updates");
+  const started = startStudio(target);
+  assert.ok(started.ok, started.out);
 });

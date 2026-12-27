@@ -19,7 +19,7 @@ export const VOLATILE_RE =
 
 const LAST_INSTALL_REL = ".playdreams/var/state/last-install.json";
 const POST_STEPS_REL = ".playdreams/var/state/post-steps.json";
-const GENERATED_RE = /^\.claude\/(skills|contexts|agents)\//;
+const GENERATED_RE = /^\.claude\/(?:(?:skills|contexts|agents)\/|engine-manual\.md$)/;
 const INSTALL_BASE_RE = /^\.playdreams\/install-base\//;
 const SIDECAR_SUFFIX = ".harness-new";
 

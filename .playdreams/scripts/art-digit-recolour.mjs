@@ -66,7 +66,9 @@ export function recolour(img, rgb, { keepOutline = false } = {}) {
 }
 
 export function parseRgb(text) {
-  const parts = String(text).split(",").map((n) => Number(n.trim()));
+  const parts = String(text)
+    .split(",")
+    .map((n) => Number(n.trim()));
   if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
     throw new Error(`--rgb wants three 0-255 integers, got "${text}"`);
   }
@@ -77,7 +79,10 @@ function main(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--keep-outline") { args.keepOutline = true; continue; }
+    if (a === "--keep-outline") {
+      args.keepOutline = true;
+      continue;
+    }
     if (!a.startsWith("--")) throw new Error(`unexpected argument ${a}`);
     const key = a.slice(2);
     if (!["in", "rgb", "out"].includes(key)) throw new Error(`unknown flag ${a}`);
@@ -95,11 +100,13 @@ function main(argv) {
   let ink = 0;
   for (let i = 3; i < outImg.data.length; i += 4) if (outImg.data[i] >= 128) ink++;
   console.log(`wrote ${args.out}  ${outImg.width}x${outImg.height}`);
-  console.log(`  recoloured to rgb(${rgb.join(",")})${args.keepOutline ? " (outline kept)" : " (flat fill)"}` +
-    ` — ${ink} px at alpha >= 128, from ${args.in}`);
+  console.log(
+    `  recoloured to rgb(${rgb.join(",")})${args.keepOutline ? " (outline kept)" : " (flat fill)"}` +
+      ` — ${ink} px at alpha >= 128, from ${args.in}`,
+  );
 }
 
-if (process.argv[1] && process.argv[1].endsWith("art-digit-recolour.mjs")) {
+if (process.argv[1]?.endsWith("art-digit-recolour.mjs")) {
   try {
     main(process.argv.slice(2));
   } catch (err) {

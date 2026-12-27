@@ -20,6 +20,7 @@ import {
   releaseLock,
   releasePathFor,
 } from "./release-verify-core.mjs";
+
 // Strict read used at append time — a malformed / non-array existing ledger THROWS so the writer
 // never clobbers a tamper-evident chain it could not parse.
 function readLedgerStrict(target) {

@@ -29,11 +29,13 @@ namespace PlayDreams.Characters.Proof
     public sealed class ProofSpec
     {
         public string catalog, exportRoot, tamper, tamperGlb, main, greeting, winks, take, shape, bone,
-            headJoint, eyeNode, socket, socketBone, carry, free, item, reference, faceClipPath;
+            headJoint, eyeNode, socket, socketBone, carry, free, item, reference, faceClipPath, look, lookTone;
         public string[] ids, shas, revs, clips;
         public int node;
         public float[] morphTimes, morphWeights, headTimes, headDeg, eyeTimes, socketPos, socketQuat;
         public int[] eyeBits;
+        public float lookGlow;
+        public bool lookOn;
 
         public static ProofSpec Load()
         {

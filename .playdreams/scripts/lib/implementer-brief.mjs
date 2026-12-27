@@ -19,6 +19,13 @@ export const BRIEF_FILES = {
   implementer: ".playdreams/agent-extensions/_implementer-brief.md",
   reviewer: ".playdreams/agent-extensions/_reviewer-brief.md",
 };
+// The two generated agents (.claude/agents/<name>.md). Their file holds the fixed rules, so the
+// SubagentStart hook sends them none; buildWorker is the same full text for the projection and the CLI.
+export const WORKER_FILES = {
+  implementer: ".playdreams/workers/pd-implementer.md",
+  reviewer: ".playdreams/workers/pd-reviewer.md",
+};
+export const WORKER_AGENTS = new Set(["pd-implementer", "pd-reviewer"]);
 export const GODOT_DIGEST =
   ".playdreams/engines/godot/agent-extensions/_godot-implementer-digest.md";
 
@@ -69,11 +76,25 @@ function engineOf(root) {
  * missing. An implementer brief on a Godot project ends with the Godot standards digest; on another
  * engine it points at that engine's coding standards instead.
  */
-export function buildBrief(kind, { root = ".", fsLike = nodeFs } = {}) {
-  if (!BRIEF_KINDS.includes(kind)) return "";
+export function buildBrief(kind, opts) {
+  const parts = briefParts(kind, opts);
+  return parts.length ? [briefOpen(kind), ...parts, briefClose(kind)].join("\n\n") : "";
+}
+
+/** { head, text }: the frontmatter fields of a worker file, and its rules followed by the brief. */
+export function buildWorker(kind, { root = ".", fsLike = nodeFs } = {}) {
+  const src = readBriefPart(root, WORKER_FILES[kind] ?? "", fsLike);
+  const [, fm, rules] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(src) ?? [null, "", ""];
+  const head = Object.fromEntries(fm.split("\n").map((l) => l.split(/:\s*(.*)/).slice(0, 2)));
+  const parts = [rules.trim(), ...briefParts(kind, { root, fsLike })];
+  return { head, text: parts.filter(Boolean).join("\n\n") };
+}
+
+function briefParts(kind, { root = ".", fsLike = nodeFs } = {}) {
+  if (!BRIEF_KINDS.includes(kind)) return [];
   const body = readBriefPart(root, BRIEF_FILES[kind], fsLike);
-  if (!body) return "";
-  const parts = [briefOpen(kind), body];
+  if (!body) return [];
+  const parts = [body];
   if (kind === "implementer") {
     const engine = engineOf(root);
     const digest = engine === "godot" ? readBriefPart(root, GODOT_DIGEST, fsLike) : "";
@@ -82,6 +103,5 @@ export function buildBrief(kind, { root = ".", fsLike = nodeFs } = {}) {
         `**Engine standards:** \`.playdreams/engines/${engine}/agent-extensions/coding-standards.md\` (read it before your first code write).`,
     );
   }
-  parts.push(briefClose(kind));
-  return parts.join("\n\n");
+  return parts;
 }

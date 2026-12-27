@@ -202,6 +202,60 @@ test("merge: an update MERGES — stock owns command/if/timeout/type, the user's
   assert.equal(e.enabled, true);
 });
 
+// `onFailure` is stock's DEFAULT, not stock's field: "continue" is the user's way out of a block.
+const stopWith = (extra = {}) => {
+  const s = stock();
+  Object.assign(s.hooks.Stop[0].hooks[0], extra);
+  return s;
+};
+const mergeStop = (mine, theirs) => {
+  const target = stopWith(mine);
+  const run = () =>
+    mergeHookEntries({ target, stock: stopWith(theirs), shippedHooks: SHIPPED }).changes;
+  return {
+    ops: run().map((c) => `${c.op} ${c.hook}`),
+    again: run(),
+    entry: target.hooks.Stop[0].hooks[0],
+  };
+};
+
+test("merge: onFailure is added when the project's entry has none; a second run changes nothing", () => {
+  const r = mergeStop({}, { onFailure: "block" });
+  assert.deepEqual(r.ops, ["update stop-dispatch.mjs"]);
+  assert.equal(r.entry.onFailure, "block");
+  assert.deepEqual(r.again, []);
+});
+
+test("merge: a project's own onFailure always wins, whatever stock says or changes beside it", () => {
+  for (const [mine, theirs] of [
+    [{ onFailure: "continue" }, { onFailure: "block" }],
+    [{ onFailure: "block" }, {}],
+  ]) {
+    const same = mergeStop(mine, theirs);
+    assert.deepEqual(same.ops, [], "a kept value is not a difference");
+    assert.equal(same.entry.onFailure, mine.onFailure);
+    const updated = mergeStop({ ...mine, timeout: 4000 }, theirs);
+    assert.deepEqual(updated.ops, ["update stop-dispatch.mjs"]);
+    assert.equal(updated.entry.timeout, 15000);
+    assert.equal(updated.entry.onFailure, mine.onFailure, "kept through an update");
+    assert.deepEqual(updated.again, []);
+  }
+});
+
+test("merge: a project's onFailure follows its hook when stock moves it to another matcher", () => {
+  const target = stock();
+  target.hooks.PreToolUse[0].hooks[0].onFailure = "continue";
+  const moved = stock();
+  moved.hooks.PreToolUse[0].matcher = "Write|Edit|Bash";
+  moved.hooks.PreToolUse[0].hooks[0].onFailure = "block";
+  mergeHookEntries({ target, stock: moved, shippedHooks: SHIPPED });
+  assert.deepEqual(
+    target.hooks.PreToolUse.map((g) => [g.matcher, g.hooks.map((e) => e.onFailure)]),
+    [["Write|Edit|Bash", ["continue"]]],
+  );
+  assert.equal(moved.hooks.PreToolUse[0].hooks[0].onFailure, "block", "stock is not mutated");
+});
+
 test("merge: removal is disabled when the shipped hook set is unknown (fail closed)", () => {
   const target = stock();
   target.hooks.PreToolUse[0].hooks.push(H("mystery.mjs"));

@@ -4,6 +4,9 @@
 // guard: it tests the glob's last segment, braces expanded, against the .env family plus the
 // declared publisher file's basename. A guardrail, not a boundary (block-secret-reads.mjs). Key
 // files are matched by path elsewhere; probing pd-key.json here would block every `*.json` Grep.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
 const PROBE_NAMES = [".env", ".env.local", ".env.production", ".env.publisher"];
 
 function expandBraces(glob, depth = 0) {
@@ -52,4 +55,42 @@ export function globMayMatchSecret(glob, extraNames = []) {
     if (names.some((n) => re.test(n))) return true;
   }
   return false;
+}
+
+const MAX_ENTRIES = 20_000;
+/** Does any file under `dir` have a secret name? true too when it is too large to look through. */
+function holdsSecret(dir, isSecret) {
+  const queue = [dir];
+  for (let n = 0; queue.length; ) {
+    let entries;
+    const at = queue.shift();
+    try {
+      entries = readdirSync(at, { withFileTypes: true });
+    } catch (e) {
+      if (e.code === "ENOENT" || e.code === "ENOTDIR") continue;
+      return true;
+    }
+    for (const e of entries) {
+      if (++n > MAX_ENTRIES || isSecret(e.name) || e.isSymbolicLink()) return true;
+      if (e.isDirectory()) queue.push(join(at, e.name));
+    }
+  }
+  return false;
+}
+
+/**
+ * globMayMatchSecret, less one false alarm: a glob whose every matching part stays inside a named
+ * folder (`hooks/**`) is fine when no file in that folder has a secret name. `bases`: the folders the
+ * search may start from.
+ */
+export function globFindsSecret(glob, { bases, extraNames = [], isSecret }) {
+  if (!globMayMatchSecret(glob, extraNames)) return false;
+  const secret = (n) => isSecret(n) || extraNames.includes(n.toLowerCase());
+  return expandBraces(glob.trim()).some((alt) => {
+    if (!globMayMatchSecret(alt, extraNames)) return false;
+    const dir = /^((?:[\w@+-][\w.@+-]*\/|\.playdreams\/|\.claude\/)+)[^/]*$/.exec(
+      alt.replace(/\/\*\*(?=\/)/g, ""),
+    )?.[1];
+    return !dir || bases.some((b) => holdsSecret(join(b, dir), secret));
+  });
 }

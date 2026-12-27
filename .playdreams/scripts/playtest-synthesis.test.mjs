@@ -15,9 +15,7 @@ import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
 import { renderFixList, run } from "./playtest-synthesis.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROUND = JSON.parse(
-  readFileSync(join(HERE, "playtest-synthesis.fixture.json"), "utf8"),
-);
+const ROUND = JSON.parse(readFileSync(join(HERE, "playtest-synthesis.fixture.json"), "utf8"));
 
 /** Lay the fixture round out as a project's exported files under a fresh temp root. */
 function materialise(round = ROUND) {

@@ -1,27 +1,53 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { test } from "node:test";
+import { citation, parseArgs, run, tallies } from "./art-face-sheet.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { encodePng } from "./png-codec.mjs";
-import { citation, tallies, parseArgs, run } from "./art-face-sheet.mjs";
 
 function fixture() {
   const dir = makeTempDir("face-sheet-");
-  const assets = join(dir, "assets"), crops = join(dir, "crops");
-  mkdirSync(assets); mkdirSync(crops);
+  const assets = join(dir, "assets"),
+    crops = join(dir, "crops");
+  mkdirSync(assets);
+  mkdirSync(crops);
   const px = new Uint8Array(4 * 4 * 4).fill(120);
-  for (const n of ["00", "01"]) writeFileSync(join(assets, `tile-face-symbol_${n}.png`), encodePng({ width: 4, height: 4, data: px }));
+  for (const n of ["00", "01"])
+    writeFileSync(
+      join(assets, `tile-face-symbol_${n}.png`),
+      encodePng({ width: 4, height: 4, data: px }),
+    );
   writeFileSync(join(crops, "face_07.png"), encodePng({ width: 4, height: 4, data: px }));
   const manifest = {
     family: "tile-face-symbol",
     faces: [
       {
-        index: 0, suit: "WIND", value: 3, glyph: "西", rung: "extract", identity: "observed", rep: 7,
-        board: { clip: "clip2", frame: 2799, rect: { x: 5, y: 6, w: 7, h: 8 }, cluster: 7, instances: 705, reads: "西" },
+        index: 0,
+        suit: "WIND",
+        value: 3,
+        glyph: "西",
+        rung: "extract",
+        identity: "observed",
+        rep: 7,
+        board: {
+          clip: "clip2",
+          frame: 2799,
+          rect: { x: 5, y: 6, w: 7, h: 8 },
+          cluster: 7,
+          instances: 705,
+          reads: "西",
+        },
         tray: { cell: "r2c6", reads: "西" },
       },
-      { index: 1, suit: "DOTS", value: 2, glyph: "dots-2", rung: "procedural", identity: "unknown-unfilmed" },
+      {
+        index: 1,
+        suit: "DOTS",
+        value: 2,
+        glyph: "dots-2",
+        rung: "procedural",
+        identity: "unknown-unfilmed",
+      },
     ],
   };
   const idp = join(dir, "identity.json");
@@ -30,7 +56,10 @@ function fixture() {
 }
 
 test("THE CITATION PREFERS THE BOARD, falls back to the tray, and says so when there is neither", () => {
-  assert.match(citation({ board: { clip: "clip1", frame: 12, rect: { x: 1, y: 2, w: 3, h: 4 }, cluster: 9 } }), /clip1 frame 12 @ 1,2 3x4 · cluster 9/);
+  assert.match(
+    citation({ board: { clip: "clip1", frame: 12, rect: { x: 1, y: 2, w: 3, h: 4 }, cluster: 9 } }),
+    /clip1 frame 12 @ 1,2 3x4 · cluster 9/,
+  );
   assert.match(citation({ tray: { cell: "r5c4" } }), /tray census cell r5c4/);
   assert.equal(citation({}), "never filmed");
 });
@@ -65,7 +94,11 @@ test("A SLOT WITH NO CROP RENDERS AS 'no crop' rather than a broken image", () =
   const out = join(dir, "sheet.html");
   run(["--identity", idp, "--assets", assets, "--out", out], () => {});
   const html = readFileSync(out, "utf8");
-  assert.equal((html.match(/no crop/g) ?? []).length, 2, "both rows lose their crop without --crops");
+  assert.equal(
+    (html.match(/no crop/g) ?? []).length,
+    2,
+    "both rows lose their crop without --crops",
+  );
 });
 
 test("HTML SPECIALS IN A MANIFEST ARE ESCAPED, never injected into the sheet", () => {

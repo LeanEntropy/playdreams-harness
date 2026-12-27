@@ -164,6 +164,7 @@ export function slugForDir(dir) {
 
 // Spawn `npm run <script>` detached, with combined stdout+stderr appended to a log
 // file (so port-detection can poll the file instead of holding a live stream open).
+// The log starts empty: an address left by an earlier run is not this server's.
 // Windows: killTree uses `taskkill /PID <pid> /T /F` to reach the npm/node/vite tree below
 // the immediate child (lib/env-child.mjs spawnCmdDetached's node launcher). POSIX: `detached:true`
 // makes this pid a new process-group leader, so `kill(-pid)` reaches the whole tree.
@@ -177,6 +178,7 @@ export function spawnNpmScriptDetached(
 ) {
   mkdirSync(LOG_DIR, { recursive: true });
   const logPath = path.join(LOG_DIR, `${label}.log`);
+  writeFileSync(logPath, "");
   const fd = openSync(logPath, "a");
   const args = ["run", script, ...(extraArgs.length ? ["--", ...extraArgs] : [])];
   const child = spawnCmdDetached("npm", args, {
@@ -269,10 +271,20 @@ export async function probeCommonPorts({
 export const NO_HMR_ENV = "PLAYDREAMS_NO_HMR";
 const LEASE_KIND = "web-dev-server";
 
+/**
+ * Start (or reuse) the dev server of `dir`. `ownOnly`: accept only an address that is certainly this
+ * server's, the forced port or the one in its own log, never a server found by looking around.
+ */
 export async function startServer(dir, opts = {}) {
   await pruneRegistry(REGISTRY_PATH);
   const key = keyFor(dir);
   const existing = readRegistry()[key];
+  if (existing?.probed && opts.ownOnly)
+    return {
+      ok: false,
+      reused: false,
+      error: `the server at ${existing.url} may belong to another project: its address was found by looking for one. Stop this game's dev server and try again`,
+    };
   if (existing) return { ok: true, reused: true, ...existing };
   const guard = clientGuard(dir, { command: "serve", mode: "development" });
   if (!guard.ok) return { ok: false, reused: false, error: guard.error };
@@ -292,15 +304,21 @@ export async function startServer(dir, opts = {}) {
   // Owned-process lease (lib/proc-lease.mjs): a later `stop` kills only this exact process.
   await captureLease(child, { root: HARNESS_ROOT, kind: LEASE_KIND, id: slug, group: true });
 
+  const exited = () => child.exitCode != null || child.signalCode != null;
   let url = (await waitHealthy(forcedUrl, opts)) ? forcedUrl : null;
-  if (!url) {
+  let probed = false;
+  if (!url && !exited()) {
     // Rare: the dev script didn't honor --port/--host/--strictPort (a non-standard
     // template) — fall back to log-scraping / probing the default Vite range.
-    url = (await waitForLogUrl(logPath, opts)) ?? (await probeCommonPorts(opts));
+    url = await waitForLogUrl(logPath, opts);
+    if (!url && !opts.ownOnly) {
+      url = await probeCommonPorts(opts);
+      probed = !!url;
+    }
   }
-  if (!url) {
+  if (!url || exited()) {
     // The launching process still holds the child: its pid is ours until its exit is observed.
-    if (child.exitCode == null && child.signalCode == null) killTree(pid);
+    if (!exited()) killTree(pid);
     removeLease(HARNESS_ROOT, LEASE_KIND, slug);
     return {
       ok: false,
@@ -315,6 +333,7 @@ export async function startServer(dir, opts = {}) {
     port: actualPort,
     url,
     noHmr,
+    ...(probed ? { probed } : {}),
     startedAt: new Date().toISOString(),
     logPath,
   };
@@ -334,11 +353,25 @@ export async function stopServer(dir) {
   const lease = readLeases(HARNESS_ROOT, { kind: LEASE_KIND }).leases.find(
     (l) => l.id === id && l.pid === entry.pid,
   );
-  const { verdict, killed } = lease ? await closeLease(lease) : { verdict: "unverifiable" };
+  const closed = lease ? await closeLease(lease) : { verdict: "unverifiable" };
+  const { verdict } = closed;
   if (verdict !== "unverifiable") removeLease(HARNESS_ROOT, LEASE_KIND, id);
-  delete reg[key];
-  writeRegistry(reg);
-  return { ok: true, stopped: !!killed, verdict, dir: entry.dir, pid: entry.pid };
+  const about = { verdict, dir: entry.dir, pid: entry.pid };
+  // Asked, not assumed: ending the process that was started need not end the server below it.
+  const answers = await healthCheck(entry.url);
+  if (!answers) {
+    delete reg[key];
+    writeRegistry(reg);
+  }
+  let error = null;
+  if (answers)
+    error = `the dev server at ${entry.url} is still running and keeps the game's folder in use. End it by hand: it is the process on port ${entry.port}`;
+  else if (closed.survivors)
+    error = "part of the dev server is still running and may keep the game's folder in use";
+  else if (verdict === "unverifiable" && pidAlive(entry.pid))
+    error = `process ${entry.pid} is running, but could not be identified as this dev server, so it was left alone`;
+  if (error) return { ok: false, stopped: false, error, ...about };
+  return { ok: true, stopped: !!closed.killed, ...about };
 }
 
 export async function statusServer(dir) {
@@ -378,7 +411,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         } else if (cmd === "stop") {
           const r = await stopServer(dir);
           console.log(JSON.stringify(r));
-          process.exit(0);
+          process.exit(r.ok ? 0 : 1);
         } else if (cmd === "status") {
           const r = await statusServer(dir);
           console.log(JSON.stringify(r));

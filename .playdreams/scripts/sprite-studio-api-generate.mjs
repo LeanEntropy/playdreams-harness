@@ -23,6 +23,7 @@ import { jobCheckout } from "./sprite-studio-checkout-state.mjs";
 import { billingView, generateTakes } from "./sprite-studio-generate.mjs";
 import { defaultImportFn, driveTakes } from "./sprite-studio-generate-run.mjs";
 import { assertId } from "./sprite-studio-ids.mjs";
+import { runPaid } from "./sprite-studio-paid-work.mjs";
 import { assertTakeId } from "./sprite-studio-paths.mjs";
 import { cancelTake } from "./sprite-studio-take-cancel.mjs";
 import {
@@ -57,6 +58,7 @@ async function generateRoute(req, res, ctx) {
   // The key is read first — a submission with no replay-safe identity is refused before the body is
   // parsed or acted on. (requireIdempotencyKey is the image surface's, one shape for the whole store.)
   if (!requireApprovals(res, ctx)) return true;
+  ctx.paidWork?.open(); // a closing host refuses before it asks for an approval
   const idempotencyKey = requireIdempotencyKey(req.headers);
   const body = requireObject(await readJsonBody(req));
   onlyFields(body, TAKE_FIELDS);
@@ -74,16 +76,18 @@ async function generateRoute(req, res, ctx) {
   });
   if (!key) return true;
   const operationId = `op_${randomUUID().replace(/-/g, "")}`;
-  const out = await (ctx.deps?.generateTakes ?? generateTakes)(
-    ctx.root,
-    takeOpts({ ...ctx, caps: ctx.caps ?? spendCaps(ctx.repoRoot ?? ".", process.env) }, plan, {
-      idempotencyKey: key,
-      operationId,
-      approved: true, // approvedKey answered only after the artist's approval
-      checkout,
-    }),
-    takeDeps(ctx, plan),
-  );
+  const submit = () =>
+    (ctx.deps?.generateTakes ?? generateTakes)(
+      ctx.root,
+      takeOpts({ ...ctx, caps: ctx.caps ?? spendCaps(ctx.repoRoot ?? ".", process.env) }, plan, {
+        idempotencyKey: key,
+        operationId,
+        approved: true, // approvedKey answered only after the artist's approval
+        checkout,
+      }),
+      takeDeps(ctx, plan),
+    );
+  const out = await runPaid(ctx.paidWork, `video for ${plan.characterId}/${plan.actionId}`, submit);
 
   // Background: advance every take still in flight to a terminal state. Fire-and-forget — the page
   // polls GET job. `autoDrive:false` lets a test drive the loop itself with an injected clock.
@@ -97,7 +101,7 @@ async function generateRoute(req, res, ctx) {
         ctx: plan.providerCtx,
         importFn: ctx.deps?.importFn ?? defaultImportFn,
       },
-      ctx.deps?.driveOpts,
+      { paid: ctx.paidWork, ...ctx.deps?.driveOpts },
     ).catch((e) => console.error(`[sprite-studio] driveTakes: ${e.message}`));
 
   sendJson(res, 202, { ok: true, ...out });

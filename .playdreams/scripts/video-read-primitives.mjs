@@ -62,7 +62,8 @@ export function idProblems(id, what) {
  *  and returns `null` when it kebab-cases to something illegal — the caller says "pass --clip-id"
  *  rather than silently repairing a name that will end up in 8,000 filenames. */
 export function deriveClipId(videoPath) {
-  const id = path
+  // win32.basename splits on both separators, so a Windows path names its clip on any host.
+  const id = path.win32
     .basename(String(videoPath ?? ""))
     .replace(/\.[^.]*$/, "")
     .normalize("NFKD")

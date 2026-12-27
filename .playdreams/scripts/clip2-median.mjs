@@ -8,23 +8,26 @@
 // Streams one scanline band at a time so N frames never all sit in memory.
 
 import "./lib/script-run.mjs";
-import { openSync, readSync, closeSync, statSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { closeSync, openSync, readSync, statSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 export function parseArgs(argv) {
   const out = { w: 720, h: 1280, band: 64, inputs: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (!a.startsWith('--')) { out.inputs.push(a); continue; }
+    if (!a.startsWith("--")) {
+      out.inputs.push(a);
+      continue;
+    }
     const key = a.slice(2);
     const val = argv[i + 1];
-    if (val === undefined || val.startsWith('--')) throw new Error(`flag --${key} needs a value`);
-    if (['w', 'h', 'band'].includes(key)) out[key] = Number(val);
-    else if (key === 'out') out.out = val;
+    if (val === undefined || val.startsWith("--")) throw new Error(`flag --${key} needs a value`);
+    if (["w", "h", "band"].includes(key)) out[key] = Number(val);
+    else if (key === "out") out.out = val;
     else throw new Error(`unknown flag --${key}`);
     i += 1;
   }
-  if (out.inputs.length === 0) throw new Error('at least one input frame is required');
+  if (out.inputs.length === 0) throw new Error("at least one input frame is required");
   return out;
 }
 
@@ -40,7 +43,7 @@ export function medianFrames(paths, w, h, bandRows = 64) {
     const s = statSync(p).size;
     if (s !== frameBytes) throw new Error(`${p} is ${s} bytes, expected ${frameBytes}`);
   }
-  const fds = paths.map((p) => openSync(p, 'r'));
+  const fds = paths.map((p) => openSync(p, "r"));
   const out = Buffer.allocUnsafe(frameBytes);
   const rowBytes = w * 3;
   try {

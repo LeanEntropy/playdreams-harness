@@ -6,6 +6,7 @@ import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { makeTempDir, spawnEnvForTests } from "../lib/test-tmp.mjs";
+import { exitOf } from "./hosted-testkit.mjs";
 import { startServer } from "./server.mjs";
 
 const SERVER = join(dirname(fileURLToPath(import.meta.url)), "server.mjs");
@@ -198,13 +199,13 @@ test("acceptance: initialize + tools/list on stdin prints two JSON lines and not
   child.stdout.on("data", (c) => {
     out += c;
   });
-  child.stderr.resume();
+  const exit = exitOf(child);
   const init = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t" } };
   child.stdin.write(
     `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: init })}\n`,
   );
   child.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`);
-  const code = await new Promise((resolve) => child.on("close", resolve));
+  const code = await exit.after(20_000);
   assert.equal(code, 0);
   const lines = out.split("\n").filter((l) => l !== "");
   assert.equal(lines.length, 2, out);

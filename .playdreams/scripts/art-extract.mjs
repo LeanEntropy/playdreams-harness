@@ -198,7 +198,11 @@ export const BORDER_REMOVAL_FLOOR = 0.9;
 export const KEPT_FRACTION_FLOOR = 0.02;
 
 // Stable codes, so a caller can branch on the finding rather than on its prose.
-export const DISQUALIFIER_CODES = ["background-not-flat", "runs-to-crop-edge", "region-is-background"];
+export const DISQUALIFIER_CODES = [
+  "background-not-flat",
+  "runs-to-crop-edge",
+  "region-is-background",
+];
 
 export function gradeSeparation(s) {
   const pct = (v) => `${(v * 100).toFixed(0)}%`;

@@ -23,7 +23,10 @@ function close(a, b) {
 
 /** Godot px per Unity world unit for an orthographic camera filling the viewport height. */
 export function pxPerUnit(viewportHeightPx, orthographicSize) {
-  return positive("viewportHeightPx", viewportHeightPx) / (2 * positive("orthographicSize", orthographicSize));
+  return (
+    positive("viewportHeightPx", viewportHeightPx) /
+    (2 * positive("orthographicSize", orthographicSize))
+  );
 }
 
 /** Unity canvas reference px -> Godot px. */
@@ -46,7 +49,10 @@ export function crossCheck(cfg) {
   const k = pxPerUnit(cfg.viewportHeightPx, cfg.orthographicSize);
   const ratio = canvasRatio(cfg.godotWidth, cfg.canvasRefWidth);
   const refH = positive("canvasRefHeight", cfg.canvasRefHeight);
-  if (cfg.measuredPxPerUnit !== undefined && !close(positive("measuredPxPerUnit", cfg.measuredPxPerUnit), k)) {
+  if (
+    cfg.measuredPxPerUnit !== undefined &&
+    !close(positive("measuredPxPerUnit", cfg.measuredPxPerUnit), k)
+  ) {
     throw new Error(
       `unity-vfx-convert cross-check failed: measured ${cfg.measuredPxPerUnit} px/unit != camera k ${k.toFixed(3)}`,
     );

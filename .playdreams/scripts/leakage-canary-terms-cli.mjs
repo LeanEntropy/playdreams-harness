@@ -11,8 +11,8 @@ import { candidates } from "./leakage-canary-decl.mjs";
 import {
   corpusNgrams,
   DEFAULT_POLICY,
-  observedNgrams,
   OBSERVED_DROP_WARN,
+  observedNgrams,
   toFragment,
 } from "./leakage-canary-terms.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";

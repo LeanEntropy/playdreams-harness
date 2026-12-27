@@ -30,11 +30,13 @@ export const KEPT_CLASS = "corroborated";
 // Why a non-corroborated region is missing, which is the thing the director acts on.
 // The two need DIFFERENT work, so they are never merged into one "unrecoverable".
 export const REGION_KINDS = {
-  "static-occluded": "no frame in the whole recording ever exposes the backdrop here — "
-    + "a static element sits on it in every state, so more frames cannot help; "
-    + "needs a fresh capture with that element hidden, or a generated fill",
-  undersampled: "the backdrop IS exposed here in some frames, just not enough of them "
-    + "(or not in both screen states) to corroborate — more footage of this region fixes it",
+  "static-occluded":
+    "no frame in the whole recording ever exposes the backdrop here — " +
+    "a static element sits on it in every state, so more frames cannot help; " +
+    "needs a fresh capture with that element hidden, or a generated fill",
+  undersampled:
+    "the backdrop IS exposed here in some frames, just not enough of them " +
+    "(or not in both screen states) to corroborate — more footage of this region fixes it",
 };
 
 // Coverage mask PNG -> per-pixel class index into PIXEL_CLASSES.
@@ -156,8 +158,8 @@ export function promoteCorroborated(sidecar, extra) {
   const out = { ...sidecar };
   out.realFraction = cov.corroboratedFraction;
   out.realFractionMeaning =
-    "fraction of the plate that two independent screen states corroborated — the ONLY "
-    + "opaque pixels in the emitted PNG. This is the headline number.";
+    "fraction of the plate that two independent screen states corroborated — the ONLY " +
+    "opaque pixels in the emitted PNG. This is the headline number.";
   out.alphaPolicy = {
     kept: KEPT_CLASS,
     transparent: PIXEL_CLASSES.filter((c) => c !== KEPT_CLASS),
@@ -167,9 +169,9 @@ export function promoteCorroborated(sidecar, extra) {
   out.coverage = {
     ...cov,
     coverageFractionIsDiagnostic:
-      "coverageFraction counts a-only and b-only as recovered. A temporal median cannot "
-      + "reject a STATIC occluder, so the a-only fraction is where HUD/tray/button furniture "
-      + "was baked in as if it were backdrop. Do not read it as plate quality.",
+      "coverageFraction counts a-only and b-only as recovered. A temporal median cannot " +
+      "reject a STATIC occluder, so the a-only fraction is where HUD/tray/button furniture " +
+      "was baked in as if it were backdrop. Do not read it as plate quality.",
   };
   out.holes = extra.holes;
   out.holeKinds = REGION_KINDS;
@@ -190,8 +192,7 @@ export function holeMap(classes, exposure, minFrames = 1) {
   const keep = PIXEL_CLASSES.indexOf(KEPT_CLASS);
   const out = Buffer.alloc(classes.length * 4);
   for (let p = 0; p < classes.length; p++) {
-    const kind =
-      classes[p] === keep ? "corroborated" : regionKindForPixel(exposure[p], minFrames);
+    const kind = classes[p] === keep ? "corroborated" : regionKindForPixel(exposure[p], minFrames);
     const c = HOLE_MAP_COLOURS[kind];
     out[p * 4] = c[0];
     out[p * 4 + 1] = c[1];

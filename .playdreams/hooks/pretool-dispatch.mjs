@@ -33,7 +33,7 @@
 // exit 0 (built by hook-io's writeDeny; the reason is the same message the
 // standalone hooks wrote). An allow is exit 0 with an empty stdout — or, when a core
 // rewrote the input, the updatedInput JSON alone with NO permission decision
-// (writeRewriteInput: rewriting must never widen the session's permissions).
+// (writeRewriteInput: rewriting must never widen the session's permissions), or a `notice`, likewise.
 //
 // NOT `stderr + exit 2`, which this used to do. Claude Code IGNORES stdout when a hook exits 2,
 // so a dual-emit blocks while the JSON goes unread (indistinguishable from success), and runtimes
@@ -49,6 +49,8 @@
 // `checksFor`/`dispatch` stay synchronous and decide exactly as before. A group needed but not
 // loaded throws and the entrypoint denies the action.
 import { isEntrypoint } from "../scripts/entrypoint.mjs";
+import { withPart } from "../scripts/lib/blocked-part.mjs";
+import { limitedDispatch } from "../scripts/lib/guard-limits.mjs";
 import { HARNESS_ROOT } from "../scripts/paths.mjs";
 import { decide as blockSecretReads } from "./block-secret-reads.mjs";
 import { decide as budgetGuard } from "./budget-guard.mjs";
@@ -61,8 +63,10 @@ import {
   readStdinJson,
   stampHookLiveness,
   writeDeny,
+  writeNotice,
   writeRewriteInput,
 } from "./hook-io.mjs";
+import { runGuard } from "./lib/clear-answer.mjs";
 import { decide as releaseGuard } from "./release-guard.mjs";
 import { decide as selfUnlockGuard } from "./self-unlock-guard.mjs";
 import { decide as stashScopeGate } from "./stash-scope-gate.mjs";
@@ -70,7 +74,7 @@ import { decide as studioSecretGate } from "./studio-secret-gate.mjs";
 import { decide as suiteRouteGate } from "./suite-route-gate.mjs";
 import { decide as worktreeScopeGate } from "./worktree-scope-gate.mjs";
 
-const WRITE_TOOLS = new Set(["Write", "Edit"]);
+const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit"]);
 const SHELL_TOOLS = new Set(["Bash", "PowerShell", "NotebookEdit"]);
 
 const GROUP_MODULES = {
@@ -167,7 +171,9 @@ export function checksFor(payload) {
   const tool = payload?.tool_name;
   const g = groupFor(tool);
   // Write|Edit cores: pretool-write-checks.mjs. Shell cores: pretool-shell-checks.mjs.
-  if (g === "write") checks.push(...group(g).writeChecks());
+  // Only art-record-guard reads a MultiEdit's list of edits.
+  const reads = (c) => tool !== "MultiEdit" || c.name === "art-record-guard";
+  if (g === "write") checks.push(...group(g).writeChecks().filter(reads));
   else if (g === "shell") checks.push(...group(g).shellChecks());
   // mcp__playdreams__godot_… (+ legacy Godot ids) -> mcp-action-gate, mcp__unity… -> unity-mcp-action-gate (pretool-mcp-checks.mjs).
   else if (g === "mcp") checks.push(...group(g).mcpChecks(tool));
@@ -184,30 +190,29 @@ export function checksFor(payload) {
 // Library import (tests, other modules): every group, so the synchronous API is complete.
 if (!isEntrypoint(import.meta.url)) await loadGroups(Object.keys(GROUP_MODULES));
 
-// First block wins. A protected core must run successfully to allow the action.
+// First block wins. A protected core must answer a clear no to allow the action (lib/clear-answer.mjs).
 // An ordinary core's exception still lets its siblings run.
 // REWRITES COMPOSE: each core runs on the CURRENT payload, whose tool_input is the previous core's
 // `updatedInput` (a core returns the whole rewritten tool_input), so a later gate judges what will
 // actually run and a second rewrite builds on the first instead of being dropped. A later deny still
 // wins and discards every rewrite. `checks` is injectable for tests only.
-export function dispatch(payload, checks = checksFor(payload)) {
+export function dispatch(payload, checks) {
+  const run = () => runChecks(payload, checks ?? checksFor(payload));
+  return limitedDispatch("pretool-dispatch", payload, run);
+}
+
+function runChecks(payload, checks) {
   const advisories = []; // non-blocking notes (e.g. export-presets WARN); printed on allow
   if (payload?.[MALFORMED]) {
-    const gate = "pretool-dispatch";
-    const message = guardErrorReason(gate, "malformed hook input");
-    return { block: true, gate, message, advisories };
+    const message = guardErrorReason("pretool-dispatch", "malformed hook input");
+    return { block: true, gate: "pretool-dispatch", message, advisories };
   }
   let current = payload;
   let rewritten = false;
+  const notices = []; // shown to the user and the agent on an allow
   const replaySamples = []; // memory-replay blocks a core produced (emitted by the entrypoint on allow)
   for (const c of checks) {
-    let d;
-    try {
-      d = c.run(current);
-    } catch {
-      if (!c.protected) continue;
-      d = { block: true, reason: guardErrorReason(c.name) };
-    }
+    const d = runGuard(c, current);
     if (d?.block) {
       return {
         block: true,
@@ -216,11 +221,12 @@ export function dispatch(payload, checks = checksFor(payload)) {
         // A core may resolve the target file itself (the MCP gate maps tool args
         // to a path); fall back to the Write-shaped tool_input.file_path.
         file: d.file ?? null,
-        message: `${c.prefix ?? ""}${d.reason}`,
+        message: withPart(`${c.prefix ?? ""}${d.reason}`, current, c, d),
         advisories,
       };
     }
     if (d?.warn && d?.reason) advisories.push(`${c.prefix ?? ""}${d.reason}`);
+    if (d?.notice) notices.push(d.notice);
     if (d?.replaySample) replaySamples.push(d.replaySample);
     if (d?.updatedInput && typeof d.updatedInput === "object") {
       current = { ...current, tool_input: d.updatedInput };
@@ -231,6 +237,7 @@ export function dispatch(payload, checks = checksFor(payload)) {
     block: false,
     advisories,
     replaySamples,
+    ...(notices.length ? { notices } : {}),
     ...(rewritten ? { updatedInput: current.tool_input } : {}),
   };
 }
@@ -264,7 +271,8 @@ if (isEntrypoint(import.meta.url)) {
     if (!r.block) {
       // Advisory warnings (never block): surface to stderr, still exit 0 so the write proceeds.
       for (const a of r.advisories ?? []) process.stderr.write(`${a}\n`);
-      if (r.updatedInput) writeRewriteInput(r.updatedInput);
+      if (r.notices) writeNotice(r.notices.join("\n"), r.updatedInput);
+      else if (r.updatedInput) writeRewriteInput(r.updatedInput);
       // One replay-ceiling sample per block a gate injected into a dispatch that runs (the measurement
       // read n=0 while the gate, not the CLI, produced every block). Best-effort, never stdout.
       if (r.replaySamples?.length) {
@@ -281,15 +289,10 @@ if (isEntrypoint(import.meta.url)) {
       const file = (r.file ?? payload?.tool_input?.file_path ?? "").replaceAll("\\", "/");
       await logHookGateBlock(r.telemetryGate, file);
     }
-    // The block: the deny JSON ALONE on stdout, exit 0. Never also `exit 2` — that
-    // makes Claude Code ignore stdout entirely, so the payload would go unread and
-    // unverified. See writeDeny in hook-io.mjs.
-    writeDeny(r.message);
+    writeDeny(r.message); // the deny JSON alone, exit 0, never `exit 2`: see hook-io.mjs
     process.exit(0);
   } catch {
-    // Input, routing or group loading failed before we could verify the action.
-    // A nonzero exit alone would let the tool run. Emit the same JSON denial.
-    writeDeny(guardErrorReason("pretool-dispatch"));
+    writeDeny(guardErrorReason("pretool-dispatch")); // a bare exit would let the tool run
     process.exit(0);
   }
 }

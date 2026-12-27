@@ -46,6 +46,14 @@ test("validateVfxPlan: a well-formed plan passes against the real schema", () =>
   assert.equal(r.ok, true);
 });
 
+test("validateVfxPlan: every engine of the harness is accepted, anything else is not", () => {
+  const plan = makeValidPlan();
+  for (const engine of ["godot", "unity", "web"]) {
+    assert.deepEqual(validateVfxPlan({ ...plan, engine }, loadSchema()).errors, [], engine);
+  }
+  assert.equal(validateVfxPlan({ ...plan, engine: "flash" }, loadSchema()).ok, false);
+});
+
 test("validateVfxPlan: null plan -> not ok with a clear message", () => {
   const r = validateVfxPlan(null, loadSchema());
   assert.equal(r.ok, false);

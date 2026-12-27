@@ -8,22 +8,22 @@
 // file never lands in one Buffer twice.
 
 import "./lib/script-run.mjs";
-import { openSync, readSync, closeSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readSync, statSync, writeFileSync } from "node:fs";
 
 export function parseArgs(argv) {
   const out = { w: 72, h: 128, fps: 30, join: 14, grid: 8 };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (!a.startsWith('--')) continue;
+    if (!a.startsWith("--")) continue;
     const key = a.slice(2);
     const val = argv[i + 1];
-    if (val === undefined || val.startsWith('--')) throw new Error(`flag --${key} needs a value`);
-    if (['w', 'h', 'fps', 'join', 'grid'].includes(key)) out[key] = Number(val);
-    else if (['raw', 'out'].includes(key)) out[key] = val;
+    if (val === undefined || val.startsWith("--")) throw new Error(`flag --${key} needs a value`);
+    if (["w", "h", "fps", "join", "grid"].includes(key)) out[key] = Number(val);
+    else if (["raw", "out"].includes(key)) out[key] = val;
     else throw new Error(`unknown flag --${key}`);
     i += 1;
   }
-  if (!out.raw) throw new Error('--raw is required');
+  if (!out.raw) throw new Error("--raw is required");
   return out;
 }
 
@@ -71,7 +71,12 @@ export function lumaStats(px) {
     if (l > max) max = l;
     sum += l;
   }
-  return { min: +min.toFixed(2), max: +max.toFixed(2), mean: +(sum / n).toFixed(2), spread: +(max - min).toFixed(2) };
+  return {
+    min: +min.toFixed(2),
+    max: +max.toFixed(2),
+    mean: +(sum / n).toFixed(2),
+    spread: +(max - min).toFixed(2),
+  };
 }
 
 // Greedy medoid clustering: a frame joins the first cluster within `join`.
@@ -116,9 +121,10 @@ export function main(argv) {
   const frameBytes = args.w * args.h * 3;
   const size = statSync(args.raw).size;
   const nFrames = size / frameBytes;
-  if (!Number.isInteger(nFrames)) throw new Error(`raw size ${size} is not a whole number of ${frameBytes}-byte frames`);
+  if (!Number.isInteger(nFrames))
+    throw new Error(`raw size ${size} is not a whole number of ${frameBytes}-byte frames`);
 
-  const fd = openSync(args.raw, 'r');
+  const fd = openSync(args.raw, "r");
   const buf = Buffer.allocUnsafe(frameBytes);
   const gridX = args.grid;
   const gridY = Math.round((args.grid * args.h) / args.w);
@@ -155,7 +161,11 @@ export function main(argv) {
       firstFrame: c.members[0],
       firstTimeS: +(c.members[0] / args.fps).toFixed(3),
     })),
-    runs: runs.map((r) => ({ ...r, fromS: +(r.from / args.fps).toFixed(3), toS: +(r.to / args.fps).toFixed(3) })),
+    runs: runs.map((r) => ({
+      ...r,
+      fromS: +(r.from / args.fps).toFixed(3),
+      toS: +(r.to / args.fps).toFixed(3),
+    })),
     change,
     luma,
   };
@@ -163,7 +173,7 @@ export function main(argv) {
   return result;
 }
 
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL } from "node:url";
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {

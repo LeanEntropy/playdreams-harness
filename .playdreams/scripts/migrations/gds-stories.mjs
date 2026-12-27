@@ -2,18 +2,19 @@
 // (lib/gds-story-bridge.mjs) that /execute-plan finishes. Run by update-harness through
 // post-update.mjs (lib/update-post-steps.mjs); `/game-status` runs it with --check.
 //   node .playdreams/scripts/migrations/gds-stories.mjs [--root <dir>] [--check]
-// --check writes nothing. Prints one line per in-flight story (silent when none) and exits 0 always:
-// the update never fails because of it.
+// --check writes nothing. Prints one line per in-flight story (silent when none). Exits 0, except on a
+// failure in an update's trial (lib/update-step-exit.mjs).
 import "../lib/script-run.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isEntrypoint } from "../entrypoint.mjs";
 import { bridgeLegacyStories } from "../lib/gds-story-bridge.mjs";
+import { stepExit } from "../lib/update-step-exit.mjs";
 
 const P = "[gds-stories]";
 
-/** -> the lines to print. Never throws. */
-export function run(root, { check = false, date } = {}) {
+/** -> the lines to print. Never throws; a failure calls `onError`. */
+export function run(root, { check = false, date, onError = () => {} } = {}) {
   try {
     const rows = bridgeLegacyStories(root, { write: !check, date });
     if (!rows.length) return [];
@@ -44,6 +45,7 @@ export function run(root, { check = false, date } = {}) {
     }
     return lines;
   } catch (e) {
+    onError(e);
     return [
       `${P} not bridged — ${e?.message ?? e}; re-run node .playdreams/scripts/migrations/gds-stories.mjs`,
     ];
@@ -55,7 +57,11 @@ if (isEntrypoint(import.meta.url)) {
   const i = argv.indexOf("--root");
   const here = dirname(fileURLToPath(import.meta.url));
   const root = resolve(i === -1 ? join(here, "..", "..", "..") : argv[i + 1]);
-  const lines = run(root, { check: argv.includes("--check") });
+  let failed = false;
+  const onError = () => {
+    failed = true;
+  };
+  const lines = run(root, { check: argv.includes("--check"), onError });
   if (lines.length) console.log(lines.join("\n"));
-  process.exit(0);
+  process.exit(stepExit(failed));
 }

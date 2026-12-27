@@ -60,6 +60,11 @@ export function markerMatches(engine, rel, content = "") {
   return null;
 }
 
+// The harness's empty starter project.godot: an explicit empty main scene (Godot itself drops the line
+// when a game has none). Its version is a placeholder, not a decision about a game.
+export const isNewGameSeed = (projectGodot) =>
+  /^run\/main_scene=""[ \t]*\r?$/m.test(String(projectGodot ?? ""));
+
 // engine is one of the harness's supported engines (Godot/Unity/Web). Unreal/unknown → false.
 export function isSupportedEngine(engine) {
   return SUPPORTED.has(engine);

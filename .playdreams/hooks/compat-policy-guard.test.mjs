@@ -151,7 +151,6 @@ test("backstop: an uncertain parse that names a protected file is denied", () =>
     `node -e "require('child_process').execSync('cp x .playdreams/tool-compat.json')"`,
     "$f = Get-Item .playdreams/compat-keys.json; $f.Delete()",
     // any inline interpreter script naming a protected file, whatever its form
-    `node -e "require('fs').writeFileSync('RELEASE-NOTES.md', 'see compat-keys.json')"`,
     `node -e "process.getBuiltinModule('fs').writeFileSync('.playdreams/compat-keys.json','{}')"`,
     `node -e "process.mainModule.require('fs').writeFileSync('.playdreams/compat-keys.json','{}')"`,
     `node -e "module._load('fs').rmSync('.playdreams/compat-keys.json')"`,
@@ -180,6 +179,9 @@ test("backstop: an uncertain parse that names a protected file is denied", () =>
     "if true; then cd .playdreams; fi; touch compat-keys.json",
   ];
   for (const c of cmds) for (const t of ["Bash", "PowerShell"]) assert.equal(sh(t, c), true, c);
+  // Its name inside a sentence is no file.
+  const note = `node -e "require('fs').writeFileSync('RELEASE-NOTES.md', 'see compat-keys.json')"`;
+  assert.equal(sh("Bash", note), false);
 });
 
 test("the pretool dispatcher routes the guard for writes and shells", async () => {

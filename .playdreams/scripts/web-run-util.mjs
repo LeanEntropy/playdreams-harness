@@ -9,7 +9,10 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { spawnSyncCmd } from "./lib/env-child.mjs";
-import { clientGuard, scanBuildOutput } from "./lib/env-client-guard.mjs";
+import { clientGuard } from "./lib/env-client-guard.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
+import { scanBuiltOutput } from "./lib/web-build-output.mjs";
+import { guardedBuild } from "./lib/web-secrets.mjs";
 import {
   forcedPortArgs,
   killTree,
@@ -73,23 +76,31 @@ export function runNpmScriptSync(dir, args, scrub = []) {
   return { ok: r.status === 0, exitCode: r.status, output: (r.stdout || "") + (r.stderr || "") };
 }
 
-// `npm run build` -> dist/, between the client-exposure pre-check and the build-output secret scan.
-// Fails clearly (caller surfaces `output` on error), naming keys and files — never values.
+const sayWarning = (text) => console.error(`[web-build] WARNING: ${text}`);
+
+// `npm run build`, between the check of what Vite would put into the page and the scan of the folder it
+// wrote. Only a password or key inside stops it (caller surfaces `output`, which names keys and files,
+// never values), until the user allows it. Anything else the checks notice is a warning.
 export function buildDist(
   dir,
-  { guard = clientGuard, scan = scanBuildOutput, run = runNpmScriptSync } = {},
+  { guard = clientGuard, scan, run = runNpmScriptSync, root, warn = sayWarning } = {},
 ) {
-  const g = guard(dir, { command: "build", mode: "production" });
-  if (!g.ok) return { ok: false, exitCode: null, output: g.error };
-  const r = run(dir, ["run", "build"], g.result?.scrub);
-  if (!r.ok) return r;
-  const s = scan({ result: g.result, outDir: path.join(dir, "dist") });
-  if (!s.findings.length) return r;
-  return {
-    ...r,
-    ok: false,
-    output: `${r.output}\n[env] SECRET VALUE IN BUILD OUTPUT: ${s.findings.map((f) => `${f.key} in ${f.file}`).join(", ")}`,
-  };
+  let line = "";
+  const r = guardedBuild(dir, {
+    root,
+    guard,
+    warn,
+    run(result) {
+      const since = Date.now();
+      const built = run(dir, ["run", "build"], result.scrub);
+      if (!built.ok) return built;
+      const s = scanBuiltOutput(dir, { result, since, ...(scan ? { scan } : {}) });
+      line = `\n[env] ${s.line}`;
+      if (!s.ok) warn(s.line);
+      return { ...built, stray: s.stray };
+    },
+  });
+  return r.ok ? { ...r, output: `${r.output}${line}` } : r;
 }
 
 // Boot `npm run preview` against the just-built dist/, detect its port, health-check
@@ -131,7 +142,13 @@ export async function bootPreview(dir, opts = {}) {
 // Launch headless chromium, navigate to `<url>?testMode=1`, and wrap the page with
 // the __GAME_TEST__ contract calls. Collects console errors + pageerrors as they
 // happen (not just at the end) so a transient error during boot is never missed.
-export async function launchGameTestPage({ playwright, url, viewport = null, timeoutMs = 15000 }) {
+export async function launchGameTestPage({
+  playwright,
+  url,
+  viewport = null,
+  timeoutMs = timeLimits().startMs,
+  hookMs = 120_000,
+}) {
   const browser = await playwright.chromium.launch({ headless: true });
   let context;
   // Anything that throws after the browser exists (newContext, newPage, goto — the
@@ -160,7 +177,7 @@ export async function launchGameTestPage({ playwright, url, viewport = null, tim
 
     let hasGameTest = true;
     try {
-      await page.waitForFunction(() => !!window.__GAME_TEST__, null, { timeout: timeoutMs });
+      await page.waitForFunction(() => !!window.__GAME_TEST__, null, { timeout: hookMs });
     } catch {
       hasGameTest = false;
     }

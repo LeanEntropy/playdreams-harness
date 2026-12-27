@@ -39,9 +39,14 @@ export function appendLedgerRow(root, row) {
   return row;
 }
 
-/** Move the legacy ledger + snapshots under var/release. → { moved, merged, kept }. Throws only on fs errors. */
+const countFiles = (fs, p) =>
+  fs.statSync(p).isDirectory()
+    ? fs.readdirSync(p).reduce((n, name) => n + countFiles(fs, path.join(p, name)), 0)
+    : 1;
+
+/** Move the legacy ledger + snapshots under var/release. → { moved, files, merged, kept }. Throws only on fs errors. */
 export function migrateLegacyLedger(root, fs = nodeFs) {
-  if (!legacyLedgerPresent(root, fs)) return { moved: [], merged: false, kept: [] };
+  if (!legacyLedgerPresent(root, fs)) return { moved: [], files: 0, merged: false, kept: [] };
   fs.mkdirSync(path.join(root, RELEASE_DIR), { recursive: true });
   // Under the lock both files are (re)read, so a row appended or a migration finished by another
   // process since our existence check is seen, never overwritten.
@@ -49,7 +54,7 @@ export function migrateLegacyLedger(root, fs = nodeFs) {
 }
 
 function migrateLocked(root, fs) {
-  const report = { moved: [], merged: false, kept: [] };
+  const report = { moved: [], files: 0, merged: false, kept: [] };
   const oldLedger = path.join(root, LEGACY_LEDGER);
   const newLedger = path.join(root, RELEASE_LEDGER);
   if (fs.existsSync(oldLedger)) {
@@ -64,6 +69,7 @@ function migrateLocked(root, fs) {
       fs.rmSync(oldLedger);
       report.merged = true;
     }
+    report.files++;
     report.moved.push(LEGACY_LEDGER);
   }
   const oldSnaps = path.join(root, LEGACY_SNAPSHOTS);
@@ -75,6 +81,7 @@ function migrateLocked(root, fs) {
       if (fs.existsSync(to)) report.kept.push(`${LEGACY_SNAPSHOTS}/${id}`);
       else {
         fs.renameSync(path.join(oldSnaps, id), to);
+        report.files += countFiles(fs, to);
         report.moved.push(`${LEGACY_SNAPSHOTS}/${id}`);
       }
     }

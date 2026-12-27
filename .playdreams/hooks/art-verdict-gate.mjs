@@ -84,8 +84,9 @@ export function artVerdictDecision({ featureId, baseline, current, rec }) {
   return null;
 }
 
-/** The I/O wrapper the gate calls. `recorded` is the parsed feature-verify.json (or null). */
-export function artGateBlock({ cwd, state, recorded, engine }) {
+/** The I/O wrapper the gate calls. `recorded` is the parsed feature-verify.json (or null); `save:false`
+ * leaves the hash cache alone (a question, not a turn end). */
+export function artGateBlock({ cwd, state, recorded, engine, save = true }) {
   const featureId = state?.feature?.id ?? null;
   if (engine === "web") return null;
   const baseline = readUiBaseline(cwd);
@@ -107,7 +108,7 @@ export function artGateBlock({ cwd, state, recorded, engine }) {
   // EVERY final decision — block or pass — is made on freshly read bytes. The exact snapshot also
   // rewrites the hash cache, so a cache an mtime-preserving edit once fooled heals here instead of
   // pinning a false block forever.
-  const current = uiSnapshot(cwd, { trustCache: false });
+  const current = uiSnapshot(cwd, { trustCache: false, cache: save });
   const payload = artVerdictDecision({ featureId, baseline, current, rec: recorded?.art ?? null });
   const warning = startWarning(baseline);
   if (payload && warning) payload.reason += ` WARNING: ${warning}.`;
@@ -121,13 +122,4 @@ function startWarning(b) {
   if (b.uncommitted?.status === "unverifiable")
     return `the baseline's uncommitted-UI check was unverifiable (${b.uncommitted.reason ?? "no git"}) — it may contain unjudged UI`;
   return null;
-}
-
-/** Chain the art check after a gate result: a block stands; a pass is re-decided by the art gate. */
-export function withArtGate(result, ctx) {
-  if (result?.block || result?.skipReason) return result;
-  const r = artGateBlock(ctx);
-  if (r?.decision === "block")
-    return { block: true, payload: r, featureId: ctx.state?.feature?.id ?? "" };
-  return r?.warning ? { ...result, warning: r.warning } : result;
 }

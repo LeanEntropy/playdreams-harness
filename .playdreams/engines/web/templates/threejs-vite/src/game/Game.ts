@@ -1,6 +1,6 @@
 // The playable game controller. It owns the deterministic sim and mirrors it onto
 // the 3D view every frame — rendering is a read-only view of sim state, never the
-// source of truth. Juice (camera shake, screen flash, player pop) is fired from
+// source of truth. Juice (camera shake, player flash and pop) is fired from
 // drained sim events, so it can never change the outcome of a run. In testMode the
 // RAF loop stops stepping the sim; only advance() (via __GAME_TEST__.advanceTime)
 // does. This is the three.js analog of the phaser template's PlayScene.
@@ -10,6 +10,7 @@ import { TUNING } from "../config/tuning";
 import { FixedClock } from "../core/clock";
 import type { Env } from "../core/env";
 import { Loop } from "../core/loop";
+import { reducedMotion, setReducedMotion } from "../core/motion";
 import { createRenderer, resizeRenderer } from "../core/renderer";
 import type { ShotSpec } from "../core/testApi";
 import { Hud } from "../render/hud";
@@ -72,7 +73,15 @@ export class Game {
 
   start(): void {
     this.loop.start();
+    // M switches reduced motion. Put the same call behind a button in your settings menu.
+    window.addEventListener("keydown", this.onKeyDown);
   }
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (e.code === "KeyM" && !e.repeat) {
+      setReducedMotion(!reducedMotion());
+    }
+  };
 
   private update(dt: number): void {
     if (!this.testMode) {
@@ -104,20 +113,18 @@ export class Game {
     switch (event.type) {
       case "pickup":
         this.arena.pulsePlayer();
-        this.rig.addShake(0.08);
+        this.rig.shake("small");
         break;
       case "hazardHit":
-        this.rig.addShake(0.4);
-        this.hud.flashScreen("rgba(255, 90, 90, 0.5)");
+        this.rig.shake("normal");
+        this.arena.flashPlayer();
         break;
       case "win":
-        this.hud.flashScreen("rgba(120, 240, 150, 0.45)");
+        this.rig.shake("big");
+        this.arena.flashPlayer();
         break;
       case "lose":
-        this.hud.flashScreen("rgba(255, 90, 90, 0.5)");
-        break;
-      case "reset":
-        this.hud.flashScreen("rgba(255, 255, 255, 0.3)");
+        this.rig.shake("normal");
         break;
       default:
         break;
@@ -185,6 +192,7 @@ export class Game {
 
   destroy(): void {
     this.loop.stop();
+    window.removeEventListener("keydown", this.onKeyDown);
     this.controls.dispose();
     this.arena.dispose();
     this.renderer.dispose();

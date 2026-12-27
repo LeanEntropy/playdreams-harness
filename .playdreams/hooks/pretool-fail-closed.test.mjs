@@ -5,10 +5,12 @@ import { mkdirSync } from "node:fs";
 import { Readable } from "node:stream";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { GuardLimit, inTime } from "../scripts/lib/guard-limits.mjs";
 import { makeTempDir, spawnEnvForTests } from "../scripts/lib/test-tmp.mjs";
 import { reserve } from "../scripts/sprite-studio-budget.mjs";
 import { readEvents } from "../scripts/sprite-studio-ledger.mjs";
 import { paths } from "../scripts/sprite-studio-paths.mjs";
+import { artDispatch } from "./art-pretool-dispatch.mjs";
 import { decide as budget } from "./budget-guard.mjs";
 import { denyPayload, MALFORMED, readStdinJson } from "./hook-io.mjs";
 import { checksFor, dispatch } from "./pretool-dispatch.mjs";
@@ -31,6 +33,47 @@ test("a protected check that throws denies the action", () => {
   assertOverride(result.message);
 });
 
+test("a protected check without a clear yes or no denies the action", () => {
+  for (const answer of [
+    undefined,
+    null,
+    {},
+    "no",
+    { block: "no" },
+    { block: 0 },
+    Promise.resolve(),
+  ]) {
+    const run = () => answer;
+    const result = dispatch(bash, [{ name: "budget-guard", protected: true, run }]);
+    assert.equal(result.block, true, String(answer));
+    assert.match(result.message, /^BLOCKED \(budget-guard\): guard error/);
+    assertOverride(result.message);
+  }
+  const run = () => ({ block: false, notice: "n" });
+  assert.deepEqual(dispatch(bash, [{ name: "g", protected: true, run }]).notices, ["n"]);
+  assert.equal(dispatch(bash, [{ name: "advice", run: () => undefined }]).block, false);
+  const art = artDispatch(bash, [{ name: "studio-secret-gate", protected: true, run: () => null }]);
+  assert.equal(art.block, true, "the art profile's dispatcher too");
+  assertOverride(art.message);
+});
+
+test("every protected check in the real list answers clearly, whatever the tool", () => {
+  for (const tool_name of [
+    "Bash",
+    "PowerShell",
+    "Read",
+    "Grep",
+    "Write",
+    "WebFetch",
+    "Skill",
+    "x",
+  ]) {
+    const call = { tool_name, tool_input: { command: "ls", file_path: "docs/a.md" } };
+    for (const c of checksFor(call).filter((x) => x.protected))
+      assert.equal(typeof c.run(call)?.block, "boolean", `${c.name} on ${tool_name}`);
+  }
+});
+
 for (const name of [
   "block-secret-reads",
   "studio-secret-gate",
@@ -50,6 +93,38 @@ for (const name of [
     assertOverride(result.message);
   });
 }
+
+test("a guard that reaches its limit refuses, whatever the command names", () => {
+  const limited = () => {
+    throw new GuardLimit();
+  };
+  const result = dispatch(bash, [{ name: "budget-guard", protected: true, run: limited }]);
+  assert.match(result.message, /^BLOCKED \(budget-guard\): this command is too long or too nested/);
+  assertOverride(result.message.split("\n")[0]);
+});
+
+test("a judgement that never ends is stopped, even inside a try", () => {
+  const stuck = () => {
+    for (;;) {
+      try {
+        for (;;);
+      } catch {}
+    }
+  };
+  assert.throws(() => inTime(stuck, 50), GuardLimit);
+  assert.equal(
+    inTime(() => 7, 5000), // a busy machine can stall a quick step for longer than 50 ms
+    7,
+  );
+  assert.throws(() => inTime(crash, 5000), /private detail/);
+});
+
+test("the limits hold inside dispatch itself, for any caller", () => {
+  const long = { tool_name: "Bash", tool_input: { command: "x".repeat(400_001) } };
+  const result = dispatch(long, []);
+  assert.equal(result.block, true);
+  assert.match(result.message, /too long or too nested/);
+});
 
 test("a crashed ordinary check still lets later checks decide", () => {
   const result = dispatch(bash, [

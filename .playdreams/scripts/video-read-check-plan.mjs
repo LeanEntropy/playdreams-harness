@@ -12,7 +12,7 @@
 // designed not to be. The structural half is therefore drawn on the PRODUCING side (the hand-off
 // cannot render without a validate bound to its basis, and cannot render on fail or absent), and
 // this half stays voluntary. If a downstream lane wants it enforced, the place is that lane's own
-// dispatch wrapper — a `check-plan` line in `_dev-story-harness-wrapper.md` — not a stronger
+// agent file — a `check-plan` line in `.playdreams/workers/pd-implementer.md` — not a stronger
 // sentence in a skill.
 //
 // AND WHAT STAYS PROSE, said plainly. This cannot tell whether the cited `M-###` is the RIGHT

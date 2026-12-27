@@ -16,9 +16,9 @@ export const ENGINES = ["godot", "unity", "web"];
 // Pure: the relative game dir from a loaded config object.
 // Precedence: gameDir → unityProjectDir (legacy alias) → ".".
 export function gameDirRel(config) {
-  const g = config && config.gameDir;
+  const g = config?.gameDir;
   if (typeof g === "string" && g.trim()) return normalizeDir(g);
-  const u = config && config.unityProjectDir;
+  const u = config?.unityProjectDir;
   if (typeof u === "string" && u.trim()) return normalizeDir(u);
   return GAME_DIR_DEFAULT;
 }

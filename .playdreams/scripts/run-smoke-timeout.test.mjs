@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
+import { timeLimits } from "./lib/time-limits.mjs";
 import {
   DEFAULT_BOOT_SMOKE,
   DEFAULT_SMOKE_TIMEOUT_MS,
@@ -79,15 +80,15 @@ test("timeout: the hung child is killed and the result carries status, elapsedMs
   assert.equal(gut.closed, true, "no child may be left running");
 });
 
-test("timeout defaults: --record-tests suite is 900 s, boot smoke 120 s, --timeout-ms overrides", () => {
-  assert.equal(DEFAULT_SUITE_TIMEOUT_MS, 900000);
-  assert.equal(DEFAULT_SMOKE_TIMEOUT_MS, 120000);
+test("timeout defaults: the suite gets the total limit, the boot smoke one game start, --timeout-ms overrides", () => {
+  assert.equal(DEFAULT_SUITE_TIMEOUT_MS, timeLimits().totalMs);
+  assert.equal(DEFAULT_SMOKE_TIMEOUT_MS, timeLimits().startMs);
   const suite = resolveSmokeArgs(["--record-tests"]);
   assert.equal(suite.testPathOrDir, DEFAULT_TEST_SUITE);
-  assert.equal(suite.timeoutMs, 900000);
+  assert.equal(suite.timeoutMs, DEFAULT_SUITE_TIMEOUT_MS);
   const boot = resolveSmokeArgs([]);
   assert.equal(boot.testPathOrDir, DEFAULT_BOOT_SMOKE);
-  assert.equal(boot.timeoutMs, 120000);
+  assert.equal(boot.timeoutMs, DEFAULT_SMOKE_TIMEOUT_MS);
   assert.equal(resolveSmokeArgs(["--timeout-ms", "2500"]).timeoutMs, 2500);
   assert.equal(resolveSmokeArgs(["--record-tests", "--timeout-ms", "7"]).timeoutMs, 7);
 });

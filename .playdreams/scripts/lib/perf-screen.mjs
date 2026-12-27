@@ -136,6 +136,7 @@ export function collapseSeconds(seconds) {
 export const UNVERIFIABLE_RUN_STATUSES = new Set([
   "godot_missing",
   "import_unverifiable",
+  "timeout", // the limit was reached: nothing was measured
   "scene_load_failed",
   "stale_metrics",
   "no_samples",

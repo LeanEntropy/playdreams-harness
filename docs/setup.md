@@ -17,7 +17,7 @@ Google or GitHub keeps it. Details, and how to work without the PlayDreams serve
 | **Git** | Install, updates, your game's history | Yes |
 | **Godot 4.6+** (newer versions accepted, labelled untested until verified), as `godot` on `PATH` or `GODOT_BIN` in `.env` | Validation, smoke tests, screenshots. Web/mobile builds also need export templates matching your exact build | Godot projects |
 | **Unity 6+** with the Ivan Murzak Unity MCP (`com.ivanmurzak.unity.mcp`) and `unity-mcp-cli` | The Unity lane; `/select-engine unity` refuses until it is reachable | Unity projects |
-| Nothing extra | Web (Phaser 4 for 2D, three.js for 3D): each prototype carries its own tooling | Web projects |
+| Nothing extra | Web (Phaser 4 for 2D, three.js for 3D): each prototype carries its own tooling. An Android app of the game needs Node 24, Java 21 and the Android SDK ([Publishing](publishing.md#what-you-need-for-android)) | Web projects |
 | **Codex CLI** | Optional cross-provider review and Codex sessions | Optional |
 | **Blender 4.2 LTS+** (`BLENDER_BIN`) | 3D models to sprites and props | Optional |
 | **ffmpeg** | Video to frames, sprite clips, reference video | Optional |
@@ -44,7 +44,7 @@ Engine detail: [Engine setup](engine-setup.md).
    /new-game
    ```
    `/new-game` asks the lane (production or prototype), the engine and the targets (`web`,
-   `android`, `ios`, any subset), then starts the design with Civi. If Claude Code was already open
+   `android`, `ios`, `windows`, any subset), then starts the design with Civi. If Claude Code was already open
    in the folder, restart it first: it loads new commands and tools only at start.
 4. **Check the install:** [First 10 minutes](#first-10-minutes).
 
@@ -52,8 +52,8 @@ Engine detail: [Engine setup](engine-setup.md).
 engine uses, and nothing breaks without them:
 
 - context7: current documentation for code libraries (every engine).
-- GoPeak: connects Claude to a running Godot editor (`editorBridge` in `.playdreams/config.json`
-  picks another one or `"none"`).
+- GoPeak: connects Claude to a running Godot editor. Off in new projects;
+  [how to add it](engine-setup.md).
 - Figma bridge: reads your Figma designs; needs `FIGMA_PAT` (Godot, Unity).
 - Unity MCP CLI: sets up the Unity editor connection.
 
@@ -66,6 +66,8 @@ harness in, installs the helper tools and prints the next steps. `--no-trial` an
 the trial key and the tools. Run `git init` first if the folder is not a git repository.
 
 ## 2. Existing game (Godot or Unity)
+
+The first two commands exist only in the harness clone; a game project does not list them.
 
 1. In the harness clone, run `claude`, then check the project (read-only):
    ```
@@ -101,17 +103,17 @@ publisher file, then the OS environment. A blank `KEY=` counts as unset.
 | Key | Enables |
 |---|---|
 | `PLAYDREAMS_MCP_TOKEN` | Your PlayDreams key. Set for you by the trial or by sign-in ([Sign-in and keys](sign-in-and-keys.md)) |
-| `GODOT_BIN` | Godot path when `godot` is not on `PATH`; also how the project's engine version is found |
-| `GODOT_EXPORT_TEMPLATES` | Web / Android / iOS exports |
+| `GODOT_BIN` | Godot path when `godot` is not on `PATH`; also how the project's engine version is found, and needed as a full path for [Character Studio pictures](art-studio-characters.md#game-look-and-studio-extensions) |
+| `GODOT_EXPORT_TEMPLATES` | Web / Android / iOS / Windows exports |
 | `BLENDER_BIN` | 3D models to sprites (found on `PATH` otherwise) |
-| `OPENAI_API_KEY` | GPT Image models |
-| `GEMINI_API_KEY` (alias `GOOGLE_API_KEY`) | Google Nano Banana image models |
-| `RUNCOMFY_TOKEN` (spares `RUNCOMFY_TOKEN_1`, `_2`) | RunComfy images and Wan 2.2 video (Jen's default art tool). A spare is tried only when a token is refused before the job is accepted, so never a double charge |
+| `OPENAI_API_KEY` | GPT Image models (the default image backend) |
+| `GEMINI_API_KEY` (alias `GOOGLE_API_KEY`) | Google Nano Banana image models and Gemini Omni video |
+| `RUNCOMFY_TOKEN` (spares `RUNCOMFY_TOKEN_1`, `_2`) | RunComfy images (FLUX, or `gpt-image-2` as an option) and Wan 2.2 video. A spare is tried only when a token is refused before the job is accepted, so never a double charge |
 | `DASHSCOPE_API_KEY` (+ `DASHSCOPE_API_BASE`) | Wan 2.2 image-to-video via Alibaba Cloud Model Studio; the base host must match the key's region |
 | `ELEVEN_LABS_KEY` | Sound effects, voice lines, music |
 | `FIGMA_PAT` (+ `JEN_FIGMA_ENABLED`) | Figma round trip (needs a paid Dev/Full seat) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (+ `JEN_TELEGRAM_ENABLED`) | Art-review pings |
-| `JEN_DEFAULT_ART_TOOL`, `JEN_COMFYUI_URL` | Default art tool; local ComfyUI URL |
+| `JEN_DEFAULT_ART_TOOL`, `JEN_COMFYUI_URL` | Default image backend: `openai` (default), `google` or `runcomfy`; local ComfyUI URL (not usable for generation yet) |
 | `JEN_MONTHLY_BUDGET_USD`, `JEN_APPROVAL_ABOVE_USD` | Spend cap and per-image approval threshold ([Costs and budget](costs-and-budget.md)) |
 | `UNITY_MCP_URL`, `UNITY_MCP_TOKEN` | Unity editor bridge |
 | `ANDROID_SDK_ROOT`, `JAVA_HOME`, `GODOT_ANDROID_KEYSTORE_*` | Android build and signing (keep keystores outside the repo) |

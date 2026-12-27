@@ -153,8 +153,13 @@ function validateComposition(slot, errors) {
   if (slot.layer !== undefined && !Number.isInteger(slot.layer)) {
     errors.push(`${slot.id}: layer must be an integer draw order`);
   }
-  if (slot.variantCount !== undefined && !(Number.isInteger(slot.variantCount) && slot.variantCount > 0)) {
-    errors.push(`${slot.id}: variantCount must be a positive integer (how many DISTINCT files this one slot takes)`);
+  if (
+    slot.variantCount !== undefined &&
+    !(Number.isInteger(slot.variantCount) && slot.variantCount > 0)
+  ) {
+    errors.push(
+      `${slot.id}: variantCount must be a positive integer (how many DISTINCT files this one slot takes)`,
+    );
   }
   if (slot.assetKind === "nine-slice") {
     const m = slot.sliceInsets;

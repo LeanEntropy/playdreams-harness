@@ -1,5 +1,6 @@
 // The NON-BLOCKING D4 advisory of the GDScript write-time hook (hooks/validate-gdscript.mjs): a
 // synchronous FIRST scene transition inside a boot/autoload `_ready()` body (blank screen on Android).
+import { stripGdComments } from "./gdscript-comments.mjs";
 
 // Leading-whitespace width of a line (tabs and spaces each count as one unit).
 function leadIndent(line) {
@@ -18,7 +19,7 @@ export function detectBootSceneTransition(code) {
     const SYNC_CALL = /\bchange_scene_to_(?:file|packed)\s*\(/;
     const AWAIT_FRAME = /\bawait\b.*\bprocess_frame\b/;
     const READY_DECL = /^[\t ]*func\s+_ready\s*\(/;
-    const lines = code.split("\n").map((l) => l.replace(/#.*/, ""));
+    const lines = stripGdComments(code).split("\n");
     const findings = [];
     for (let i = 0; i < lines.length; i++) {
       if (!READY_DECL.test(lines[i])) continue;

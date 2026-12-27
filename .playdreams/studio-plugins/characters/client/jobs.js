@@ -53,7 +53,11 @@ export function jobPanel(panel,apiFetch,generation,signal,input,review) {
       if (lineage.outputs.glb!=="sha256:"+digest) throw Error();
       if (!signal.aborted) review({lineage,bytes,preview:()=>post("job-preview",{id:lineage.job}),
         // The human's own click: the page key travels (keyed), as the Sprites export button sends it.
-        publish:()=>apiFetch("plugin/characters/publish",{method:"POST",body:{job:lineage.job,revision:lineage.revision},generation,keyed:true})});
+        plan:()=>apiFetch("plugin/characters/publish-plan",{method:"POST",body:{job:lineage.job,revision:lineage.revision},generation}),
+        publish:planDigest=>apiFetch("plugin/characters/publish",{method:"POST",
+          body:{job:lineage.job,revision:lineage.revision,planDigest},generation,keyed:true})});
+      // Unsaved edits can keep this page: the draft stays one click away.
+      if (!signal.aborted) show("Baked · "+lineage.revision.slice(0,13),false,"Review draft",open);
     } catch {
       show("Could not verify draft",false,"Retry review",open);
     }

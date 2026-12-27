@@ -99,6 +99,9 @@ export function reserve(root, opts) {
     // price: the per-model monthly caps are checked on them and they ride on the reserved event.
     models,
     itemUsd,
+    // Per item, the paid calls it holds money for (generator-spend.mjs spendCall): the generator
+    // draws on the reservation for exactly these, once each. None listed: nothing may draw on it.
+    calls,
   } = opts;
   if (!Number.isInteger(count) || count < 1)
     throw new StoreError("BAD_FIELD", "count must be a positive integer");
@@ -170,6 +173,7 @@ export function reserve(root, opts) {
       requestDigest,
       at: stamp,
       ...(job ? { models: job.ids, itemUsd: job.shares } : {}),
+      ...(calls ? { calls } : {}),
     };
     addPending(root, idempotencyKey, { usd: worstCaseUsd, t: stamp, ...modelsOf(base) });
     writeJsonAtomic(idemPath, { ...base, status: "pending" }, p.tmp);

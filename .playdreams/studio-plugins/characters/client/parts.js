@@ -1,4 +1,5 @@
 import { compare } from "./compare.js";
+import { pickClip } from "./clips.js";
 import { requestPane } from "./requests.js";
 import * as T from "three";
 import { suggest,flood,elements,agreement } from "./segment.js";
@@ -48,7 +49,7 @@ function readAtlas(image) {
 }
 
 function build(view,result,data,url) {
-  const {panel,signal,mesh,renderer,camera,canvas,controls,draw,bar,api}=view;
+  const {panel,signal,mesh,renderer,camera,canvas,controls,draw,bar,api,edits}=view;
   const {graph,confidence,groups,suggestedBy}=result;
   const original=mesh.geometry, material=mesh.material;
   const geo=original.toNonIndexed(), count=data.faces;
@@ -163,6 +164,8 @@ function build(view,result,data,url) {
     snapshot.title=dirty()?"Save labels first":"Save highlighted faces with a screenshot";
     save.disabled=busy || !data.generation || !dirty();
     status.textContent=busy?"Saving...":!data.generation?"Read only":dirty()?"Unsaved labels":"Draft saved";
+    // Suggestions nobody touched are not an edit.
+    edits.set("parts","Part labels",saved?dirty():cursor>0);
     if (!active) return;
     const color=new T.Color();
     for (let i=0;i<count;i++) {
@@ -191,7 +194,7 @@ function build(view,result,data,url) {
   clear.onclick=()=>{selected.clear();refresh();};
   rest.onclick=()=>{
     const clip=bar.querySelector("select");
-    if (clip) {clip.selectedIndex=0;clip.onchange();}
+    if (clip) pickClip(clip,0);
   };
   function configure() {
     controls.enabled=!active || tool.value==="Orbit";
@@ -249,8 +252,7 @@ function build(view,result,data,url) {
     const pose=record.view, clip=bar.querySelector("select");
     const index=pose.restPose?-1:view.clips.findIndex(c=>c.name===pose.clip);
     if (clip) {
-      clip.selectedIndex=index+1;
-      clip.onchange();
+      pickClip(clip,index+1);
       if (!pose.restPose) view.player.seek(pose.time/view.clips[index].duration);
     }
     camera.position.fromArray(pose.camera);

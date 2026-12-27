@@ -1,81 +1,15 @@
 // Keys and Settings are editable however the studio was opened. The page key used to live in page
 // memory only, so the nav's full-page move from the Gallery (any plain studio_open) to Keys or
 // Settings lost it and both pages went read-only; only /playdreams-keys, which lands on Keys with a
-// fresh code, could edit. The shell now keeps the key in the tab's sessionStorage. These tests run
+// fresh code, could edit. The studio's service worker now holds the key for the tab, in memory only:
+// sessionStorage is on disk, where a game's own code could read it. These tests run
 // the shell's real inline script in a vm against a real studio host, and keep the boundary: a
 // foreign page, a keyless request and a fresh (capture) tab still cannot write.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
-import vm from "node:vm";
-import { renderShell, SHELL_PATHS } from "../sprite-studio-shell.mjs";
 import { BUDGET_ROUTE, ENV_ROUTE } from "./approvals.mjs";
-import { createStudioApp } from "./studio-app.mjs";
-import { httpRequest, ignoredStoreDeps, makeProject } from "./studio-testkit.mjs";
-
-const routeOf = (path) => Object.entries(SHELL_PATHS).find(([, p]) => p === path)?.[0];
-
-/** The shell's inline session script for a route (the one that defines SS_READY). */
-function sessionScript(route) {
-  const html = renderShell({ route });
-  const blocks = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  const s = blocks.find((b) => b.includes("SS_READY"));
-  assert.ok(s, `no session script on ${route}`);
-  return s;
-}
-
-const memStorage = () => {
-  const m = new Map();
-  return {
-    getItem: (k) => (m.has(k) ? m.get(k) : null),
-    setItem: (k, v) => m.set(k, String(v)),
-    removeItem: (k) => m.delete(k),
-  };
-};
-
-/** One page load in one tab: `storage` is the tab's sessionStorage; fetch goes to the host. */
-async function loadPage(href, storage, origin) {
-  const u = new URL(href);
-  const sandbox = {
-    URLSearchParams,
-    JSON,
-    Number,
-    String,
-    Object,
-    location: { hash: u.hash, search: u.search, pathname: u.pathname },
-    history: { replaceState: () => {} },
-    sessionStorage: storage,
-    fetch: (path, init = {}) =>
-      fetch(`${origin}${path}`, { ...init, headers: { ...init.headers, Origin: origin } }),
-  };
-  sandbox.window = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(sessionScript(routeOf(u.pathname)), sandbox);
-  const ready = await sandbox.SS_READY;
-  return {
-    ready,
-    pageKey: sandbox.SS_PAGE?.pageKey ?? null,
-    generation: sandbox.SS_PAGE?.generation,
-  };
-}
-
-async function host({ generation = 1 } = {}) {
-  const root = makeProject();
-  writeFileSync(join(root, ".gitignore"), ".env\n");
-  const opened = [];
-  const app = await createStudioApp({
-    root,
-    generation,
-    hostLinkId: "lnk_h1",
-    storeDeps: ignoredStoreDeps,
-    isAlive: () => true,
-    opener: (u) => opened.push(u),
-    login: null,
-    osEnvSnapshot: {},
-  });
-  return { app, opened, origin: `http://127.0.0.1:${app.port}` };
-}
+import { browser, host, loadPage, memStorage } from "./studio-browser-testkit.mjs";
+import { httpRequest } from "./studio-testkit.mjs";
 
 const headers = (app, { key, origin } = {}) => ({
   "x-sprite-studio-token": app.ctx.token,
@@ -161,12 +95,17 @@ test("a foreign page, a keyless request and a fresh tab still cannot write", asy
     const keyless = await writeBoth(app, null);
     assert.equal(keyless.env.json.code, "BAD_PAGE_KEY");
     assert.equal(keyless.budget.json.code, "BAD_PAGE_KEY");
-    // A capture's tab (token in the fragment, its own sessionStorage) gets a session, no page key.
-    const capture = await loadPage(
+    // A capture's tab (given the token before the page loads) gets a session, no page key.
+    const capture = await loadPage(`${origin}/art-studio/keys`, memStorage(), origin, {
+      SS_PAGE: { linkToken: app.ctx.token },
+    });
+    // A key in the address is no way in: addresses are kept in the browser's history.
+    const link = await loadPage(
       `${origin}/art-studio/keys#t=${app.ctx.token}`,
       memStorage(),
       origin,
     );
+    assert.equal(link.ready.code, "NO_SESSION");
     assert.deepEqual([capture.ready.ok, capture.pageKey], [true, null]);
     // A tab that outlived its host: the stale key is refused, not honoured.
     const stale = await writeBoth(app, "f".repeat(64));
@@ -197,6 +136,51 @@ test("a reload or nav keeps the host's nonce generation, so the chat still start
       headers: { ...headers(app), "x-pd-generation": String(first.generation) },
     });
     assert.equal(history.status, 200, history.text);
+  } finally {
+    await app.close();
+  }
+});
+
+test("nothing the browser saves signs anyone in, and reloads and several tabs keep the session", async () => {
+  const { app, opened, origin } = await host({ generation: "b4e19c1e5b7d4e2f8a6c0b9d1e2f3a4c" });
+  const { token, pageKey } = app.ctx;
+  try {
+    const [one, two] = [memStorage(), memStorage()];
+    for (const tab of [one, two]) {
+      await app.invoke("studio_open", {}, { via: "mcp" });
+      assert.ok((await loadPage(opened.at(-1), tab, origin)).pageKey === pageKey);
+    }
+    const both = async (path = "/art-studio/gallery") => {
+      for (const tab of [one, two]) {
+        const page = await loadPage(`${origin}${path}`, tab, origin);
+        assert.ok(page.linkToken === token && page.pageKey === pageKey);
+      }
+    };
+    await both();
+    browser.restart(); // it was idle: each page gives its keys back as it goes
+    await both("/art-studio/images");
+    for (const saved of [one.all(), two.all()])
+      for (const secret of [token, pageKey, new URL(opened[0]).searchParams.get("code")])
+        assert.equal(saved.includes(secret), false);
+
+    // A restored tab: its old page never said goodbye. Another tab of this same host lends.
+    browser.restart();
+    delete one.page;
+    assert.ok((await loadPage(`${origin}/art-studio/keys`, one, origin)).pageKey === pageKey);
+    // Not for a tab of another host's session, nor for one that never had any.
+    browser.restart();
+    delete one.page;
+    one.setItem("ssGen", "0".repeat(32));
+    assert.equal(
+      (await loadPage(`${origin}/art-studio/keys`, one, origin)).ready.code,
+      "NO_SESSION",
+    );
+    const bookmark = await loadPage(`${origin}/art-studio/keys`, memStorage(), origin);
+    assert.equal(bookmark.ready.code, "NO_SESSION");
+    // A page key that the host refused stays away after a reload.
+    await (await loadPage(`${origin}/art-studio/keys`, two, origin)).drop();
+    const later = await loadPage(`${origin}/art-studio/keys`, two, origin);
+    assert.deepEqual([later.ready.ok, later.pageKey], [true, null]);
   } finally {
     await app.close();
   }

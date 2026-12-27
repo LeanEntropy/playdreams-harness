@@ -18,15 +18,15 @@ import { FRAME_FIELDS, takeConditioning } from "./sprite-studio-take-frames.mjs"
 import { readTakeJob } from "./sprite-studio-take-run.mjs";
 import { findAction } from "./sprite-studio-takes.mjs";
 import {
-  getProvider,
   listProviders,
   providerCtxFor,
   providerForModel,
+  providerForRecord,
 } from "./video-providers/index.mjs";
+import { retiredModel } from "./video-providers/retired-models.mjs";
 import { resolveWanProvider, wanModelForProvider } from "./video-providers/wan-select.mjs";
 import { readWanProviderSetting } from "./video-settings.mjs";
 
-export const DEFAULT_PROVIDER_ID = "google";
 // Which take states are still worth handing the background poller (fresh submits and, on a replay,
 // takes a dead first process left in flight).
 export const POLLABLE = new Set(["submitting", "submitted", "running", "downloading"]);
@@ -46,11 +46,10 @@ export const TAKE_FIELDS = [
 export const realProviderCtx = (ctx, provider) =>
   providerCtxFor(provider?.info?.providerId, ctx.cfg);
 
-/** The provider that owns a take, from the model its stored request names (Veo for older records). */
+/** The provider that owns a take, from the model its stored request names. */
 export function providerForTake(ctx, ids) {
   if (ctx.deps?.provider) return ctx.deps.provider;
-  const modelId = readTakeJob(ctx.root, ids).request?.modelId;
-  return providerForModel(modelId) ?? getProvider(DEFAULT_PROVIDER_ID);
+  return providerForRecord(readTakeJob(ctx.root, ids).request?.modelId);
 }
 
 function requireDuration(body, offer) {
@@ -122,9 +121,15 @@ export function chooseModel(ctx, body) {
 
 /** The model's offer and its mode tuple, from a body (no store read): the pricing half. */
 export function takeOffer(ctx, body) {
-  // The provider follows the chosen model (Veo, Wan 2.2, ...); no model means the registry default.
+  // The provider follows the chosen model (Omni, Wan 2.2, ...); no model means the registry default.
   const model = chooseModel(ctx, body);
   const provider = ctx.deps?.provider ?? providerForModel(model);
+  const gone = provider ? null : retiredModel(model);
+  if (gone)
+    throw new StoreError(
+      "MODEL_RETIRED",
+      `${gone.gone}. Use ${gone.replacementLabel} (${gone.replacement}) or leave the model out for Wan 2.2.`,
+    );
   const offer = provider ? offerFor(provider, model) : null;
   if (!offer)
     throw new StoreError(
@@ -135,7 +140,7 @@ export function takeOffer(ctx, body) {
         .join(" | ")}`,
     );
   const durationSec = requireDuration(body, offer);
-  // Defaults are the model's own first mode: Veo 720p/16:9, Wan 480p/source (the start image's shape).
+  // Defaults are the model's own first mode: Omni 720p/16:9, Wan 480p/source (the start image's shape).
   const first = offer.model.modes?.[0] ?? {};
   const aspectRatio =
     body.aspectRatio === undefined ? first.aspectRatio : requireAspect(body, offer);
@@ -256,6 +261,7 @@ export const takeDeps = (ctx, p) => ({
   ctx: p.providerCtx,
   beginLease: ctx.deps?.beginLease,
   leaseTtlMs: ctx.deps?.leaseTtlMs,
+  paid: ctx.paidWork,
 });
 
 /** The takes of a generateTakes result still in flight, for driveTakes. */

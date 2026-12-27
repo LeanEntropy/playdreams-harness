@@ -180,9 +180,7 @@ export function pdKeyStatus({ root, osEnv = process.env, keyFile } = {}) {
 export function envBannerLines({ newKeys = [], publisher, pdKey, pdGdk } = {}) {
   const lines = [];
   if (pdKey && !pdKey.present)
-    lines.push(
-      "[pd-key] no PD key — run: node .playdreams/scripts/pd-key.mjs connect",
-    );
+    lines.push("[pd-key] no PD key — run: node .playdreams/scripts/pd-key.mjs connect");
   if (pdGdk === "pending")
     lines.push(
       "[mcp-rename] design-knowledge migration pending — run: node .playdreams/scripts/pd-key.mjs ensure",

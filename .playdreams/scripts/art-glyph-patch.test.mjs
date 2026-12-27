@@ -4,15 +4,21 @@ import { ALPHA_FLOOR, applyPatch, keyRegion, parseNums } from "./art-glyph-patch
 
 // A 6x6 cream plate carrying a 2x2 navy blob, plus one half-covered edge pixel.
 function frame() {
-  const w = 6, h = 6;
+  const w = 6,
+    h = 6;
   const data = new Uint8Array(w * h * 4);
   const put = (x, y, r, g, b) => {
     const o = (y * w + x) * 4;
-    data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
+    data[o] = r;
+    data[o + 1] = g;
+    data[o + 2] = b;
+    data[o + 3] = 255;
   };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) put(x, y, 250, 247, 240);
-  put(2, 2, 30, 40, 90); put(3, 2, 30, 40, 90);
-  put(2, 3, 30, 40, 90); put(3, 3, 30, 40, 90);
+  put(2, 2, 30, 40, 90);
+  put(3, 2, 30, 40, 90);
+  put(2, 3, 30, 40, 90);
+  put(3, 3, 30, 40, 90);
   put(4, 3, 140, 143, 165); // anti-aliased edge, about half covered
   return { width: w, height: h, data };
 }
@@ -20,7 +26,10 @@ function frame() {
 function face(w = 8, h = 8) {
   const data = new Uint8Array(w * h * 4);
   for (let i = 0; i < data.length; i += 4) {
-    data[i] = 200; data[i + 1] = 20; data[i + 2] = 20; data[i + 3] = 255;
+    data[i] = 200;
+    data[i + 1] = 20;
+    data[i + 2] = 20;
+    data[i + 3] = 255;
   }
   return { width: w, height: h, data };
 }
@@ -45,7 +54,9 @@ test("coverage below the floor is dropped", () => {
   const f = frame();
   // A pixel a hair off plate: below ALPHA_FLOOR of the plate-to-ink span.
   const o = (1 * 6 + 1) * 4;
-  f.data[o] = 248; f.data[o + 1] = 245; f.data[o + 2] = 238;
+  f.data[o] = 248;
+  f.data[o + 1] = 245;
+  f.data[o + 2] = 238;
   const p = keyRegion(f, 0, 0, 6, 6);
   assert.equal(p.data[o + 3], 0);
   assert.ok(ALPHA_FLOOR > 0);

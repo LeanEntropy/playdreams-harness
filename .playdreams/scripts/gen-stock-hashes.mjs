@@ -13,55 +13,30 @@ import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   ENGINE_OWNER_OPTS,
-  hashContent,
   inManagedHashScope,
   isExcludedPath,
   SEED_IF_ABSENT,
   STOCK_HASHES_PATH,
 } from "./install-into.mjs";
+import { isBinaryPath } from "./lib/binary-files.mjs";
 import { engineOwnerOf } from "./lib/engine-files.mjs";
-import { execFileSync } from "./lib/env-child.mjs";
+import { defaultCatFile, defaultGit } from "./lib/git-blobs.mjs";
+import { hashManaged } from "./lib/managed-hash.mjs";
 import { withManifestOverlay } from "./lib/manifest-overlay.mjs";
 import { withOverlayFs } from "./lib/private-overlay.mjs";
-import { checkStockHashes, mergeStockHashes } from "./lib/stock-hashes-merge.mjs";
+import {
+  checkStockHashes,
+  mergeStockHashes,
+  publicForm,
+  REPO_LINK_FILES,
+  SOURCE_STAMP,
+} from "./lib/stock-hashes-merge.mjs";
+import { inBackupScope } from "./lib/update-backup.mjs";
 import { repoRoot } from "./paths.mjs";
 
 export { checkStockHashes, mergeStockHashes };
 
 const REPO_ROOT = repoRoot(import.meta.url);
-
-function defaultGit(args, { buffer = false } = {}) {
-  return execFileSync("git", args, {
-    cwd: REPO_ROOT,
-    encoding: buffer ? "buffer" : "utf8",
-    maxBuffer: 512 * 1024 * 1024,
-  });
-}
-
-// One `git cat-file --batch` for every unique blob, fed on stdin. Output is a stream of
-// "<sha> blob <size>\n<size bytes>\n" records — parsed on a Buffer because the size header is in
-// BYTES and a utf8 decode would desynchronise the reader on any multi-byte character.
-function defaultCatFile(shas) {
-  if (!shas.length) return new Map();
-  const out = execFileSync("git", ["cat-file", "--batch"], {
-    cwd: REPO_ROOT,
-    input: shas.join("\n") + "\n",
-    maxBuffer: 512 * 1024 * 1024,
-  });
-  const contents = new Map();
-  let i = 0;
-  while (i < out.length) {
-    const nl = out.indexOf(0x0a, i);
-    if (nl < 0) break;
-    const [sha, type, size] = out.toString("utf8", i, nl).split(" ");
-    if (type !== "blob") break; // "<sha> missing" — the batch is unparseable past this point
-    const start = nl + 1;
-    const end = start + Number(size);
-    contents.set(sha, out.toString("utf8", start, end));
-    i = end + 1; // records are newline-terminated
-  }
-  return contents;
-}
 
 function walk(root, rel, out = [], fs = nodeFs) {
   const abs = nodePath.join(root, rel);
@@ -118,6 +93,14 @@ export function shippedCleanupPaths(opts = {}) {
   );
 }
 
+// Every other shipped file: install() replaces it, and backs it up first unless its bytes are known.
+export function shippedBackupPaths(opts = {}) {
+  return shippedPaths(
+    opts,
+    (rel) => !inManagedHashScope(rel) && !SEED_IF_ABSENT.has(rel) && inBackupScope(rel),
+  );
+}
+
 function readCommitted(root) {
   try {
     return JSON.parse(readFileSync(nodePath.join(root, STOCK_HASHES_PATH), "utf8"));
@@ -159,7 +142,13 @@ function retiredHashes({ root = REPO_ROOT, manifest } = {}, gitFn, blobsFor) {
   return hashes;
 }
 
-const livePaths = (opts) => [...shippedInScopePaths(opts), ...shippedCleanupPaths(opts)];
+const livePaths = (opts) => [
+  ...new Set([
+    ...shippedInScopePaths(opts),
+    ...shippedCleanupPaths(opts),
+    ...shippedBackupPaths(opts),
+  ]),
+];
 
 export function shippedHashKeyPaths(opts = {}) {
   return [...new Set([...livePaths(opts), ...retiredHashes(opts).keys()])].sort();
@@ -181,12 +170,21 @@ export function buildStockHashMap({
   const keys = paths ?? livePaths({ root });
   const keySet = new Set(keys);
   const map = new Map(keys.map((k) => [k, new Set()]));
+  const pub = publicForm(root);
+  if (pub) map.get(SOURCE_STAMP)?.add(hashManaged(SOURCE_STAMP, pub.stamp));
+  const addPublic = (rel, body) => {
+    if (pub && REPO_LINK_FILES.test(rel))
+      map.get(rel).add(hashManaged(rel, pub.rewrite(String(body))));
+  };
 
   // Current working-tree version first — it may be uncommitted, and it is the one hash a
   // just-updated project is guaranteed to need.
   for (const rel of keys) {
     const abs = nodePath.join(root, rel);
-    if (exists(abs)) map.get(rel).add(hashContent(read(abs, "utf8")));
+    if (!exists(abs)) continue;
+    const body = read(abs);
+    map.get(rel).add(hashManaged(rel, body));
+    addPublic(rel, body);
   }
 
   // Pathspecs are the scope roots, not the 370 individual paths — a `git log` argv of that size
@@ -230,8 +228,13 @@ export function buildStockHashMap({
   for (const [sha, rels] of blobsFor) {
     const body = contents.get(sha);
     if (body == null) continue;
-    const h = hashContent(body);
-    for (const rel of rels) map.get(rel).add(h);
+    // One text hash per blob, however many paths share it.
+    const text = [...rels].filter((rel) => !isBinaryPath(rel));
+    const h = text.length ? hashManaged(text[0], body) : null;
+    for (const rel of rels) {
+      map.get(rel).add(isBinaryPath(rel) ? hashManaged(rel, body) : h);
+      addPublic(rel, body);
+    }
   }
 
   const out = {};

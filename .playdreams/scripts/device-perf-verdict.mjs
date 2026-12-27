@@ -29,14 +29,38 @@ export const DEVICE_CLASSES = {
     label: "mid-range Android, ~3 years old",
     exemplars: "Pixel 6a / Snapdragon 7-series class",
     budgets: {
-      minFps: { value: 47, provenance: "assumed", why: "60 Hz panel with headroom for thermal throttle" },
-      frameMsP95: { value: 29, provenance: "assumed", why: "p95 inside two vsync intervals at 60 Hz" },
-      gpuCompletionMsP95: { value: 24, provenance: "assumed", why: "GPU bucket must not itself fill the frame" },
+      minFps: {
+        value: 47,
+        provenance: "assumed",
+        why: "60 Hz panel with headroom for thermal throttle",
+      },
+      frameMsP95: {
+        value: 29,
+        provenance: "assumed",
+        why: "p95 inside two vsync intervals at 60 Hz",
+      },
+      gpuCompletionMsP95: {
+        value: 24,
+        provenance: "assumed",
+        why: "GPU bucket must not itself fill the frame",
+      },
       drawCalls: { value: 120, provenance: "assumed", why: "2D casual on a tiled mobile GPU" },
       memoryMb: { value: 256, provenance: "assumed", why: "peak resident PSS on a 4 GB device" },
-      textureMemMb: { value: 96, provenance: "assumed", why: "the cost footage-derived art inflates first" },
-      jankPct: { value: 5, provenance: "assumed", why: "platform jank rate on a healthy casual title" },
-      firstUseStallMs: { value: 120, provenance: "assumed", why: "the sprite_death precedent: 219 ms / 13 dropped frames was a real defect" },
+      textureMemMb: {
+        value: 96,
+        provenance: "assumed",
+        why: "the cost footage-derived art inflates first",
+      },
+      jankPct: {
+        value: 5,
+        provenance: "assumed",
+        why: "platform jank rate on a healthy casual title",
+      },
+      firstUseStallMs: {
+        value: 120,
+        provenance: "assumed",
+        why: "the sprite_death precedent: 219 ms / 13 dropped frames was a real defect",
+      },
     },
   },
 };
@@ -83,9 +107,15 @@ export function rendererIsRepresentative(engine = {}) {
   const name = String(engine.rendererName ?? engine.displayServer ?? "").toLowerCase();
   if (!name) return { ok: false, reason: "the probe reported no renderer name" };
   if (/headless|dummy/.test(name))
-    return { ok: false, reason: `dummy/headless renderer (${name}) — cannot see GPU or texture cost at all` };
+    return {
+      ok: false,
+      reason: `dummy/headless renderer (${name}) — cannot see GPU or texture cost at all`,
+    };
   if (/swiftshader|llvmpipe|softpipe|software/.test(name))
-    return { ok: false, reason: `software-GL renderer (${name}) — rejected exactly as local-launch-smoke rejects it for launch` };
+    return {
+      ok: false,
+      reason: `software-GL renderer (${name}) — rejected exactly as local-launch-smoke rejects it for launch`,
+    };
   return { ok: true, reason: name };
 }
 
@@ -129,7 +159,7 @@ export function corroborate({ engine = null, os = null, tolerancePct = 25 } = {}
       detail:
         "no independent OS present-timing read (gfxinfo/SurfaceFlinger coverage of a game drawing to its own surface is partial) — this verdict rests on ONE source",
     };
-  const deltaPct = Math.abs(engineFps - osFps) / Math.max(engineFps, osFps) * 100;
+  const deltaPct = (Math.abs(engineFps - osFps) / Math.max(engineFps, osFps)) * 100;
   return {
     state: deltaPct <= tolerancePct ? "agree" : "disagree",
     engineFps: Number(engineFps.toFixed(2)),
@@ -174,7 +204,8 @@ export function devicePerfVerdict({
       device?.reason ??
         "no valid device — a representative-renderer perf number cannot be obtained without one, and a missing device is UNVERIFIABLE, never a pass",
     );
-  if (!engine) return unverifiable("the in-engine probe produced no sample from the packaged build");
+  if (!engine)
+    return unverifiable("the in-engine probe produced no sample from the packaged build");
   const rend = rendererIsRepresentative(engine);
   if (!rend.ok) return unverifiable(`not a representative renderer: ${rend.reason}`);
 
@@ -226,7 +257,9 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   };
   const runPath = flag("run");
   if (!runPath) {
-    console.error("usage: device-perf-verdict.mjs --run <device-perf-run.json> [--device-class <c>]");
+    console.error(
+      "usage: device-perf-verdict.mjs --run <device-perf-run.json> [--device-class <c>]",
+    );
     process.exit(2);
   }
   const run = JSON.parse(readFileSync(runPath, "utf8"));

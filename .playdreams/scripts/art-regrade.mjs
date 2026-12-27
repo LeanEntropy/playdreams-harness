@@ -76,13 +76,17 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   const freeze = JSON.parse(readFileSync(freezePath, "utf8"));
   const check = verifyFreeze(derivedText, freeze);
   if (!check.ok) {
-    console.error(`[X] derivation does not match its freeze stamp.\n    expected ${check.expected}\n    actual   ${check.actual}`);
+    console.error(
+      `[X] derivation does not match its freeze stamp.\n    expected ${check.expected}\n    actual   ${check.actual}`,
+    );
     process.exit(1);
   }
   const mapDoc = JSON.parse(readFileSync(mapPath, "utf8"));
   const target = inventory(project, {
     realAssets: mapDoc.realAssets ?? [],
-    assetMap: Object.fromEntries(Object.entries(mapDoc.map ?? {}).map(([k, v]) => [k, v.piece ?? v])),
+    assetMap: Object.fromEntries(
+      Object.entries(mapDoc.map ?? {}).map(([k, v]) => [k, v.piece ?? v]),
+    ),
   });
   const report = gradeReport(JSON.parse(derivedText), target);
   const baseline = baselinePath ? JSON.parse(readFileSync(baselinePath, "utf8")) : null;
@@ -96,10 +100,17 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     `assets with exactly one slot: ${summary.oneSlot} of ${summary.total}` +
       (b ? `  (baseline ${b.oneSlot} of ${b.total})` : ""),
   );
-  console.log(`blocking findings: ${summary.blockingFindings}` + (b ? `  (baseline ${b.blockingFindings})` : ""));
-  console.log(`entities mismatched: ${summary.entitiesMismatched}` + (b ? `  (baseline ${b.entitiesMismatched})` : ""));
+  console.log(
+    `blocking findings: ${summary.blockingFindings}` +
+      (b ? `  (baseline ${b.blockingFindings})` : ""),
+  );
+  console.log(
+    `entities mismatched: ${summary.entitiesMismatched}` +
+      (b ? `  (baseline ${b.entitiesMismatched})` : ""),
+  );
   if (summary.noSlot.length) console.log(`still with NO slot: ${summary.noSlot.join(", ")}`);
-  if (summary.ambiguous.length) console.log(`AMBIGUOUS (more than one slot): ${summary.ambiguous.join(", ")}`);
+  if (summary.ambiguous.length)
+    console.log(`AMBIGUOUS (more than one slot): ${summary.ambiguous.join(", ")}`);
   for (const e of report.entities) {
     if (!e.findings?.length) continue;
     console.log(`\n${e.entity} — ${e.verdict}`);

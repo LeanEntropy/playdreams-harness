@@ -23,8 +23,8 @@ import "./lib/script-run.mjs";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { lumaRgb, stackStats } from "./art-plate.mjs";
 import { checkRights } from "./art-extract-rights.mjs";
+import { lumaRgb, stackStats } from "./art-plate.mjs";
 import { buildPlateSidecar, encodePlatePng } from "./art-plate-emit.mjs";
 import { readBand } from "./art-plate-run.mjs";
 

@@ -41,5 +41,6 @@ Root docs: [`TELEMETRY.md`](../TELEMETRY.md), [`CONTRIBUTING.md`](../CONTRIBUTIN
 [`CHANGELOG.md`](../CHANGELOG.md), [`WHATS-NEW.md`](../WHATS-NEW.md). Licence scope:
 [what the licence covers](../README.md#what-the-licence-covers).
 
-The agents' operating manual is `.playdreams/harness-doctrine.md`. In a game project, `docs/` also
+The agents' operating manual is `.playdreams/harness-doctrine.md`. The rules for the
+project's engine are in `.claude/engine-manual.md`. In a game project, `docs/` also
 holds the game's own design docs (brief, GDD, features, plans), written by the agents.

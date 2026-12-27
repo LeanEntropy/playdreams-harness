@@ -242,8 +242,7 @@ export function designVerdict(inputs = {}, opts = {}) {
   else add("scope-budget", "pass", `${features.length}/${budget} features`);
 
   // F. backlog-present — advisory: full reconciliation is a Layer-2/judge concern.
-  if (inputs.backlogText && inputs.backlogText.trim())
-    add("backlog-present", "pass", "docs/backlog.md exists");
+  if (inputs.backlogText?.trim()) add("backlog-present", "pass", "docs/backlog.md exists");
   else add("backlog-present", "skip", "no docs/backlog.md (reconciliation is judged in Layer 2)");
 
   // G. design-log-wellformed — append-only entries are uniquely & monotonically numbered.

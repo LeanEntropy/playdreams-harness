@@ -40,6 +40,7 @@ export const ART_TOOL_RE = /^mcp__playdreams__(?:art|char)_[a-z_]+$/;
 export const ART_UNSTAMPED_TOOLS = Object.freeze(["art_list", "art_show", "art_lineage"]);
 /** The char_ tools whose handler never reads the actor (the read-only ones); same rule as above. */
 export const CHAR_UNSTAMPED_TOOLS = Object.freeze([
+  "char_extensions",
   "char_list",
   "char_show",
   "char_lineage",

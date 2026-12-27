@@ -43,13 +43,13 @@ test("nothing is ever blocked — not even staging a teardown path (the dir is g
   }
 });
 
-test("a commit with research-derived assets WARNS: testing is fine, release will be blocked", () => {
+test("a commit with research-derived assets WARNS: building is fine, a store upload is refused", () => {
   const root = tmp({ teardown: true });
   try {
     const d = decide(bash("git commit -m ok -- Game/main.gd"), { root, scan: scanOpen });
     assert.deepEqual([d.block, d.warn], [false, true]);
     assert.match(d.reason, /research-only asset Game\/art\/shadow\.png is in the game/);
-    assert.match(d.reason, /allowed for testing, will block any production\/release build/);
+    assert.match(d.reason, /allowed for testing and in builds, refused at any store upload/);
     assert.match(d.reason, /git rm --cached -- "Game\/art\/shadow\.png"/);
     assert.equal(decide(bash("git add Game/main.gd"), { root, scan: noScan }).block, false);
   } finally {
@@ -107,7 +107,7 @@ test("SessionStart repeats the warning while the last scan found research-only a
     );
     const parts = gather(root);
     assert.match(parts.teardownLeak, /^\[teardown\] 1 research-only asset\(s\) in the game/);
-    assert.match(composeBanner(parts), /will block any production\/release build/);
+    assert.match(composeBanner(parts), /refused at any store upload/);
     assert.match(fitSessionStart(parts, 1200), /\[teardown\]/);
   } finally {
     rmSync(root, { recursive: true, force: true });

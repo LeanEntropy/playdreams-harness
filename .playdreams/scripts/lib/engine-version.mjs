@@ -197,13 +197,13 @@ export function recordVerified(
   engine,
   version,
   checks,
-  { fsLike = nodeFs, now = () => new Date().toISOString() } = {},
+  { fsLike = nodeFs, now = () => new Date().toISOString(), extra = {} } = {},
 ) {
   if (!isValidVersion(engine, version, { root, fsLike }))
     throw new EngineVersionError(invalidVersionMessage(engine, version));
   const cur = readVerified(root, { fsLike });
   const next = { ...cur, [engine]: { ...(isObj(cur[engine]) ? cur[engine] : {}) } };
-  next[engine][version] = { at: now(), checks: [...checks] };
+  next[engine][version] = { at: now(), checks: [...checks], ...extra };
   const p = nodePath.join(root, VERIFIED_REL);
   fsLike.mkdirSync(nodePath.dirname(p), { recursive: true });
   fsLike.writeFileSync(p, `${JSON.stringify(next, null, 2)}\n`);

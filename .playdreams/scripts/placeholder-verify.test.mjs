@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
+import { makePck } from "./lib/windows-build-testkit.mjs";
 import { declareNoExternalArt, declareSlots } from "./placeholder-attest.mjs";
 import { addStamp, emptyLedger } from "./placeholder-ledger.mjs";
 import {
@@ -7,6 +9,7 @@ import {
   normalizeTrackClass,
   placeholderVerdict,
 } from "./placeholder-verify.mjs";
+import { evaluateReleasePolicy } from "./release-policy.mjs";
 
 const D1 = "a".repeat(32);
 const D2 = "b".repeat(32);
@@ -387,6 +390,45 @@ test("a patch pack cannot reach a production pass through placeholderVerdict", (
   assert.equal(v.ok, false);
   assert.match(v.manifestError, /PATCH pack/, "the refusal reason is surfaced, not swallowed");
   assert.equal(v.binding, "none", "and it never degrades into an artifact-bound pass");
+});
+
+// A pack exactly as Godot 4.7+ writes it, holding one imported picture.
+const packOf = (version, ledger, trackClass = "production") => {
+  const pck = makePck({ ".godot/imported/sprite.png-aa.ctex": "art" }, version);
+  return placeholderVerdict({ artifactPath: "g.pck", readFileFn: () => pck, ledger, trackClass });
+};
+
+test("a format 4 pack is judged on its own content: approved art passes, unknown art blocks", () => {
+  const ledger = emptyLedger();
+  const digest = createHash("md5").update("art").digest("hex");
+  addStamp(ledger, { digest, provenance: "approved-original", stampedBy: "t" });
+  for (const version of [3, 4]) {
+    const v = packOf(version, ledger);
+    assert.equal(v.ok, true, v.reason);
+    assert.equal(v.binding, "artifact");
+    assert.equal(packOf(version, emptyLedger()).items[0].reason, "unknown-provenance");
+  }
+});
+
+test("a pack format newer than the harness reads is NOT CHECKED: never passed, Godot not refused", () => {
+  const v = packOf(5, emptyLedger());
+  assert.equal(v.ok, false);
+  assert.equal(v.notChecked, true);
+  assert.equal(v.binding, "unreadable");
+  assert.match(v.reason, /NOT CHECKED.*format version 5.*Godot version itself is fine/);
+  const test = packOf(5, emptyLedger(), "internal");
+  assert.equal(test.ok, true, "a test track is not blocked");
+  assert.match(test.reason, /NOT CHECKED/);
+  assert.doesNotMatch(test.reason, /passe[sd]/);
+});
+
+test("the release policy calls such a pack unverifiable, and still does not let it through", () => {
+  const { ok, binding } = packOf(5, emptyLedger());
+  const record = { placeholderGate: { ok, binding, evaluatedTrack: "production" } };
+  const { missing } = evaluateReleasePolicy({ record, trackClass: "production", stage: "export" });
+  const row = missing.find((m) => m.id === "placeholderGate");
+  assert.equal(row.status, "unverifiable");
+  assert.match(row.reason, /not checked/);
 });
 
 test("placeholderVerdict honours an injected manifest + ledger (pure path)", () => {

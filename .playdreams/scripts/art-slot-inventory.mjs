@@ -31,8 +31,7 @@ const ANCHOR_DECL = /^(func|var|@export\s+var|const|static\s+func)\s/;
 export function parseAnnotationArgs(text) {
   const out = {};
   const re = /([A-Za-z][\w-]*)\s*=\s*("([^"]*)"|[^\s]+)/g;
-  let m;
-  while ((m = re.exec(text)) !== null) out[m[1]] = m[3] !== undefined ? m[3] : m[2];
+  for (const m of text.matchAll(re)) out[m[1]] = m[3] !== undefined ? m[3] : m[2];
   for (const flag of ["nineslice", "optional"]) {
     if (new RegExp(`(^|\\s)${flag}(\\s|$)`).test(text)) out[flag] = true;
   }
@@ -70,11 +69,14 @@ export function scanSource(text, file = "<memory>") {
     if (stateAt !== -1) {
       const a = parseAnnotationArgs(t.slice(stateAt + "@art-state".length));
       if (!a.entity || !a.name || !a.mechanism)
-        throw new SlotInventoryError(`${file}:${i + 1}: @art-state needs entity, name and mechanism`);
+        throw new SlotInventoryError(
+          `${file}:${i + 1}: @art-state needs entity, name and mechanism`,
+        );
       // A mechanism is only credible if the file actually does it. Cheap, but it is a
       // check rather than a promise: "tint" has to touch modulate, "show/hide" has to
       // touch visible.
-      const needs = a.mechanism === "tint" ? "modulate" : /show\/hide/.test(a.mechanism) ? "visible" : null;
+      const needs =
+        a.mechanism === "tint" ? "modulate" : /show\/hide/.test(a.mechanism) ? "visible" : null;
       if (needs && !text.includes(needs))
         throw new SlotInventoryError(
           `${file}:${i + 1}: state "${a.name}" claims mechanism "${a.mechanism}" but the file never touches \`${needs}\``,
@@ -167,7 +169,8 @@ export function buildTargetDoc(scans, { realAssets = [], assetMap = {} } = {}) {
       byEntity.get(s.entity).slots.push(s);
     }
     for (const st of states) {
-      if (!byEntity.has(st.entity)) byEntity.set(st.entity, { id: st.entity, slots: [], states: [] });
+      if (!byEntity.has(st.entity))
+        byEntity.set(st.entity, { id: st.entity, slots: [], states: [] });
       byEntity.get(st.entity).states.push({ name: st.name, mechanism: st.mechanism });
     }
   }
@@ -196,9 +199,14 @@ export function buildTargetDoc(scans, { realAssets = [], assetMap = {} } = {}) {
   return { schemaVersion: 1, entities, realAssets, unmapped, danglingMap };
 }
 
-export function inventory(projectRoot, { realAssets = [], assetMap = {}, read = readFileSync } = {}) {
+export function inventory(
+  projectRoot,
+  { realAssets = [], assetMap = {}, read = readFileSync } = {},
+) {
   const files = listGdFiles(projectRoot);
-  const scans = files.map((f) => scanSource(read(f, "utf8"), f.replace(projectRoot, "").replace(/\\/g, "/")));
+  const scans = files.map((f) =>
+    scanSource(read(f, "utf8"), f.replace(projectRoot, "").replace(/\\/g, "/")),
+  );
   return buildTargetDoc(scans, { realAssets, assetMap });
 }
 
@@ -218,7 +226,9 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   const project = arg("--project");
   const mapPath = arg("--asset-map");
   if (!project) {
-    console.error("usage: art-slot-inventory.mjs --project <godot-project-dir> [--asset-map <json>] [--out <json>]");
+    console.error(
+      "usage: art-slot-inventory.mjs --project <godot-project-dir> [--asset-map <json>] [--out <json>]",
+    );
     process.exit(1);
   }
   let realAssets = [];
@@ -235,12 +245,16 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     if (out) {
       const { writeFileSync } = await import("node:fs");
       writeFileSync(out, text);
-      console.log(`[V] ${doc.entities.length} entities, ${doc.entities.reduce((a, e) => a + e.slots.length, 0)} slots -> ${out}`);
+      console.log(
+        `[V] ${doc.entities.length} entities, ${doc.entities.reduce((a, e) => a + e.slots.length, 0)} slots -> ${out}`,
+      );
     } else {
       process.stdout.write(text);
     }
     if (doc.danglingMap.length) {
-      console.error(`[X] asset map points at pieces that do not exist: ${doc.danglingMap.join(", ")}`);
+      console.error(
+        `[X] asset map points at pieces that do not exist: ${doc.danglingMap.join(", ")}`,
+      );
       process.exit(1);
     }
   } catch (e) {

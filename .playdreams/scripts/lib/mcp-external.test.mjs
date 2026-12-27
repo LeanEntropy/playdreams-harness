@@ -18,6 +18,7 @@ import {
   seedExternal,
   writeJson,
 } from "./mcp-external.mjs";
+import { smallSource } from "./prepared-project-testkit.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -95,7 +96,7 @@ test("seedExternal seeds only a project that has no tree, and activeTree stays i
 test("install(): a fresh project gets the seed; a re-install, even --adopt-all, never rewrites it", () => {
   const tmp = makeTempDir("mcp-ext-install-");
   try {
-    const opts = { sourceRoot: REPO, targetRoot: tmp, includeCodeTemplates: false };
+    const opts = { sourceRoot: smallSource(), targetRoot: tmp, includeCodeTemplates: false };
     const first = install(opts);
     assert.ok(first.mcpExternal.seeded.includes(`${EXTERNAL_DIR}/package.json`));
     assert.equal(first.mcpExternal.state, "none", "nothing to migrate on a fresh install");

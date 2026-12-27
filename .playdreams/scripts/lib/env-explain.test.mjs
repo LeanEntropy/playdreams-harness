@@ -119,8 +119,7 @@ test("banner lines: a broken publisher file is shown with its path and code", ()
 });
 
 test("the banner nudges until a key exists", async () => {
-  const NUDGE =
-    "[pd-key] no PD key — run: node .playdreams/scripts/pd-key.mjs connect";
+  const NUDGE = "[pd-key] no PD key — run: node .playdreams/scripts/pd-key.mjs connect";
   assert.ok(envBannerLines({ pdKey: { present: false } }).includes(NUDGE));
   assert.ok(!envBannerLines({ pdKey: { present: true } }).some((l) => l.startsWith("[pd-key]")));
   assert.ok(!envBannerLines({}).some((l) => l.startsWith("[pd-key]")));

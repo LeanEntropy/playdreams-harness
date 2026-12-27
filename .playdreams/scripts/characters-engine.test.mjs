@@ -10,6 +10,7 @@ import {
   checkEngine,
   installEngine,
   main,
+  oldGodotImporter,
   PACKAGE_NAME,
   packageGuid,
 } from "./characters-engine.mjs";
@@ -119,6 +120,78 @@ test("a file the installer wrote earlier and the user did not edit is updated", 
   const r = installEngine({ root });
   assert.equal(r.files.find((f) => f.rel === "eye_atlas.gd").action, "update");
   assert.notEqual(readFileSync(file, "utf8"), "# older stock\n");
+});
+
+test("a new Godot import script asks for a Reimport, and a game with an old one is recognised", async () => {
+  const { root, game } = repo();
+  const said = [];
+  const io = { log: (l) => said.push(l), error: (l) => said.push(l) };
+  const install = async (...more) => {
+    said.length = 0;
+    await main(["install", ...more], { root, io });
+    return said.join("\n");
+  };
+  assert.equal(oldGodotImporter(root), false, "not installed");
+  assert.doesNotMatch(await install(), /Reimport/, "a first install has nothing to import again");
+  assert.equal(oldGodotImporter(root), false);
+
+  const file = join(game, GODOT_ADDON, "character_import.gd");
+  const stampPath = join(game, GODOT_ADDON, ".playdreams-install.json");
+  writeFileSync(file, "# older stock\n");
+  assert.equal(oldGodotImporter(root), true);
+  assert.match(await install(), /edited character_import\.gd was kept.*ask Claude/);
+  const stamp = JSON.parse(readFileSync(stampPath, "utf8"));
+  stamp.files["character_import.gd"] = createHash("sha256").update("# older stock\n").digest("hex");
+  writeFileSync(stampPath, JSON.stringify(stamp));
+  assert.doesNotMatch(await install("--dry-run"), /click Reimport/);
+  assert.match(await install(), /click Reimport, or ask Claude to do it/);
+  assert.equal(oldGodotImporter(root), false);
+  assert.doesNotMatch(await install(), /Reimport/);
+  assert.equal(oldGodotImporter(join(root, "nowhere")), false, "never throws");
+});
+
+test("other line endings are no edit, in every Godot and Unity file; a real edit is kept", async () => {
+  const crlf = (bytes) => Buffer.from(bytes.toString("utf8").replaceAll("\n", "\r\n"));
+  for (const [engine, folder] of [
+    ["godot", GODOT_ADDON],
+    ["unity", UNITY_PKG],
+  ]) {
+    const { root, game } = repo(engine);
+    installEngine({ root });
+    const target = join(game, folder);
+    const stampPath = join(target, ".playdreams-install.json");
+    const files = installEngine({ root }).files.map((f) => f.rel);
+    const actions = (...args) =>
+      new Set(installEngine({ root, ...args[0] }).files.map((f) => f.action));
+    // A checkout with core.autocrlf.
+    for (const rel of files)
+      writeFileSync(join(target, rel), crlf(readFileSync(join(target, rel))));
+    assert.equal(checkEngine({ root }).status, "pass", engine);
+    assert.deepEqual([...actions()], ["same"], engine);
+    if (engine === "godot") assert.equal(oldGodotImporter(root), false);
+
+    // An earlier version, unedited, with the stamp of its LF or its CRLF bytes and either on disk.
+    const old = Buffer.from("# older stock\n# second line\n");
+    for (const disk of [old, crlf(old)])
+      for (const stamped of [old, crlf(old)]) {
+        const stamp = JSON.parse(readFileSync(stampPath, "utf8"));
+        for (const rel of files) {
+          writeFileSync(join(target, rel), disk);
+          stamp.files[rel] = createHash("sha256").update(stamped).digest("hex");
+        }
+        writeFileSync(stampPath, JSON.stringify(stamp));
+        if (engine === "godot") assert.equal(oldGodotImporter(root), true);
+        assert.deepEqual([...actions()], ["update"], engine);
+        assert.equal(checkEngine({ root }).status, "pass");
+        const now = readFileSync(join(target, files[0]));
+        assert.equal(now.includes("\r\n"), disk !== old, "the game's line endings stay");
+      }
+
+    const edited = Buffer.concat([readFileSync(join(target, files[0])), Buffer.from("# mine\r\n")]);
+    writeFileSync(join(target, files[0]), edited);
+    assert.deepEqual([...actions()].sort(), ["kept", "same"], engine);
+    assert.deepEqual(readFileSync(join(target, files[0])), edited);
+  }
 });
 
 test("nothing is written outside the game dir", () => {

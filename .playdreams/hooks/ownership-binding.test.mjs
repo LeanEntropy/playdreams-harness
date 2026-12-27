@@ -63,6 +63,23 @@ test("the running implementer cannot write Jen's UI even without a prompt on Wri
   });
 });
 
+test("the generated agents bind like the general-purpose ones: dev for one, reviewer for the other", () => {
+  const { root, rt, dispatch, write } = fixture();
+  const as = (p, type) =>
+    p.tool_name === "Write"
+      ? { ...p, agent_type: type }
+      : { ...p, tool_input: { ...p.tool_input, subagent_type: type } };
+  recordRoleBinding(as(dispatch("toolu_i", impl), "pd-implementer"), { root });
+  recordRoleBinding(as(dispatch("toolu_r", review), "pd-reviewer"), { root });
+  rt.spawn("I", "toolu_i");
+  rt.spawn("R", "toolu_r");
+  assert.equal(decide(as(write("I"), "pd-implementer"), { root }).block, true, "Jen's UI");
+  const own = as(write("I", "scripts/game/x.gd"), "pd-implementer");
+  assert.equal(decide(own, { root }).block, false);
+  const rev = as(write("R"), "pd-reviewer");
+  assert.equal(resolveWriters(rev, { root }).source, "dispatch-reviewer");
+});
+
 test("an unverifiable shell target explains which overrides require a project path", () => {
   const { root, rt, dispatch, write } = fixture();
   recordRoleBinding(dispatch("toolu_impl", impl), { root });

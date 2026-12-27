@@ -19,10 +19,11 @@
 // --dry-run is fully read-only: no lease, no patch, no lock (recoverJobs dryRun).
 //
 //   node .playdreams/scripts/sprite-studio-jobs-collect.mjs [--root <studio store>] [--dry-run]
-// Exit: 0 after the report (records left for a human are LISTED, never a failure), 2 usage.
+// Exit: 0 after the report (records left for a human are LISTED, never a failure), 2 usage or no
+// studio folder.
 import "./lib/script-run.mjs";
 import { randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { deliver } from "./art-gen-deliver.mjs";
@@ -194,14 +195,16 @@ async function collectLeased(root, itemId, owner, o) {
 /**
  * The restart sweep, then collection of every record it would resume. Returns one entry per record
  * that is not terminal: { itemId, jobState, action, reason? }.
- * o = { collect(rec) -> {state,...}, now?, dryRun? }  (collect defaults to RunComfy, no tokens)
+ * o = { collect(rec) -> {state,...}, now?, dryRun?, timedOut? }  (collect defaults to RunComfy, no
+ * tokens; timedOut: false leaves a poll that ran out of time to the command: the host's own sweep)
  */
 export async function collectAcceptedJobs(root, o = {}) {
   const now = o.now ?? Date.now;
   const collect = o.collect ?? runcomfyCollector();
   const out = [];
   for (const d of recoverJobs(root, { now, dryRun: Boolean(o.dryRun) })) {
-    const timedOut = d.action === "manual-reconciliation" && d.jobState === "timed-out-unknown";
+    const manual = o.timedOut !== false && d.action === "manual-reconciliation";
+    const timedOut = manual && d.jobState === "timed-out-unknown";
     if (d.action !== "resume" && !timedOut) {
       out.push(d);
       continue;
@@ -229,6 +232,12 @@ async function main(argv) {
   const { storeRoot } = await import("./sprite-studio-paths.mjs");
   const { loadJenConfig } = await import("./jen-config.mjs");
   const root = rootAt >= 0 ? argv[rootAt + 1] : storeRoot(process.cwd());
+  if (!existsSync(root)) {
+    console.error(
+      `[jobs-collect] no Art Studio folder at ${resolve(root)}: nothing was checked. Run this in the project folder, or name the studio with --root <studio store>`,
+    );
+    process.exit(2);
+  }
   const chain = loadJenConfig(".").runcomfyChain ?? [];
   const results = await collectAcceptedJobs(root, {
     collect: runcomfyCollector({ chain }),

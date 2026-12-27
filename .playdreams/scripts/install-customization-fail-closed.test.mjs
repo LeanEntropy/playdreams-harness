@@ -1,19 +1,18 @@
 // @policy-exempt: real-filesystem installer end-to-end tests, slow; the full suite runs them
 // REAL-FILESYSTEM installer tests. The mock-fs tests in install-into*.test.mjs assert the SHAPE
-// of a decision; these run the actual CLIs and the actual install() over the actual repo, on
+// of a decision; these run the actual CLIs and the actual install() over real files, on
 // disk. That distinction is the point: a mock fs will happily accept a wrong-but-consistent
 // path, and a green unit test over a mocked runner is what let the original incident ship.
 //
-// HARNESS-REPO-ONLY (the harness-dev/ marker, same as install-into.test.mjs) — these need two
-// real harness trees, so they never run in a consumer project's CI. Each install() copies
-// ~1300 files, so the set is split across install-customization-*.test.mjs to keep every file
-// well under the suite's per-file timeout.
+// HARNESS-REPO-ONLY (the harness-dev/ marker, same as install-into.test.mjs). The source is cut down
+// (lib/prepared-project-testkit.mjs); install-customization-smoke.test.mjs installs all of it.
 import assert from "node:assert/strict";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { install } from "./install-into.mjs";
-import { EMIT, isHarnessRepo, REPO_ROOT, readT } from "./install-into-testkit.mjs";
+import { EMIT, isHarnessRepo, readT } from "./install-into-testkit.mjs";
+import { sourceWithHistory } from "./lib/prepared-project-testkit.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
@@ -23,11 +22,10 @@ const tmp = (tag) => makeTempDir(`pd-${tag}-`);
 test("REAL FS: fail-closed — a managed file the hash manifest forgot is preserved, not lost", (t) => {
   if (!isHarnessRepo) return t.skip("installed project");
   const proj = tmp("fail-closed");
-  const src = tmp("fail-closed-src");
+  const src = sourceWithHistory({}, EMIT);
   try {
     // A source whose stock-hashes.json is missing one key — exactly what a stale or
     // under-covering generator produces. Under fail-OPEN this file would be overwritten.
-    install({ sourceRoot: REPO_ROOT, targetRoot: src, includeCodeTemplates: false });
     const hashes = JSON.parse(readT(src, ".playdreams/stock-hashes.json"));
     assert.ok(hashes[EMIT], "the key must exist before we remove it");
     delete hashes[EMIT];

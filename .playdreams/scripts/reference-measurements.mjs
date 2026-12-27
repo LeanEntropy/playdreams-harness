@@ -97,7 +97,8 @@ export function ruleState(doc, rule) {
     .trim()
     .toLowerCase();
   if (env === "off" || env === "audit" || env === "on") return env;
-  if (RETROACTIVE_RULES.has(rule)) return (doc?.schemaVersion ?? 1) >= ENFORCING_SCHEMA ? "on" : "audit";
+  if (RETROACTIVE_RULES.has(rule))
+    return (doc?.schemaVersion ?? 1) >= ENFORCING_SCHEMA ? "on" : "audit";
   return "on";
 }
 
@@ -115,7 +116,8 @@ export function ruleStateCause(doc, rule) {
     .trim()
     .toLowerCase();
   if (env === "off" || env === "audit" || env === "on") return "env-override";
-  if (RETROACTIVE_RULES.has(rule) && (doc?.schemaVersion ?? 1) < ENFORCING_SCHEMA) return "schema-ramp";
+  if (RETROACTIVE_RULES.has(rule) && (doc?.schemaVersion ?? 1) < ENFORCING_SCHEMA)
+    return "schema-ramp";
   return "default";
 }
 
@@ -168,6 +170,10 @@ export {
   VISUAL_REFERENCE_STATES,
 } from "./reference-vocabulary.mjs";
 
+import { emptyContainer, emptyRequiredProblems } from "./lib/required-fields.mjs";
+import { norm } from "./name-match.mjs";
+import { ENUMERATING_KINDS, instrumentProblems } from "./reference-instrument.mjs";
+import { loadSpans, SPAN_ID_RE, spanFitProblems, spanIndex } from "./reference-spans.mjs";
 import {
   ANIMATION_FACETS,
   BOUND_KINDS,
@@ -175,11 +181,9 @@ import {
   CLOSURE_BASES,
   EARLY_ANCHORED_PROPERTIES,
   frameIndex,
-  INSTRUMENT_FIELDS,
-  INSTRUMENT_UNBOUNDED,
+  MEASUREMENT_KINDS as KINDS,
   LATE_ANCHORED_PROPERTIES,
   LIMIT_KINDS,
-  MEASUREMENT_KINDS as KINDS,
   REACH_MARKER,
   REVEAL_CHANNELS,
   TEMPORAL_PROPERTIES,
@@ -187,10 +191,9 @@ import {
   UI_ELEMENT_ROLES,
   VISUAL_REFERENCE_STATES,
 } from "./reference-vocabulary.mjs";
-import { emptyContainer, emptyRequiredProblems } from "./lib/required-fields.mjs";
-import { norm } from "./name-match.mjs";
-import { loadSpans, spanFitProblems, SPAN_ID_RE, spanIndex } from "./reference-spans.mjs";
 import { boxOutsideFrame } from "./ui-scene.mjs";
+
+export { ENUMERATING_KINDS, instrumentProblems };
 
 const finite = (n) => typeof n === "number" && Number.isFinite(n);
 const positive = (n) => finite(n) && n > 0;
@@ -204,7 +207,10 @@ const positive = (n) => finite(n) && n > 0;
 // comparisons: the failure being guarded is identical in all three (a number or a state nobody
 // established carried at HIGH confidence into a design document) and a cap that drifts between
 // three spellings is two caps and a hole.
-const isHigh = (c) => String(c ?? "").trim().toLowerCase() === "high";
+const isHigh = (c) =>
+  String(c ?? "")
+    .trim()
+    .toLowerCase() === "high";
 
 // Declared-vs-derived agreement. Rounding a frame interval to 1 decimal place is fine; a span that
 // disagrees with interval x (count-1) by more than this is a number that was typed, not computed,
@@ -334,8 +340,10 @@ export function uiElementProblems(m, where) {
   else {
     for (const k of ["x", "y", "w", "h"])
       if (!finite(b[k])) p.push(`${where}: box.${k} must be a finite number of source pixels`);
-    if (finite(b.w) && b.w <= 0) p.push(`${where}: box.w must be positive — a zero-width element is not an element`);
-    if (finite(b.h) && b.h <= 0) p.push(`${where}: box.h must be positive — a zero-height element is not an element`);
+    if (finite(b.w) && b.w <= 0)
+      p.push(`${where}: box.w must be positive — a zero-width element is not an element`);
+    if (finite(b.h) && b.h <= 0)
+      p.push(`${where}: box.h must be positive — a zero-height element is not an element`);
   }
   if (!named(m.resolution) || !RESOLUTION_RE.test(m.resolution))
     p.push(
@@ -353,17 +361,28 @@ export function uiElementProblems(m, where) {
   // cannot buy a tighter check — but it can buy a looser one, which is why it must be a positive
   // finite quantity with a stated provenance rather than a free-text "+/- 5 px" in `notes`. A ±
   // that lives only in prose is an uncertainty NOTHING can enforce.
-  if (m.boxUncertaintyPx !== undefined && m.boxUncertaintyPx !== null && !(finite(m.boxUncertaintyPx) && m.boxUncertaintyPx > 0))
-    p.push(`${where}: \`boxUncertaintyPx\` must be a positive finite number of SOURCE pixels — how far this box's own value wanders`);
+  if (
+    m.boxUncertaintyPx !== undefined &&
+    m.boxUncertaintyPx !== null &&
+    !(finite(m.boxUncertaintyPx) && m.boxUncertaintyPx > 0)
+  )
+    p.push(
+      `${where}: \`boxUncertaintyPx\` must be a positive finite number of SOURCE pixels — how far this box's own value wanders`,
+    );
   if (m.plateau !== undefined && m.plateau !== null) {
-    if (typeof m.plateau !== "object" || Array.isArray(m.plateau)) p.push(`${where}: \`plateau\` must be an object {frames, sampledAt, stabilityPx, provenance}`);
+    if (typeof m.plateau !== "object" || Array.isArray(m.plateau))
+      p.push(
+        `${where}: \`plateau\` must be an object {frames, sampledAt, stabilityPx, provenance}`,
+      );
     else {
       if (!(finite(m.plateau.stabilityPx) && m.plateau.stabilityPx > 0))
         p.push(
           `${where}: \`plateau.stabilityPx\` must be a positive finite number of source pixels — a plateau with no stated stability says the value holds still without saying how still, and the comparison tolerance is derived from exactly that number`,
         );
       if (!["measured", "assumed"].includes(m.plateau.provenance))
-        p.push(`${where}: \`plateau.provenance\` must be "measured" or "assumed" — a tolerance widened on an ASSUMED stability is an undetermined pass, not a clean one, and the two must not blur`);
+        p.push(
+          `${where}: \`plateau.provenance\` must be "measured" or "assumed" — a tolerance widened on an ASSUMED stability is an undetermined pass, not a clean one, and the two must not blur`,
+        );
     }
   }
   // `node` IS OPTIONAL AND, WHEN PRESENT, MUST ADDRESS SOMETHING. An empty string used to match
@@ -375,13 +394,19 @@ export function uiElementProblems(m, where) {
         `${where}: \`node\` is present but empty — an empty node name is a wildcard that matches every node in the scene and therefore addresses none of them. Omit the field to fall back to the element name, or name the node.`,
       );
     else if (norm(m.node).length < 2)
-      p.push(`${where}: \`node\` "${m.node}" carries fewer than 2 identifying characters — a token that short addresses the whole scene rather than one node in it`);
+      p.push(
+        `${where}: \`node\` "${m.node}" carries fewer than 2 identifying characters — a token that short addresses the whole scene rather than one node in it`,
+      );
   }
   if (m.unresolved === true) {
     if (!named(m.remedy))
-      p.push(`${where}: unresolved:true must carry a \`remedy\` — what would resolve it (the shot to film, the frame to re-extract)`);
+      p.push(
+        `${where}: unresolved:true must carry a \`remedy\` — what would resolve it (the shot to film, the frame to re-extract)`,
+      );
     if (m.assumed === undefined || m.assumed === null || m.assumed === "")
-      p.push(`${where}: unresolved:true must declare the \`assumed\` value the build uses meanwhile — an undeclared fallback is the silent guess this field exists against`);
+      p.push(
+        `${where}: unresolved:true must declare the \`assumed\` value the build uses meanwhile — an undeclared fallback is the silent guess this field exists against`,
+      );
   }
   // THE SAME BINDING the region rule enforces, one level down: the element name and the claim must
   // share a subject word, so "what: tray slot pitch" + "element: Close button" is a refusal rather
@@ -495,7 +520,9 @@ export function behaviouralProblems(m, where) {
   const b = m?.behavioural;
   const p = [];
   if (typeof b !== "object" || b === null || Array.isArray(b))
-    return [`${where}: \`behavioural\` must be an object — see the field contract in reference-measurements.mjs`];
+    return [
+      `${where}: \`behavioural\` must be an object — see the field contract in reference-measurements.mjs`,
+    ];
 
   const named = (v) => typeof v === "string" && v.trim() !== "";
   if (!named(b.claim))
@@ -530,7 +557,11 @@ export function behaviouralProblems(m, where) {
     p.push(
       `${where}: \`behavioural.cycleTimescaleMs\` must be a positive number of milliseconds — the period over which the behaviour is expected to repeat or change state`,
     );
-  if (positive(b.eventTimescaleMs) && positive(b.cycleTimescaleMs) && b.eventTimescaleMs > b.cycleTimescaleMs)
+  if (
+    positive(b.eventTimescaleMs) &&
+    positive(b.cycleTimescaleMs) &&
+    b.eventTimescaleMs > b.cycleTimescaleMs
+  )
     p.push(
       `${where}: eventTimescaleMs (${b.eventTimescaleMs}) exceeds cycleTimescaleMs (${b.cycleTimescaleMs}) — a state cannot outlast the cycle that contains it; one of the two is wrong`,
     );
@@ -563,7 +594,9 @@ export function behaviouralProblems(m, where) {
       `${where}: \`behavioural.sampleFrames\` carries ${unreadable.length} entr${unreadable.length === 1 ? "y" : "ies"} with no readable f_#### frame index (${unreadable
         .slice(0, 3)
         .map((f) => JSON.stringify(f))
-        .join(", ")}${unreadable.length > 3 ? ", …" : ""}) — the frames are what makes span and interval RECOMPUTABLE instead of asserted, so an entry the extractor's own naming cannot be read out of removes exactly the evidence this field exists to carry. Cite the extractor's filenames.`,
+        .join(
+          ", ",
+        )}${unreadable.length > 3 ? ", …" : ""}) — the frames are what makes span and interval RECOMPUTABLE instead of asserted, so an entry the extractor's own naming cannot be read out of removes exactly the evidence this field exists to carry. Cite the extractor's filenames.`,
     );
 
   // DUPLICATES ARE COUNTED ON THE RESOLVED FRAME, NOT THE TYPED STRING. `f_00300.png` and
@@ -580,9 +613,13 @@ export function behaviouralProblems(m, where) {
   const span = b.spanMs;
   const interval = b.intervalMs;
   if (!positive(span))
-    p.push(`${where}: \`behavioural.spanMs\` must be a positive number — the wall-clock window the samples cover`);
+    p.push(
+      `${where}: \`behavioural.spanMs\` must be a positive number — the wall-clock window the samples cover`,
+    );
   if (!positive(interval))
-    p.push(`${where}: \`behavioural.intervalMs\` must be a positive number — the sampling interval between them`);
+    p.push(
+      `${where}: \`behavioural.intervalMs\` must be a positive number — the sampling interval between them`,
+    );
 
   // (1) THE INTERNAL ARITHMETIC. Three declared numbers that must agree with each other. An author
   // who types a plausible span cannot also type a plausible interval and a plausible count.
@@ -639,7 +676,11 @@ export function behaviouralProblems(m, where) {
     let maxGap = 0;
     for (let i = 1; i < sorted.length; i++) maxGap = Math.max(maxGap, sorted[i] - sorted[i - 1]);
     const maxGapMs = (maxGap * 1000) / fps;
-    if (b.samplingModel === "continuous" && positive(b.eventTimescaleMs) && maxGapMs > b.eventTimescaleMs)
+    if (
+      b.samplingModel === "continuous" &&
+      positive(b.eventTimescaleMs) &&
+      maxGapMs > b.eventTimescaleMs
+    )
       p.push(
         `${where}: the cited frames leave a ${maxGapMs.toFixed(1)} ms gap between consecutive samples, longer than the ${b.eventTimescaleMs} ms state this claim must distinguish — the samples are CLUSTERED, and a wide span with a flattering mean interval (${(span / (count - 1)).toFixed(1)} ms) says nothing about what happened inside the gaps`,
       );
@@ -787,14 +828,21 @@ export function frameWindow(m) {
   const idx = frames.map(frameIndex).filter((n) => n !== null);
   if (!idx.length) return null;
   const set = new Set(idx);
-  return { clip: m?.citation?.clip ?? null, min: Math.min(...idx), max: Math.max(...idx), frames: set };
+  return {
+    clip: m?.citation?.clip ?? null,
+    min: Math.min(...idx),
+    max: Math.max(...idx),
+    frames: set,
+  };
 }
 
 export function shadingProblems(m, where) {
   const s = m?.shading;
   const p = [];
   if (typeof s !== "object" || s === null || Array.isArray(s))
-    return [`${where}: \`shading\` must be an object — see the protocol table in reference-measurements.mjs`];
+    return [
+      `${where}: \`shading\` must be an object — see the protocol table in reference-measurements.mjs`,
+    ];
   const named = (v) => typeof v === "string" && v.trim() !== "";
   const proto = SHADING_PROTOCOLS[s.protocol];
   if (!proto) {
@@ -937,7 +985,9 @@ export function visualReferenceProblems(m, where) {
   const v = m?.visualReference;
   const p = [];
   if (typeof v !== "object" || v === null || Array.isArray(v))
-    return [`${where}: \`visualReference\` must be an object — see the state table in reference-measurements.mjs`];
+    return [
+      `${where}: \`visualReference\` must be an object — see the state table in reference-measurements.mjs`,
+    ];
   const named = (x) => typeof x === "string" && x.trim() !== "";
   if (!VISUAL_REFERENCE_STATES.includes(v.state))
     p.push(
@@ -968,7 +1018,9 @@ export function visualReferenceProblems(m, where) {
           `${where}: \`visualReference.citedFrames\` carries ${unreadable.length} entr${unreadable.length === 1 ? "y" : "ies"} with no readable f_#### frame index (${unreadable
             .slice(0, 3)
             .map((f) => JSON.stringify(f))
-            .join(", ")}${unreadable.length > 3 ? ", …" : ""}) — a citation nothing can resolve is prose wearing an array's brackets, and it is the weakest legal answer being allowed to switch the rule off. Cite the extractor's own filenames.`,
+            .join(
+              ", ",
+            )}${unreadable.length > 3 ? ", …" : ""}) — a citation nothing can resolve is prose wearing an array's brackets, and it is the weakest legal answer being allowed to switch the rule off. Cite the extractor's own filenames.`,
         );
       const readable = idx.filter((n) => n !== null);
       if (new Set(readable).size !== readable.length)
@@ -1051,7 +1103,9 @@ export function animationProblems(m, where) {
   const a = m?.animation;
   const p = [];
   if (typeof a !== "object" || a === null || Array.isArray(a))
-    return [`${where}: \`animation\` must be an object — see the facet contract in reference-measurements.mjs`];
+    return [
+      `${where}: \`animation\` must be an object — see the facet contract in reference-measurements.mjs`,
+    ];
   const named = (x) => typeof x === "string" && x.trim() !== "";
   if (!named(a.name))
     p.push(
@@ -1159,7 +1213,8 @@ export function evidenceFrames(m) {
     if (n !== null) out.add(n);
   };
   add(m?.citation?.frame);
-  for (const f of Array.isArray(m?.behavioural?.sampleFrames) ? m.behavioural.sampleFrames : []) add(f);
+  for (const f of Array.isArray(m?.behavioural?.sampleFrames) ? m.behavioural.sampleFrames : [])
+    add(f);
   for (const f of Array.isArray(m?.enumeration?.frames) ? m.enumeration.frames : []) add(f);
   for (const e of Array.isArray(m?.enumeration?.revealEvents) ? m.enumeration.revealEvents : [])
     add(e?.atFrame);
@@ -1217,7 +1272,8 @@ export function completenessRatioProblems(m, where) {
     if (g[1] !== g[2] || Number(g[1]) <= 1) continue;
     if (
       g[0].includes("/") &&
-      (SLASH_RUN_BEFORE.test(text.slice(0, g.index)) || SLASH_RUN_AFTER.test(text.slice(g.index + g[0].length)))
+      (SLASH_RUN_BEFORE.test(text.slice(0, g.index)) ||
+        SLASH_RUN_AFTER.test(text.slice(g.index + g[0].length)))
     )
       continue;
     hit = g[0];
@@ -1229,122 +1285,6 @@ export function completenessRatioProblems(m, where) {
   return [
     `${where}: states a completeness ratio ("${hit}") without declaring \`enumeration.population\` — a ratio must name what it is complete WITH RESPECT TO. A census measured against the method's own VISIBLE FRONT FACE accounts for 100% of what it can see whether the stack is one rank deep or six, and that is how a front-face ratio comes to read as an exhaustive one. Name the population ("visible front-face cells of the 8x8 lattice") and the same number stops reading as an exhaustive census.`,
   ];
-}
-
-// ── the instrument ceiling ───────────────────────────────────────────────────
-// A MEASUREMENT EQUAL TO ITS INSTRUMENT'S MAXIMUM IS A LOWER BOUND, NOT A VALUE.
-//
-// THE CASE IT COMES FROM (the reference-lane R&D run, 2026-08-16/17). A census classified every cell
-// of an 8x8 front-face lattice and reported "64 of 64 cells accounted for". The instrument cannot
-// return more than 64: no possible state of the world makes that ratio anything but 1, so the reading
-// carries no information about whether there were exactly 64 or more than 64. Every field on the
-// record was correct and the completeness evidence read as an exhaustive census. The record it
-// produced was later RETRACTED, and the values that replaced it were several times larger.
-//
-// WHY THIS RULE IS DIFFERENT FROM THE TWO NEXT TO IT, which is the whole reason it is worth having.
-// `completenessRatioProblems` fires on the record's own PROSE, and `enumeration.closure.basis:
-// "lattice-complete"` fires on an author-declared closure — both require the author to have already
-// understood the problem, and the second is reachable only from a `structure` record. This one runs
-// off ARITHMETIC over a number the author has NO MOTIVE TO FALSIFY: `maximum` is a fact about the
-// TOOL, not about the answer. An author who sincerely believes 64 is exact still writes
-// `maximum: 64` truthfully, and the comparison then contradicts them without needing their agreement.
-//
-// WHAT A LIVE RUN WOULD SURFACE. This harness ships the instrument and holds no ledger of its own, so
-// no live migration has been run here and no live count is claimed. What such a run would produce is
-// stated as a SHAPE, not a number: every `count` record predating this rule owes a declaration and
-// will report one Rule-B finding each until migrated; the Rule-A hits are the subset that then
-// declare a ceiling their own value reaches, and those are the ones to expect RETRACTIONS from rather
-// than annotations — a value at its ceiling that cannot be re-derived is not fixable by adding a
-// field. A project running the rule for the first time should read the Rule-B count as the size of
-// the migration and the Rule-A count as the size of the damage.
-
-// WHOSE NUMBER OWES A DECLARED INSTRUMENT — AND WHY THIS IS A DECLARATION AND NOT A DETECTION.
-//
-// "Did this value come out of an enumerating instrument?" is NOT decidable from a record. A number
-// carries no trace of what could not have exceeded it, and the only fields that could hint at one are
-// prose. Prose detection is exactly what has already been measured wrong here: the completeness-ratio
-// rule shipped green on frozen fixtures and was 33% wrong on its first contact with a live corpus,
-// matching value lists (`34/34/32`, `67/70/65/65`) that are measurements rather than ratios. A
-// detector for "this sounds like a census" would be that mistake with a wider surface.
-//
-// So it is DECLARED, and the obligation is placed only where the author has already declared it. A
-// `count` is by definition the output of an enumeration — the kind IS the statement "this value is a
-// tally of discrete things" — so a count record owes an instrument the way a `structure` record owes
-// a `temporalProperty`, and the honest answer is always available: either the tool had a ceiling, or
-// it did not and the record says so in one line.
-//
-// `structure` is deliberately NOT here, and its absence is not an oversight. A structure claim is
-// already under a stronger, purpose-built obligation — `temporalProperty`, `enumeration.population`
-// and a `closure.basis`, where `lattice-complete` ALREADY forces `bound: "lower"` — so adding this
-// one would duplicate a rule it cannot improve on. Everything else (a layout constant, a colour, a
-// duration, a UI box) is not a tally at all, and demanding a ceiling there is the wall of false
-// obligations that gets a rule switched off. Fail closed on the one kind where the question is
-// unambiguous; measure the rest through `RULE_REACH` rather than guessing at it.
-export const ENUMERATING_KINDS = ["count"];
-
-// A `why` this short is a field filled to satisfy a check rather than an answer: "64" and "the max"
-// derive nothing. The floor is low on purpose — it refuses the empty gesture, not brevity.
-const WHY_MIN_CHARS = 12;
-
-/**
- * Rules A (the ceiling), B (the declaration) and C (the shape), in that order of importance.
- *
- * Rule A is pure arithmetic between two declared numbers and cannot produce a false positive: either
- * the value reaches the stated maximum or it does not. Rule B is the one that can be noisy, which is
- * why its reach is a single kind. Rule C exists so a declaration cannot be satisfied by an object
- * with the right key names and nothing in them.
- */
-export function instrumentProblems(m, where) {
-  const p = [];
-  const named = (v) => typeof v === "string" && v.trim() !== "";
-  const inst = m?.instrument;
-  const declared = inst !== undefined && inst !== null;
-
-  // (B) THE DECLARATION. Only where the kind already says the value is a tally — see above.
-  if (!declared) {
-    if (ENUMERATING_KINDS.includes(m?.kind) && typeof m?.value === "number")
-      p.push(
-        `${where}: a \`${m.kind}\` is the output of an enumeration, and every enumeration runs on an instrument with a reach — declare \`instrument\` {${INSTRUMENT_FIELDS.join(", ")}}: what the instrument is, the largest value it could have returned, and why that is the largest. Use \`maximum: "${INSTRUMENT_UNBOUNDED}"\` when it genuinely has no ceiling and say in \`why\` what could have raised the count. This cannot be inferred from the number: a reading carries no trace of what it could not have exceeded, and a value AT its instrument's ceiling is indistinguishable from an exact one.`,
-      );
-    return p;
-  }
-
-  // (C) THE SHAPE. A malformed instrument is reported and then not read — a `maximum` that is not a
-  // number cannot be compared with anything, and pretending otherwise is how a check reports the
-  // colour of one that passed.
-  if (typeof inst !== "object" || Array.isArray(inst))
-    return [`${where}: \`instrument\` must be an object {${INSTRUMENT_FIELDS.join(", ")}}`];
-  if (!named(inst.of))
-    p.push(
-      `${where}: \`instrument.of\` must name the instrument — "the 8x8 front-face lattice census", "the visible tray region". A maximum belongs to a tool, and an unnamed tool cannot be argued with.`,
-    );
-  const max = inst.maximum;
-  const bounded = finite(max);
-  if (!bounded && max !== INSTRUMENT_UNBOUNDED)
-    p.push(
-      `${where}: \`instrument.maximum\` must be a finite number — the largest value this instrument could have returned — or the word "${INSTRUMENT_UNBOUNDED}" when it has no ceiling. ${max === null || max === undefined ? "An empty field is a placeholder, not a declaration, and a placeholder must never read as \"there is nothing here to check\"." : `${JSON.stringify(max)} is neither.`}`,
-    );
-  if (!named(inst.why) || inst.why.trim().length < WHY_MIN_CHARS)
-    p.push(
-      `${where}: \`instrument.why\` must say where that maximum comes from ("the lattice has 64 cells"; or, for an unbounded instrument, what could have raised the reading) — the maximum is the one number here nobody can check from outside, and a ceiling with no derivation is a number that can be raised until this rule stops firing`,
-    );
-
-  if (!bounded || typeof m?.value !== "number") return p;
-
-  // A READING ABOVE THE CEILING IS INCOHERENT, NOT SATURATED, and `bound: "lower"` does not fix it:
-  // one of the two numbers is wrong, or the value did not come out of the instrument the record
-  // names. Reported separately from (A) because the remedy is different.
-  if (m.value > max)
-    p.push(
-      `${where}: value ${m.value} EXCEEDS the maximum ${max} its own instrument can return — either one of the two numbers is wrong or the value did not come from the instrument this record names. This is not a bound that can be declared away: a reading above its ceiling is not a floor, it is a record contradicting itself.`,
-    );
-
-  // (A) THE CEILING. The whole rule in one comparison.
-  if (m.value >= max && m?.bound !== "lower")
-    p.push(
-      `${where}: value ${m.value} is at or above the maximum ${max} its own instrument can return (${String(inst.why ?? "no reason given").trim()}) — an instrument at saturation reports a LOWER BOUND, not a value. No state of the world makes that reading anything but its own ceiling, so it cannot distinguish "exactly ${max}" from "more than ${max}", and the record must not read as though it could. Declare \`bound: "lower"\`, or re-derive the value with an instrument whose reach exceeds the answer.`,
-    );
-  return p;
 }
 
 // ── retraction: the record that no longer makes a claim ──────────────────────
@@ -1392,14 +1332,17 @@ export function retractionProblems(m, where) {
     p.push(
       `${where}: \`retraction.reason\` must say what is wrong with this record — a withdrawal with no reason is a deletion doing bookkeeping, and the next reader relearns the finding the expensive way`,
     );
-  if (!named(r.date)) p.push(`${where}: \`retraction.date\` must record WHEN the claim was withdrawn`);
+  if (!named(r.date))
+    p.push(`${where}: \`retraction.date\` must record WHEN the claim was withdrawn`);
   if (r.status === "superseded") {
     if (!ID_RE.test(String(r.by ?? "")))
       p.push(
         `${where}: retraction.status "superseded" must name the record that replaces it in \`by\` (M-000) — "this is out of date" with no successor leaves the question unanswered while reading as though it were settled. Resolution against the ledger is checked in measurementsVerdict.`,
       );
     else if (r.by === m?.id)
-      p.push(`${where}: \`retraction.by\` names ${m.id} — its OWN id. A record cannot be the thing that supersedes it.`);
+      p.push(
+        `${where}: \`retraction.by\` names ${m.id} — its OWN id. A record cannot be the thing that supersedes it.`,
+      );
   }
   if (r.status === "unbacked" && !named(r.remedy))
     p.push(
@@ -1443,7 +1386,9 @@ export function temporalProblems(m, where) {
         `${where}: temporalProperty "${prop}" anchors to the level START (${TEMPORAL_PROPERTY_ANCHOR[prop].what}) and needs startAnchored:true with the progress readout cited as reading zero, or remainderOnly:true`,
       );
     if (m?.startAnchored === true && !named(m?.progressReadout))
-      p.push(`${where}: startAnchored:true must cite the progress readout it read (e.g. "Balls 22")`);
+      p.push(
+        `${where}: startAnchored:true must cite the progress readout it read (e.g. "Balls 22")`,
+      );
     return p;
   }
 
@@ -1493,12 +1438,14 @@ export function temporalProblems(m, where) {
   // rather than a prose box, for the reason every other free-text field on this route was refused: a
   // required free-text field is satisfied by typing a sentence, and then an agent writes ABOUT
   // looking instead of looking.
-  const declaredIdx = (Array.isArray(e.frames) ? e.frames : []).map(frameIndex).filter((n) => n !== null);
+  const declaredIdx = (Array.isArray(e.frames) ? e.frames : [])
+    .map(frameIndex)
+    .filter((n) => n !== null);
   const declaredWindow = declaredIdx.length
     ? { min: Math.min(...declaredIdx), max: Math.max(...declaredIdx) }
     : null;
   const events = Array.isArray(e.revealEvents) ? e.revealEvents : null;
-  if (!events || !events.length)
+  if (!events?.length)
     p.push(
       `${where}: temporalProperty "${prop}" must carry \`enumeration.revealEvents\` — at least one {atFrame, exposed, channel}, saying which frame exposed what, through which of ${REVEAL_CHANNELS.join(" | ")}. This is the reveal argument, and without it the record asserts a closed enumeration with no account of how anything hidden became visible.`,
     );
@@ -1594,7 +1541,8 @@ export const RULE_REACH = {
   // ledger holds no `count` record and declares no instrument prints `instrument 0 of N
   // (NOT EXERCISED)`, which is the honest reading — nothing here was examined.
   instrument: (m) =>
-    m?.instrument !== undefined || (ENUMERATING_KINDS.includes(m?.kind) && typeof m?.value === "number"),
+    m?.instrument !== undefined ||
+    (ENUMERATING_KINDS.includes(m?.kind) && typeof m?.value === "number"),
   // THE FOUR DECLARATION-GATED FIELDS, and their reach line is the honest statement of their ceiling
   // rather than a comment about it. Each refuses an inadequately evidenced DECLARED claim and cannot
   // refuse an UNDECLARED one: a behavioural reading written as a plain `layout` record, a lighting
@@ -1612,7 +1560,10 @@ export const RULE_REACH = {
 export function ruleReach(list) {
   const of = list.length;
   return Object.fromEntries(
-    Object.entries(RULE_REACH).map(([rule, inScope]) => [rule, { reached: list.filter(inScope).length, of }]),
+    Object.entries(RULE_REACH).map(([rule, inScope]) => [
+      rule,
+      { reached: list.filter(inScope).length, of },
+    ]),
   );
 }
 
@@ -1731,9 +1682,14 @@ export function recordProblems(m, i, opts = {}) {
   // and not inside `temporalProblems` on purpose: the temporal rule's reach is `structure`-only, and
   // a floor or a ceiling is a property any numeric claim can have. It is also the escape hatch the
   // instrument-ceiling rule needs, and a hatch that only some records can reach is not a hatch.
-  emit("bound", m?.bound !== undefined && !BOUND_KINDS.includes(m.bound)
-    ? [`${where}: \`bound\` must be one of ${BOUND_KINDS.join(" | ")} — a hedge stated in free text survives exactly as long as the next writer remembers it, which is why it is a field`]
-    : []);
+  emit(
+    "bound",
+    m?.bound !== undefined && !BOUND_KINDS.includes(m.bound)
+      ? [
+          `${where}: \`bound\` must be one of ${BOUND_KINDS.join(" | ")} — a hedge stated in free text survives exactly as long as the next writer remembers it, which is why it is a field`,
+        ]
+      : [],
+  );
 
   // THE INSTRUMENT, CHECKED HERE FOR THE SAME REASON AND NOT IN `temporalProblems`: that rule's reach
   // is `structure`-only and declaration-gated, and a saturated instrument is a property of any
@@ -1772,7 +1728,8 @@ export function recordProblems(m, i, opts = {}) {
   // A RETRACTED RECORD MAKES NO CLAIM, so it owes no reveal argument and no population — and it
   // owes everything else, including the retraction's own contract. See the block above for why the
   // hatch cannot be spent on anything an author wants.
-  if (m?.retraction !== undefined && m?.retraction !== null) emit("retraction", retractionProblems(m, where));
+  if (m?.retraction !== undefined && m?.retraction !== null)
+    emit("retraction", retractionProblems(m, where));
   else {
     emit("temporal", temporalProblems(m, where));
     emit("ratio", completenessRatioProblems(m, where));
@@ -1808,7 +1765,15 @@ export function recordProblems(m, i, opts = {}) {
  */
 export function measurementsVerdict(doc, options = {}) {
   if (!doc || typeof doc !== "object")
-    return { ok: false, problems: ["no measurement record"], audits: [], ids: [], counts: {}, reach: {}, states: {} };
+    return {
+      ok: false,
+      problems: ["no measurement record"],
+      audits: [],
+      ids: [],
+      counts: {},
+      reach: {},
+      states: {},
+    };
   const list = Array.isArray(doc.measurements) ? doc.measurements : [];
   const problems = [];
   const audits = [];
@@ -1992,7 +1957,9 @@ export function measurementsVerdict(doc, options = {}) {
       temporal: list.filter((m) => m?.temporalProperty !== undefined).length,
       // THE CITATION-SHAPE NUMBER THIS WHOLE CHANGE CAME OUT OF, reported whatever the rule state,
       // so "how many records still cite a bare frame?" is a command rather than an audit.
-      spanCited: list.filter((m) => typeof m?.enumeration?.spanRef === "string" && m.enumeration.spanRef.trim()).length,
+      spanCited: list.filter(
+        (m) => typeof m?.enumeration?.spanRef === "string" && m.enumeration.spanRef.trim(),
+      ).length,
       // WITHDRAWALS ARE COUNTED, ALWAYS. A record that stops being evidence must not stop being
       // visible, or a ledger can be emptied one honest-looking retraction at a time.
       retracted: list.filter((m) => m?.retraction != null).length,
@@ -2148,13 +2115,18 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     : `[measurements]     schemaVersion ${v.schemaVersion}: every rule ENFORCED — a level claim must name its temporalProperty, a late-anchored property is refused on a start-anchored or single-frame citation and owes a reveal argument${spans ? "" : `. NO SPAN REGISTRY at ${spansPath}: spanRef is checked for SHAPE only, never resolved`}`;
   // A WITHDRAWN CLAIM IS PRINTED BY NAME, PASS OR FAIL. The retraction field silences the temporal
   // rule on the record that carries it, so the one thing it must never be is quiet.
-  const retractedList = (Array.isArray(loaded.doc?.measurements) ? loaded.doc.measurements : []).filter(
-    (m) => m?.retraction != null,
-  );
+  const retractedList = (
+    Array.isArray(loaded.doc?.measurements) ? loaded.doc.measurements : []
+  ).filter((m) => m?.retraction != null);
   const retractionLine = retractedList.length
     ? `[measurements]     RETRACTED: ${v.counts.retracted} record(s) make NO live claim — ${v.counts.superseded} superseded, ${v.counts.unbacked} unbacked. ${retractedList
-        .map((m) => `${m.id}=${m.retraction?.status === "superseded" ? `superseded-by-${m.retraction?.by}` : "unbacked"}`)
-        .join(" ")}. The temporal and completeness rules are skipped on these and nothing else is; \`validIds\` STILL returns their ids, so a [observed] citation to a retracted record is not yet refused by gdd-provenance.mjs`
+        .map(
+          (m) =>
+            `${m.id}=${m.retraction?.status === "superseded" ? `superseded-by-${m.retraction?.by}` : "unbacked"}`,
+        )
+        .join(
+          " ",
+        )}. The temporal and completeness rules are skipped on these and nothing else is; \`validIds\` STILL returns their ids, so a [observed] citation to a retracted record is not yet refused by gdd-provenance.mjs`
     : null;
   if (v.ok) {
     // AUDIT MODE IS NOT A PASS FOR THE DOCUMENT (2026-08-17 external review, finding #3).

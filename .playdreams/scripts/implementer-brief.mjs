@@ -1,8 +1,7 @@
 // implementer-brief — print the implementer or reviewer brief for a runtime without a SubagentStart
 // hook (Codex): paste its output into the worker's prompt, the same way the AGENT MEMORY block is
-// pasted. Claude Code needs none of this: a `ROLE: impl` line (or `BRIEF: reviewer`) in the dispatch
-// makes hooks/implementer-brief.mjs deliver the same text at SubagentStart. A prompt that already
-// carries the brief is never given it twice.
+// pasted. It is the whole text of the generated agents pd-implementer and pd-reviewer, which Claude
+// Code starts instead. A prompt that already carries the brief is never given it twice.
 //
 //   node .playdreams/scripts/implementer-brief.mjs                   the implementer brief
 //   node .playdreams/scripts/implementer-brief.mjs --kind reviewer   the reviewer brief
@@ -15,7 +14,14 @@
 import "./lib/script-run.mjs";
 import { resolve } from "node:path";
 import { isEntrypoint } from "./entrypoint.mjs";
-import { BRIEF_ENV, BRIEF_KINDS, briefFlagOn, buildBrief } from "./lib/implementer-brief.mjs";
+import {
+  BRIEF_ENV,
+  BRIEF_KINDS,
+  briefClose,
+  briefFlagOn,
+  briefOpen,
+  buildWorker,
+} from "./lib/implementer-brief.mjs";
 import { HARNESS_ROOT } from "./paths.mjs";
 import { report, unverifiable, verdict } from "./verdict.mjs";
 
@@ -43,10 +49,10 @@ export function runBrief(args, { env = process.env, root = HARNESS_ROOT } = {}) 
       }),
       out: "",
     };
-  const text = buildBrief(kind, { root: dir });
+  const { text } = buildWorker(kind, { root: dir });
   if (!text) return { verdict: unverifiable(`no ${kind} brief file under ${dir}`), out: "" };
   const v = verdict({ status: "pass", checked: 1, of: 1, unit: "brief(s)", detail: kind });
-  return { verdict: v, out: `${text}\n` };
+  return { verdict: v, out: `${briefOpen(kind)}\n\n${text}\n\n${briefClose(kind)}\n` };
 }
 
 if (isEntrypoint(import.meta.url)) {

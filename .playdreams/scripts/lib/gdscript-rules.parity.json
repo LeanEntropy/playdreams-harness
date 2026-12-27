@@ -755,6 +755,12 @@
   "path": "res://a.gd",
   "expected": [
    {
+    "rule_id": "security/os-execute",
+    "severity": "error",
+    "line": 2,
+    "message": "OS.execute() is forbidden"
+   },
+   {
     "rule_id": "security/os-kill",
     "severity": "error",
     "line": 3,

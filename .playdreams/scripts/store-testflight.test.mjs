@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { EXTERNAL_CONFIRM_PHRASE, INSTALL_RECORD } from "./lib/testflight-policy.mjs";
+import { iosFastfileContent } from "./store-deploy-fastfile-ios.mjs";
 import { attestInstall, betaLaneArgs, parseArgs, run } from "./store-testflight.mjs";
 
 const ENV = {
@@ -202,6 +203,23 @@ test("the confirm phrase reaches the child only for an allowed external send", a
   assert.equal(await run(["--ipa", "/x/game.ipa", "--project", root], hi.opts), 0);
   assert.equal(hi.spawned[0].env.PLAYDREAMS_TESTFLIGHT_CONFIRM, undefined);
   assert.ok(hi.spawned[0].args.includes("external:false"));
+});
+
+test("a Fastfile without the private home folder: the key folder at risk is named, nothing is refused", async () => {
+  const root = project();
+  const keys = join(root, "home/.appstoreconnect/private_keys");
+  mkdirSync(keys, { recursive: true });
+  mkdirSync(join(root, "fastlane"), { recursive: true });
+  const send = async (fastfile) => {
+    writeFileSync(join(root, "fastlane/Fastfile"), fastfile);
+    const h = io({ allowSpawn: true });
+    Object.assign(h.opts, { env: { ...ENV, USERPROFILE: join(root, "home") }, platform: "win32" });
+    assert.equal(await run(["--ipa", join(root, "game.ipa"), "--project", root], h.opts), 0);
+    assert.equal(h.spawned.length, 1);
+    return h.lines.join("\n");
+  };
+  assert.ok((await send("lane :beta do")).includes(`WARNING: fastlane may delete ${keys}`));
+  assert.doesNotMatch(await send(iosFastfileContent()), /WARNING/, "it says so itself");
 });
 
 test("bad arguments throw", () => {

@@ -17,6 +17,7 @@ import { canonicalModelId, nativeAlphaIds, openaiQualityTiers } from "./image-mo
 import { DEFAULT_OPENAI_IMAGE_MODEL } from "./jen-config.mjs";
 import { cropAlphaMargins } from "./jen-remove-bg.mjs";
 import { decodePng, encodePng } from "./png-codec.mjs";
+import { RUNCOMFY_GPT_IMAGE_2 } from "./runcomfy-models.mjs";
 
 // Which openai model ids actually carry the GPT-image parameter set (background/output_format) and
 // native alpha. The CLI accepts an arbitrary --model, so an id outside this set would 400 on those
@@ -71,6 +72,8 @@ export const QUALITY_TIERS = GPT_IMAGE_25_TIERS;
 // no vocabulary for. null means "assertQuality cannot judge this — warn, don't stay silent, and
 // never throw" — a new model id must not be blocked here before the registry catches up.
 export function qualityTiersFor({ backend, model } = {}) {
+  if (backend === "runcomfy" && model === RUNCOMFY_GPT_IMAGE_2.id)
+    return RUNCOMFY_GPT_IMAGE_2.qualities;
   if (backend !== "openai") return null;
   return QUALITY_TIERS_BY_MODEL[model ?? DEFAULT_OPENAI_IMAGE_MODEL] ?? null;
 }

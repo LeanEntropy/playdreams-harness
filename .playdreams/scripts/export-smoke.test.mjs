@@ -3,16 +3,19 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { androidSpawnOpts } from "./android-toolchain.mjs";
 import {
   exportArgs,
   exportSmokeVerdict,
   exportVerdict,
   planTargets,
   scanExportErrors,
+  windowsReadiness,
 } from "./export-smoke.mjs";
 import { EXPORT_SMOKE } from "./lib/build-verify-store.mjs";
-import { spawnSync } from "./lib/env-child.mjs";
+import { childEnv, spawnSync } from "./lib/env-child.mjs";
 import { makeTempDir, spawnEnvForTests } from "./lib/test-tmp.mjs";
+import { addWindowsPreset } from "./lib/windows-preset.mjs";
 import { SCOPE_STATE, STATE_DIR } from "./paths.mjs";
 
 test("exportArgs builds a headless export-debug invocation", () => {
@@ -24,6 +27,37 @@ test("exportArgs builds a headless export-debug invocation", () => {
     "Android",
     ".export/android/dbg.apk",
   ]);
+});
+
+test("exportArgs: a release build is asked for by name", () => {
+  assert.equal(exportArgs("/p", "Windows Desktop", "/o/g.exe", true)[3], "--export-release");
+});
+
+test("windowsReadiness: no preset is a mistake in the project, no template is only a skip", () => {
+  const projectDir = makeTempDir("pd-windows-ready-");
+  const caps = { exportTemplatesDir: join(projectDir, "none"), godotVersion: "4.8.stable" };
+  const look = () => windowsReadiness({ projectDir, caps, godotBin: "godot" });
+  const none = look();
+  assert.equal(none.setup, true);
+  assert.match(none.reason, /--add-preset/);
+  writeFileSync(join(projectDir, "export_presets.cfg"), addWindowsPreset("").text);
+  const skip = look();
+  assert.equal(skip.setup, undefined);
+  assert.match(skip.reason, /windows_debug_x86_64\.exe for Godot 4\.8\.stable/);
+  mkdirSync(join(projectDir, "none", "4.8.stable"), { recursive: true });
+  writeFileSync(join(projectDir, "none", "4.8.stable", "windows_debug_x86_64.exe"), "MZ");
+  assert.equal(look().preset.name, "Windows Desktop");
+});
+
+test("CLI: a project that never declared Windows hears nothing about it", () => {
+  const root = makeTempDir("pd-web-only-");
+  mkdirSync(join(root, STATE_DIR), { recursive: true });
+  writeFileSync(join(root, SCOPE_STATE), JSON.stringify({ targets: ["web"] }));
+  const script = fileURLToPath(new URL("./export-smoke.mjs", import.meta.url));
+  const env = spawnEnvForTests({ ...process.env, GODOT_BIN: "", HARNESS_TELEMETRY: "none" });
+  const r = spawnSync(process.execPath, [script, root], { cwd: root, env, encoding: "utf8" });
+  assert.doesNotMatch(r.stdout + r.stderr, /windows/i);
+  assert.match(r.stdout, /"web"/);
 });
 
 test("scanExportErrors flags export-template / load failures", () => {
@@ -151,15 +185,30 @@ test("CLI records skipped targets without persisting command output", () => {
     cwd,
     encoding: "utf8",
     env: spawnEnvForTests({
-      PATH: "", SystemRoot: process.env.SystemRoot, HARNESS_TELEMETRY: "none",
-      GIT_CEILING_DIRECTORIES: cwd, TEMP: cwd, TMP: cwd, HOME: cwd,
+      PATH: "",
+      SystemRoot: process.env.SystemRoot,
+      HARNESS_TELEMETRY: "none",
+      GIT_CEILING_DIRECTORIES: cwd,
+      TEMP: cwd,
+      TMP: cwd,
+      HOME: cwd,
     }),
   });
   assert.equal(run.status, 2, run.stderr);
   const { verdict } = JSON.parse(run.stdout);
   assert.equal(verdict.status, "unverifiable");
   assert.match(verdict.reason, /web.*android/);
-  assert.deepEqual(JSON.parse(readFileSync(join(cwd, EXPORT_SMOKE), "utf8")), { declared, verdict });
+  const saved = JSON.parse(readFileSync(join(cwd, EXPORT_SMOKE), "utf8"));
+  const { at } = saved.targets.web;
+  assert.ok(Date.parse(at), "each row says when");
+  assert.deepEqual(saved, {
+    declared,
+    verdict,
+    targets: {
+      web: { status: "unverifiable", reason: "not-buildable-here", at },
+      android: { status: "unverifiable", reason: "not-buildable-here", at },
+    },
+  });
 });
 
 test("a buildable-but-UNDECLARED target never inflates the numerator or the denominator", () => {
@@ -177,4 +226,27 @@ test("a buildable-but-UNDECLARED target never inflates the numerator or the deno
     undefined,
     "an undeclared target is not a skip this gate owes an excuse for",
   );
+});
+
+test("an Android test build gives Godot the debug keystore, and the release one only for a release", () => {
+  const name = (kind, what) => `GODOT_ANDROID_KEYSTORE_${kind}_${what}`;
+  const value = ["made", "up"].join("-");
+  const env = { [name("DEBUG", "PASSWORD")]: value };
+  for (const what of ["PATH", "USER", "PASSWORD"]) env[name("RELEASE", what)] = value;
+  const passed = (release) => {
+    const o = androidSpawnOpts({ release, env });
+    return childEnv({ base: o.env, keep: o.keepEnv });
+  };
+  assert.equal(passed(false)[name("DEBUG", "PASSWORD")], value);
+  const left = Object.keys(passed(false)).filter((k) => k.includes("KEYSTORE_RELEASE"));
+  assert.deepEqual(left, [], "Godot refuses a release keystore that has no password");
+  assert.equal(passed(true)[name("RELEASE", "PASSWORD")], value);
+  assert.equal(passed(true)[name("DEBUG", "PASSWORD")], value);
+});
+
+test("a game without an icon is no failed export: Godot says ERROR and builds it", () => {
+  const output = "ERROR: No project icon specified. Please specify one in the Project Settings";
+  assert.equal(exportVerdict({ exitCode: 0, output, artifactExists: true }).ok, true);
+  const both = `${output}\nERROR: Project export for preset "Android" failed.`;
+  assert.equal(exportVerdict({ exitCode: 0, output: both, artifactExists: true }).ok, false);
 });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { renderSessionBody, validateSession } from "./companion-sessions.mjs";
@@ -108,6 +108,41 @@ test("publishBuildAssets: throws without a dist/; copies + rewrites once built",
     rmSync(root, { recursive: true, force: true });
     rmSync(protoDir, { recursive: true, force: true });
   }
+});
+
+test("publishBuildAssets: the tester copy has no source maps, and dist/ keeps its own", () => {
+  const root = makeTempDir("wpp-maps-root-");
+  const protoDir = makeTempDir("wpp-maps-proto-");
+  const assets = join(protoDir, "dist", "assets");
+  mkdirSync(assets, { recursive: true });
+  writeFileSync(join(protoDir, "dist", "index.html"), '<script src="/assets/app.js"></script>');
+  writeFileSync(join(assets, "app.js"), "run()\n//# sourceMappingURL=app.js.map\n");
+  writeFileSync(
+    join(assets, "app.js.map"),
+    '{"version":3,"mappings":"","sourcesContent":["mine"]}',
+  );
+  writeFileSync(join(assets, "level.map"), "a level of the game");
+  const { destDir } = publishBuildAssets(protoDir, "demo", root);
+  assert.deepEqual(readdirSync(join(destDir, "assets")).sort(), ["app.js", "level.map"]);
+  assert.equal(readFileSync(join(destDir, "assets", "app.js"), "utf8"), "run()\n");
+  assert.ok(existsSync(join(assets, "app.js.map")));
+  assert.match(readFileSync(join(assets, "app.js"), "utf8"), /sourceMappingURL=app\.js\.map/);
+});
+
+test("publishPlaytest: a map inside a file stops the publish, names the file and keeps the last copy", () => {
+  const root = makeTempDir("wpp-inline-root-");
+  const protoDir = makeTempDir("wpp-inline-proto-");
+  const dist = join(protoDir, "dist");
+  mkdirSync(dist, { recursive: true });
+  writeFileSync(join(dist, "index.html"), "<p>good</p>");
+  const opts = { prototypeId: "demo", prototypeDir: protoDir, root, build: false };
+  publishPlaytest(opts);
+  writeFileSync(
+    join(dist, "app.js"),
+    "run()\n//# sourceMappingURL=data:application/json;base64,e30K",
+  );
+  assert.throws(() => publishPlaytest(opts), /app\.js contains a source map.*build\.sourcemap/s);
+  assert.deepEqual(readdirSync(buildDirFor("demo", root)), ["index.html"]);
 });
 
 test("toProjectRelative: forward-slash, project-relative", () => {

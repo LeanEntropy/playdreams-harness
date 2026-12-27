@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { extractFromDocs, mergeRows, parseParamSpec } from "./balancing-seed.mjs";
 import { BASE_HEADER, validateBalancing } from "./balancing-validate.mjs";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 test("parseParamSpec parses the base fields and keeps colons in notes", () => {
@@ -23,7 +23,12 @@ test("parseParamSpec rejects too-few fields", () => {
 });
 
 test("mergeRows adds new rows and never overwrites an existing key", () => {
-  const sheet = { header: [...BASE_HEADER], records: [{ system: "movement", parameter: "speed", value: "5", unit: "tiles", type: "int", notes: "" }] };
+  const sheet = {
+    header: [...BASE_HEADER],
+    records: [
+      { system: "movement", parameter: "speed", value: "5", unit: "tiles", type: "int", notes: "" },
+    ],
+  };
   const merged = mergeRows(sheet, [
     { system: "movement", parameter: "speed", value: "9", unit: "tiles", type: "int" }, // dup -> skipped
     { system: "combat", parameter: "hp", value: "12", unit: "hp", type: "int" }, // new
@@ -36,7 +41,16 @@ test("mergeRows adds new rows and never overwrites an existing key", () => {
 
 test("mergeRows introduces an optional column when a row carries it", () => {
   const sheet = { header: [...BASE_HEADER], records: [] };
-  const merged = mergeRows(sheet, [{ system: "movement", parameter: "speed", value: "5", unit: "tiles", type: "int", source: "design" }]);
+  const merged = mergeRows(sheet, [
+    {
+      system: "movement",
+      parameter: "speed",
+      value: "5",
+      unit: "tiles",
+      type: "int",
+      source: "design",
+    },
+  ]);
   assert.ok(merged.header.includes("source"));
 });
 
@@ -46,7 +60,10 @@ test("a seeded sheet validates end to end", () => {
     parseParamSpec("movement:jump:3.2:tiles:float:"),
     parseParamSpec("combat:hp:12:hp:int:"),
   ]);
-  const rows = [merged.header, ...merged.records.map((rec) => merged.header.map((h) => rec[h] ?? ""))];
+  const rows = [
+    merged.header,
+    ...merged.records.map((rec) => merged.header.map((h) => rec[h] ?? "")),
+  ];
   const csv = rows.map((r) => r.join(",")).join("\r\n") + "\r\n";
   assert.equal(validateBalancing(csv).ok, true);
 });
@@ -55,7 +72,10 @@ test("extractFromDocs pulls prose value lines from a GDD", () => {
   const dir = makeTempDir("bseed-");
   const docs = join(dir, "docs");
   mkdirSync(docs, { recursive: true });
-  writeFileSync(join(docs, "GDD.md"), "# GDD\n\n- jump height 3 tiles\n- coyote time: 6 frames\n- some prose without a number here\n");
+  writeFileSync(
+    join(docs, "GDD.md"),
+    "# GDD\n\n- jump height 3 tiles\n- coyote time: 6 frames\n- some prose without a number here\n",
+  );
   const rows = extractFromDocs(docs);
   assert.ok(rows.length >= 2);
   assert.ok(rows.every((r) => r.source === "assumption"));

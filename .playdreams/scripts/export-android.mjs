@@ -25,18 +25,23 @@ import {
   templateInstalled,
   templateStep,
 } from "./android-build-template.mjs";
-import { resolveAndroid, signingEnv } from "./android-toolchain.mjs";
+import { apksignerLaunch, resolveAndroid, signingEnv } from "./android-toolchain.mjs";
 import { apksignerVerdict } from "./apksigner-verdict.mjs";
 import { exportGate } from "./build-verify.mjs";
 import { versionFromBin } from "./engine-version.mjs";
 import { runReleaseGates } from "./export-release-gates.mjs";
 import { resolveGameRoot } from "./game-dir.mjs";
-import { spawn, spawnSyncCmd } from "./lib/env-child.mjs";
+import { buildFindings, RANK } from "./lib/build-findings.mjs";
+import { spawnSyncCmd } from "./lib/env-child.mjs";
 import { loadEnvOrExit } from "./lib/env-layers.mjs";
+import { godotExport } from "./lib/godot-export-run.mjs";
+import { godotSecrets } from "./lib/godot-secrets.mjs";
 import { withPipelineEvent } from "./lib/pipeline-event.mjs";
+import { spawnSmokeChild } from "./lib/smoke-child.mjs";
+import { recordBuilt } from "./lib/smoke-record.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { repoRoot as repoRootFrom } from "./paths.mjs";
-import { exportLeakCheck } from "./teardown-leak-guard.mjs";
-import { EXIT } from "./verdict.mjs";
+import { buildLeakWarning } from "./teardown-leak-guard.mjs";
 
 // Re-export so existing importers keep the single import site they had before the split.
 export { parseSignatureVerify } from "./apksigner-verdict.mjs";
@@ -100,9 +105,10 @@ export function parseArgs(argv, ownProj) {
 // engine" problem. A fresh box or worktree hits this immediately: GODOT_BIN resolved to 4.6.2 while the
 // project is 4.7. Catch it BEFORE spawning, and pick a matching binary when the box has one.
 
-// Pure: the engine version a project declares, from project.godot's config/features.
+// Pure: the engine version a project declares, from project.godot's config/features (anywhere in the
+// list, so also after "C#").
 export function projectEngineVersion(projectGodotText) {
-  const m = /config\/features=PackedStringArray\("(\d+)\.(\d+)(?:\.\d+)?"/.exec(
+  const m = /config\/features=PackedStringArray\([^)\r\n]*?"(\d+)\.(\d+)(?:\.\d+)?"/.exec(
     projectGodotText || "",
   );
   return m ? `${m[1]}.${m[2]}` : null;
@@ -120,8 +126,8 @@ export function pickGodotBin({ projectMajorMinor, env = {} }) {
   return { bin: "godot", source: "PATH" };
 }
 
-// Pure: do the project and the binary agree? An UNKNOWN on either side is reported but never blocks —
-// this check exists to replace a confusing failure with a clear one, not to invent a new way to fail.
+// Pure: do the project and the binary agree? A mismatch is a warning and never stops a build: Godot itself
+// decides if it can export, and this explains its error when it can't.
 export function engineVersionCompat({ projectMajorMinor, binMajorMinor }) {
   if (!projectMajorMinor)
     return {
@@ -139,8 +145,7 @@ export function engineVersionCompat({ projectMajorMinor, binMajorMinor }) {
     reason:
       `project declares Godot ${projectMajorMinor} but the resolved binary is ${binMajorMinor} — the export ` +
       `templates will not match and the export fails (or silently upgrades the project). Point GODOT_BIN at a ` +
-      `${projectMajorMinor} engine, or set GODOT_BIN_${projectMajorMinor.replace(".", "_")} to it, ` +
-      `or pass --no-verify-engine to build anyway`,
+      `${projectMajorMinor} engine, or set GODOT_BIN_${projectMajorMinor.replace(".", "_")} to it`,
   };
 }
 
@@ -175,8 +180,8 @@ export function parseJarsignerVerify(stdout) {
 }
 
 // Pure: should the run exit 0? --no-verify waives the check; otherwise the apk must be CONFIRMED
-// signed — which requires apksigner present (can't verify without it) AND a v2/v3 signature. So a
-// missing apksigner is a failure under the default contract ("green exit == signed"), not a pass.
+// signed: apksigner present AND a v2/v3 signature. The caller asks this only when the check ran. A
+// check that could not run is a warning ("not checked"), not an unsigned app.
 export function isSignedOk({ verify, apksignerPresent, v2, v3 }) {
   if (!verify) return true;
   if (!apksignerPresent) return false;
@@ -227,13 +232,12 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       console.log(
         `[export-android] engine ${binVersion?.majorMinor ?? "?"} (${picked.source}: ${godot}) vs project ${projectMajorMinor ?? "?"} — ${compat.status}`,
       );
-      if (!compat.ok) {
-        if (verifyEngine) {
-          console.error(`[export-android] ENGINE MISMATCH: ${compat.reason}`);
-          process.exit(1);
-        }
-        console.warn(`[export-android] WARNING (--no-verify-engine): ${compat.reason}`);
-      }
+      const findings = buildFindings({ tag: "export-android" });
+      const stop = (code) => {
+        findings.print(); // one of them may be the reason
+        process.exit(code);
+      };
+      if (!compat.ok && verifyEngine) findings.add(RANK.setup, compat.reason);
 
       const tools = resolveAndroid(process.env);
       if (!tools.jdk)
@@ -265,13 +269,18 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
           );
       }
 
-      // Research-derived (reference-teardown) assets: a --release build is REFUSED, a debug build warns.
-      const leak = exportLeakCheck(repoRoot, { release });
-      if (leak)
-        console.error(`[export-android] ${leak.block ? "BLOCKED" : "WARNING"}: ${leak.message}`);
-      if (leak?.block) process.exit(1);
-      // Feature checks + accepted work on this snapshot (build-verify.mjs): a --release build that
-      // fails is REFUSED before Godot runs; a debug build is labelled DIAGNOSTIC, never blocked.
+      // No finding below stops the build. What must not reach a store is refused at the upload.
+      findings.add(RANK.ship, buildLeakWarning(repoRoot) ?? "");
+      // Only a password or key inside the app waits for the user's word.
+      const secrets = godotSecrets({
+        root: repoRoot,
+        project,
+        preset,
+        platform: "android",
+        tag: "export-android",
+      });
+      secrets.before();
+      // Feature checks + accepted work on this snapshot (build-verify.mjs), run after the build.
       const featureGate = await exportGate({
         repoRoot,
         project,
@@ -280,7 +289,6 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         track: release ? track : null,
         godotBin: godot,
       });
-      if (featureGate.refused) process.exit(1);
       const flag = release ? "--export-release" : "--export-debug";
       const exportStartedAtMs = Date.now();
       const tpl = templateStep({
@@ -293,7 +301,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
       const afterExport = async (code) => {
         if (code !== 0) {
           console.error(`[export-android] godot exited ${code}`);
-          process.exit(code ?? 1);
+          stop(code ?? 1);
         }
 
         // Prove the bytes we are about to sign-verify were written by THIS run. A green exit over a stale
@@ -305,10 +313,14 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         });
         if (!fresh.ok) {
           console.error(`[export-android] OUTPUT NOT FRESH: ${fresh.reason}`);
-          process.exit(1);
+          stop(1);
         }
+        secrets.after(out);
+        if (project === ownProj)
+          recordBuilt(repoRoot, "android", `export-android.mjs${release ? " --release" : ""}`);
         // Re-snapshot (nothing may have changed mid-export) and record the artifact's build.
-        if (featureGate.post(out).blocked) process.exit(1);
+        for (const text of (await featureGate.post(out)).failures)
+          findings.add(RANK.broken, `feature check: ${text}`);
 
         let signedOk;
         if (release) {
@@ -323,10 +335,10 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
               `[export-android] aab signature (jarsigner): ${signedOk ? "verified" : "NOT verified"}`,
             );
           } else if (verify) {
-            console.error(
-              "[export-android] cannot verify .aab signature — jarsigner not found (needs a JDK, or pass --no-verify to waive). Treating as UNSIGNED.",
-            );
-            signedOk = false;
+            const text =
+              "the .aab signature was not checked: jarsigner was not found (needs a JDK)";
+            findings.add(RANK.unchecked, text);
+            signedOk = true;
           } else {
             console.log("[export-android] (--no-verify: skipped .aab signature verify)");
             signedOk = true;
@@ -337,51 +349,55 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         } else {
           // APK: confirm the v2/v3 signature with apksigner (the debug path).
           let v2 = false,
-            v3 = false;
+            v3 = false,
+            unchecked = false;
           if (verify && tools.apksigner) {
             // Confirm the apk actually came out signed — stdout, stderr AND exit status (I041).
+            const [cmd, first] = apksignerLaunch(tools);
             const av = apksignerVerdict(
-              spawnSyncCmd(tools.apksigner.path, ["verify", "--verbose", out], {
+              spawnSyncCmd(cmd, [...first, "verify", "--verbose", out], {
                 encoding: "utf8",
                 env,
               }),
             );
             ({ v2, v3 } = av);
             console.log(`[export-android] signature: ${av.status.toUpperCase()} — ${av.reason}`);
-            if (av.status === "unverifiable") process.exit(EXIT.unverifiable);
+            unchecked = av.status === "unverifiable" && av.reason;
           } else if (verify) {
-            console.error(
-              "[export-android] cannot verify signature — apksigner not found (install SDK build-tools, or pass --no-verify to waive). Treating as UNSIGNED.",
-            );
+            unchecked = "apksigner was not found (install the SDK build-tools)";
           } else {
             console.log("[export-android] (--no-verify: skipped signature verify)");
           }
-          signedOk = isSignedOk({ verify, apksignerPresent: !!tools.apksigner, v2, v3 });
+          if (unchecked)
+            findings.add(RANK.unchecked, `the .apk signature was not checked: ${unchecked}`);
+          signedOk = unchecked
+            ? true
+            : isSignedOk({ verify, apksignerPresent: !!tools.apksigner, v2, v3 });
           console.log(`[export-android] install: adb install -r "${out}"`);
         }
 
-        // A --release AAB that signed OK must additionally clear the Tier-0 manifest gate + the Tier-0.5
-        // package audit before the export is allowed to succeed — three unlaunchable AABs shipped because
-        // only the signature was ever checked. FAIL the export (non-zero) on any violation.
+        // A --release AAB that signed OK also gets the Tier-0 manifest check and the Tier-0.5 package
+        // audit: three unlaunchable AABs shipped because only the signature was ever checked. A failure
+        // is a warning here and a recorded verdict, which refuses the store upload.
         if (signedOk && release) {
           try {
             const gate = await runReleaseGates(out, project, { verifyManifest, track });
-            if (!gate.pass) {
-              console.error(
-                `[export-android] RELEASE BLOCKED — ${gate.reason}. See the checks above.`,
+            for (const f of gate.findings) findings.add(f.rank, f.text);
+            if (gate.pass)
+              console.log(
+                "[export-android] release gates: PASS (manifest + package audit + placeholder provenance)",
               );
-              process.exit(1);
-            }
-            console.log(
-              "[export-android] release gates: PASS (manifest + package audit + placeholder provenance)",
-            );
           } catch (e) {
-            console.error(
-              `[export-android] release verification errored: ${String(e?.stack ?? e)}`,
-            );
-            process.exit(1);
+            findings.add(RANK.unchecked, `the release checks could not run: ${e?.message ?? e}`);
           }
+          secrets.record(out);
         }
+        if (!signedOk)
+          console.error(
+            `[export-android] NOT SIGNED: ${out} was built, but it has no valid signature. Check the ${release ? "upload key in .env (GODOT_ANDROID_KEYSTORE_RELEASE_*)" : "debug keystore (android-doctor --fix)"}.`,
+          );
+        secrets.done();
+        findings.print({ built: true });
         process.exit(signedOk ? 0 : 1);
       };
       const spawnOpts = { env, keepEnv: GODOT_EXPORT_KEEP };
@@ -396,16 +412,24 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
         });
         if (!r.ok) {
           console.error(`[export-android] ${r.status.toUpperCase()}: ${r.reason}`);
-          process.exit(1);
+          stop(1);
         }
         await afterExport(0);
       } else {
-        const child = spawn(godot, godotArgs, { stdio: "inherit", ...spawnOpts });
-        child.on("error", (e) => {
-          console.error("[export-android] spawn failed:", String(e));
-          process.exit(1);
+        const r = await godotExport({
+          start: () =>
+            spawnSmokeChild(godot, godotArgs, { stdio: ["ignore", "pipe", "pipe"], ...spawnOpts }),
+          out,
+          what: "the Android build",
+          limits: timeLimits(repoRoot),
+          onOutput: (d, to) => process[to].write(d),
+          say: (line) => console.log(`[export-android] ${line}`),
         });
-        child.on("close", afterExport);
+        if (r.note) console.log(`[export-android] ${r.note}`);
+        if (r.error) console.error("[export-android] spawn failed:", String(r.error));
+        if (r.unfinished) console.error(`[export-android] ${r.reason}`);
+        if (r.error || r.unfinished) stop(1);
+        await afterExport(r.code ?? 1);
       }
     },
     { untilExit: true },

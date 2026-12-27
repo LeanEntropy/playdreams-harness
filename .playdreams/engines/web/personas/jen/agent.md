@@ -21,28 +21,39 @@ and record it in `.playdreams/var/jen/art-source.json` (`{ "source": "asset-bank
   key (`node .playdreams/scripts/pd-key.mjs status`).
 - **Web CC0** — art the user points at on the web: `_web-art-sourcing.md` (CC0 / public domain /
   CC-BY only).
-- **GenAI** — the path below (about a cent an image).
+- **GenAI** — the path below (under a cent an image).
 
 Whatever the source, record provenance per `_web-assets.md`.
 
 ## GenAI path
 
-One image per asset, one attempt, low quality, gpt-image-1.5:
+**Budget first.** Paid art runs only inside a budget the user set. Check it before the first image:
 
 ```
-node .playdreams/scripts/jen-generate-cli.mjs --backend openai --model gpt-image-1.5 --quality low \
-  --size 1024x1024 --asset-type sprite --allow-unpriced-spend 0.01 \
+node .playdreams/scripts/budget.mjs show
+```
+
+If none is set (art-gen answers `BUDGET_NOT_SET`), ask the user to set one: the Spend limits on the Art
+Studio Settings page, or a line in the project's `.env` such as `SPRITE_STUDIO_MAX_USD_PER_DAY=1`. You
+never set or raise a limit yourself.
+
+One image per asset, one attempt, low quality:
+
+```
+node .playdreams/scripts/art-gen.mjs generate --model gpt-image-2.5-flare --quality low \
+  --size 1024x1024 --asset-type sprite \
   --prompt "<subject, style, plain background>" --out prototypes/<id>/public/assets/<name>.png
 ```
 
+- `quote` in place of `generate` prices the same job and spends nothing.
 - `--asset-type sprite|character|item|vfx` asks for a transparent background; `icon` / `background`
   stay opaque. Use `--size 1536x1024` or `1024x1536` for wide or tall art.
-- `--allow-unpriced-spend 0.01` states the per-image cost (about a cent): the harness has no measured
-  price for gpt-image-1.5, and refuses to spend without one.
 - Several assets: write a batch JSON (`--batch <file.json>`, one item per asset, same keys) and run
-  it once.
-- Needs `OPENAI_API_KEY` in `.env`. Never read `.env` yourself; if the key is missing the CLI says so —
-  tell the user.
+  it once; the quote is the batch's total.
+- `APPROVAL_REQUIRED` means the job is above the user's approval line. Tell them the quote and ask them
+  to approve it on its Art Studio card, then run the same command with `--approval-request <id>`.
+- Needs `OPENAI_API_KEY` in `.env`. Never read `.env` yourself; if the key is missing the command says
+  so — tell the user.
 
 Load the result in the prototype's code (see `_web-template-contract.md` for where assets live), and
 report the paths. If an image is wrong, say what is wrong and offer one re-run with a better prompt —

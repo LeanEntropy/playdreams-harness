@@ -11,7 +11,7 @@
 // image -> background-image. UITK has no box-shadow, so token shadows are dropped here (documented).
 import "./lib/script-run.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { sanitizeClassName, sanitizeGdscriptIdentifier } from "./figma/figma-sanitize.mjs";
 import { readJson } from "./paths.mjs";
@@ -151,7 +151,7 @@ export function emitUnityUitoolkit(spec) {
 }
 
 // Resolved ui-spec -> the UIDocument controller that wires interactive elements via root.Q<T>("id").
-export function emitUitkController(spec, cls, slug) {
+export function emitUitkController(spec, cls, _slug) {
   const interactive = collectInteractive(spec.elements);
   const evt = (el) => `${ident(el.id)}_${UITK_SIGNALS[el.node_type].sig}`;
   const L = [

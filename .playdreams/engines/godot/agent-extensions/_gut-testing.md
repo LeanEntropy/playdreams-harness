@@ -18,7 +18,7 @@ no failure and no output to react to. This bites hardest on a red-first TDD run,
 when the file under edit is most likely not to parse: the run that is *supposed* to fail instead
 stalls the session.
 
-`run-smoke.mjs` is already bounded (`--timeout-ms`, default 120s, resolving `status:"timeout"`), so
+`run-smoke.mjs` is already bounded (`--timeout-ms`, default 10 min, resolving `status:"timeout"`), so
 prefer it — one file, any shell (it resolves `GODOT_BIN` itself):
 
 ```bash
@@ -292,7 +292,7 @@ Use a GUT release matching your Godot minor: GUT 9.6 for 4.6, GUT 9.7+ for 4.7+.
 - **`--import` before the first GUT run on a fresh project.** New `class_name` scripts (including GUT's
   own `GutTest`) are not discoverable until an import pass runs, so the first headless run fails with
   "Could not find type X" parse errors. Run `node .playdreams/scripts/godot-import.mjs` once first (the sanctioned headless
-  import: GODOT_BIN from the env layers, never `.env` in the shell; own 600 s budget), or `preload()` the
+  import: GODOT_BIN from the env layers, never `.env` in the shell; own time limit), or `preload()` the
   class in the test. (`run-smoke.mjs` runs the same warmup automatically before every GUT run and stops
   `import_unverifiable`, exit 2, if the import is incomplete.)
 - **Lambdas capture by value.** An inline lambda used to capture a signal leaves the outer variable
@@ -303,6 +303,16 @@ Use a GUT release matching your Godot minor: GUT 9.6 for 4.6, GUT 9.7+ for 4.7+.
   against float literals or convert the elements first.
 - **A missing key on a `const` Dictionary fails the whole file at parse time**, not one assertion —
   see coding-standards.md § Engine gotchas.
+
+## Plan checks
+
+For a plan with GDScript in it (`/write-plan`):
+
+- **`gut-assert-arity`** (`plan-lint.mjs`) — a GUT `assert_*` call in a `gdscript`/`gd` block with an
+  argument count GUT 9.6 rejects at parse time (`assert_eq_deep` takes 2, not 3).
+- An Interface Contracts heading names the class and its base: `### ScoreCounter (class_name ScoreCounter, extends Node2D)`.
+- Nodes collected from `child_entered_tree` may free themselves across an `await`; check
+  `is_instance_valid` before touching them. (I230)
 
 ## Headless-check gotchas (the check passed on the wrong thing)
 

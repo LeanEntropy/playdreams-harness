@@ -125,16 +125,20 @@ test("execStatements runs ONE wrangler call per batch and stops at the first fai
     ),
     harvest: "h",
   });
-  const okRun = (cmd, args) => (calls.push([cmd, args]), { status: 0, stdout: "ok", stderr: "" });
+  const okRun = (cmd, args) => {
+    calls.push([cmd, args]);
+    return { status: 0, stdout: "ok", stderr: "" };
+  };
   const r = execStatements({ statements, remote: true, run: okRun });
   assert.equal(r.ok, true);
   assert.equal(calls.length, statements.length);
   assert.ok(calls.length < 10, "must batch, not one call per fingerprint");
 
   const fails = [];
-  const failRun = (cmd, args) => (
-    fails.push(args), fails.length === 2 ? { status: 1, stderr: "boom" } : { status: 0, stdout: "" }
-  );
+  const failRun = (_cmd, args) => {
+    fails.push(args);
+    return fails.length === 2 ? { status: 1, stderr: "boom" } : { status: 0, stdout: "" };
+  };
   const bad = execStatements({ statements, remote: true, run: failRun });
   assert.equal(bad.ok, false);
   assert.equal(bad.done, 1);
@@ -177,7 +181,11 @@ test("the raw insight-rows query carries version and reports its read cap in the
   const env = stubEnv();
   const res = await report(env);
   const rowsQuery = insightSql(env.seen).find((s) => /observation/.test(s));
-  assert.match(rowsQuery, /SELECT project, version,/, "row query must select version");
+  assert.match(
+    rowsQuery,
+    /SELECT project, project_id, account_id, key_id, version,/,
+    "row query must select version",
+  );
   assert.match(
     rowsQuery,
     new RegExp(`LIMIT ${INSIGHT_ROWS_CAP}\\b`),

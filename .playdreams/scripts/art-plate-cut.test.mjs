@@ -1,10 +1,19 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { test } from "node:test";
+import {
+  cutBand,
+  DEFAULT_EDGE,
+  edgeFromPlate,
+  featherEdges,
+  parseArgs,
+  parseRect,
+  parseSize,
+  run,
+} from "./art-plate-cut.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import { decodePng, encodePng } from "./png-codec.mjs";
-import { DEFAULT_EDGE, parseRect, parseSize, cutBand, edgeFromPlate, featherEdges, parseArgs, run } from "./art-plate-cut.mjs";
 
 /** A plate-shaped test image: vertical gradient, darker at the edges, plus a little grain. */
 function plate(w = 120, h = 140) {
@@ -17,13 +26,18 @@ function plate(w = 120, h = 140) {
       const vig = 1 - 0.35 * Math.abs(x / (w - 1) - 0.5) * 2;
       const base = (70 - (30 * y) / h) * vig;
       const o = (y * w + x) * 4;
-      data[o] = Math.round(base * 0.5 + n); data[o + 1] = Math.round(base + n);
-      data[o + 2] = Math.round(base * 0.6 + n); data[o + 3] = 255;
+      data[o] = Math.round(base * 0.5 + n);
+      data[o + 1] = Math.round(base + n);
+      data[o + 2] = Math.round(base * 0.6 + n);
+      data[o + 3] = 255;
     }
   return { width: w, height: h, data };
 }
 
-const lum = (p, x, y) => { const o = (y * p.width + x) * 4; return 0.299 * p.data[o] + 0.587 * p.data[o + 1] + 0.114 * p.data[o + 2]; };
+const lum = (p, x, y) => {
+  const o = (y * p.width + x) * 4;
+  return 0.299 * p.data[o] + 0.587 * p.data[o + 1] + 0.114 * p.data[o + 2];
+};
 const alpha = (p, x, y) => p.data[(y * p.width + x) * 4 + 3];
 
 test("A CUT IS THE SOURCE'S OWN PIXELS — no resample, no fill", () => {
@@ -34,7 +48,8 @@ test("A CUT IS THE SOURCE'S OWN PIXELS — no resample, no fill", () => {
   assert.equal(out.height, 30);
   for (let y = 0; y < 30; y += 7)
     for (let x = 0; x < 20; x += 5) {
-      const s = ((band.y + y) * src.width + band.x + x) * 4, d = (y * 20 + x) * 4;
+      const s = ((band.y + y) * src.width + band.x + x) * 4,
+        d = (y * 20 + x) * 4;
       assert.equal(out.data[d], src.data[s]);
       assert.equal(out.data[d + 1], src.data[s + 1]);
       assert.equal(out.data[d + 2], src.data[s + 2]);
@@ -94,16 +109,23 @@ test("THE EDGE BAND IS NOT FLAT — the wired gate refuses a single-colour textu
 });
 
 test("A PLATE TOO SMALL TO SAMPLE IS REFUSED", () => {
-  assert.throws(() => edgeFromPlate({ width: 4, height: 4, data: new Uint8Array(64) }), /too small/);
+  assert.throws(
+    () => edgeFromPlate({ width: 4, height: 4, data: new Uint8Array(64) }),
+    /too small/,
+  );
 });
 
 test("THE CLI DOES ONE THING PER RUN and writes what it says", () => {
   const dir = makeTempDir("plate-cut-");
-  const src = join(dir, "src.png"), out = join(dir, "out.png");
+  const src = join(dir, "src.png"),
+    out = join(dir, "out.png");
   writeFileSync(src, encodePng(plate(200, 300)));
   const r = run(["--frame", src, "--band", "10,20,100,120", "--out", out], () => {});
   assert.deepEqual([r.width, r.height], [100, 120]);
-  assert.deepEqual([decodePng(readFileSync(out)).width, decodePng(readFileSync(out)).height], [100, 120]);
+  assert.deepEqual(
+    [decodePng(readFileSync(out)).width, decodePng(readFileSync(out)).height],
+    [100, 120],
+  );
 
   const edge = join(dir, "edge.png");
   const e = run(["--edge-from", out, "--size", "84x160", "--out", edge], () => {});
@@ -111,12 +133,17 @@ test("THE CLI DOES ONE THING PER RUN and writes what it says", () => {
 
   assert.throws(() => parseArgs(["--out", "x"]), /either --frame with --band, or --edge-from/);
   assert.throws(() => parseArgs(["--frame", "f", "--out", "x"]), /--frame and --band go together/);
-  assert.throws(() => parseArgs(["--frame", "f", "--band", "0,0,1,1", "--edge-from", "p", "--out", "x"]), /either --frame/);
+  assert.throws(
+    () => parseArgs(["--frame", "f", "--band", "0,0,1,1", "--edge-from", "p", "--out", "x"]),
+    /either --frame/,
+  );
   assert.throws(() => parseArgs(["--frame", "f", "--band", "0,0,1,1"]), /--out is required/);
 });
 
 test("FEATHERING RAMPS THE OUTER MARGIN TO NOTHING, so a glowing element has no cut edge", () => {
-  const w = 40, h = 40, data = new Uint8Array(w * h * 4);
+  const w = 40,
+    h = 40,
+    data = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) data.set([80, 120, 90, 255], i * 4);
   const img = featherEdges({ width: w, height: h, data }, 8);
   assert.equal(alpha(img, 0, 20), 0, "the outermost column is transparent");

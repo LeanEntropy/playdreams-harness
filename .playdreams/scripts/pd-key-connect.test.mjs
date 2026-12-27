@@ -40,7 +40,8 @@ function fakeAuth(
 function setup() {
   const home = makeTempDir("pdkey-cli-");
   const keyFile = join(home, "auth", "pd-key.json");
-  const env = { PLAYDREAMS_MCP_TOKEN_FILE: keyFile, PLAYDREAMS_TEST_CHILD: "1" };
+  // DISPLAY: a Linux host without one is headless, where connect hands back a code instead.
+  const env = { PLAYDREAMS_MCP_TOKEN_FILE: keyFile, PLAYDREAMS_TEST_CHILD: "1", DISPLAY: ":0" };
   const lines = [];
   const errs = [];
   const run = (argv, fetchFn) =>

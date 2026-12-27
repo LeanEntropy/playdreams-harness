@@ -18,11 +18,11 @@
       "id": "spring-property-effect",
       "system": "visual_effects",
       "title": "Spring Property Effect",
-      "description": "Generic harmonic-oscillator spring easing any Vector2 (+ float) property toward a target with configurable stiffness, damping, and mass.",
+      "description": "Generic harmonic-oscillator spring easing any Vector2 (+ float) property toward a target with plain settings: swings per second, and bouncy, lively or exact. Same speed at every frame rate.",
       "tags": ["spring", "juice", "ui", "bounce", "easing", "jelly", "squash", "web-safe", "juicee"],
       "preview_images": [],
       "source_urls": ["https://github.com/Kelpekk/Juicee"],
-      "last_updated": "2026-07-09",
+      "last_updated": "2026-12-25",
       "web_compatible": true
     },
     {
@@ -409,7 +409,7 @@
       "tags": [],
       "preview_images": [],
       "source_urls": [],
-      "last_updated": "2026-02-11"
+      "last_updated": "2026-12-25"
     },
     {
       "id": "currency-system-signals",
@@ -843,7 +843,7 @@
       "tags": [],
       "preview_images": [],
       "source_urls": [],
-      "last_updated": "2026-02-11"
+      "last_updated": "2026-12-25"
     },
     {
       "id": "juice-animation-catalog",
@@ -853,7 +853,7 @@
       "tags": [],
       "preview_images": [],
       "source_urls": [],
-      "last_updated": "2026-02-11"
+      "last_updated": "2026-12-25"
     },
     {
       "id": "keypad-door-unlock",
@@ -1494,11 +1494,11 @@
       "id": "screen-shake",
       "system": "game_feel",
       "title": "Screen Shake",
-      "description": "Screen shake effect using camera offset.",
-      "tags": [],
+      "description": "The one shared camera shake: smooth, sized in screen pixels, always returns to centre, plays during a hit freeze.",
+      "tags": ["shake", "camera", "impact", "juice", "game-feel", "web-safe"],
       "preview_images": [],
       "source_urls": [],
-      "last_updated": "2026-02-09"
+      "last_updated": "2026-12-25"
     },
     {
       "id": "scrolling-environment",
@@ -1530,7 +1530,7 @@
       "tags": [],
       "preview_images": [],
       "source_urls": [],
-      "last_updated": "2026-02-11"
+      "last_updated": "2026-12-25"
     },
     {
       "id": "shader-environmental",
@@ -1900,7 +1900,7 @@
       "tags": [],
       "preview_images": [],
       "source_urls": [],
-      "last_updated": "2026-03-06",
+      "last_updated": "2026-12-25",
       "web_compatible": true
     },
     {

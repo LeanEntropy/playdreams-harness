@@ -134,7 +134,7 @@ artist to approve it (the studio card or Settings page, or typing `approve budge
 - Researching another game's look or UI (images of the relevant states, PDF figures, gaps named):
   `_art-direction.md` § Visual references.
 - Sprite-frame animation from video `_video-to-frames.md`; seamless coded loops (backgrounds, shape
-  animations) `_motion-loops.md`; hand-drawn paper style `_style-hand-drawn-paper.md`.
+  animations) `_motion-loops.md`; strength, length and order of effects, flash limits `_game-feel.md`; hand-drawn paper style `_style-hand-drawn-paper.md`.
 - Generation `_image-generation.md`; prompt-craft: GPT-Image-2 `_prompting-gpt-image-2.md`, FLUX
   `_prompting-flux.md`, Nano Banana `_prompting-nano-banana.md`.
 - Unity/UGUI branch `_unity-ui.md`; visual replies `_companion.md`.

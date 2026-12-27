@@ -109,7 +109,10 @@ test("golden: Godot-shaped project → Play + Apple store presence, end to end",
     state = setTargets(state, ["android", "ios"]);
     saveState(state, join(tmp, SCOPE_STATE));
     mkdirSync(join(tmp, "docs"), { recursive: true });
-    writeFileSync(join(tmp, "docs", "GDD.md"), "# Example Puzzle\n\nA calming tile-matching game.\n");
+    writeFileSync(
+      join(tmp, "docs", "GDD.md"),
+      "# Example Puzzle\n\nA calming tile-matching game.\n",
+    );
     mkdirSync(dirname(join(tmp, SHOT_LIST)), { recursive: true });
     writeFileSync(
       join(tmp, SHOT_LIST),

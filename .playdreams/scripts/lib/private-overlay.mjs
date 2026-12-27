@@ -51,7 +51,8 @@ export function withOverlayFs(fsLike, root, { overlay } = {}) {
     const abs = nodePath.resolve(String(p));
     const rel = nodePath.relative(base, abs);
     // escapesDir (lib/win-cmd.mjs) inlined: this module is bundled into the Godot dispatch alone.
-    if (rel === ".." || rel.startsWith(`..${nodePath.sep}`) || nodePath.isAbsolute(rel)) return null;
+    if (rel === ".." || rel.startsWith(`..${nodePath.sep}`) || nodePath.isAbsolute(rel))
+      return null;
     if (abs === own || abs.startsWith(own + nodePath.sep)) return null;
     return nodePath.join(own, rel);
   };

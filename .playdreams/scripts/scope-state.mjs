@@ -250,7 +250,7 @@ export function stampGate(s, gate, now = () => new Date().toISOString(), opts = 
 // Target platforms the project focuses on — an intake decision like lane/engine.
 // The harness assumes NONE: `targets` is absent until the user chooses, so the
 // orchestrator can tell "not asked yet" (absent) from "explicitly none" ([]).
-export const TARGETS = ["web", "android", "ios"];
+export const TARGETS = ["web", "android", "ios", "windows"];
 
 export function setTargets(s, targets, now = () => new Date().toISOString()) {
   if (!Array.isArray(targets)) throw new GateError("targets must be an array");
@@ -447,7 +447,7 @@ export function canSelectEngine(s) {
 }
 
 // Update ONLY the active per-project engine version; preserve the gate + engine choice. Written by
-// the engine-version reconciler when the .env GODOT_BIN moves to a new Godot build.
+// /upgrade-engine (engine-reconcile.mjs), never by a session start.
 export function setEngineVersion(s, version, now = () => new Date().toISOString()) {
   const next = structuredClone(s);
   next.engine = { ...(next.engine ?? {}), engineVersion: version };

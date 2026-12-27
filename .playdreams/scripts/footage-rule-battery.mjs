@@ -14,9 +14,9 @@
 // thresholds. A verdict that flips when the threshold moves is not a finding, and
 // the sweep is what makes that visible instead of hiding it behind one tuned number.
 import { cadence, changeThresholds, coupling } from "./footage-coupling.mjs";
-import { otsu } from "./footage-state.mjs";
 import { coResidentDistances, identitySweep, likenessThreshold } from "./footage-likeness.mjs";
 import { episodes, histogram, quantile, scoreRule, settle, transitions } from "./footage-rules.mjs";
+import { otsu } from "./footage-state.mjs";
 
 export const BATTERY_DEFAULTS = {
   hold: 3, // frames a state must persist to count as settled
@@ -73,7 +73,9 @@ export function inferRules(trace, opts = {}) {
         occupancyHistogram: histogram(occ),
         settledStatesAtMax: atMax.length,
         arrivalsWhileFull: arrivalsFromMax.length,
-        readings: cap.ok ? { observedMax: cap.observedMax, byContainerWidth: cap.byWidth, note: cap.evidence } : cap,
+        readings: cap.ok
+          ? { observedMax: cap.observedMax, byContainerWidth: cap.byWidth, note: cap.evidence }
+          : cap,
       },
     }),
   );
@@ -84,7 +86,9 @@ export function inferRules(trace, opts = {}) {
   //        identity-based version below then corroborates or dissents.
   const downs = trs.filter((t) => t.after < t.before).map((t) => t.before - t.after);
   const ups = trs.filter((t) => t.after > t.before).map((t) => t.after - t.before);
-  const modalDown = Number(Object.entries(histogram(downs)).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
+  const modalDown = Number(
+    Object.entries(histogram(downs)).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0,
+  );
   rules.push(
     scoreRule({
       id: "occupancy-decrease-step",
@@ -110,9 +114,7 @@ export function inferRules(trace, opts = {}) {
   // 2c. Do items leave in groups of a fixed size?
   const depSizes = deps.map((t) => t.departed.length);
   const sizeHist = histogram(depSizes);
-  const modalSize = Number(
-    Object.entries(sizeHist).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0,
-  );
+  const modalSize = Number(Object.entries(sizeHist).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
   rules.push(
     scoreRule({
       id: "departure-size",
@@ -142,10 +144,8 @@ export function inferRules(trace, opts = {}) {
   );
 
   // 4. Where do arrivals come from?
-  const playId = (trace.components.find((c) => c.type === "play-area") ?? {}).id;
-  const boardMoves = playId
-    ? arrs.filter((t) => (t.compDelta?.[playId] ?? 0) > 0).length
-    : null;
+  const playId = trace.components.find((c) => c.type === "play-area")?.id;
+  const boardMoves = playId ? arrs.filter((t) => (t.compDelta?.[playId] ?? 0) > 0).length : null;
   rules.push(
     scoreRule({
       id: "arrival-from-play-area",
@@ -160,8 +160,16 @@ export function inferRules(trace, opts = {}) {
   // 5-7. Identity rules, swept. A verdict that survives the sweep is a finding; one
   //      that flips with the threshold is reported as exactly that.
   const sweep = [...new Set([...cfg.sweep, ...(likeness ? [likeness] : [])])].sort((a, b) => a - b);
-  const identity = identitySweep({ sweep, states, transitions: trs, departures: deps, step: modalDown, windowS: cfg.windowS });
-  const base = identity.find((s) => s.threshold === likeness) ?? identity[Math.floor(sweep.length / 2)];
+  const identity = identitySweep({
+    sweep,
+    states,
+    transitions: trs,
+    departures: deps,
+    step: modalDown,
+    windowS: cfg.windowS,
+  });
+  const base =
+    identity.find((s) => s.threshold === likeness) ?? identity[Math.floor(sweep.length / 2)];
   const alikeVerdicts = identity.map((s) =>
     s.departureGroupsAlike.total >= 8 &&
     s.departureGroupsAlike.alike / s.departureGroupsAlike.total >= 0.9

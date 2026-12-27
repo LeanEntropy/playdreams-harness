@@ -137,3 +137,44 @@ test("when the dependency provides the import, the importer lands", () => {
   });
   assert.equal(readFileSync(join(root, GALLERY), "utf8"), G2);
 });
+
+// The Godot bundle leads a lead-needs-members group and sits under dist/, which no walk enters.
+function heldBundle(hookMine) {
+  const BUNDLE = ".playdreams/mcp-servers/godot-game-engineering/dist/dispatch.mjs";
+  const HOOK = ".playdreams/hooks/validate-gdscript.mjs";
+  const [b1, b2] = ["export const b = 1;\n", "export const b = 2;\n"];
+  const [h1, h2] = ["export const h = 1;\n", "export const h = 2;\n"];
+  const up = makeTempDir("rs-bundle-up-");
+  gitInit(up);
+  put(up, BUNDLE, b1);
+  put(up, HOOK, h1);
+  const c1 = commitAll(up, "v1");
+  const root = makeTempDir("rs-bundle-proj-");
+  put(root, ".playdreams/template-manifest.json", JSON.stringify({ templateVersion: "2" }));
+  put(root, ".playdreams/harness-version.json", JSON.stringify({ version: "2" }));
+  put(root, BUNDLE, b1);
+  put(root, HOOK, hookMine ?? h1);
+  put(root, `${BUNDLE}.harness-new`, b2);
+  put(root, `${HOOK}.harness-new`, h2);
+  const held = { file: BUNDLE, dependsOn: [HOOK], missing: ["why"], group: "gdscript-bundle" };
+  put(
+    root,
+    ".playdreams/var/state/update-report.json",
+    JSON.stringify({ heldWithDependency: [{ ...held, rule: "lead-needs-members" }] }),
+  );
+  const { out, text } = sink();
+  const argv = ["--apply-safe", "--force"];
+  runResolveSidecars({ root, argv, out, upstreamDir: up, previousCommit: c1 });
+  return { bundle: readFileSync(join(root, BUNDLE), "utf8"), b1, b2, text: text() };
+}
+
+test("a held file under dist/ lands together with the partner it waited for", () => {
+  const r = heldBundle();
+  assert.equal(r.bundle, r.b2, r.text);
+});
+
+test("a held file under dist/ stays while its partner stays", () => {
+  const r = heldBundle("export const h = 'mine';\n");
+  assert.equal(r.bundle, r.b1, r.text);
+  assert.match(r.text, /held with its group gdscript-bundle/);
+});

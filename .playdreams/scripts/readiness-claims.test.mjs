@@ -1,15 +1,22 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { test } from "node:test";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 import {
-  CLAIM_PATTERNS, lint, NON_CLAIMS, NOT_RUN, parseArgs, readinessLines, readinessOk, run,
-  scanArtifact, scanSuffixes,
+  CLAIM_PATTERNS,
+  lint,
+  NON_CLAIMS,
+  NOT_RUN,
+  parseArgs,
+  readinessLines,
+  readinessOk,
+  run,
+  scanArtifact,
+  scanSuffixes,
 } from "./readiness-claims.mjs";
 
 const tmp = () => makeTempDir("rclaims-");
-const quiet = () => {};
 
 /** A project root with the artifacts the lint scans. */
 function project({ status, evidence = true, results = {}, companion = null, verify = null }) {
@@ -18,15 +25,24 @@ function project({ status, evidence = true, results = {}, companion = null, veri
   if (status) {
     const dir = join(root, "evidence");
     if (evidence) mkdirSync(dir, { recursive: true });
-    writeFileSync(join(root, "results", "reference-comparison.json"), JSON.stringify({
-      referenceComparison: { status, screen: "gameplay", evidenceDir: dir, invariants: [] },
-    }));
+    writeFileSync(
+      join(root, "results", "reference-comparison.json"),
+      JSON.stringify({
+        referenceComparison: { status, screen: "gameplay", evidenceDir: dir, invariants: [] },
+      }),
+    );
   }
   for (const [name, body] of Object.entries(results))
-    writeFileSync(join(root, "results", name), typeof body === "string" ? body : JSON.stringify(body));
+    writeFileSync(
+      join(root, "results", name),
+      typeof body === "string" ? body : JSON.stringify(body),
+    );
   if (verify) {
     mkdirSync(join(root, ".playdreams", "var", "state"), { recursive: true });
-    writeFileSync(join(root, ".playdreams", "var", "state", "feature-verify.json"), JSON.stringify(verify, null, 1));
+    writeFileSync(
+      join(root, ".playdreams", "var", "state", "feature-verify.json"),
+      JSON.stringify(verify, null, 1),
+    );
   }
   if (companion) {
     mkdirSync(join(root, ".playdreams", "var", "companion"), { recursive: true });
@@ -38,11 +54,14 @@ function project({ status, evidence = true, results = {}, companion = null, veri
 // --- the literal strings -------------------------------------------------------------------------
 
 test("THE THREE GATE LINES ARE THE LITERAL STRINGS THE PLAN DECLARES (§5.3)", () => {
-  assert.deepEqual(readinessLines({ artWired: "PASS", artDecency: "PASS", referenceComparison: "PASS" }), [
-    "artWired:            PASS — wiring only; resemblance not evaluated",
-    "artDecency:          PASS — known broken-art detectors only",
-    "referenceComparison: PASS",
-  ]);
+  assert.deepEqual(
+    readinessLines({ artWired: "PASS", artDecency: "PASS", referenceComparison: "PASS" }),
+    [
+      "artWired:            PASS — wiring only; resemblance not evaluated",
+      "artDecency:          PASS — known broken-art detectors only",
+      "referenceComparison: PASS",
+    ],
+  );
 });
 
 test("referenceComparison DEFAULTS TO NOT RUN, and NOT RUN IS NEVER A PASS", () => {
@@ -57,15 +76,25 @@ test("referenceComparison DEFAULTS TO NOT RUN, and NOT RUN IS NEVER A PASS", () 
 test("THE NON-CLAIM SUFFIXES ARE UNALTERED", () => {
   assert.equal(NON_CLAIMS.artWired, "wiring only; resemblance not evaluated");
   assert.equal(NON_CLAIMS.artDecency, "known broken-art detectors only");
-  assert.equal("referenceComparison" in NON_CLAIMS, false, "the gate that MAY claim carries no non-claim");
+  assert.equal(
+    "referenceComparison" in NON_CLAIMS,
+    false,
+    "the gate that MAY claim carries no non-claim",
+  );
 });
 
 test("a gate line stated without its non-claim is a problem", () => {
-  const bad = scanSuffixes("readiness.md", "artWired:            PASS\nartDecency:          PASS — known broken-art detectors only\n");
+  const bad = scanSuffixes(
+    "readiness.md",
+    "artWired:            PASS\nartDecency:          PASS — known broken-art detectors only\n",
+  );
   assert.equal(bad.length, 1);
   assert.equal(bad[0].gate, "artWired");
   assert.equal(bad[0].line, 1);
-  assert.equal(scanSuffixes("x", readinessLines({ artWired: "PASS", artDecency: "PASS" }).join("\n")).length, 0);
+  assert.equal(
+    scanSuffixes("x", readinessLines({ artWired: "PASS", artDecency: "PASS" }).join("\n")).length,
+    0,
+  );
 });
 
 // --- the claim scanner ----------------------------------------------------------------------------
@@ -90,14 +119,20 @@ test("FIRES: every phrase the plan names", () => {
     ["the tile art matches the reference", "matches"],
   ]) {
     const found = scanArtifact("a.json", text);
-    assert.ok(found.some((f) => f.phrase === phrase), `"${text}" should fire ${phrase}`);
+    assert.ok(
+      found.some((f) => f.phrase === phrase),
+      `"${text}" should fire ${phrase}`,
+    );
   }
 });
 
 test("DOES NOT FIRE ON THE GAME'S OWN VOCABULARY: 'Matches 10', match_made, matching tiles", () => {
   for (const innocent of [
-    '"hudMatches": 10', "Matches 0", "match_made fires when two tiles match in the tray",
-    "matched pair removed", "the matching rule is own-slot-only",
+    '"hudMatches": 10',
+    "Matches 0",
+    "match_made fires when two tiles match in the tray",
+    "matched pair removed",
+    "the matching rule is own-slot-only",
   ])
     assert.deepEqual(scanArtifact("a.json", innocent), [], `"${innocent}" must not fire`);
 });
@@ -107,20 +142,31 @@ test("'matches' fires only NEAR a word naming the reference — that is the whol
   assert.equal(scanArtifact("a", "the board matches the reference").length, 1);
   assert.equal(scanArtifact("a", "the reference is matched by this build").length, 1);
   const far = `matches${" x".repeat(60)} reference`;
-  assert.equal(scanArtifact("a", far).length, 0, "beyond the window it is not a claim about the reference");
+  assert.equal(
+    scanArtifact("a", far).length,
+    0,
+    "beyond the window it is not a claim about the reference",
+  );
 });
 
 // --- the gate the claim needs ---------------------------------------------------------------------
 
 test("PASSES: the same claim, once the comparison passed and its bundle is on disk", () => {
-  const root = project({ status: "PASS", companion: "<p>The build resembles the reference footage.</p>" });
+  const root = project({
+    status: "PASS",
+    companion: "<p>The build resembles the reference footage.</p>",
+  });
   const r = lint(root);
   assert.equal(r.ok, true, JSON.stringify(r.problems));
   assert.equal(r.claims.length, 1);
 });
 
 test("FIRES: a PASS whose evidence bundle directory is not there", () => {
-  const root = project({ status: "PASS", evidence: false, companion: "<p>resembles the reference</p>" });
+  const root = project({
+    status: "PASS",
+    evidence: false,
+    companion: "<p>resembles the reference</p>",
+  });
   const r = lint(root);
   assert.equal(r.ok, false);
   assert.match(r.problems[0], /PASS with no evidence bundle on disk/);
@@ -144,7 +190,10 @@ test("PASSES: an artifact that makes no resemblance claim needs no comparison", 
 });
 
 test("the results/*.json reports are scanned too, not just the Companion page", () => {
-  const root = project({ status: null, results: { "run.json": { note: "the screen resembles the footage" } } });
+  const root = project({
+    status: null,
+    results: { "run.json": { note: "the screen resembles the footage" } },
+  });
   const r = lint(root);
   assert.equal(r.ok, false);
   assert.match(r.problems[0], /results[\\/]run\.json/);

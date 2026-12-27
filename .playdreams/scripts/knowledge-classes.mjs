@@ -65,6 +65,7 @@ export const REFERENCE_SOURCES = Object.freeze([
   { sourceClass: "command", dir: ".claude/commands", ext: ".md" },
   { sourceClass: "settings", exact: ".claude/settings.json" },
   { sourceClass: "doctrine", exact: ".playdreams/harness-doctrine.md" },
+  { sourceClass: "doctrine", exact: ".claude/engine-manual.md" },
   { sourceClass: "doctrine", exact: "CLAUDE.md" },
   { sourceClass: "persona", dir: ".playdreams/personas" },
   { sourceClass: "skill", dir: ".playdreams/skills", ext: "SKILL.md" },

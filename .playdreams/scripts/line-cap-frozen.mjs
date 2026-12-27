@@ -33,8 +33,6 @@ export const FROZEN_OVER_CAP = {
   ".playdreams/scripts/emit-godot.mjs": 350,
   ".playdreams/scripts/emit-unity-ugui.mjs": 302,
   ".playdreams/scripts/export-android.mjs": 332,
-  ".playdreams/scripts/figma/figma-export-godot.mjs": 345,
-  ".playdreams/scripts/figma/figma-export-unity.mjs": 310,
   ".playdreams/scripts/figma/prefab/unity-prefab-parse.mjs": 384,
   ".playdreams/scripts/footage-camera.mjs": 562,
   ".playdreams/scripts/footage-causal.mjs": 388,

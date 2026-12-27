@@ -27,36 +27,16 @@ import "./lib/script-run.mjs";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { repoRoot } from "./paths.mjs";
+import { NON_CLAIMS, scanArtifact, scanSuffixes } from "./readiness-scan.mjs";
+
+export * from "./readiness-scan.mjs";
 
 export const SCHEMA_VERSION = 1;
 export const HARNESS_ROOT = repoRoot(import.meta.url);
 
-// THE LITERAL NON-CLAIM SUFFIXES (plan §5.3). A `node --test` asserts these are present and
-// unaltered; changing one is a deliberate act, not a wording tidy-up.
-export const NON_CLAIMS = {
-  artWired: "wiring only; resemblance not evaluated",
-  artDecency: "known broken-art detectors only",
-};
 export const GATE_ORDER = ["artWired", "artDecency", "referenceComparison"];
 export const LABEL_WIDTH = 21; // "referenceComparison:" + one space
 export const NOT_RUN = "NOT RUN";
-export const CLAIM_WINDOW = 60;
-
-const REFERENCE_WORDS = "reference|footage|original|source clip";
-export const CLAIM_PATTERNS = [
-  { id: "resembles", re: /\bresembles?\b/i },
-  { id: "reference-faithful", re: /\breference[- ]faithful\b/i },
-  { id: "faithful to the reference", re: /\bfaithful to the (reference|footage)\b/i },
-  { id: "looks like the reference", re: /\blooks like the (reference|footage)\b/i },
-  {
-    id: "matches",
-    re: new RegExp(
-      `\\bmatch(es|ed|ing)?\\b[^\\n]{0,${CLAIM_WINDOW}}\\b(${REFERENCE_WORDS})\\b` +
-        `|\\b(${REFERENCE_WORDS})\\b[^\\n]{0,${CLAIM_WINDOW}}\\bmatch(es|ed|ing)?\\b`,
-      "i",
-    ),
-  },
-];
 
 /** The three gate lines, verbatim. `referenceComparison` defaults to NOT RUN. */
 export function readinessLines(state = {}) {
@@ -93,7 +73,8 @@ export function readReferenceComparison(root, routeResult = null) {
   const fromRoute = routeResult
     ? {
         ran: (routeResult.checks ?? []).find((c) => c.id === "referenceComparison") ?? null,
-        unverified: (routeResult.unverified ?? []).find((u) => u.id === "referenceComparison") ?? null,
+        unverified:
+          (routeResult.unverified ?? []).find((u) => u.id === "referenceComparison") ?? null,
         fingerprint: routeResult.fingerprint?.fingerprint ?? null,
       }
     : null;
@@ -113,10 +94,22 @@ export function readReferenceComparison(root, routeResult = null) {
       invariants: [],
     };
 
-  if (!existsSync(path)) return { status: NOT_RUN, reason: `no ${relative(root, path)}`, evidencePresent: false, fromRoute: Boolean(fromRoute) };
+  if (!existsSync(path))
+    return {
+      status: NOT_RUN,
+      reason: `no ${relative(root, path)}`,
+      evidencePresent: false,
+      fromRoute: Boolean(fromRoute),
+    };
   const j = readJson(path);
   const rc = j?.referenceComparison;
-  if (!rc?.status) return { status: NOT_RUN, reason: `${relative(root, path)} carries no referenceComparison.status`, evidencePresent: false, fromRoute: Boolean(fromRoute) };
+  if (!rc?.status)
+    return {
+      status: NOT_RUN,
+      reason: `${relative(root, path)} carries no referenceComparison.status`,
+      evidencePresent: false,
+      fromRoute: Boolean(fromRoute),
+    };
   const dir = rc.evidenceDir ? resolve(root, rc.evidenceDir) : null;
   const present = Boolean(dir && existsSync(dir) && statSync(dir).isDirectory());
 
@@ -125,13 +118,17 @@ export function readReferenceComparison(root, routeResult = null) {
   // this binding exists to remove.
   let staleReason = null;
   if (fromRoute) {
-    if (!fromRoute.ran) staleReason = "the current route did not run the comparison, so this file describes a different run";
-    else if (fromRoute.ran.status !== "PASS") staleReason = `the current route's comparison ${fromRoute.ran.status}ed`;
+    if (!fromRoute.ran)
+      staleReason =
+        "the current route did not run the comparison, so this file describes a different run";
+    else if (fromRoute.ran.status !== "PASS")
+      staleReason = `the current route's comparison ${fromRoute.ran.status}ed`;
     // AN UNBOUND RECORD IS STALE. A comparison file carrying no build fingerprint cannot say
     // which run produced it, and "cannot say" must not read the same as "this one" — that is
     // precisely how a leftover PASS satisfied a later, different build.
     else if (!rc.buildFingerprint)
-      staleReason = "the record carries no buildFingerprint, so it cannot say which run produced it";
+      staleReason =
+        "the record carries no buildFingerprint, so it cannot say which run produced it";
     else if (fromRoute.fingerprint && rc.buildFingerprint !== fromRoute.fingerprint)
       staleReason = `recorded against build ${rc.buildFingerprint}, the current run is ${fromRoute.fingerprint}`;
   }
@@ -140,7 +137,9 @@ export function readReferenceComparison(root, routeResult = null) {
     stale: Boolean(staleReason),
     reason: staleReason,
     fromRoute: Boolean(fromRoute),
-    path, evidenceDir: dir, evidencePresent: present,
+    path,
+    evidenceDir: dir,
+    evidencePresent: present,
     fingerprint: fromRoute?.fingerprint ?? rc.buildFingerprint ?? null,
     screen: rc.screen ?? null,
     invariants: (rc.invariants ?? []).map((i) => ({ id: i.id, status: i.status })),
@@ -150,7 +149,9 @@ export function readReferenceComparison(root, routeResult = null) {
 /** The generated readiness artifacts: the verify record, the Companion readiness page, results/*.json. */
 export function readinessArtifacts(root) {
   const out = [];
-  const add = (p) => { if (existsSync(p) && statSync(p).isFile()) out.push(p); };
+  const add = (p) => {
+    if (existsSync(p) && statSync(p).isFile()) out.push(p);
+  };
   add(join(root, ".playdreams", "var", "state", "feature-verify.json"));
   const companion = join(root, ".playdreams", "var", "companion");
   if (existsSync(companion))
@@ -160,30 +161,6 @@ export function readinessArtifacts(root) {
   if (existsSync(results))
     for (const f of readdirSync(results)) if (f.endsWith(".json")) add(join(results, f));
   return out;
-}
-
-export function scanArtifact(path, text) {
-  const found = [];
-  text.split(/\r?\n/).forEach((line, i) => {
-    for (const p of CLAIM_PATTERNS) {
-      const m = line.match(p.re);
-      if (m) found.push({ path, line: i + 1, phrase: p.id, text: line.trim().slice(0, 160) });
-    }
-  });
-  return found;
-}
-
-/** Every gate line an artifact carries must still carry its exact non-claim suffix. */
-export function scanSuffixes(path, text) {
-  const bad = [];
-  text.split(/\r?\n/).forEach((line, i) => {
-    for (const [gate, suffix] of Object.entries(NON_CLAIMS)) {
-      if (!line.includes(`${gate}:`)) continue;
-      if (!line.includes(suffix))
-        bad.push({ path, line: i + 1, gate, expected: suffix, text: line.trim().slice(0, 160) });
-    }
-  });
-  return bad;
 }
 
 // `final: true` is the FINAL-MODE contract. In its default mode this lint answers a
@@ -204,7 +181,8 @@ export function lint(root = HARNESS_ROOT, { final = false, routeResult = null } 
   const rc = readReferenceComparison(root, routeResult);
   const calibration = routeResult?.calibration ?? { status: "validated", dimension: "2d" };
   const artifacts = readinessArtifacts(root);
-  const claims = [], suffixes = [];
+  const claims = [],
+    suffixes = [];
   for (const p of artifacts) {
     const text = readFileSync(p, "utf8");
     claims.push(...scanArtifact(p, text));
@@ -221,7 +199,9 @@ export function lint(root = HARNESS_ROOT, { final = false, routeResult = null } 
           `${rc.status}${rc.status === "PASS" && !rc.evidencePresent ? " with no evidence bundle on disk" : ""} — ${c.text}`,
       );
   for (const s of suffixes)
-    problems.push(`${relative(root, s.path)}:${s.line} states ${s.gate} without its non-claim "${s.expected}" — ${s.text}`);
+    problems.push(
+      `${relative(root, s.path)}:${s.line} states ${s.gate} without its non-claim "${s.expected}" — ${s.text}`,
+    );
   if (final) {
     if (calibration.status === "unvalidated") {
       // The comparison cannot judge this build, and that has to be recorded BY THIS RUN.
@@ -242,9 +222,15 @@ export function lint(root = HARNESS_ROOT, { final = false, routeResult = null } 
     }
   }
   return {
-    ok: problems.length === 0, root, final, calibration, referenceComparison: rc,
+    ok: problems.length === 0,
+    root,
+    final,
+    calibration,
+    referenceComparison: rc,
     artifacts: artifacts.map((p) => relative(root, p)),
-    claims, alteredSuffixes: suffixes, problems,
+    claims,
+    alteredSuffixes: suffixes,
+    problems,
     lines: readinessLines({ referenceComparison: rc.status }),
   };
 }
@@ -277,9 +263,12 @@ export function run(argv, log = console.log) {
   );
   for (const p of r.problems) log(`  ${p}`);
   if (r.claims.length && r.ok)
-    log(`  ${r.claims.length} resemblance claim(s), each backed by ${r.referenceComparison.evidenceDir}`);
+    log(
+      `  ${r.claims.length} resemblance claim(s), each backed by ${r.referenceComparison.evidenceDir}`,
+    );
   log(r.ok ? "readiness-claims: PASS" : "readiness-claims: FAIL");
-  if (o.json) writeFileSync(o.json, `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...r }, null, 1)}\n`);
+  if (o.json)
+    writeFileSync(o.json, `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...r }, null, 1)}\n`);
   return { ok: r.ok, result: r };
 }
 

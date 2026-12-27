@@ -1,12 +1,13 @@
 // FIELD FINDING RULES — what a research note's one `finding:` line may carry out of a project: its
 // cited sources' URLs and titles, the review-by date its class sets, and the finding envelope's own
-// checks. PURE and zero-dep apart from claim-shapes.mjs (itself pure): the telemetry worker imports
+// checks. PURE and zero-dep apart from claim-shapes.mjs and secret-prefixes.mjs (pure too): the telemetry worker imports
 // this module, so the client and the collector apply the same URL rules (fingerprint-vectors.json
 // pins both). Every rule REFUSES, never rewrites; a refused source makes the finding local-only.
 //
 // The project-name check needs the project's leak inventory, which only the client has: it is
 // `sourceLeakRefusals(url, leak)`, with `leak(text) -> hit|null` passed in (lesson-leak.mjs findLeak).
 import { shapeRefusals } from "./claim-shapes.mjs";
+import { ANY_KEY } from "./secret-prefixes.mjs";
 
 export const FINDING_PROOF = "sourced";
 export const FINDING_CLASSES = ["market", "engine", "design"];
@@ -26,8 +27,9 @@ const URL_CRED = /\b[a-z][a-z0-9+.-]*:\/\/[^\s/@:"'<>]+(?::[^\s/@"'<>]*)?@/i;
 const TOKEN_PARAM =
   /[?&](?:[\w.-]*?)(?:token|key|sig|signature|secret|auth|pass|pwd|session|code|credential|jwt|x-amz-[\w-]+)[\w.-]*=/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-const SECRET_PREFIX =
-  /\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,})/;
+const SECRET_PREFIX = new RegExp(
+  `\\b(?:${ANY_KEY}|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{5,})`,
+);
 const LONG_TOKEN = /[A-Za-z0-9_+=-]{24,}/g;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // A 20+ run of base64 or hex: all hex, or letters mixed with digits (URL separators split runs).

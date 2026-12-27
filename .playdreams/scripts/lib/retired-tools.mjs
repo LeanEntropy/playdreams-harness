@@ -34,6 +34,7 @@ const SCANNED = [
   /^\.playdreams\/(?:.+\/)?personas\/.+\.md$/,
   /^\.playdreams\/(?:.+\/)?skills\/.+\.md$/,
   /^\.playdreams\/harness-doctrine\.md$/,
+  /^\.playdreams\/engines\/[^/]+\/doctrine\.md$/,
   /^\.playdreams\/(?:.+\/)?agent-extensions\/.+\.md$/,
   /^CLAUDE\.md$/,
 ];

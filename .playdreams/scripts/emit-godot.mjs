@@ -112,7 +112,7 @@ function pushColor(lines, key, hex) {
 
 // A style_definition -> StyleBoxFlat sub_resource lines (+ nested state styleboxes are emitted by the
 // caller; here we render the flat box). Colors in a resolved spec are already hex.
-function styleBoxLines(id, def, palette) {
+function styleBoxLines(id, def, _palette) {
   const out = [`[sub_resource type="StyleBoxFlat" id="${id}"]`];
   pushColor(out, "bg_color", def.bg_color);
   if (def.border_width != null) {

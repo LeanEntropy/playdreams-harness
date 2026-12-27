@@ -17,11 +17,13 @@ import {
   checkStockHashes,
   main,
   mergeStockHashes,
+  shippedBackupPaths,
   shippedCleanupPaths,
   shippedHashKeyPaths,
   shippedInScopePaths,
 } from "./gen-stock-hashes.mjs";
 import { hashContent, inManagedHashScope, STOCK_HASHES_PATH } from "./install-into.mjs";
+import { hashManaged } from "./lib/managed-hash.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
 
 // Hermetic: the developer's own auto-memory settings must never reach these assertions.
@@ -50,7 +52,7 @@ test("every key's CURRENT working-tree hash is present (currency)", (t) => {
   for (const rel of Object.keys(map)) {
     const abs = join(REPO_ROOT, rel);
     if (!existsSync(abs)) continue;
-    if (!map[rel].includes(hashContent(readFileSync(abs, "utf8")))) stale.push(rel);
+    if (!map[rel].includes(hashManaged(rel, readFileSync(abs)))) stale.push(rel);
   }
   // This is the assertion that fires on the same commit that edits an in-scope file.
   assert.deepEqual(stale, [], "stale — run: node .playdreams/scripts/gen-stock-hashes.mjs");
@@ -206,10 +208,10 @@ test("shippedInScopePaths excludes what install() never classifies", (t) => {
     ".playdreams/hooks/session-banner.mjs",
     ".claude/commands/upgrade-engine.md",
     ".playdreams/harness-doctrine.md",
+    ".playdreams/scripts/model-router.mjs",
   ])
     assert.ok(paths.includes(p), `${p} must be protected`);
   // a seed under a scope prefix is owned by the seed branch alone
-  assert.ok(!paths.includes(".playdreams/scripts/model-router.mjs"));
   assert.ok(!paths.includes(".claude/commands/reconcile.md"));
 });
 
@@ -226,11 +228,12 @@ test("cleanup-only keys: engine-owned shipped paths OUTSIDE the managed scope (f
       ".playdreams/mcp-servers/godot-game-engineering/server.ts", // cleanup
       ".playdreams/mcp-servers/godot-game-engineering/node_modules/dep/i.js", // never ships
       ".playdreams/mcp-servers/godot-game-engineering/v.test.mjs", // never ships
-      ".playdreams/mcp-servers/package.json", // shared, out of scope: no key
+      ".playdreams/mcp-servers/package.json", // shared: backed up when edited
       ".playdreams/code-templates/popup_kit/popup.gd", // cleanup
       "autoloads/capture_flow.gd", // engine-tagged helper seed: cleanup
       "autoloads/screenshot.gd", // SEED_IF_ABSENT: covered by seed-hashes.json, no key here
-      "_bmad/x.md", // vendored, shared: no key
+      "_bmad/x.md", // vendored, shared: backed up when edited
+      "LICENSE", // a plain copy: no key
     ];
     for (const f of files) put(f);
     const manifest = {
@@ -246,9 +249,11 @@ test("cleanup-only keys: engine-owned shipped paths OUTSIDE the managed scope (f
           ".playdreams/mcp-servers/package.json",
           "autoloads/capture_flow.gd",
           "autoloads/screenshot.gd",
+          "LICENSE",
         ],
       },
     };
+    const shared = [".playdreams/mcp-servers/package.json", "_bmad/x.md"];
     const cleanup = [
       ".playdreams/code-templates/popup_kit/popup.gd",
       ".playdreams/mcp-servers/godot-game-engineering/server.ts",
@@ -257,7 +262,11 @@ test("cleanup-only keys: engine-owned shipped paths OUTSIDE the managed scope (f
     assert.deepEqual(shippedCleanupPaths({ root, manifest }), cleanup);
     const inScope = shippedInScopePaths({ root, manifest });
     assert.deepEqual(inScope, [".playdreams/engines/godot/x.md", ".playdreams/scripts/a.mjs"]);
-    assert.deepEqual(shippedHashKeyPaths({ root, manifest }), [...inScope, ...cleanup].sort());
+    assert.deepEqual(shippedBackupPaths({ root, manifest }), [...cleanup, ...shared].sort());
+    assert.deepEqual(
+      shippedHashKeyPaths({ root, manifest }),
+      [...inScope, ...cleanup, ...shared].sort(),
+    );
     // MANAGED_HASH_SCOPES is NOT widened: install() never classifies a cleanup key.
     for (const p of cleanup) assert.equal(inManagedHashScope(p), false, p);
   } finally {

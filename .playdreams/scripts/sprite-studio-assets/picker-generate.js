@@ -11,7 +11,7 @@ import { apiFetch, esc, sessionToken, TOKEN_HEADER } from "./ss-common.js";
 
 const usd = (n) => (typeof n === "number" && Number.isFinite(n) ? `$${n.toFixed(2)}` : "—");
 const modelOf = (models, id) => (models ?? []).find((m) => m.id === id) ?? models?.[0];
-// The durations the CHOSEN model offers (Veo 4/6/8 s, Wan 5 s) — rebuilt when the model changes.
+// The durations the CHOSEN model offers (Omni 3 to 10 s, Wan 5 s) — rebuilt when the model changes.
 export const durationsOf = (models, id) =>
   [...new Set((modelOf(models, id)?.modes ?? []).map((m) => m.durationSec))].sort((a, b) => a - b);
 const durationOptions = (models, id) =>
@@ -83,33 +83,47 @@ export function renderGenerateModal({ models = [], suffix = "", frames = {} } = 
 // A take still moving through the provider: a live job whose in-flight bar shows. `cancel-requested`
 // is included so its bar keeps showing while the cancel is decided.
 const PENDING = new Set(["reserved", "submitting", "submitted", "running", "downloading", "cancel-requested"]);
-// An in-flight job that has a provider handle and so can be cancelled from the row.
-const CANCELLABLE = new Set(["submitted", "running", "downloading", "cancel-requested"]);
+// Over 15 minutes and still open: the studio goes on asking, so the window does too.
+const OVERDUE = "timed-out-unknown";
+// An open job that has a provider handle and so can be cancelled from the row.
+const CANCELLABLE = new Set(["submitted", "running", "downloading", "cancel-requested", OVERDUE]);
 // Unknown-billing terminals: the take MAY have been charged and only reconcile can settle it.
-const UNKNOWN_BILLING = new Set(["timed-out-unknown", "provider-failed-unknown", "submitted-without-job-id"]);
+const UNKNOWN_BILLING = new Set(["provider-failed-unknown", "submitted-without-job-id"]);
 const TERMINAL = new Set(["succeeded", "failed", "cancelled", ...UNKNOWN_BILLING]);
 
+// Cancel where the provider supports it (best-effort; the reply is honest about it), else why not.
+function cancelPart(t) {
+  if (!CANCELLABLE.has(t.jobState)) return "";
+  if (t.canCancel === false)
+    return `<span class="gt-note gt-nocancel">Can't be cancelled at this provider.${t.jobState === OVERDUE ? "" : " The price stays counted."}</span>`;
+  const note = t.cancelNote ? `<span class="gt-note" data-cancel-note>${esc(t.cancelNote)}</span>` : "";
+  return `<button class="gt-cancel" type="button" data-action="art_cancel" data-cancel="${esc(t.takeId)}">Cancel this video</button>${note}`;
+}
+
 // One in-flight take row. When the provider reports NO progress (progress == null) the bar is
-// INDETERMINATE — animated, no set width; a numeric progress renders a determinate fill. A live take
-// with a provider handle gets a Cancel affordance (best-effort; the reply is honest about it).
+// INDETERMINATE — animated, no set width; a numeric progress renders a determinate fill.
 export function renderInflightRow(t) {
   const bar =
     t.progress == null
       ? `<div class="pbar indeterminate"><span></span></div>`
       : `<div class="pbar"><span style="width:${Math.max(0, Math.min(100, Math.round(Number(t.progress) * 100)))}%"></span></div>`;
-  const cancel = CANCELLABLE.has(t.jobState)
-    ? `<button class="gt-cancel" type="button" data-action="art_cancel" data-cancel="${esc(t.takeId)}">Cancel</button>`
-    : "";
-  return `<div class="gen-take" data-take="${esc(t.takeId)}"><span class="gt-id">${esc(t.takeId)}</span><span class="gt-state">${esc(t.jobState ?? "")}</span>${bar}${cancel}</div>`;
+  return `<div class="gen-take" data-take="${esc(t.takeId)}"><span class="gt-id">${esc(t.takeId)}</span><span class="gt-state">${esc(t.jobState ?? "")}</span>${bar}${cancelPart(t)}</div>`;
 }
+
+const keptNote = (t) =>
+  t.keptTake ? `${esc(t.keptTake)} stays the chosen take. To use this one, approve it in the Sprites page.` : "";
 
 // A terminal / unresolved take rendered HONESTLY (spec §6.4): a clean success, a provider-confirmed
 // no-charge failure, or an `[?]` unknown-billing row that says the take may have been charged and
 // that its reservation stays counted until reconcile settles it — never a silent "done".
 export function renderTakeRow(t) {
   const s = t.jobState;
+  if (t.problem && !TERMINAL.has(s)) {
+    const note = `${esc(t.problem)}. The studio tries again by itself. ${usd(t.reservedUsd)} stays counted in your limits.`;
+    return terminalCard(t, "unknown", "[?]", `${esc(t.takeId)} can't be opened on this computer`, note);
+  }
   if (PENDING.has(s)) return renderInflightRow(t);
-  if (s === "succeeded") return terminalCard(t, "ok", "[+]", `${esc(t.takeId)} ready`, "");
+  if (s === "succeeded") return terminalCard(t, "ok", "[+]", `${esc(t.takeId)} ready`, keptNote(t));
   if (s === "cancelled")
     return terminalCard(t, "bad", "[X]", `${esc(t.takeId)} cancelled`, "Billing: not charged (provider-confirmed).");
   if (s === "failed") {
@@ -120,15 +134,16 @@ export function renderTakeRow(t) {
       : `Billing: may have been charged. ${usd(t.reservedUsd)} stays reserved until reconciled.`;
     return terminalCard(t, notCharged ? "bad" : "unknown", "[X]", `${esc(t.takeId)} failed${why}`, bill, !notCharged);
   }
+  if (s === OVERDUE) {
+    const note = `The studio keeps asking and collects the video when it is done. You may be charged for it, so ${usd(t.reservedUsd)} stays counted in your limits.`;
+    return terminalCard(t, "unknown", "[?]", `${esc(t.takeId)} takes unusually long`, note, false, cancelPart(t));
+  }
   if (UNKNOWN_BILLING.has(s)) {
-    const head =
-      s === "submitted-without-job-id"
-        ? `${esc(t.takeId)} submitted, job id unknown`
-        : `${esc(t.takeId)} no result — ${s === "timed-out-unknown" ? "local timeout" : "provider failed"}`;
-    const note =
-      s === "submitted-without-job-id"
-        ? "The process stopped between submitting and recording the job id. This may have been charged; it will NOT be resubmitted automatically. Check the provider console."
-        : `The provider may still have run and billed this job. ${usd(t.reservedUsd)} stays reserved against today's cap until it is reconciled.`;
+    const noId = s === "submitted-without-job-id";
+    const head = `${esc(t.takeId)} ${noId ? "submitted, job id unknown" : "no result — provider failed"}`;
+    const note = noId
+      ? "The process stopped between submitting and recording the job id. This may have been charged; it will NOT be resubmitted automatically. Check the provider console."
+      : `${t.error ? `${esc(t.error)} ` : ""}The provider may still have run and billed this job. ${usd(t.reservedUsd)} stays reserved against today's cap until it is reconciled.`;
     return terminalCard(t, "unknown", "[?]", head, note, true);
   }
   return renderInflightRow(t);
@@ -142,12 +157,12 @@ export function cancelErrorNote(takeId, message) {
 }
 
 // tone: ok | bad | unknown (theme tokens --good / --bad / --warn). `reconcile` adds the how-to line.
-function terminalCard(t, tone, glyph, head, note, reconcile = false) {
+function terminalCard(t, tone, glyph, head, note, reconcile = false, extra = "") {
   const noteEl = note ? `<span class="gt-note">${note}</span>` : "";
   const hint = reconcile
     ? `<span class="gt-hint">Reconcile now: <code>sprite-studio-generate.mjs --reconcile</code></span>`
     : "";
-  return `<div class="gen-take gt-term gt-${tone}" data-take="${esc(t.takeId)}"><span class="gt-glyph">${glyph}</span><div class="gt-col"><span class="gt-head">${head}</span>${noteEl}${hint}</div></div>`;
+  return `<div class="gen-take gt-term gt-${tone}" data-take="${esc(t.takeId)}"><span class="gt-glyph">${glyph}</span><div class="gt-col"><span class="gt-head">${head}</span>${noteEl}${hint}${extra}</div></div>`;
 }
 
 // Wiring — browser only. Reads the server-injected model table + suffix, opens the modal over the
@@ -228,21 +243,29 @@ export function openGenerate(defaults = {}) {
   return scrim;
 }
 
+const FAST_ROUNDS = 600; // 20 minutes at 2 s, then every 10 s
 async function pollTakes({ characterId, actionId }, initial, container) {
   const rows = new Map(initial.map((r) => [r.takeId, r]));
   const draw = () => {
     container.innerHTML = [...rows.values()].map(renderTakeRow).join("");
   };
+  const refresh = async (takeId) => {
+    const rec = await apiFetch(`job/${characterId}/${actionId}/${takeId}`);
+    rows.set(takeId, { ...rec, cancelNote: rows.get(takeId)?.cancelNote });
+  };
   // Best-effort cancel from a live row. The reply is honest: on a confirmed cancel the row flips to
-  // `cancelled`; on a provider that cannot cancel it stays running with its reservation retained.
+  // `cancelled`; otherwise it stays open with its reservation retained, and the row says why.
   container.addEventListener("click", async (e) => {
     const btn = e.target.closest?.("[data-cancel]");
     if (!btn) return;
     const takeId = btn.getAttribute("data-cancel");
     btn.disabled = true;
+    let cancelNote;
     try {
-      await apiFetch(`job/${characterId}/${actionId}/${takeId}/cancel`, { method: "POST", body: {}, keyed: true });
-      rows.set(takeId, await apiFetch(`job/${characterId}/${actionId}/${takeId}`));
+      const out = await apiFetch(`job/${characterId}/${actionId}/${takeId}/cancel`, { method: "POST", body: {}, keyed: true });
+      if (!out.providerConfirmed) cancelNote = `Not cancelled: ${out.reason ?? "the provider did not confirm it"}`;
+      rows.set(takeId, { ...rows.get(takeId), cancelNote });
+      await refresh(takeId);
       draw();
     } catch (err) {
       // A 403/500/network failure is NOT a no-op — say so on the row before re-enabling the button,
@@ -254,18 +277,13 @@ async function pollTakes({ characterId, actionId }, initial, container) {
     }
   });
   draw();
-  const live = [...rows.values()].filter((r) => !TERMINAL.has(r.jobState)).map((r) => r.takeId);
-  for (let round = 0; round < 600 && live.length; round++) {
-    await new Promise((r) => setTimeout(r, 2000));
-    for (const takeId of [...live]) {
-      try {
-        const rec = await apiFetch(`job/${characterId}/${actionId}/${takeId}`);
-        rows.set(takeId, rec);
-        if (TERMINAL.has(rec.jobState)) live.splice(live.indexOf(takeId), 1);
-      } catch {
-        live.splice(live.indexOf(takeId), 1);
-      }
-    }
-    draw();
+  // As long as the window is open: a video can take hours, and a lost request is only tried again.
+  const open = () => [...rows.values()].filter((r) => !TERMINAL.has(r.jobState));
+  for (let round = 0; open().length; round++) {
+    await new Promise((r) => setTimeout(r, round < FAST_ROUNDS ? 2000 : 10_000));
+    if (!container.isConnected) return;
+    const before = JSON.stringify([...rows.values()]);
+    for (const { takeId } of open()) await refresh(takeId).catch(() => {});
+    if (JSON.stringify([...rows.values()]) !== before) draw(); // else a message on a row stays
   }
 }

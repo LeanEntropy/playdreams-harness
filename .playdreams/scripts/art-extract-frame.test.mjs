@@ -282,8 +282,15 @@ test("a disqualifying region: EXIT 1 and NO file on disk", () => {
   const { dir, frames } = noisyFixture();
   const out = join(dir, "extracted");
   const code = run([
-    "--frames", frames, "--out", out,
-    "--region", "0.2,0.2,0.5,0.5", "--label", "tile-face", ...RIGHTS,
+    "--frames",
+    frames,
+    "--out",
+    out,
+    "--region",
+    "0.2,0.2,0.5,0.5",
+    "--label",
+    "tile-face",
+    ...RIGHTS,
   ]);
   assert.equal(code, 1, "a disqualified region must exit nonzero");
   const files = readdirSync(out);
@@ -303,9 +310,16 @@ test("--allow-baked-region emits a DIFFERENT artifact, named and classified apar
   const { dir, frames } = noisyFixture();
   const out = join(dir, "extracted");
   const code = run([
-    "--frames", frames, "--out", out,
-    "--region", "0.2,0.2,0.5,0.5", "--label", "tile-face",
-    "--allow-baked-region", ...RIGHTS,
+    "--frames",
+    frames,
+    "--out",
+    out,
+    "--region",
+    "0.2,0.2,0.5,0.5",
+    "--label",
+    "tile-face",
+    "--allow-baked-region",
+    ...RIGHTS,
   ]);
   assert.equal(code, 0, "the lower rung, taken deliberately, is not a failure");
   const files = readdirSync(out);
@@ -324,8 +338,15 @@ test("a clean region is unaffected: exit 0, promotable, under its own name", () 
   const { dir, frames } = fixture();
   const out = join(dir, "extracted");
   const code = run([
-    "--frames", frames, "--out", out,
-    "--region", "0.25,0.55,0.5,0.4", "--label", "button-disc", ...RIGHTS,
+    "--frames",
+    frames,
+    "--out",
+    out,
+    "--region",
+    "0.25,0.55,0.5,0.4",
+    "--label",
+    "button-disc",
+    ...RIGHTS,
   ]);
   assert.equal(code, 0);
   const files = readdirSync(out);

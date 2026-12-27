@@ -62,15 +62,22 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `capability-matrix.mjs` | capability-matrix — the intake honesty ledger (plan v2 §8, I1). It does NOT build any of these dimensions. It records WHAT IS KNOWN about each one and | `--observations` `--out` `--root` `--force` `--evaluate` `--matrix` `--dimensions` |
 | `capability-report.mjs` | Capability reporting, stage 2 (generalize): the agent's CLI. `show` prints the pending change sets with their keys and the rules; `fill` takes the agent's one JSON document and, e… | — |
 
+## capacitor
+
+| Script | Purpose | Key flags |
+|---|---|---|
+| `capacitor-doctor.mjs` | Checks whether this computer can build a JS game as an Android app with Capacitor. Changes nothing. | `--capacitor` `--id` `--release` `--root` `--dir` |
+| `capacitor-verify.mjs` | Checks a finished Android app of a JS game: the file itself, not what went into it. | `--id` `--release` `--file` `--project` `--root` `--dir` |
+
 ## characters
 
 | Script | Purpose | Key flags |
 |---|---|---|
 | `characters-engine.mjs` | characters-engine — install or check the Character Studio engine runtime in this project's game. | `--engine` `--dry-run` `--force` |
-| `characters-godot-proof.mjs` | characters-godot-proof — prove a published character works in Godot. In a scratch repo under the project tmp dir it publishes the character (plus two face fixtures) through the pl… | `--character` `--repo` `--keep` `--report` |
+| `characters-godot-proof.mjs` | characters-godot-proof — prove a published character works in Godot. In a scratch repo under the project tmp dir it publishes the character (plus two face fixtures) through the pl… | `--old-runtime` `--character` `--repo` `--keep` `--report` |
 | `characters-inspect-publish.mjs` | characters-inspect-publish — verify a published Character Studio export folder offline. | — |
 | `characters-job-smoke.mjs` | characters-job-smoke — real-Blender proof for Character Studio local jobs (characters-blender.mjs on blender-run.mjs). In a scratch copy under the project tmp dir it runs: | `--keep` |
-| `characters-unity-proof.mjs` | characters-unity-proof — prove a published character works in Unity 6. In a scratch repo under the project tmp dir it creates a throwaway Unity project, installs the package with | `--character` `--repo` `--keep` `--report` |
+| `characters-unity-proof.mjs` | characters-unity-proof — prove a published character works in Unity 6. In a scratch repo under the project tmp dir it creates a throwaway Unity project, installs the package with | `--old-runtime` `--character` `--repo` `--keep` `--report` |
 
 ## clip2
 
@@ -88,7 +95,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `companion-page.mjs` | Authored Companion PAGES are data, not HTML. A page is a small JSON doc: | — |
 | `companion-publish.mjs` | Publishes the built Companion site + every asset its authored sources reference into a private Cloudflare R2 bucket, namespaced under | — |
 | `companion-router.mjs` | The Companion host-router: one always-on local service behind the tunnel. The tunnel maps *-companion.<base domain> -> here; this demuxes by subdomain to the | — |
-| `companion-serve.mjs` | Sprite Studio's mount lives in its own module: this file stays the Companion's server, and the wiring — which is where the whole token-gate story becomes true or stays theoretical… | — |
+| `companion-serve.mjs` | The Companion local server: serves the static site AND closes the bi-directional loop. It binds 127.0.0.1 ONLY (a dev tool, never exposed) and serves files from | — |
 
 ## conformance
 
@@ -150,7 +157,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | Script | Purpose | Key flags |
 |---|---|---|
 | `engine-detect.mjs` | Pure engine detection for an arbitrary project directory. Used by onboard.mjs (and reusable by /select-engine). Markers: Godot `project.godot` (config_version 5 = 4.x, 4 = 3.x; fe… | — |
-| `engine-reconcile.mjs` | GODOT-ONLY. Every store below is Godot's (config engineVersions.godot, engine-maps/godot.json, scope-state, project.godot), so callers must gate on the resolved engine — the Sessi… | `--downgrade` |
+| `engine-reconcile.mjs` | GODOT-ONLY. Every store below is Godot's (config engineVersions.godot, engine-maps/godot.json, scope-state, project.godot). | `--downgrade` |
 | `engine-switch.mjs` | Switch THIS project to another engine (installs its files, removes the old engine's) in ONE step. | `--source` `--engine-version` `--dry-run` `--no-tools` `--no-project` `--force` |
 | `engine-track.mjs` | Switch THIS project onto an engine's track, in place:  node .playdreams/scripts/engine-track.mjs web [--dry-run] [--no-project]. Used by engine-switch.mjs (`/select-engine`, `/new… | `--dry-run` `--no-project` `--engine` `--prune` |
 | `engine-version.mjs` | Single source of truth for a project's Godot engine version: the BINARY. The version is DERIVED from `godot --version` (authoritative), never stored redundantly. Consumers read th… | `--version` |
@@ -169,7 +176,8 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 |---|---|---|
 | `export-android.mjs` | Build a SIGNED Android artifact from any Godot project, headless. Self-discovers the JDK, SDK, and keystore (see android-toolchain.mjs) and feeds Godot the env vars that make it s… | `--project` `--preset` `--release` `--no-verify` `--no-verify-manifest` `--no-verify-engine` `--track` `--install-android-build-template` |
 | `export-ios.mjs` | Stage 1 of the two-stage iOS build: drive Godot's PROJECT-ONLY iOS export from any Godot project, headless, and prove what came out. Godot does NOT emit an `.ipa` — its `.xcarchiv… | `--project` `--preset` `--out` `--team-id` `--version` `--short-version` `--require-framework` `--no-verify-engine` |
-| `export-smoke.mjs` | Target-aware + capability-aware export gate: builds only the platforms the project DECLARED (scope-state.targets) that are also BUILDABLE on this box, | — |
+| `export-smoke.mjs` | Builds only the platforms the project DECLARED (scope-state.targets) that this computer can BUILD, and skips the rest with a logged reason. | `--release` |
+| `export-windows.mjs` | Build a Windows release of a Godot game: a checked .zip with its sha256, ready to hand to players. | `--add-preset` `--release` `--track` `--preset` `--project` `--no-verify-engine` |
 
 ## feature
 
@@ -188,8 +196,8 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 
 | Script | Purpose | Key flags |
 |---|---|---|
-| `figma/figma-export-godot.mjs` | Emit a Godot 4.6 .tscn from a canonical Figma UI tree. The engine-agnostic front-half (fetch a Figma frame + flatten to the canonical tree) lives in | — |
-| `figma/figma-export-unity.mjs` | Emit a UGUI screen from a canonical Figma UI tree (the same canonical tree the Godot exporter consumes — see ./figma-canonical.mjs). Figma is the source of | — |
+| `figma/figma-export-godot.mjs` | Figma frame -> Godot 4 scene (.tscn), one node per layer. | `--frame` `--screen` `--force` `--beside` `--dry-run` |
+| `figma/figma-export-unity.mjs` | Figma frame -> Unity UGUI prefab, one GameObject per layer. | `--frame` `--screen` `--force` `--beside` `--dry-run` |
 
 ## footage
 
@@ -287,7 +295,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `jen-frames-check.mjs` | jen-frames-check — measure an animation before it ships: frame order (numeric, gaps, duplicates), the loop seam of a chosen window (or --suggest the tightest closing windows), and… | `--suggest` `--align` `--max-loop-gap` `--loop-gap-ratio` `--frames` `--in` `--out` `--min-len` |
 | `jen-frames-ffmpeg.mjs` | jen-frames-ffmpeg — ffmpeg discovery, preflight and frame extraction. | — |
 | `jen-generate-cli.mjs` | Native CLI for jen-generate — generate one asset or a batch from args/JSON, resolving backend/key/pricing from the single .env config (jen-config). Replaces the ad-hoc driver | `--prompt` `--out` `--batch` `--probe` `--probe-live` `--background` `--transparency` `--output-format` |
-| `jen-import-presets.mjs` | Godot 4.6+ asset-import preset writer. | — |
+| `jen-import-presets.mjs` | Godot 4.6+ asset-import preset writer. | `--repair` |
 | `jen-inspiration-check.mjs` | jen-inspiration-check — validate one inspiration-protocol record (Prime -> Widen -> Choose) before its directions are presented: schema-valid, reflexes named and ruled out, 2 to 5… | `--surface` `--root` |
 | `jen-make-tileable.mjs` | jen-make-tileable — finish a generated texture so it tiles, then prove it with the seam measure and a 3x3 preview. | `--grid` `--flatten` `--regular` `--size` `--out` `--json` |
 | `jen-prefab-to-figma-upload.mjs` | jen-prefab-to-figma-upload — DETERMINISTIC, ZERO-LLM image byte transfer (the cross-platform Node alternative to figma-build/upload.sh; needs no curl/jq), the | `--urls` `--concurrency` `--dry-run` |
@@ -352,12 +360,19 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `migrate-claude-md.mjs` | A track engine (web) ships a slim CLAUDE.md with a track region instead of the doctrine split, so it is never "legacy": only whether its track region is present. | — |
 | `migrate-layout.mjs` | Migrate a project from the pre-restructure layout (.civi/ .jen/ tracking/ docs/companion/ memory/ docs/session-notes.md at the root) to the consolidated | `--dry-run` `--apply` |
 
+## mobile
+
+| Script | Purpose | Key flags |
+|---|---|---|
+| `mobile-release.mjs` | Mobile release: turns a JS game into an Android app with Capacitor, and puts it on a phone. | `--id` `--app-id` `--name` `--orientation` `--capacitor` `--last-version-code` `--source` `--install` |
+| `mobile-ui-check.mjs` | mobile-ui-check — the decidable half of mobile game UI, measured on the artifacts that exist: | `--safe-area-root` `--project` `--json` `--require` |
+
 ## model
 
 | Script | Purpose | Key flags |
 |---|---|---|
 | `model-report.mjs` | Groups rows by model×taskType and computes pass/fail/partial counts + passRate. | — |
-| `model-router.mjs` | Per-task-type model tiers. The split: | — |
+| `model-router.mjs` | Per-task-type model tiers. A project changes a task's model with the `routing` section of .playdreams/config.json ("routing": { "implement": "fable" }), never here. The split: | — |
 
 ## placeholder
 
@@ -502,6 +517,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 
 | Script | Purpose | Key flags |
 |---|---|---|
+| `studio-extension.mjs` | studio-extension — make and check a game's own settings for the Art Studio's Characters tab (Game look). | `--engine` `--label` `--effect` `--live` `--character` `--json` `--root` |
 | `studio-jen-run.mjs` | The dedicated Jen session's wrapper: the tab script a terminal window runs (lib/terminal-script.mjs) calls `node studio-jen-run.mjs <ticket id>` in the studio home. It claims the… | — |
 | `studio-jen.mjs` | The dedicated Jen studio session from the command line (the MCP tools studio_jen_open/close/status do the same from a session): | `--resume-id` `--dry-run` `--json` `--apply` `--digest` |
 | `studio-launch.mjs` | Studio launcher: starts Claude Code with the playdreams channel loaded, so studio chat from the artist arrives live in the session (it still needs `studio.channelPush: true` in co… | `--dangerously-load-development-channels` |
@@ -511,7 +527,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 
 | Script | Purpose | Key flags |
 |---|---|---|
-| `teardown-leak-guard.mjs` | teardown-leak-guard — find material extracted from a reference app in the project: an exact copy of any file in a teardown manifest, a tracked file inside a teardown directory, or… | `--release` `--manifest` `--repo` `--ship-dir` `--config` `--fast` `--json` |
+| `teardown-leak-guard.mjs` | teardown-leak-guard — find material extracted from a reference app in the project: an exact copy of any file in a teardown manifest, a tracked file inside a teardown directory, or… | `--manifest` `--repo` `--ship-dir` `--config` `--fast` `--json` |
 | `teardown-ledger.mjs` | teardown-ledger — validate a reference-teardown CONFIDENCE LEDGER (JSONL) and the findings-to-decisions table that cites it; print the cross-track work orders. | `--ledger` `--decisions` `--manifest` `--work-orders` `--json` |
 | `teardown-manifest.mjs` | teardown-manifest — the teardown's record of consent and of content. | `--slug` `--by` `--verbatim` `--identity` `--source` `--source-kind` `--exclude` `--dir` |
 | `teardown-status.mjs` | teardown-status — the reference-teardown preflight the skill runs first. | `--json` |
@@ -559,6 +575,8 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 |---|---|---|
 | `unity-art-import.mjs` | unity-art-import — ship versioned import rules so art Jen generates lands in a Unity project with the right settings and no Inspector work: an Editor-only AssetPostprocessor (Play… | `--force` `--unity-dir` `--ppu` `--pixel-art` `--no-pixel-art` `--dry-run` |
 | `unity-batch-compile.mjs` | Editor-CLOSED Unity compile check — the option when the Unity MCP editor bridge is not running. | `--project` `--unity` `--log` `--expect-artifact` `--timeout-ms` `--root` `--no-record` |
+| `unity-build.mjs` | Build a Unity project for Android or Windows from the command line, and check what came out. | `--project` `--target` `--out` `--profile` `--unity` `--copy` `--timeout-ms` `--no-record` |
+| `unity-test.mjs` | Run a Unity project's tests with the editor CLOSED, and say what the run proves. | `--project` `--mode` `--results` `--filter` `--unity` `--log` `--timeout-ms` |
 | `unity-verify-record.mjs` | Unity's feature-verify record writer — the wrap-CLI that makes the Unity lane's {smoke, tests, capture} record TOOL-AUTHORED instead of free-typed by the agent. | `--from-tests-run` `--section` `--png` `--input` |
 
 ## update
@@ -573,7 +591,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | Script | Purpose | Key flags |
 |---|---|---|
 | `verify-feature.mjs` | The per-section CHECKS table, the owed sections and the re-derivation helpers live in their own module (300-line cap). | — |
-| `verify-ipa.mjs` | Tier 0 for iOS: the STATIC gate on the signed `.ipa` the CI job just built, run in the job, before anything is uploaded. It is the closest honest analogue of the Android Tier-0 ma… | `--artifact` `--bundle-id` `--team-id` `--json` |
+| `verify-ipa.mjs` | Tier 0 for iOS: the STATIC gate on the signed `.ipa` the CI job just built, run in the job, before anything is uploaded. It is the closest honest analogue of the Android Tier-0 ma… | `--artifact` `--bundle-id` `--team-id` `--sdk-floor` `--json` |
 | `verify-manifest.mjs` | Tier-0 post-export manifest verification gate for the Android AAB. WHY: three signed AABs shipped to Google Play were unlaunchable — undetected because the pipeline verified only… | — |
 
 ## vfx
@@ -590,6 +608,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `web-dev-server.mjs` | Vite dev-server lifecycle manager for the web engine lane (Phaser/three.js prototypes). Every prototype is an explicit `--dir <abs>` — there is no | `--dir` |
 | `web-playtest-publish.mjs` | Publishes a web-lane prototype's `dist/` build as a Companion PLAYTEST session — the web-lane analog of the Godot playtest-round recipe | `--notify` `--prototype` `--dir` `--no-build` `--question` `--title` `--summary` `--caption` |
 | `web-release-guard.mjs` | Fails when a dev / tweak panel leaked into a web prototype's release build (the recipe in engines/web/agent-extensions/_threejs-engineering.md § Dev / tweak panel). A `?tweak=1` q… | `--marker` |
+| `web-release.mjs` | Web release: the production build of a JS game, as a static folder that any host can serve. | `--id` `--name` `--source` `--dir` `--root` |
 
 ## misc
 
@@ -604,7 +623,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `audit-package.mjs` | Tier-0.5 packaged-contents audit — the BLOCKING FLOOR that catches the dead-but-non-crashing class (D2/D3): an autoload script, a GDExtension descriptor, `extension_list.cfg`, or… | — |
 | `auto-memory.mjs` | auto-memory.mjs — Claude Code's auto-memory index for this project: where it is, how full it is, and (opt-in) a provably lossless compaction. Deterministic code, never a model. Th… | `--where` `--audit` `--archive` `--apply` `--base` `--backup-dir` `--prune-backups` |
 | `budget.mjs` | budget — the spend limits (costLedger in .playdreams/config.json) from the terminal. | `--monthlyBudgetUsd` `--reason` `--model` `--limit` `--request` |
-| `build-verify.mjs` | build-verify — no distribution build ships with failing feature checks or unresolved accepted work, and every build records exactly what it was verified against. | `--version` `--project` `--root` `--json` `--artifact` |
+| `build-verify.mjs` | build-verify — every build records exactly what it was verified against, and no build with failing feature checks or unresolved accepted work is uploaded to a store. | `--version` `--project` `--root` `--json` `--artifact` |
 | `bundletool.mjs` | Shared resolver + runner for Google's `bundletool` — the foundation the Android release-verification system (manifest gate, launch smoke, package audit) builds on. One job: hand c… | — |
 | `camera-depth-lint.mjs` | camera-depth-lint — assert every 3D camera in the game declares its depth range, and that the range is narrow enough for the depth buffer to separate coplanar surfaces. | `--max-ratio` `--json` |
 | `check-verdict.mjs` | check-verdict — ONE canonical verdict line for every headless check scene, and the grep that reads it honestly (idx35, subsumes idx55). | — |
@@ -634,6 +653,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `layout-diff.mjs` | layout-diff — THE CONVERGENCE METRIC. It diffs two artifacts produced by the SAME analyser (footage-reference-layout) — one over the reference game's footage, one | — |
 | `legal-risk-classify.mjs` | legal-risk-classify — plan v2 §10. Produces a RISK CLASSIFICATION RECORD and nothing more. It is NOT a legal control and the harness never calls it one: a | — |
 | `lib/codex-mcp-config.mjs` | The Codex project config for the unified `playdreams` server (plan decision 10): mcp-build.mjs writes `.codex/config.toml` `[mcp_servers.playdreams]` with `command = "node"` and t… | — |
+| `lib/update-flow.mjs` | The update from one command: try it on a copy of the project, ask the user about real conflicts, then write everything at once. Started by lib/update-bridge.mjs from the NEW relea… | `--stage` |
 | `lib/vite-resolve-child.mjs` | Child process for lib/vite-resolve.mjs: load the PROTOTYPE'S OWN Vite and resolve its real config the way `vite dev` would, then print { envPrefix, envDir, define, exposed } as JS… | — |
 | `local-launch-smoke.mjs` | Tier 1 — packaged-artifact LAUNCH + RENDER smoke. Prove a signed AAB actually LAUNCHES and renders REAL game content on a real Android GPU (physical device or an AVD with `-gpu ho… | `--artifact` `--serial` `--package` `--frames` `--wait` `--boot-avd` `--keep` `--allow-uninstall` |
 | `marketing-shots.mjs` | Store-image production tool — Dani's Option-A image pipeline (plan → capture → derive → place → check). Deterministic, zero-dep: it FEEDS the store-deploy layer byte-for-byte (nev… | `--project` `--store` `--tablets` `--shot` `--icon` `--feature-graphic` `--slot` `--text` |
@@ -642,13 +662,14 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `measurement.mjs` | MEASUREMENT WITH AN EXIT. A measure-first feature ships with a committed registry entry — the question, the telemetry `kind` that samples it, minSamples, a concludeBy date and the… | `--decision` `--until` `--reason` |
 | `metrics-pull.mjs` | metrics-pull — Dani's pull of MEASURED store and analytics metrics into one long-format CSV. | `--source` `--since` `--until` `--retention-days` `--dry-run` `--out` `--project` |
 | `migrations/gds-stories.mjs` | The GDS production half is retired (plan 8.3): an unfinished legacy GDS story becomes a native plan (lib/gds-story-bridge.mjs) that /execute-plan finishes. Run by update-harness t… | `--check` `--root` |
+| `migrations/ios-workflow-notice.mjs` | Says once, after an update, which lines of the project's own iOS workflow still stop a build over a finding, and the edit that changes it (lib/ios-workflow-stops.mjs). It never ch… | `--root` |
 | `migrations/pd-gdk.mjs` | The PD MCP rename migration (lib/mcp-renamed.mjs RENAMED). Immediate renames move in .mcp.json at once. pd-game-design-knowledge is added from the composed base; the old design-kn… | `--root` `--status` `--json` |
 | `migrations/playdreams-mcp.mjs` | The unified `playdreams` MCP migration (plan Phase 4, Migration and rollout item 2), modelled on migrations/pd-gdk.mjs and run by update-harness through post-update.mjs (lib/updat… | `--root` `--status` `--json` |
 | `migrations/release-ledger.mjs` | The publish-ledger move (lib/release-ledger-migrate.mjs): .playdreams/var/dani/publish-ledger.jsonl and publish-snapshots/ go to .playdreams/var/release/, which the release tool s… | `--root` |
 | `milestones.mjs` | milestones — the ONE writer of .playdreams/var/tracking/milestones.jsonl, the phase-boundary log that /game-status, /promote, vfx-readiness and the store-listing skill READ but no… | `--phase` `--note` `--prototype` `--again` `--list` `--root` |
-| `mobile-ui-check.mjs` | mobile-ui-check — the decidable half of mobile game UI, measured on the artifacts that exist: | `--safe-area-root` `--project` `--json` `--require` |
 | `mockup-parse.mjs` | mockup-parse — turn READINGS extracted from an edited HTML/CSS mockup into the normalized diff shape ui-diff-apply consumes. The HTML round-trip works like this: ui-mockup-edit re… | — |
 | `motion-verdict.mjs` | Motion/feel verdict (B1): consumes a burst of frames (decoded via the zero-dep png-codec) and answers the question a single still cannot — did the | — |
+| `newer-pack-allow.mjs` | newer-pack-allow: the USER allows one release file whose game pack is too new for the harness to read ("not checked"). Nothing else can be allowed here: a readable pack with unapp… | `--artifact` `--reason` |
 | `notify.mjs` | Telegram is the ONLY push channel the harness has — there is no second surface to fall back to (the site itself is pull-only, and nothing else reaches the user off | `--notify` |
 | `onboard.mjs` | PHASE 1 of "onboard the harness into an EXISTING game project" — run from a fresh harness clone, targeting the game path:  node .playdreams/scripts/onboard.mjs <game-path> [--engi… | `--engine` `--game-dir` `--yes` `--dry-run` |
 | `opus-compat-migrate.mjs` | opus-compat-migrate — convert a harness-installed project's prompt artifacts from Opus-4.8-era tuning to wording that is correct on EVERY Opus version, Opus 5 included. | `--root` `--apply` |
@@ -660,11 +681,11 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `playable-worktree.mjs` | playable-worktree — THE DIRECTOR ALWAYS HAS A RUNNING VERSION. | `--root` `--json` `--path` `--at` `--to` `--force` |
 | `playdreams-mcp/server.mjs` | Unified local `playdreams` MCP server: stdio front + config-driven tool registry. | — |
 | `playtest-synthesis.mjs` | playtest-synthesis — turn one playtest round's EXPORTED files into a prioritized fix list. | `--session` `--out` `--json` `--replies` `--sessions` `--verify` `--root` |
-| `post-update.mjs` | post-update — the INSTALLED post-update runner: runs lib/update-post-steps.mjs POST_STEPS from the tree an update just wrote, once per installed commit. | `--apply` `--root` `--force` `--status` |
+| `post-update.mjs` | post-update — the INSTALLED post-update runner: runs lib/update-post-steps.mjs POST_STEPS from the tree an update just wrote, once per update, then regenerates .claude/ (REPROJECT… | `--apply` `--root` `--force` `--status` |
 | `postcards/replay.mjs` | Re-pose one recorded frame from its replay record (no re-sampling) and check it resolves to the same pose. | `--config` `--record` `--out` |
 | `postcards/sample.mjs` | Capture seeded, reachable player views (postcards) on the real GPU. | `--config` `--set` `--limit` `--heldout` `--nonce` `--run` `--seeds` |
 | `postcards/sheet.mjs` | Auto flags + contact sheet + side-by-side sheet for a sampler run. | `--config` `--run` |
-| `preflight-ios.mjs` | iOS SOURCE preflight: everything an iOS release needs that is decidable from committed project source, on any OS, before a macOS runner spends its time — preset, icons, privacy/AT… | `--project` `--preset` `--short-version` `--distribution` `--json` |
+| `preflight-ios.mjs` | iOS SOURCE preflight: everything an iOS release needs that is decidable from committed project source, on any OS, before a macOS runner spends its time — preset, icons, privacy/AT… | `--project` `--preset` `--short-version` `--distribution` `--before-build` `--json` |
 | `preflight.mjs` | Toolchain preflight: what can this box actually build? Pure, injectable, exit-0 informational. The export gate (export-smoke.mjs) builds only targets that are | — |
 | `proc-lease.mjs` | Owned-process leases (lib/proc-lease.mjs): list them, or close the ones the harness still owns. | `--kind` `--owned-only` |
 | `projection-build.mjs` | Canonical-layer projection build. | — |
@@ -676,7 +697,9 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `resolve-sidecars.mjs` | Resolve the <file>.harness-new sidecars an update leaves behind as an exact 3-WAY MERGE. | `--apply-safe` |
 | `scratch-dir.mjs` | scratch-dir — a per-dispatch scratch directory no other live owner can share (I290). | `--owner` `--base` |
 | `scripts-index-build.mjs` | Generate .playdreams/agent-extensions/scripts-index.md — an on-demand index of every agent-invocable CLI script under .playdreams/scripts/ (name, one-line purpose, key flags), | `--check` |
+| `secret-in-build.mjs` | secret-in-build: the USER lets a build go on although a password or key is inside it. One finding, one platform, the next build (or, with --step upload, the upload of the build th… | `--step` `--platform` `--file` `--name` `--reason` `--ci` `--root` |
 | `sequence-verdict.mjs` | sequence-verdict — does a candidate frame burst still behave like the APPROVED reference burst? Pure core + CLI. Bursts are aligned by their EVENT MARKERS, never by frame index: a… | `--candidate` `--reference` `--scenario` `--json` |
+| `set-godot-bin.mjs` | Set GODOT_BIN without opening .env by hand: | — |
 | `slack-deliver.mjs` | Deliver a build artifact (or any file) to a Slack channel, so a human can install it on a real device. Artifact-agnostic: .apk, .aab, .ipa, a zip, a screenshot, a log — anything o… | `--channel` `--title` `--comment` `--keep` `--json` `--help` |
 | `smoke-import.mjs` | Post-update smoke gate: import every shipped .mjs in the INSTALLED tree and report what fails. | — |
 | `solvency-sim.mjs` | solvency-sim — the pure, deterministic economy-verdict module (motion-verdict.mjs shape). For each declared player segment it walks an EXPECTED-VALUE trajectory (no randomness — r… | — |
@@ -685,12 +708,12 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `studio.mjs` | studio — open Art Studio without a Claude Code or Codex session. | `--route` `--section` |
 | `surface-validate.mjs` | Structural validation of a baked surface set. Every claim the bake makes about its own output is checked here in code rather than asserted in prose (doctrine #8): tileability | `--dir` `--surface` |
 | `telemetry.mjs` | Unified harness telemetry — ONE typed, append-only event log for every usage signal that isn't already covered by harness-insights.jsonl / model-runs.jsonl / | — |
-| `test-first.mjs` | test-first — test-first acceptance + test integrity for a feature, in code (plan 8.1, safeguards 2 + 3). The native loop (/execute-plan) writes tests before code; this makes | `--feature` `--tests` `--test` `--accept` |
+| `test-first.mjs` | test-first — test-first acceptance + test integrity for a feature, in code (plan 8.1, safeguards 2 + 3). It makes the red RUN a recorded fact, refuses a "red" that already passes,… | `--feature` `--tests` `--test` `--accept` |
 | `text-overlay.mjs` | text-overlay — render a JSON overlay payload (strict Mustache variables; plain or rich HTML/CSS text) to a transparent PNG with letter-perfect glyphs, and embed the payload in the… | `--payload` `--out` `--read` |
 | `tool-currency.mjs` | tool-currency — which external tools this project uses, how current each is, and the offered update. ADVISORY, never a gate: the harness recommends; the user decides and applies. | `--json` `--offline` `--dry-run` `--days` `--finish` `--root` |
 | `tracked-check.mjs` | Did a relocation silently UNTRACK the files? Decidable from `git ls-files`, so it is a check and not a reminder (doctrine Non-negotiable #8). Forty tracked art files — an approved… | — |
 | `transcript-search.mjs` | SEARCH THIS PROJECT'S OWN PAST SESSIONS. A lexical (BM25) query over the transcripts Claude Code already keeps for this project and its worktrees, so a needle fact from an earlier | `--session-id` `--build` `--status` `--session` `--role` `--since` `--limit` `--context` |
-| `upgrade-engine.mjs` | Backs /upgrade-engine [version] [--downgrade]: VERIFY a Godot version in this project, then promote it. It refuses a version below the floor, one the active binary (.env GODOT_BIN… | `--downgrade` |
+| `upgrade-engine.mjs` | Backs /upgrade-engine [version] [--downgrade] [--fix-record]: VERIFY a Godot version in this project, then promote it. It refuses a version below the floor, one the active binary… | `--downgrade` `--fix-record` `--accept-failing` |
 | `vacuity-lint.mjs` | A check whose subject is a DISCOVERED set reports success in proportion to how badly its discovery broke: enumerate nothing, iterate nothing, assert nothing, pass. Three of the fo… | — |
 | `video-read.mjs` | video-read — the `/read-video` composer's command surface. Eight subcommands, whose synopsis is `USAGE` in `video-read-argv.mjs` and is printed by `--help`: the module that owns w… | `--help` `--video` `--fps` `--width` `--spans` `--clip-id` `--what` `--resolution` |
 | `warm-worktree.mjs` | Warm a fresh git-worktree's engine import-cache from an existing warm checkout, so the editor's first open is a ~2-minute reimport-the-diff instead of a 40-minute cold import. | `--from` `--force` `--dry-run` `--sync-back` `--import` |

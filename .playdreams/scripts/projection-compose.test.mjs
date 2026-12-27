@@ -34,8 +34,8 @@ function overlayFs(over) {
 test("a corrupt capabilities.json: no agent is written, each persona is reported, the rest projects", () => {
   const fsLike = overlayFs({ [CAPS]: "{ corrupt" });
   const { written, stale, errors } = build({ fsLike, root: HARNESS_ROOT, engines: null });
-  const agents = [...fsLike.writes.keys()].filter((p) => p.startsWith(".claude/agents/"));
-  assert.deepEqual(agents, [], "no agent file written");
+  const agents = [...fsLike.writes.keys()].filter((p) => /^\.claude\/agents\/(?!pd-)/.test(p));
+  assert.deepEqual(agents, [], "no persona file written");
   assert.deepEqual(errors.map((e) => e.slice(0, e.indexOf(": "))).sort(), [
     ".claude/agents/civi.md",
     ".claude/agents/dani.md",
@@ -60,7 +60,7 @@ test("a role body that drops a required base fragment is not projected; the rest
     assert.ok(body.includes(`{{> ${name}}}`));
     const fsLike = overlayFs({ [rel]: body.replace(`{{> ${name}}}`, "") });
     const { errors } = build({ fsLike, root: HARNESS_ROOT, engines: null });
-    const agents = [...fsLike.writes.keys()].filter((p) => p.startsWith(".claude/agents/"));
+    const agents = [...fsLike.writes.keys()].filter((p) => /^\.claude\/agents\/(?!pd-)/.test(p));
     assert.deepEqual(agents.sort(), [".claude/agents/dani.md", ".claude/agents/jen.md"]);
     assert.equal(errors.length, 1);
     assert.match(

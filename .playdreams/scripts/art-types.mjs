@@ -113,7 +113,7 @@ function pushIf(errors, cond, msg) {
 /** One art element against the contract. Returns the list of violations. */
 export function validateElement(el, index = 0) {
   const errors = [];
-  const at = (m) => `element[${index}] ${el && el.id ? `"${el.id}"` : ""}: ${m}`;
+  const at = (m) => `element[${index}] ${el?.id ? `"${el.id}"` : ""}: ${m}`;
   if (!el || typeof el !== "object") return [at("not an object")];
   pushIf(errors, typeof el.id !== "string" || !el.id, at("id must be a non-empty string"));
   pushIf(errors, typeof el.entity !== "string" || !el.entity, at("entity must be non-empty"));
@@ -183,8 +183,8 @@ export function validateElement(el, index = 0) {
       pushIf(
         errors,
         typeof t.action !== "string" || !t.action,
-        at('trigger.action required (may be "unknown")',
-      ));
+        at('trigger.action required (may be "unknown")'),
+      );
       pushIf(
         errors,
         !PROVENANCE.includes(t.provenance) && t.provenance !== "unknown",
@@ -201,13 +201,13 @@ export function validateElement(el, index = 0) {
       pushIf(
         errors,
         !Number.isInteger(p.layers) || p.layers < 1,
-        at("parallax.layers must be >= 1",
-      ));
+        at("parallax.layers must be >= 1"),
+      );
       pushIf(
         errors,
         typeof p.evidence !== "string" || !p.evidence,
-        at("parallax.evidence required",
-      ));
+        at("parallax.evidence required"),
+      );
     }
   }
   if (el.kind === "animated-character") {

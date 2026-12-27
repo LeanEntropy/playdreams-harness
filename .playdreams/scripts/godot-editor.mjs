@@ -9,9 +9,10 @@ import "./lib/script-run.mjs";
 // the active bridge adapter's first port key — the same key and port mcp-env-launch.mjs gives the
 // bridge server, so both ends agree with no OS variable. The port is checked first: free, or held by
 // this project's bridge/editor, proceeds; held by anything else refuses with the fix (set
-// editorBridgePort to a number). GODOT_BIN comes from the project .env (an OS var is the fallback).
+// editorBridgePort to a number). Another Godot than the game's: `warning` says so. GODOT_BIN comes from the project .env (an OS var is the fallback).
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { versionFromBin } from "./engine-version.mjs";
 import {
   bridgePortEnv,
   bridgePortFor,
@@ -20,6 +21,7 @@ import {
   portDecision,
 } from "./lib/bridge-port-derive.mjs";
 import { activePortSpec, probeBridgePort } from "./lib/editor-bridge-port.mjs";
+import { editorWarning, godotMismatch } from "./lib/engine-mismatch.mjs";
 import { spawn } from "./lib/env-child.mjs";
 import { resolveEnv } from "./lib/env-layers.mjs";
 import { readConfig, resolveGameRoot } from "./lib/game-dir-config.mjs";
@@ -47,6 +49,7 @@ export async function openEditor({
   probe = probeBridgePort,
   leaseFn = captureLease,
   derive,
+  versionFn = versionFromBin,
 } = {}) {
   const config = readConfig(root);
   const gameDir = resolve(resolveGameRoot(root));
@@ -56,6 +59,8 @@ export async function openEditor({
       ok: false,
       error: "GODOT_BIN is not set — add GODOT_BIN=<path to the Godot editor> to the project .env",
     };
+  const installed = versionFn(bin)?.majorMinor;
+  const warning = editorWarning(godotMismatch({ root, installed }));
   const spec = activePortSpec(root);
   let portEnv = {};
   let check = {};
@@ -99,7 +104,15 @@ export async function openEditor({
   child.unref?.();
   if (startError)
     return { ok: false, ...check, error: `could not start ${bin}: ${startError.message}` };
-  return { ok: true, pid: child.pid, gameDir, env: portEnv, leased: !!lease?.written, ...check };
+  return {
+    ok: true,
+    pid: child.pid,
+    gameDir,
+    env: portEnv,
+    leased: !!lease?.written,
+    ...check,
+    ...(warning ? { warning } : {}),
+  };
 }
 
 const USAGE = "usage: godot-editor.mjs open";

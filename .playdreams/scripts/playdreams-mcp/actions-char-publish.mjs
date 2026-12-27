@@ -22,10 +22,15 @@ const storeOf = (deps) => {
     throw fail(503, "NO_STUDIO", "the studio store is not mounted");
   return root;
 };
-// The plugin keeps its reasons private; only the two a caller can act on keep their code.
+// The plugin keeps its reasons private; only those a caller can act on keep their code.
+const ACTIONABLE = new Set([
+  "MANIFEST_MOVED",
+  "PLAN_CHANGED",
+  "MANIFEST_TOO_LARGE",
+  "VALUES_UNREADABLE",
+]);
 function refused(e) {
-  if (e?.code === "MANIFEST_MOVED" || e?.code === "PLAN_CHANGED")
-    return fail(409, e.code, String(e.message));
+  if (ACTIONABLE.has(e?.code)) return fail(409, e.code, String(e.message));
   if (e?.code === "NO_STUDIO") return e;
   return fail(
     409,

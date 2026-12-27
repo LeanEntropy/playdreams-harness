@@ -5,7 +5,7 @@
    appears. No web font is fetched: each family falls back to a local stack. */
 body.sprite-studio{
   --bg:#0E1014;--surface:#161920;--panel:#161920;--paper:#1C2029;--raise:#232833;
-  --ink:#EDEAE4;--ink-2:#A2A8B2;--dim:#6F7681;--line:#282D36;--border-2:#39404B;
+  --ink:#EDEAE4;--ink-2:#A2A8B2;--dim:#8A919C;--line:#282D36;--border-2:#39404B;
   --accent:#E0AC6B;--accent-hover:#E8BC85;--clay-soft:#8A6A42;--clay-tint:#241D14;--core:#9B8AD0;--core-tint:#211E2E;
   --good:#6FBF87;--good-tint:#16231A;--warn:#E0B44E;--bad:#E0705C;--bad-tint:#2A1714;
   --on-accent:#17130D;--video-bg:#000;--focus:rgba(224,172,107,.55);

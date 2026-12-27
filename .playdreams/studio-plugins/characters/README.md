@@ -2,13 +2,21 @@
 
 For a GLB with a body animation and a separate morph-weight clip, open **Animation**. Choose the body clip under the viewer, expand **Compare, crossfade & additive**, select the weight clip as B and click **Play B as face over A**. Both start at zero. The body sets the loop length and a shorter face clip holds its last key. Stop preview to restore the original playback.
 
-Open **Face** to inspect a head from the front, three-quarter view or profile. Entering Face stops playback at rest. Choose Both, Left or Right for paired Simple controls. Negative values on Frown / smile lower the corners. Mixed indicates different sides or opposing weights. Texture uses studio lighting, Clean shows unlit albedo and Shape highlights the last edited morph region on the wireframe. In game is unavailable. Drag the available ARKit sliders to preview a combination or choose Zero sliders. Leaving Face restores the original weights and camera. These previews are temporary.
+Open **Face** to inspect a head from the front, three-quarter view or profile. Entering Face stops playback at rest. Choose Both, Left or Right for paired Simple controls. Negative values on Frown / smile lower the corners. Mixed indicates different sides or opposing weights. Texture uses studio lighting, Clean shows unlit albedo and Shape highlights the last edited morph region on the wireframe. In game is unavailable. Drag the available ARKit sliders to preview a combination or choose Zero sliders. Leaving Face restores the original weights and camera. An expression you moved by hand returns with its sliders when you open Face again. Save it before you change characters.
 
-The 3D Character Studio is a stock Art Studio tab in PlayDreams, after Sprites. This is version 0.169.0.
+The 3D Character Studio is a stock Art Studio tab in PlayDreams, after Sprites. This is version 0.170.0.
 
 ### Viewer and playback
 
 It opens validated local revisions in an orbitable viewer. The height is measured at rest. Select a clip to loop it, adjust playback from 0.1× to 2×, or scrub to pause at a pose. Playback defaults to the embedded animation.
+
+Front, 3/4, Left, Right and Back on the stage follow the way the character faces. Left is its own left side. Spin turns the camera until you drag. Reset returns to the opening view. Click the stage, then use Space to play and the arrow keys to step one frame at 30 fps.
+
+The Animation tab lists every clip with its length. Click a clip to play it and click it again to pause. The previous and next buttons, the clip menu and the list always agree.
+
+After you review a draft, **Workspace** and **Draft** appear above the tabs. Switching keeps the camera, clip, time, speed and Loop, so you can compare one frame before and after an edit. The studio keeps one draft until you open another character.
+
+Opening another character, version or tab asks first when it would drop unsaved edits, and names them. Keep editing stays where you are. Reloading or closing the browser tab does not ask.
 
 ### Spring preview
 
@@ -38,6 +46,8 @@ On a workspace clip, choose a marker or enter sfx:step, then Add at playhead. Dr
 
 Random frame ×12 opens a photo check with the current camera and lighting. Shuffle to see new clip times and transitions. Each fade uses the panel duration and warp setting. Its percentage shows elapsed fade time. The sheet excludes procedural layers and viewer overlays.
 
+**Save image** downloads what the stage shows as a PNG, named after the character, version and clip. Overlays you switched on are in it, editing handles are not. It works in the Studio view, uploads nothing and does not register art.
+
 Resize the viewer by dragging its right edge, bottom edge or corner, or focus a handle and use the arrow keys. The toolbar offers S, M, L, Fit and reset, and the size is remembered in this browser. Compare the model under studio grey and six built-in times of day. Toggle the 1.60 m reference figure, skeleton and wireframe during playback. Set a budget class and tier below the preview. Green fits, amber needs the next tier, red exceeds both the selected tier and the next available tier. Grey has no proposed limit.
 
 In Overview, save a named hand loadout on a character with a seeded socket. Choose the CC0 lantern, leave the hands free or reserve both hands for the game. Saving a lantern loadout adds the fixture and its licence to the project. Select a saved name and digest to restore it. Save or reset any socket edits first. A new socket revision starts a fresh list. These drafts cover hand state only. The development web preview can equip the exported lantern and switch hand loadouts. Finger poses, two-handed animation in the viewer and publication of hand drafts remain pending.
@@ -53,6 +63,22 @@ For **Add a bone chain**, save a strand selection in Parts first. Choose a paren
 With rig jobs enabled, check **Transfer selected weights** to blend interior weights into the new chain. The blend starts at the pinned edge and reaches full strength after 32% of the chain length along the surface. The pinned count includes shared edges and matching positions across UV seams. Leave it clear to add bones without changing weights. **Create draft ($0)** runs local Blender and opens the checked GLB. Inspect the new bones in the heatmap, play the clips and open Sources for the edit record. **Back to parent** leaves the unpublished draft on disk. Save any other pending edits before switching revisions.
 
 Open Export to compare GLB checks across engines. It starts with the detected engine. Switch profiles to review the same file without changing the game project. Workspace checks exclude temporary tints and items. Open a baked draft to check its saved colour.
+
+### Game look
+
+This tab appears when the project has a studio extension for its engine. Each extension lists its own settings. Save keeps them for this character, and Use defaults fills in the extension's own values until you save. An extension that cannot be used shows its reason. From the project, `node .playdreams/scripts/studio-extension.mjs new <name>` makes one from [extension-template](extension-template/), and `check <id> --live` draws it.
+
+In a three.js game, choose **Game look** on the stage to run the game's own effect file on the character, live. It keeps the clip, time and camera, and follows each setting as you change it. **Studio** goes back. A badge on the stage always says which of the two drew the picture, which settings are not shown, and whether the picture may differ in the game because the game uses another three.js version. Its tooltip names both versions. Game look uses the studio's grey light and leaves out springs, items, tints, test poses and overlays. Opening Face, Parts or Rig, starting a comparison, or opening another character or version returns to Studio. No effect starts by itself, also after a reload. If an effect fails, the stage returns to Studio and the **Game look** tab shows the reason. An effect's own checks appear as advice in Export.
+
+In a Unity game, choose **Refresh** on the stage. The open Unity editor draws one still picture of the game's own prefab with the settings, clip, time and camera you see. Nothing is drawn until you click. The badge names the time and the published version, or says **older model** or **model not identified**. After a change to a setting the picture dims and says **Out of date**. After a change to the clip, time, camera or stage size, the studio's own model takes its place until the next **Refresh**. **Studio** goes back, and **Unity** shows the last picture again. If no picture can be drawn, the stage returns to Studio and the **Game look** tab shows the reason. The character must be published once and the editor must be open. See the [Unity package](engines/unity/com.playdreams.characters/README.md#pictures-in-the-studio) for what the game's component may do.
+
+In a Godot game on Windows (Godot 4.6 or later), choose **Refresh** on the stage. A hidden Godot draws the game's own scene with the settings, clip, time and camera you see. It cannot change your game, and it closes when you leave the tab or after 5 minutes without a picture. The game's code still runs, so it can read your other files and use the network. If files are new or changed, choose **Import in Godot** first. That is the one step that writes to your game. `GODOT_BIN` must be the full path of Godot on a local drive. See the [Godot addon](engines/godot/addons/playdreams_characters/README.md#pictures-in-the-studio) for what the scene needs.
+
+Export lists the settings a publish will write, and the approval card shows the same list. If a value changes in between, the page shows the new list and asks you to click again. If Godot may still show the earlier character, the page names the file to **Reimport**. After a publish to Unity, select the manifest and choose **Assets > PlayDreams > Import Character Manifest**. The studio only tells you: it never edits a scene or prefab that already uses the character.
+
+**Only install extensions you trust.** An extension from someone else is code you add to your game, so read it first. The effect runs in a closed frame. It cannot read your studio session, save, spend, approve or publish, and it cannot send requests to the internet. One gap is known: in Chrome, an effect can open an empty connection to a server it names (`preconnect`). No request is sent, but the server's name can carry a little of the data the effect was given. This is untested in Firefox and WebKit. A very heavy shader can also slow or stop the browser's graphics.
+
+A project with an extension closes the page to all outside frames, so **Open on Sketchfab** then uses a new tab. If you add the first extension while the page is open, reload it before you start Game look.
 
 Open Settings in the tab header to check the game project engine and project-relative export path. Reopen it to refresh the values. Publish to game in Export writes the reviewed draft into the game after your approval. See the [opt-in web game preview](INTEGRATION.md#opt-in-web-game-preview) for the development flag and isolated comparison.
 
@@ -86,7 +112,7 @@ On a character with a compatible hand socket, check Harbour lantern in Overview.
 
 Open Parts on a supported masked biped. Inspect the suggested colours or switch to Confidence. Percentages show the average model score margin for each suggested part. Review low scores first. Choose a part to select all its faces or use Click, Flood, Brush or Lasso. Hold Shift to add. Brush and Lasso return to rest pose. Select through includes back-facing triangle centres inside the lasso.
 
-Pick the destination part and press Assign. Undo and Redo stay available until the revision closes. Save labels writes an immutable draft for the current checkout. Save before changing characters or reloading. The draft does not change the active tint mask, model or game export.
+Pick the destination part and press Assign. Undo and Redo stay available until the revision closes. Save labels writes an immutable draft for the current checkout. Changing characters with unsaved edits asks first. Save before reloading. The draft does not change the active tint mask, model or game export.
 
 ### Save a region for review
 

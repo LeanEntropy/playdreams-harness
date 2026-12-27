@@ -9,13 +9,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import {
-  HARNESS_GITIGNORE_MARKER,
-  hashContent,
-  SIGNING_CREDENTIAL_RULES,
-} from "./install-into.mjs";
+import { HARNESS_GITIGNORE_MARKER, SIGNING_CREDENTIAL_RULES } from "./install-into.mjs";
 import { backup, outsideBackup } from "./lib/eject-backup.mjs";
 import { execFileSync } from "./lib/env-child.mjs";
+import { hashManaged } from "./lib/managed-hash.mjs";
 
 // These trees mix shipped files with project data, including ignored files.
 export const ALWAYS_REMOVE = [".playdreams", "_bmad", ".claude", ".mcp.json"];
@@ -61,7 +58,7 @@ function stockMatcher(root, hashes) {
     const known = hashes[rel];
     if (!Array.isArray(known) || !known.length) return false;
     const file = path.join(root, rel);
-    return inspect(file)?.isFile() && known.includes(hashContent(fs.readFileSync(file, "utf8")));
+    return inspect(file)?.isFile() && known.includes(hashManaged(rel, fs.readFileSync(file)));
   };
 }
 
@@ -178,7 +175,10 @@ export function eject({
   const hashes = metadata(root, "stock-hashes.json");
   const likelyYours = inventory.filter(
     (rel) =>
-      !hashes[rel]?.length && !/^(?:_bmad|\.claude\/(?:skills|contexts|agents))\//.test(rel),
+      !hashes[rel]?.length &&
+      !/^(?:(?:_bmad|\.claude\/(?:skills|contexts|agents))\/|\.claude\/engine-manual\.md$)/.test(
+        rel,
+      ),
   );
   const isStock = stockMatcher(root, metadata(root, "seed-hashes.json"));
   const plan = planEject({ present, isStock });

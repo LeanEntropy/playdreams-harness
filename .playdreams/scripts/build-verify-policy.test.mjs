@@ -6,7 +6,12 @@ import path from "node:path";
 import { test } from "node:test";
 import { postExport, preExport } from "./build-verify.mjs";
 import { run as reference } from "./feature-reference.mjs";
-import { buildLabel, featureBuildFor, featureVerifyVerdict, LABELS } from "./lib/build-verify-store.mjs";
+import {
+  buildLabel,
+  featureBuildFor,
+  featureVerifyVerdict,
+  LABELS,
+} from "./lib/build-verify-store.mjs";
 import { FID, fakeCapture, makeProject, ownerFeedback } from "./lib/feature-checks-fixture.mjs";
 import { appendEvents } from "./lib/feature-events-store.mjs";
 import { approvedRel } from "./lib/feature-reference-core.mjs";
@@ -57,20 +62,20 @@ const contractPath = (root) => path.join(root, `docs/features/${FID}.contract.js
 test("an approved reference verifies and its scenario check passes (sanity)", async () => {
   const root = await approvedProject();
   const p = await pre(root, { distribution: true });
-  assert.equal(p.refused, false, p.lines.join("\n"));
+  assert.equal(p.state.body.ok, true, p.lines.join("\n"));
   assert.match(Object.values(p.state.body.references)[0], /^F-BLOOM-ref1-/);
   assert.equal(p.state.body.checks[0].verdict, "pass");
 });
 
-test("a tampered reference frame fails the build", async () => {
+test("a tampered reference frame fails the verification", async () => {
   const root = await approvedProject();
   writeFileSync(path.join(root, approvedRel(FID), "bloom", "f000.png"), "not the approved frame");
   const p = await pre(root, { distribution: true });
-  assert.equal(p.refused, true);
-  assert.match(p.record.failures.join("\n"), /reference F-BLOOM: .*f000\.png changed/);
+  assert.equal(p.state.body.ok, false);
+  assert.match(p.state.body.failures.join("\n"), /reference F-BLOOM: .*f000\.png changed/);
 });
 
-test("a reference without an eligible approval fails the build", async () => {
+test("a reference without an eligible approval fails the verification", async () => {
   const root = await approvedProject();
   const c = JSON.parse(readFileSync(contractPath(root), "utf8"));
   const [forged] = appendEvents(root, [
@@ -84,11 +89,11 @@ test("a reference without an eligible approval fails the build", async () => {
   c.reference.integrated.approvalEvent = forged.seq;
   writeFileSync(contractPath(root), JSON.stringify(c, null, 2));
   const p = await pre(root, { distribution: true });
-  assert.equal(p.refused, true);
-  assert.match(p.record.failures.join("\n"), /names no reference-proposed event/);
+  assert.equal(p.state.body.ok, false);
+  assert.match(p.state.body.failures.join("\n"), /names no reference-proposed event/);
 });
 
-test("checks that write into the game dir refuse the distribution build", async () => {
+test("checks that write into the game dir leave the distribution build not verified", async () => {
   const root = makeProject({
     checks: [
       {
@@ -113,8 +118,8 @@ test("checks that write into the game dir refuse the distribution build", async 
     deps: d,
     distribution: true,
   });
-  assert.equal(p.refused, true);
-  assert.match(p.record.failures.join(), /changed while the checks ran.*gut_results\.xml/);
+  assert.equal(p.state.body.ok, false);
+  assert.match(p.state.body.failures.join(), /changed while the checks ran.*gut_results\.xml/);
 });
 
 // ── release-policy: the featureVerify row ────────────────────────────────────
@@ -126,6 +131,7 @@ const rec = (over = {}) => ({
   failures: [],
   ...over,
 });
+const EMPTY = makeTempDir("pd-bvp-empty-"); // never the project the test runs in
 const policy = (featureBuild, o = {}) =>
   evaluateReleasePolicy({
     record: { artifactHash: `sha256:${"a".repeat(64)}`, ...(o.record ?? {}) },
@@ -133,6 +139,7 @@ const policy = (featureBuild, o = {}) =>
     stage: o.stage ?? "export",
     contract: null,
     baseDevice: null,
+    root: EMPTY,
     featureBuild: () => featureBuild,
   });
 const blockedBy = (v) => v.missing.find((m) => m.id === "featureVerify")?.reason ?? null;
@@ -154,7 +161,7 @@ test("release-policy table: featureVerify applies at export and every ship stage
 test("release-policy featureVerify: absent or non-distribution records block; a clean one passes", () => {
   assert.match(blockedBy(policy({ record: null, hasContracts: true })), /no build-verify record/);
   assert.equal(blockedBy(policy({ record: rec(), hasContracts: true })), null);
-  for (const label of [LABELS.diagnostic, LABELS.refused])
+  for (const label of [LABELS.diagnostic, LABELS.unverified, "REFUSED"])
     assert.match(
       blockedBy(
         policy({ record: rec({ label, failures: ["check F/x fail"] }), hasContracts: true }),

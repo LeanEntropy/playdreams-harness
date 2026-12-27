@@ -19,7 +19,8 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/block-secret-reads.mjs\"",
-            "timeout": 10000
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       }
@@ -31,7 +32,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-dispatch.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           }
         ]
       },
@@ -41,7 +42,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-mcp.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           }
         ]
       },
@@ -52,91 +53,91 @@
             "type": "command",
             "if": "Read(CLAUDE.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/harness-doctrine.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(MEMORY.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/engines/**/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.claude/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/project-skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.claude/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/personas/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.claude/agents/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(docs/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(.playdreams/var/memory/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Read(_bmad/**/SKILL.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           }
         ]
       },
@@ -147,253 +148,253 @@
             "type": "command",
             "if": "Edit(CLAUDE.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/harness-doctrine.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(MEMORY.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/engines/**/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.claude/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/project-skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.claude/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/personas/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.claude/agents/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(docs/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Edit(.playdreams/var/memory/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(CLAUDE.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/harness-doctrine.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(MEMORY.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/engines/**/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.claude/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/project-skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.claude/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/personas/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.claude/agents/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(docs/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "Write(.playdreams/var/memory/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(CLAUDE.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/harness-doctrine.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(MEMORY.md)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/engines/**/agent-extensions/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.claude/skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/project-skills/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.claude/contexts/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/personas/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.claude/agents/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(docs/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           },
           {
             "type": "command",
             "if": "MultiEdit(.playdreams/var/memory/**)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-knowledge.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           }
         ]
       }
@@ -405,7 +406,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/log-dispatch.mjs\"",
-            "timeout": 10000
+            "timeout": 30
           }
         ]
       }
@@ -417,7 +418,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/precompact-save.mjs\"",
-            "timeout": 20000
+            "timeout": 30
           }
         ]
       }
@@ -437,12 +438,22 @@
     ],
     "SessionStart": [
       {
+        "matcher": "startup|clear|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/update-recover.mjs\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
         "matcher": "",
         "hooks": [
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.playdreams/hooks/session-memory.mjs\"",
-            "timeout": 15000
+            "timeout": 30
           }
         ]
       },

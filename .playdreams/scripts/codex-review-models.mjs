@@ -38,7 +38,7 @@ import {
   unknownFamilyNotice,
 } from "./lib/codex-models.mjs";
 import { fallForwardModel } from "./lib/codex-resolve.mjs";
-// Namespace import: model-router.mjs is project-owned (seeded once), so a named import of an export
+// Namespace import: a project may keep an edited, older model-router.mjs; a named import of an export
 // an old copy lacks would be a load-time SyntaxError. Feature-detect instead.
 import * as router from "./model-router.mjs";
 import { repoRoot as findRepoRoot } from "./paths.mjs";

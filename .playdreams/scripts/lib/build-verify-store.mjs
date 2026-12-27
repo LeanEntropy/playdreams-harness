@@ -5,8 +5,9 @@
 //   <main checkout>/.playdreams/var/state/build-verify.jsonl        one record per build, append-only
 //   <main checkout>/.playdreams/var/state/build-verify-cache.json   check results by cache key
 //
-// Labels: `distribution` (a --release build that verified), `REFUSED` (a --release build that did
-// not; nothing ships from it), `DIAGNOSTIC` (every other build; never blocked, always labelled).
+// Labels: `distribution` (a --release build that verified), `NOT VERIFIED` (a --release build that did
+// not: it exists, but no store upload takes it; older records say `REFUSED`), `DIAGNOSTIC` (every
+// other build).
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -21,7 +22,7 @@ export const BUILD_CACHE_REL = `${STATE_DIR}/build-verify-cache.json`;
 export const BUILD_LOCK = `${STATE_DIR}/build-verify.wlock`;
 export const LABELS = {
   distribution: "distribution",
-  refused: "REFUSED",
+  unverified: "NOT VERIFIED",
   diagnostic: "DIAGNOSTIC",
 };
 const HEX64 = /^[0-9a-f]{64}$/;

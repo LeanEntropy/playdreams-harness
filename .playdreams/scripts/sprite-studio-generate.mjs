@@ -9,18 +9,24 @@
 // store.lock inner, the one order the whole subsystem uses. A repeat with the same Idempotency-Key
 // returns the ORIGINAL take ids from disk and makes NO second reservation and NO second submit.
 
-import { BASE_CAPS } from "./spend-limits.mjs";
+import { spendCaps } from "./spend-limits.mjs";
 import { newBilling } from "./sprite-studio-billing.mjs";
 import { reserve } from "./sprite-studio-budget.mjs";
+import { checkoutOf } from "./sprite-studio-checkout-state.mjs";
 import { buildTakeRequest, promptSha256 } from "./sprite-studio-generate-request.mjs";
 import {
   createJobRecord,
   markSubmittedWithoutJobId,
   readJobRecord,
 } from "./sprite-studio-jobs.mjs";
+import { NOT_STARTED } from "./sprite-studio-paid-work.mjs";
+import { choiceNow } from "./sprite-studio-take-choice.mjs";
+import { storeRepoRoot } from "./sprite-studio-take-provenance.mjs";
 import { releaseUnsubmittedTake } from "./sprite-studio-take-resolve.mjs";
 import { submitTake, takeLocator } from "./sprite-studio-take-run.mjs";
 import { allocateTake } from "./sprite-studio-takes.mjs";
+import { getProvider } from "./video-providers/index.mjs";
+import { videoCall } from "./video-spend.mjs";
 
 const isoNow = () => new Date().toISOString();
 
@@ -36,6 +42,10 @@ export function billingView(takeId, rec) {
     actualUsd: rec.actualUsd,
     progress: rec.progress ?? null,
     error: rec.error ?? null,
+    // false: this provider can't stop a job. keptTake: the take that stayed chosen when this one came.
+    canCancel: getProvider(rec.provenanceMeta?.providerId)?.info.canCancel !== false,
+    problem: rec.savedClip?.problem ?? null, // the clip is on disk, but can't be opened here
+    keptTake: rec.result?.import?.keptTake ?? null,
   };
 }
 
@@ -106,7 +116,7 @@ export async function generateTakes(root, opts, deps = {}) {
     idempotencyKey,
     requestDigest = null,
     runStartedAt,
-    caps = BASE_CAPS,
+    caps = spendCaps(storeRepoRoot(root) ?? ".", process.env), // the project's own limits
     approved = false, // the call passed an approval (reserve's approval threshold)
     now = isoNow,
     actor, // a playdreams tool call's art actor, recorded with each clip (else human:studio-ui)
@@ -121,6 +131,7 @@ export async function generateTakes(root, opts, deps = {}) {
     beginLease,
     leaseTtlMs,
     iso = now,
+    paid, // the host's paid work (sprite-studio-paid-work.mjs); none for a command
   } = deps;
 
   const baseRequest = buildTakeRequest({
@@ -150,6 +161,8 @@ export async function generateTakes(root, opts, deps = {}) {
     now,
     // The video model's own monthly cap (model-budget.mjs) holds the takes' share.
     models: baseRequest.modelId ?? model,
+    // The one paid call each take's share is for: the adapter draws on it (video-spend.mjs).
+    calls: Array(count).fill([videoCall(providerId, baseRequest)]),
     allocate: () =>
       allocateReservedTakes(root, {
         characterId,
@@ -177,19 +190,20 @@ export async function generateTakes(root, opts, deps = {}) {
 
   const items = reservation.items;
   const results = [];
+  const choiceAtSend = choiceNow(root, { characterId, actionId }, checkoutOf(root, checkout));
   // STOP the batch and release the reserved share of every take AFTER `from` that was not attempted
   // (the failed take's own share is submitTake's to resolve — never re-POSTed here). I4: report the
   // ACTUAL release outcome per take — a ledger write that failed leaves the share counted, so the
   // caller sees `released:false` + reconcile, never a blanket `released:true`.
-  const releaseRemainder = (from) => {
+  const releaseRemainder = (from, reason = "batch stopped after a submit failure") => {
     for (let j = from + 1; j < items.length; j++) {
       const rest = idsFor(items[j]);
       const rel = release(root, {
         operationId,
         ids: rest,
         before: newBilling({ estimatedUsd: perTakeUsd, reservedUsd: perTakeUsd }),
-        reason: "batch stopped after a submit failure",
-        error: "not submitted",
+        reason,
+        error: reason === NOT_STARTED ? NOT_STARTED : "not submitted",
         iso,
         loc: takeLocator(root, rest),
       });
@@ -204,6 +218,10 @@ export async function generateTakes(root, opts, deps = {}) {
     }
   };
   for (let i = 0; i < items.length; i++) {
+    if (paid?.closing) {
+      releaseRemainder(i - 1, NOT_STARTED);
+      break;
+    }
     const ids = idsFor(items[i]);
     const clientRequestId = `${operationId}:${items[i]}`;
     const submitOpts = {
@@ -219,6 +237,7 @@ export async function generateTakes(root, opts, deps = {}) {
       characterId,
       ...(actor ? { actor } : {}),
       ...(checkout ? { checkout } : {}),
+      ...(choiceAtSend ? { choiceAtSend } : {}),
     };
     let out;
     try {

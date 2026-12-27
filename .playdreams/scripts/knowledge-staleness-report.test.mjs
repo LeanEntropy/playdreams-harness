@@ -2,20 +2,10 @@
 // report (advisory, never a fail). Classification is in knowledge-staleness.test.mjs, the coverage
 // gate in knowledge-staleness-coverage.test.mjs.
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import nodePath from "node:path";
 import { test } from "node:test";
-import { ago, inv, NOW, refTree, wideEvents } from "./knowledge-staleness.fixtures.test.mjs";
-import {
-  DAY_MS,
-  lastChangedMap,
-  MIN_WINDOW_DAYS,
-  pointerLine,
-  STALE_AFTER_DAYS,
-  stalenessRows,
-} from "./knowledge-staleness.mjs";
+import { inv, NOW, refTree, wideEvents } from "./knowledge-staleness.fixtures.test.mjs";
+import { DAY_MS, lastChangedMap, pointerLine, STALE_AFTER_DAYS } from "./knowledge-staleness.mjs";
 import { protectedOverreach, runReport } from "./knowledge-staleness-report.mjs";
-import { makeTempDir } from "./lib/test-tmp.mjs";
 
 const NUL = String.fromCharCode(0); // git log --format=%x00 separator
 

@@ -7,7 +7,7 @@
 //   node store-deploy.mjs preflight [--store play|apple] [--project <dir>]
 //   node store-deploy.mjs init --store play|apple [--project <dir>]
 //   node store-deploy.mjs validate --store play|apple [--release new|update] [--project <dir>] [--artifact <path>]
-//   node store-deploy.mjs upload --store play|apple --release new|update [--track internal|..] [--rollout 0.1] [--dry-run] [--submit] [--testflight] [--publish-metadata [--app-version x.y.z] [--skip-screenshots] [--overwrite-screenshots] | --release-notes-only] [--artifact <path> | --version-code N]
+//   node store-deploy.mjs upload --store play|apple --release new|update [--track internal|..] [--rollout 0.1] [--dry-run] [--submit] [--testflight] [--publish-metadata [--app-version x.y.z] [--skip-screenshots] [--overwrite-screenshots] | --release-notes-only] [--artifact <path> | --version-code N [--from-track internal]]
 //   node store-deploy.mjs bundle --store play|apple --release new|update [--project <dir>] [--out <dir>] [--artifact <path>]
 //
 // SAFE BY DEFAULT: an upload is BINARY ONLY. The listing tree (metadata, images, screenshots,
@@ -20,7 +20,7 @@
 // with a passing release-verify.json record; a closed|open|production PROMOTION references --version-code N
 // (no binary). See resolveUploadPlan.
 //
-// Exit: preflight/init/bundle = 0 (informational). validate = 0 ready / 1 blocked (the checklist-as-gate).
+// Exit: preflight/init = 0 (informational). bundle = 0, or 1 when its folder holds other things. validate = 0 ready / 1 blocked (the checklist-as-gate).
 // upload = 0 on a clean drive (or dry-run) / 1 when ruby/bundler/fastlane/credentials are missing OR the
 // release-verify gate blocks (unverified binary / missing evidence / bad track).
 //
@@ -40,13 +40,36 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  BundleFolderError,
+  copyChecked,
+  emptyBundleFolder,
+  listFiles,
+  readBundleFolder,
+  withoutPaths,
+} from "./lib/bundle-folder.mjs";
 import { spawnSyncCmd } from "./lib/env-child.mjs";
 import { EnvConfigError, resolveEnv } from "./lib/env-layers.mjs";
+import {
+  isJsProject,
+  JS_TIERS,
+  JS_UPLOAD_REFUSAL,
+  jsUploadRefusal,
+} from "./lib/js-upload-rule.mjs";
 import { withPipelineEvent } from "./lib/pipeline-event.mjs";
+import { appleSendNotice, fastlaneVersion, withPrivateHome } from "./lib/release-apple-tool.mjs";
+import {
+  APPLE_KEY,
+  fastlaneEnv,
+  fastlaneSettings,
+  flagRefusal,
+  optionRefusal,
+} from "./lib/release-args.mjs";
 import {
   authorizeUpload,
   laneApproval,
@@ -58,8 +81,10 @@ import { reconcile, recordOutcome, releaseGate } from "./lib/release-gate.mjs";
 import { releaseApprovalRuby, rubyArgs } from "./lib/release-lane-ruby.mjs";
 import { migrateLegacyLedger } from "./lib/release-ledger-migrate.mjs";
 import { writeManifest } from "./lib/release-manifest.mjs";
-import { listingFixes, releasePlanCommand } from "./lib/release-plan.mjs";
-import { releaseRootFor, uploadManifest } from "./lib/release-upload.mjs";
+import { landedTracks, listingFixes, releasePlanCommand } from "./lib/release-plan.mjs";
+import { promotionRecord, recordsOfVersion } from "./lib/release-records.mjs";
+import { dropCopy, sameHash } from "./lib/release-send.mjs";
+import { listingTreeHash, releaseRootFor, uploadManifest } from "./lib/release-upload.mjs";
 import { placeholderVerdict } from "./placeholder-verify.mjs";
 import {
   captureSnapshot,
@@ -125,10 +150,11 @@ export function applyDeployEnv({ target = process.env, ...opts }) {
   return r;
 }
 
-export const runFastlane = ({ inv, argsList, cwd, scrub, env, stdio }) =>
+export const runFastlane = ({ inv, argsList, cwd, scrub, env, keepEnv, stdio }) =>
   spawnSyncCmd(inv.cmd, [...inv.args, ...argsList], {
     ...fastlaneSpawnOptions({ cwd, scrub }),
     ...(env ? { env } : {}),
+    ...(keepEnv ? { keepEnv } : {}),
     ...(stdio ? { stdio } : {}),
   });
 
@@ -162,25 +188,35 @@ export function parseArgs(argv, cwd = process.cwd()) {
     // OPT-IN, and off by default: a push carries the listing tree (metadata, images, screenshots,
     // changelogs) only when the caller asked for it in so many words. See metadataSkipArgs.
     publishMetadata: false,
+    bad: [], // what no command takes: optionRefusal (lib/release-args.mjs) refuses it
     releaseNotesOnly: false, // changelogs ONLY, for --version-code N (store-notes-only.mjs)
   };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
-    if (v === "--project") a.project = path.resolve(argv[++i]);
-    else if (v === "--metadata-root") a.metadataRoot = path.resolve(argv[++i]);
-    else if (v === "--toolchain-root") a.toolchainRoot = path.resolve(argv[++i]);
-    else if (v === "--store") a.store = argv[++i];
-    else if (v === "--release" || v === "--flow") a.flow = argv[++i];
+    const val = () => {
+      const next = argv[i + 1];
+      if (next && !next.startsWith("--")) return argv[++i];
+      if (next === "") i++;
+      a.bad.push(v);
+      return "";
+    };
+    const dir = () => path.resolve(cwd, val());
+    if (v === "--project") a.project = dir();
+    else if (v === "--metadata-root") a.metadataRoot = dir();
+    else if (v === "--toolchain-root") a.toolchainRoot = dir();
+    else if (v === "--store") a.store = val();
+    else if (v === "--release" || v === "--flow") a.flow = val();
     else if (v === "--track") {
-      a.track = argv[++i];
+      a.track = val();
       a.trackGiven = true;
-    } else if (v === "--rollout") a.rollout = Number(argv[++i]);
-    else if (v === "--out") a.out = path.resolve(argv[++i]);
-    else if (v === "--artifact") a.artifact = path.resolve(argv[++i]);
-    else if (v === "--version-code" || v === "--version_code") a.versionCode = argv[++i];
+    } else if (v === "--rollout") a.rollout = Number(val());
+    else if (v === "--out") a.out = dir();
+    else if (v === "--artifact") a.artifact = dir();
+    else if (v === "--version-code" || v === "--version_code") a.versionCode = val();
     else if (v === "--publish-metadata" || v === "--publish_metadata") a.publishMetadata = true;
     else if (v === "--release-notes-only") a.releaseNotesOnly = true;
-    else if (v === "--app-version") a.appVersion = argv[++i];
+    else if (v === "--from-track") a.fromTrack = val();
+    else if (v === "--app-version") a.appVersion = val();
     else if (v === "--skip-screenshots") a.skipScreenshots = true;
     else if (v === "--overwrite-screenshots") a.overwriteScreenshots = true;
     else if (v === "--dry-run") a.dryRun = true;
@@ -188,16 +224,31 @@ export function parseArgs(argv, cwd = process.cwd()) {
     else if (v === "--testflight") a.testflight = true;
     // Release approval commands (lib/release-commands.mjs): reconcile, lane-approval, lane-outcome.
     else if (
-      ["--manifest", "--observed", "--lane", "--key", "--exit", "--request", "--build"].includes(v)
+      [
+        "--manifest",
+        "--observed",
+        "--lane",
+        "--key",
+        "--exit",
+        "--request",
+        "--build",
+        "--pid",
+      ].includes(v)
     )
-      a[v.slice(2)] = argv[++i];
+      a[v.slice(2)] = val();
     // lane-approval's material lane parameters (lib/release-manifest.mjs binds each one).
-    else if (["--screenshots", "--locale", "--groups"].includes(v)) a[v.slice(2)] = argv[++i];
-    else if (v === "--changelog-sha256") a.changelogSha256 = argv[++i];
+    else if (["--screenshots", "--locale", "--groups"].includes(v)) a[v.slice(2)] = val();
+    else if (v === "--changelog-sha256") a.changelogSha256 = val();
     else if (v === "--external") a.external = true;
-    else if (!v.startsWith("--") && !a.cmd) a.cmd = v;
+    else if (v === "--private-home") a.privateHome = val();
+    else if (v === "--sends-copy") a.sendsCopy = true;
+    else if (!v.startsWith("-") && !a.cmd) a.cmd = v;
+    else a.bad.push(v);
   }
-  if (!FLOWS.includes(a.flow)) a.flow = "update";
+  if (!FLOWS.includes(a.flow)) {
+    a.bad.push(`--release ${a.flow}`);
+    a.flow = "update";
+  }
   // Default both roots to --project — the single-root layout is unchanged.
   a.metadataRoot = a.metadataRoot ?? a.project;
   a.toolchainRoot = a.toolchainRoot ?? a.project;
@@ -437,8 +488,8 @@ export const SUPPLY_METADATA_SKIPS = [
   "skip_upload_changelogs",
 ];
 
-// A `fastlane/Supplyfile` — read by the `supply` CLI, which is the path store-deploy.mjs actually
-// spawns AND the path a human runs by hand. The generated Fastfile below sets the same flags inline
+// A `fastlane/Supplyfile` — read by the `supply` CLI when a human runs it by hand (`upload` runs in a
+// folder without one). The generated Fastfile below sets the same flags inline
 // because the `upload_to_play_store` ACTION does not read config files; belt and braces, on purpose.
 export function supplyfileContent() {
   return (
@@ -459,11 +510,11 @@ export function supplyfileContent() {
 // Apple's lanes (listing, screenshots, TestFlight) live in store-deploy-fastfile-ios.mjs.
 export function fastfileContent(store) {
   const head =
-    `# Fastlane Fastfile — generated by store-deploy.mjs init. Safe to edit.\n` +
+    `# Fastlane Fastfile - generated by store-deploy.mjs init. Safe to edit.\n` +
     `#\n` +
     `# TWO LANES, and the split is the safety property:\n` +
-    `#   deploy          — BINARY ONLY. Never touches listing text, images, screenshots or changelogs.\n` +
-    `#   publish_listing — the listing push, opt-in.\n` +
+    `#   deploy          - BINARY ONLY. Never touches listing text, images, screenshots or changelogs.\n` +
+    `#   publish_listing - the listing push, opt-in.\n` +
     `# Both run only on the person's typed approval of a manifest of exactly that push\n` +
     `# (\`approve release <id>\` in the chat; store-deploy.mjs lane-approval prints the id).\n` +
     `# Play listing copy is app-level, so a binary upload that carries metadata changes the PRODUCTION\n` +
@@ -473,34 +524,50 @@ export function fastfileContent(store) {
     const publishes = SUPPLY_METADATA_SKIPS.map((f) => `      ${f}: false`).join(",\n");
     return (
       head +
-      `require "json"\n\nROOT = File.expand_path("..", __dir__)\n\n` +
+      `require "json"\nrequire "digest"\n\nROOT = File.expand_path("..", __dir__)\n\n` +
       releaseApprovalRuby("play") +
+      `\n# Nothing here promotes a release. This option has no value for that, so its variable goes.\n` +
+      `ENV.delete("SUPPLY_TRACK_PROMOTE_TO")\n` +
       `\nplatform :android do\n` +
-      `  desc "MODE: binary only — upload an AAB to a Play track (staged rollout). No listing changes."\n` +
+      `  desc "MODE: binary only - upload an AAB to a Play track (staged rollout). No listing changes."\n` +
       `  lane :deploy do |o|\n` +
       `    # The four skips are set INLINE: the upload_to_play_store action does not read Supplyfile.\n` +
-      `    # ONE absolute aab path, hashed for the approval AND handed to supply: never a discovered one.\n` +
+      `    # ONE absolute aab path, hashed for the approval; supply gets the copy of exactly that file.\n` +
       `    UI.user_error!("aab: is required (the approval covers exactly that file)") if o[:aab].to_s.empty?\n` +
       `    aab = File.expand_path(o[:aab].to_s, ROOT)\n` +
       `    UI.user_error!("aab: #{aab} is not a file") unless File.file?(aab)\n` +
       `    extra = ["--track", (o[:track] || "internal").to_s, "--artifact", aab] + ${rubyArgs([
         ["--rollout", "o[:rollout]"],
       ])}\n` +
-      `    pd_with_release(:deploy, extra) do\n` +
+      `    pd_with_release(:deploy, extra) do |approved|\n` +
+      `      # Stated here, an option wins over a fastlane variable and a settings file.\n` +
       `      supply(\n` +
       `        track: o[:track] || "internal",\n` +
-      `        aab: aab,\n` +
-      `        rollout: o[:rollout],\n` +
+      `        aab: approved,\n` +
+      `        package_name: pd_app,\n` +
+      `        json_key: pd_play_key,\n` +
+      `        release_status: "completed",\n` +
+      `        track_promote_release_status: "completed",\n` +
+      `        metadata_path: File.join(ROOT, "fastlane/metadata/android"),\n` +
+      `        skip_upload_apk: true,\n` +
+      `        skip_upload_aab: false,\n` +
+      `        rollout: o[:rollout].to_s.empty? ? "1" : o[:rollout].to_s,\n` +
       `${skips.replaceAll("      ", "        ")}\n` +
       `      )\n` +
       `    end\n` +
       `  end\n\n` +
-      `  desc "MODE: listing publish — pushes metadata/images/screenshots/changelogs. Needs the person's typed approval."\n` +
+      `  desc "MODE: listing publish - pushes metadata/images/screenshots/changelogs. Needs the person's typed approval."\n` +
       `  lane :publish_listing do |o|\n` +
       `    # Preferred: store-deploy.mjs upload --publish-metadata, which also snapshots the listing first.\n` +
       `    pd_with_release(:publish_listing, ["--track", (o[:track] || "internal").to_s]) do\n` +
       `      supply(\n` +
       `        track: o[:track] || "internal",\n` +
+      `        package_name: pd_app,\n` +
+      `        json_key: pd_play_key,\n` +
+      `        release_status: "completed",\n` +
+      `        track_promote_release_status: "completed",\n` +
+      `        metadata_path: File.join(ROOT, "fastlane/metadata/android"),\n` +
+      `        skip_upload_apk: true,\n` +
       `        skip_upload_aab: true,\n` +
       `${publishes.replaceAll("      ", "        ")}\n` +
       `      )\n` +
@@ -523,7 +590,7 @@ export function scaffoldPlan(spec) {
     { path: "fastlane/Appfile", content: appfileContent(store) },
     { path: "fastlane/Fastfile", content: fastfileContent(store) },
   ];
-  // Play only: `supply` is the CLI store-deploy spawns, and a Supplyfile is the config file it reads.
+  // Play only: a hand-run `supply` reads the Supplyfile.
   // `deliver` has no equivalent worth generating — its skips are set inline on every invocation.
   if (store === "play") files.push({ path: "fastlane/Supplyfile", content: supplyfileContent() });
   return { dirs, files };
@@ -532,8 +599,7 @@ export function scaffoldPlan(spec) {
 // ---- upload command builder (pure) -----------------------------------------
 // The metadata switches, ALWAYS emitted and ALWAYS explicit — in both directions. Explicit `true` is
 // the safe default (a binary upload carries no listing); explicit `false` is what an opt-in publish
-// needs, because a CLI flag is what overrides the generated Supplyfile's `true` — omitting the flag
-// on an opt-in push would leave the config file in force and silently no-op the publish.
+// needs.
 //
 // `skip_upload_changelogs: true` is safe on both routes here because both name a version: a binary
 // upload passes --aab (supply reads its versionCode) and a promotion passes --version_code. The
@@ -543,9 +609,15 @@ function metadataSkipArgs(publishMetadata) {
   return SUPPLY_METADATA_SKIPS.flatMap((f) => [`--${f}`, publishMetadata ? "false" : "true"]);
 }
 
+// The listing folders that the approval was hashed from.
+const metadataPathArgs = (opts) => [
+  ...(opts.metadataPath ? ["--metadata_path", opts.metadataPath] : []),
+  ...(opts.screenshotsPath ? ["--screenshots_path", opts.screenshotsPath] : []),
+];
+
 export function uploadArgs(store, opts = {}) {
   if (store === "play") {
-    if (opts.releaseNotesOnly) return notesOnlyArgs(opts);
+    if (opts.releaseNotesOnly) return [...notesOnlyArgs(opts), ...metadataPathArgs(opts)];
     // Promote-by-versionCode: references an already-uploaded, already-verified versionCode and promotes
     // it into the target track — NO --aab, no binary re-upload (see D4). fastlane supply resolves the
     // release carrying that version_code and moves it to --track_promote_to.
@@ -554,13 +626,21 @@ export function uploadArgs(store, opts = {}) {
         "supply",
         "--package_name",
         opts.packageName ?? "",
-        "--track_promote_to",
-        opts.promoteToTrack,
+        // Without it supply looks for the build in production.
+        ...["--track", opts.fromTrack ?? "internal"],
+        ...[
+          "--track_promote_to",
+          opts.promoteToTrack,
+          "--track_promote_release_status",
+          "completed",
+        ],
         "--version_code",
         String(opts.versionCode),
+        // supply uploads any *.apk or *.aab that lies in the folder unless it is told not to.
+        ...["--skip_upload_apk", "true", "--skip_upload_aab", "true"],
       ];
-      if (opts.rollout != null && !Number.isNaN(opts.rollout))
-        args.push("--rollout", String(opts.rollout));
+      // 1 is everyone, which is also what supply does without a rollout.
+      args.push("--rollout", String(opts.rollout ?? 1), ...metadataPathArgs(opts));
       args.push(...metadataSkipArgs(opts.publishMetadata));
       if (opts.serviceAccountJson) args.push("--json_key", opts.serviceAccountJson);
       if (opts.dryRun) args.push("--validate_only", "true");
@@ -573,10 +653,9 @@ export function uploadArgs(store, opts = {}) {
       "--track",
       opts.track ?? "internal",
     ];
-    if (opts.aab) args.push("--aab", opts.aab);
-    if (opts.rollout != null && !Number.isNaN(opts.rollout))
-      args.push("--rollout", String(opts.rollout));
-    args.push(...metadataSkipArgs(opts.publishMetadata));
+    if (opts.aab) args.push("--aab", opts.aab, "--skip_upload_apk", "true");
+    args.push("--release_status", "completed", "--rollout", String(opts.rollout ?? 1));
+    args.push(...metadataPathArgs(opts), ...metadataSkipArgs(opts.publishMetadata));
     if (opts.serviceAccountJson) args.push("--json_key", opts.serviceAccountJson);
     if (opts.dryRun) args.push("--validate_only", "true");
     return args;
@@ -584,13 +663,22 @@ export function uploadArgs(store, opts = {}) {
   // Apple: `deliver` republishes metadata + screenshots by default too — same defect class, same
   // default, explicit both ways. An overwrite DELETES Apple's copies: only on a push carrying shots.
   const args = ["deliver", "--app_identifier", opts.bundleId ?? "", "--force", "true"];
+  // With an API key, deliver stops when its own check before a release looks at purchases.
+  args.push("--precheck_include_in_app_purchases", "false");
   const skip = opts.publishMetadata ? "false" : "true";
   const shots = opts.publishMetadata && !opts.skipScreenshots;
   args.push("--skip_metadata", skip, "--skip_screenshots", shots ? "false" : "true");
   args.push("--overwrite_screenshots", shots && opts.overwriteScreenshots ? "true" : "false");
+  args.push(...metadataPathArgs(opts));
+  // A TestFlight build leaves the version on the App Store page alone.
+  if (opts.testflight) args.push("--skip_app_version_update", "true");
+  // deliver sends any *.ipa that lies in the folder unless it is told which one, or none.
+  args.push(...(opts.ipa ? ["--ipa", opts.ipa] : ["--skip_binary_upload", "true"]));
   if (opts.appVersion) args.push("--app_version", String(opts.appVersion));
   if (opts.dryRun) args.push("--verify_only", "true");
-  if (opts.submit) args.push("--submit_for_review", "true");
+  args.push("--submit_for_review", opts.submit ? "true" : "false");
+  if (opts.submit && !opts.ipa && opts.buildNumber)
+    args.push("--build_number", String(opts.buildNumber));
   return args;
 }
 
@@ -610,14 +698,6 @@ export function verifyTrackClass(track) {
 
 // Pure over its inputs: find the latest ledger record for a versionCode (promotion references a
 // versionCode, not a file).
-function findByVersionCode(records, versionCode) {
-  const want = Number(versionCode);
-  for (let i = records.length - 1; i >= 0; i--) {
-    if (Number(records[i]?.versionCode) === want) return records[i];
-  }
-  return null;
-}
-
 // The fail-closed store gate for cmdUpload. Resolves the two legitimate Play routes and BLOCKS unless
 // the release-verify record corroborates the exact artifact/versionCode for the target track class:
 //   - binary upload  → requires --artifact (.aab/.apk), sets opts.aab, and verifyForUpload re-hashes
@@ -685,7 +765,9 @@ export function resolveUploadPlan({
   track,
   artifact = null,
   versionCode = null,
+  fromTrack = null,
   testflight = false,
+  submit = false,
   root,
   env = {},
   existsFn = existsSync,
@@ -694,9 +776,19 @@ export function resolveUploadPlan({
   placeholderFn = placeholderVerdict,
   recordPlaceholderFn = recordPlaceholderGate,
 }) {
+  // First, and for every route below: upload, promotion and Apple.
+  // The records of the version are chosen once: what is checked here is what a promotion acts on.
+  const packageName = store === "play" ? env.GOOGLE_PLAY_PACKAGE_NAME : env.APPLE_APP_BUNDLE_ID;
+  const records = readRecordsFn(root) ?? [];
+  const version = recordsOfVersion(records, { versionCode, packageName, store });
+  const jsGame = jsUploadRefusal({ file: artifact, version, records });
+  if (jsGame) {
+    const mode = store !== "play" ? "apple" : artifact ? "upload" : "promote";
+    return { mode, ok: false, status: "js_game", reason: jsGame };
+  }
   if (store !== "play") {
     if (artifact) {
-      const appleClass = testflight ? "internal" : "production";
+      const appleClass = testflight && !submit ? "internal" : "production";
       const iosNote = iosUploadNote(artifact);
       const ph = placeholderFn({
         artifactPath: artifact,
@@ -737,7 +829,7 @@ export function resolveUploadPlan({
         mode: "apple",
         ok: true,
         status: null,
-        opts: { bundleId: env.APPLE_APP_BUNDLE_ID },
+        opts: { bundleId: env.APPLE_APP_BUNDLE_ID, ipa: artifact },
         verify: v,
         placeholder: ph,
       };
@@ -760,21 +852,10 @@ export function resolveUploadPlan({
         status: "promote_bad_track",
         reason: "promotion targets a closed|open|production track, not internal",
       };
-    const rec = findByVersionCode(readRecordsFn(root), versionCode);
-    if (!rec)
-      return {
-        mode: "promote",
-        ok: false,
-        status: "no_verified_record",
-        reason: `no release-verify record for versionCode ${versionCode}`,
-      };
-    if (!rec.artifactPath)
-      return {
-        mode: "promote",
-        ok: false,
-        status: "record_no_artifact_path",
-        reason: `release-verify record for versionCode ${versionCode} has no artifactPath to re-verify`,
-      };
+    const ledger = readLedger(ledgerRootFor(root));
+    const chosen = promotionRecord(version, { versionCode, packageName, ledger });
+    const { record: rec, notice, ...no } = chosen;
+    if (!rec) return { mode: "promote", ok: false, ...no };
     // Placeholder gate resolves THROUGH the recorded artifact (a promotion carries no binary): the
     // record's artifactPath is re-read and its packed digests re-evaluated for the TARGET track.
     // It runs BEFORE verification and its verdict is stamped, so the release policy grades a gate
@@ -813,8 +894,14 @@ export function resolveUploadPlan({
       mode: "promote",
       ok: true,
       status: null,
+      notice,
       versionCode: Number(versionCode),
-      opts: { ...baseOpts, versionCode: Number(versionCode), promoteToTrack: track },
+      opts: {
+        ...{ ...baseOpts, versionCode: Number(versionCode), promoteToTrack: track },
+        // Where the build is now: the last recorded track, else where a build goes first.
+        fromTrack:
+          fromTrack ?? landedTracks(ledger, Number(versionCode), "play").at(-1) ?? "internal",
+      },
       verify: v,
       placeholder: ph,
     };
@@ -829,12 +916,13 @@ export function resolveUploadPlan({
       reason:
         "a Play binary upload requires --artifact <path-to .aab/.apk> (or --version-code to promote)",
     };
-  if (!existsFn(artifact))
+  const isFolder = statSync(artifact, { throwIfNoEntry: false })?.isDirectory();
+  if (isFolder || !existsFn(artifact))
     return {
       mode: "upload",
       ok: false,
       status: "artifact_missing",
-      reason: `artifact not found: ${artifact}`,
+      reason: `artifact ${isFolder ? "is a folder, not a file" : "not found"}: ${artifact}`,
     };
   if (!/\.(aab|apk)$/i.test(artifact))
     return {
@@ -967,7 +1055,12 @@ function cmdPreflight(args, env, scrub) {
   const ts = toolStatus(tool);
   const stores = args.store ? [args.store] : STORES;
   const perStore = {};
+  const js = isJsProject([args.project, args.metadataRoot]);
   for (const s of stores) {
+    if (js) {
+      perStore[s] = { ownerUploads: true, tiers: JS_TIERS[s] };
+      continue;
+    }
     const spec = loadSpec(s);
     const credsMissing = credentialBlockers(spec, env);
     perStore[s] = {
@@ -984,17 +1077,21 @@ function cmdPreflight(args, env, scrub) {
       tool,
       toolStatus: ts,
       stores: perStore,
-      ready: ts.ok && stores.every((s) => perStore[s].credentialsMissing.length === 0),
-      next: [
-        ts.ok ? null : (UPLOAD_HINTS[ts.reason] ?? `fix the toolchain: ${ts.reason}`),
-        ...stores
-          .filter((s) => perStore[s].credentialsMissing.length)
-          .map(
-            (s) =>
-              `set ${perStore[s].credentialsMissing.join(", ")} in the project .env or its publisher file ` +
-              "(env-sync.mjs --explain shows where each comes from), or ship by Tier 2/3",
-          ),
-      ].filter(Boolean),
+      ready: !js && ts.ok && stores.every((s) => perStore[s].credentialsMissing.length === 0),
+      next: js
+        ? [
+            `${JS_UPLOAD_REFUSAL}. "bundle" makes the folder for it. Claude does not do it in the browser either. There is no iOS build`,
+          ]
+        : [
+            ts.ok ? null : (UPLOAD_HINTS[ts.reason] ?? `fix the toolchain: ${ts.reason}`),
+            ...stores
+              .filter((s) => perStore[s].credentialsMissing.length)
+              .map(
+                (s) =>
+                  `set ${perStore[s].credentialsMissing.join(", ")} in the project .env or its publisher file ` +
+                  "(env-sync.mjs --explain shows where each comes from), or ship by Tier 2/3",
+              ),
+          ].filter(Boolean),
     },
     0,
   );
@@ -1095,8 +1192,29 @@ function cmdBundle(args) {
     verification,
     extraItems: [listingClaimsItem(args, spec, present), shotItem(args, spec, present)],
   });
-  const outDir =
-    args.out || path.join(args.metadataRoot, "store-bundle", `${args.store}-${args.flow}`);
+  const usual = path.join(args.metadataRoot, "store-bundle", `${args.store}-${args.flow}`);
+  const outDir = args.out || usual;
+  const images = plan.slots.flatMap((s) => s.files.map((f) => f.path));
+  const folder = {
+    outDir,
+    chosen: path.relative(usual, outDir) !== "",
+    sources: [artifact, ...images].filter(Boolean).map((f) => path.resolve(f)),
+  };
+  // The report travels with the folder, so it names no folder of this computer.
+  const shown = (v) => withoutPaths(v, [args.project, args.metadataRoot]);
+  const refused = (e) => {
+    if (!(e instanceof BundleFolderError)) throw e;
+    out(
+      {
+        cmd: "bundle",
+        status: "folder_refused",
+        outDir,
+        readyToUpload: false,
+        detail: e.message,
+      },
+      1,
+    );
+  };
   const written = [];
   const write = (rel, content) => {
     const abs = path.join(outDir, rel);
@@ -1105,6 +1223,12 @@ function cmdBundle(args) {
     written.push(rel);
   };
   if (args.dryRun) {
+    let found;
+    try {
+      found = readBundleFolder(folder);
+    } catch (e) {
+      refused(e);
+    }
     out(
       {
         cmd: "bundle",
@@ -1120,17 +1244,27 @@ function cmdBundle(args) {
           "images/IMAGES-README.md",
           ...plan.listingFiles.map((f) => f.path),
         ],
+        wouldRemove: found.mine,
+        wouldMoveAside: found.other,
       },
       0,
     );
   }
+  let kept;
+  try {
+    ({ kept } = emptyBundleFolder(folder));
+    if (plan.binary.present)
+      copyChecked({
+        from: plan.binary.sourcePath,
+        to: path.join(outDir, "binary", plan.binary.targetName),
+        sha256: verification?.artifactHash,
+      });
+  } catch (e) {
+    refused(e);
+  }
   // binary/
-  if (plan.binary.present) {
-    const dst = path.join(outDir, "binary", plan.binary.targetName);
-    mkdirSync(path.dirname(dst), { recursive: true });
-    copyFileSync(plan.binary.sourcePath, dst);
-    written.push(`binary/${plan.binary.targetName}`);
-  } else write("binary/BINARY-TODO.txt", plan.binary.todo);
+  if (plan.binary.present) written.push(`binary/${plan.binary.targetName}`);
+  else write("binary/BINARY-TODO.txt", plan.binary.todo);
   // listing/
   for (const f of plan.listingFiles) write(f.path, f.content);
   write("COPY-PASTE.md", plan.copyPaste);
@@ -1147,14 +1281,16 @@ function cmdBundle(args) {
     }
   }
   write("images/IMAGES-README.md", plan.imagesReadme);
-  write("CHECKLIST.md", plan.checklist);
-  write("bundle-report.json", JSON.stringify(plan.report, null, 2) + "\n");
+  write("CHECKLIST.md", shown(plan.checklist));
+  const report = { ...shown(plan.report), files: listFiles(outDir, written) };
+  write("bundle-report.json", JSON.stringify(report, null, 2) + "\n");
   out(
     {
       cmd: "bundle",
       store: args.store,
       flow: args.flow,
       outDir,
+      ...(kept ? { movedAside: kept } : {}),
       artifact: plan.report.artifact,
       ready: plan.report.ready,
       readyToUpload: plan.report.readyToUpload,
@@ -1264,10 +1400,9 @@ export function preparePush({
     flow: args.flow,
     publishMetadata,
     dryRun: args.dryRun,
-    artifactPath: plan.opts?.aab ?? null,
-    artifactHash: plan.opts?.aab
-      ? safeHash(plan.opts.aab)
-      : (plan.verify?.record?.artifactHash ?? null),
+    artifactPath: plan.opts?.aab ?? plan.opts?.ipa ?? null,
+    // The approved file, which is the one that is sent: the file in the project can change meanwhile.
+    artifactHash: plan.verify?.record?.artifactHash ?? safeHash(plan.opts?.aab),
     // A promotion names its versionCode; a binary upload's comes off the release-verify record for
     // that exact artifact (we do not re-parse the AAB just to fill a ledger field).
     versionCode: plan.versionCode ?? plan.verify?.record?.versionCode ?? null,
@@ -1279,8 +1414,13 @@ export function preparePush({
   return { ok: true, status: null, reason: null, snapshot, row, root };
 }
 
+const ownSettings = (args, env) =>
+  fastlaneSettings({ cwd: args.toolchainRoot, env, standard: supplyfileContent() });
+
 function cmdUpload(args, env, scrub) {
   if (!args.store) out({ cmd: "upload", status: "store_required" }, 1);
+  const refused = flagRefusal(args);
+  if (refused) out({ cmd: "upload", store: args.store, ...refused }, 1);
   const spec = loadSpec(args.store);
   const tool = detectTool((c, a) => toolProbe(c, a, { scrub }));
   const gemfileExists = existsSync(path.join(args.toolchainRoot, "Gemfile"));
@@ -1315,10 +1455,26 @@ function cmdUpload(args, env, scrub) {
         track: args.track,
         artifact: args.artifact,
         versionCode: args.versionCode,
+        fromTrack: args.fromTrack,
         testflight: args.testflight,
+        submit: args.submit,
         root: args.project,
         env,
       });
+
+  // The real reason first: the checklist below only knows that the build is not ready.
+  if (!plan.ok)
+    out(
+      {
+        cmd: "upload",
+        store: args.store,
+        status: plan.status ?? "blocked",
+        mode: plan.mode,
+        reason: plan.reason,
+        detail: "release-verify gate blocked this upload (fail-closed)",
+      },
+      1,
+    );
 
   // Run `validate` internally rather than lean on procedural guidance (D3): the runtime-launch item
   // reflects the same fail-closed verdict, so a blocked checklist (missing listing text/images OR an
@@ -1349,42 +1505,76 @@ function cmdUpload(args, env, scrub) {
   const claimsBlock = uploadClaimsBlock(args, spec);
   if (claimsBlock) out(claimsBlock, 1);
 
-  if (!plan.ok)
-    out(
-      {
-        cmd: "upload",
-        store: args.store,
-        status: plan.status ?? "blocked",
-        mode: plan.mode,
-        reason: plan.reason,
-        detail: "release-verify gate blocked this upload (fail-closed)",
-      },
-      1,
-    );
-
   const { rollout, submit, dryRun, publishMetadata, releaseNotesOnly } = args;
   const { appVersion, skipScreenshots, overwriteScreenshots } = args;
   const opts = { ...plan.opts, rollout, submit, dryRun, publishMetadata, releaseNotesOnly };
   Object.assign(opts, { appVersion, skipScreenshots, overwriteScreenshots });
+  Object.assign(opts, { testflight: args.testflight, buildNumber: args.versionCode });
+  // On Windows, fastlane would write to, and delete, the key folder of the home folder.
+  const privateHome = process.platform === "win32" && Boolean(opts.ipa);
+  // fastlane runs in another folder, so a path from here must be absolute.
+  if (opts.serviceAccountJson) opts.serviceAccountJson = path.resolve(opts.serviceAccountJson);
+  const gemfile = gemfileExists ? path.join(args.toolchainRoot, "Gemfile") : null;
+  let childEnv = fastlaneEnv({ store: args.store, env, gemfile });
+  const sendsListing = publishMetadata || releaseNotesOnly;
+  const listingPaths = (root) => ({
+    metadataPath: path.join(root, spec.metadataDir),
+    screenshotsPath: args.store === "apple" ? path.join(root, spec.screenshotsDir) : null,
+  });
+  if (sendsListing) Object.assign(opts, listingPaths(args.metadataRoot));
   const argsList = uploadArgs(args.store, opts);
+  const found = ownSettings(args, env);
+  const unused =
+    found && `Not used by this command: ${found}. Only the options you give here count`;
+  const version = fastlaneVersion(args.toolchainRoot, tool.fastlaneVersion);
+  const apple = appleSendNotice({
+    ...{ ipa: opts.ipa, env, version, privateHome },
+    root: releaseRootFor(args.project),
+  });
+  const notice = [plan.notice, unused, apple].filter(Boolean).join(". ") || undefined;
   const command = `${inv.mode === "bare" ? "fastlane" : "bundle exec fastlane"} ${argsList.join(" ")}`;
 
   // The immutable release manifest of exactly this operation (lib/release-manifest.mjs), and the
   // person's typed approval of it (lib/release-gate.mjs). A dry run sends nothing and spends nothing.
   const manifest = uploadManifest({ args, plan, spec, env });
+  if (sendsListing && !manifest.fields.bundleSha256) {
+    const reason = `no listing files in ${path.join(args.metadataRoot, spec.metadataDir)}`;
+    out({ cmd: "upload", store: args.store, status: "snapshot_required", reason }, 1);
+  }
+  const file = plan.opts.aab ?? plan.opts.ipa;
+  if (file && !sameHash(plan.verify?.record?.artifactHash, manifest.fields.binarySha256)) {
+    const reason = `${file} changed while it was checked. Nothing was sent; run the command again`;
+    out({ cmd: "upload", store: args.store, status: "artifact_changed", reason }, 1);
+  }
   const releaseRoot = releaseRootFor(args.project);
+  let copy = null;
   let approval = { manifestId: manifest.id };
   let gate = null;
   if (args.dryRun) {
     writeManifest(releaseRoot, manifest);
     gate = releaseGate(releaseRoot, manifest.id, { env });
   } else {
-    const auth = authorizeUpload({ releaseRoot, manifest, env });
-    if (!auth.ok) out({ ...auth.result, store: args.store, mode: plan.mode }, 1);
+    const { bundleSha256, track } = manifest.fields;
+    const listing = sendsListing && {
+      ...{ from: args.metadataRoot, dirs: [spec.metadataDir, spec.screenshotsDir] },
+      sha256: bundleSha256,
+      hash: (metadataRoot) => listingTreeHash({ spec, metadataRoot, store: args.store, track }),
+    };
+    const auth = authorizeUpload({ releaseRoot, manifest, file, listing, env });
+    if (!auth.ok) out({ ...auth.result, notice, store: args.store, mode: plan.mode }, 1);
     approval = auth.approval;
+    copy = auth.copy;
+    // However this command ends. Ctrl+C reaches fastlane too; the outcome is still written first.
+    process.on("exit", () => {
+      const left = dropCopy(approval.key, { root: releaseRoot });
+      if (left) console.error(left);
+    });
+    process.on("SIGINT", () => process.exit(130));
   }
 
-  const prepared = preparePush({ args, spec, plan, command, approval });
+  // The snapshot is taken of what is sent.
+  const sent = copy?.listingRoot ? { ...args, metadataRoot: copy.listingRoot } : args;
+  const prepared = preparePush({ args: sent, spec, plan, command, approval });
   if (!prepared.ok && approval.key)
     reconcile(releaseRoot, manifest.id, "absent", { source: "not-sent:snapshot_required" });
   if (!prepared.ok)
@@ -1411,6 +1601,7 @@ function cmdUpload(args, env, scrub) {
         status: "dry_run",
         flow: args.flow,
         mode: plan.mode,
+        notice,
         publishMetadata: args.publishMetadata,
         ledgerId: row.id,
         manifestId: manifest.id,
@@ -1421,7 +1612,22 @@ function cmdUpload(args, env, scrub) {
       0,
     );
   }
-  const r = runFastlane({ inv, argsList, cwd: args.toolchainRoot, scrub });
+  if (opts.aab) opts.aab = copy.path;
+  if (opts.ipa) opts.ipa = copy.path;
+  if (sendsListing) Object.assign(opts, listingPaths(copy.listingRoot));
+  if (privateHome) {
+    mkdirSync(copy.home); // deleted with the copy
+    const where = ["-e", "puts Gem.path.join(File::PATH_SEPARATOR)"];
+    childEnv = withPrivateHome(
+      childEnv,
+      copy.home,
+      toolProbe("ruby", where, { env: childEnv, scrub }).out,
+    );
+  }
+  const r = runFastlane({
+    ...{ inv, scrub, cwd: copy.cwd, argsList: uploadArgs(args.store, opts) },
+    ...{ env: childEnv, keepEnv: [APPLE_KEY] },
+  });
   const status = r.status === 0 ? "uploaded" : "fastlane_error";
   recordPublishResult({ root, id: row.id, status, exit: r.status });
   recordOutcome(releaseRoot, approval, r.status);
@@ -1432,6 +1638,7 @@ function cmdUpload(args, env, scrub) {
       status,
       exit: r.status,
       mode: plan.mode,
+      notice,
       publishMetadata: args.publishMetadata,
       ledgerId: row.id,
       manifestId: manifest.id,
@@ -1477,10 +1684,17 @@ const RELEASE_CMDS = {
       env,
       releaseRoot: releaseRootFor(args.project),
       hashFn: sha256File,
+      planFn: resolveUploadPlan,
+      settings: ownSettings(args, env),
+      note: appleSendNotice({
+        ...{ ipa: args.artifact, env, privateHome: Boolean(args.privateHome) },
+        version: args.privateHome ?? fastlaneVersion(args.toolchainRoot),
+        root: releaseRootFor(args.project),
+      }),
     }),
   "lane-outcome": (args) => laneOutcome({ args, releaseRoot: releaseRootFor(args.project) }),
   // Resolve the build from git + records + ledger and dry-run its checks. Never uploads.
-  plan: (args) => releasePlanCommand({ args, deps: planDeps(args) }),
+  plan: (args, env) => releasePlanCommand({ args, env, deps: planDeps(args) }),
 };
 
 function planDeps(args) {
@@ -1531,6 +1745,8 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
     "store-deploy",
     () => {
       const args = parseArgs(process.argv.slice(2));
+      const refused = optionRefusal(args);
+      if (refused) out({ cmd: args.cmd, ...refused, detail: refused.reason }, 1);
       // fastlane reads the resolved config from its env; the scrub set goes to every spawn explicitly
       const resolved = applyDeployEnv({ project: args.project });
       if (resolved.error) out(resolved.error, 1);
@@ -1560,7 +1776,7 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
             1,
           );
       } catch (e) {
-        out({ error: "crash", detail: String((e && e.message) || e) }, 1);
+        out({ error: "crash", detail: String(e?.message || e) }, 1);
       }
     },
     { untilExit: true },

@@ -43,6 +43,18 @@ const GATE_FLOOR = 120;
 // `mcp-tool-smoke`) are not discovered as gates by the rule above, so listing them here would create
 // exactly the dead exemption the previous paragraph forbids. They are omitted, not overlooked.
 const EMPTY_OK = {
+  ".playdreams/scripts/lib/update-bridge.mjs":
+    "a relay, not a gate: it starts the new release's updater and exits with that process's own code (done, questions, refused, failed, restored; lib/update-flow.mjs). It checks no set, and an updater that did not start is the failure code, never 0",
+  ".playdreams/scripts/lib/update-flow.mjs":
+    "the imperative updater for the ONE project it runs in, not a verdict over a discovered set: its exit codes tell the caller the next step (questions, refused, failed, restored), which the four verdict codes cannot say. An error before the end is the failure code, never 0",
+  ".playdreams/scripts/migrations/gds-stories.mjs":
+    "an imperative update step, not a verdict over a discovered set: it changes the one project named by --root and reports each change. Its exit 1 says that a step FAILED while an update tries itself on a copy (lib/update-step-exit.mjs), so the update stops before writing; nothing to migrate is a true non-event",
+  ".playdreams/scripts/migrations/release-ledger.mjs":
+    "an imperative update step, not a verdict over a discovered set: it changes the one project named by --root and reports each change. Its exit 1 says that a step FAILED while an update tries itself on a copy (lib/update-step-exit.mjs), so the update stops before writing; nothing to migrate is a true non-event",
+  ".playdreams/scripts/post-update.mjs":
+    "an imperative update step, not a verdict over a discovered set: it changes the one project named by --root and reports each change. Its exit 1 says that a step FAILED while an update tries itself on a copy (lib/update-step-exit.mjs), so the update stops before writing; nothing to migrate is a true non-event",
+  ".playdreams/hooks/update-recover.mjs":
+    "the imperative recovery and undo of the last update, not a verdict over a discovered set: its subject is the one journal. Exit 1 means files could not be written back, and they are named; no journal is a true non-event. It must run while the scripts folder is half replaced, so it can import only Node built-ins, not verdict.mjs",
   ".playdreams/scripts/telemetry-report.mjs":
     "a report CLI, not a gate: its only `process.exit(1)` refuses a malformed --from/--to date before anything is fetched; it passes or refuses nothing about a project",
   ".playdreams/scripts/telemetry-dashboard.mjs":
@@ -73,6 +85,8 @@ const EMPTY_OK = {
     "a Stop hook whose answer IS the deny JSON on stdout with exit 0 (verdict.mjs exit codes would break the hook contract, exactly as for verify-feature-gate.mjs and reference-completion-gate.mjs). Its subject — the project's balancing state (lane, the balancing.required flag, docs/GDD.md, and the base sheet) — is always present, and every ambiguity FAILS OPEN by design (no ledger, non-production lane, a grandfathered project, or any thrown read is a skip, never a block), so the empty-census family the contract guards against cannot arise. The decidable rigor lives in balancing-validate.mjs (which DOES use verdict.mjs); this hook only relays its block",
   ".playdreams/scripts/sprite-studio-export.mjs":
     "an imperative export CLI, not a verdict over a discovered set: its subject is the one --character/--action named on the command line, and a missing operand throws USAGE and exits non-zero rather than a silent exit-0. It DOES work and reports 0/1 on success/failure — there is no census that can come back empty, so the vacuous-pass family the contract guards against cannot arise and `unverifiable` has nothing to occupy",
+  ".playdreams/scripts/figma/figma-workflow.mjs":
+    "the same shape as sprite-studio-export above: the imperative read/export CLI both Figma exporters share, whose subject is the one link or screen named on argv. A missing operand, an unread screen, and a read with Figma disabled or no token each throw and exit 1, and a hand-edited target exits 3 with nothing written — never a silent exit-0, and there is no census that can come back empty",
   ".playdreams/scripts/sprite-studio-import.mjs":
     "the same shape as sprite-studio-export above: an imperative import CLI whose subject is the explicit --character/--action plus one required --frames/--video source. An absent operand, an empty frames folder, or a clip that yields no frames each throw and exit non-zero — never a silent exit-0 — so there is no discovered set that can be empty and pass, and `unverifiable` is meaningless here",
   ".playdreams/scripts/sprite-studio-reconcile.mjs":
@@ -95,12 +109,12 @@ const EMPTY_OK = {
     "the same shape as feature-contract-gate above (it runs right after it): decide() judges ONE in-hand Task/Agent payload — the ROLE/FEATURE/AUTHORED-BY lines of a single dispatch prompt plus the ledger's one active feature — not a discovered set (a prompt that declares no feature and is not an implementer has nothing to refuse, a true non-event). Its refusals (unpinned implementer, exhausted fix budget, review without its author tier) ARE the deny JSON relayed by pretool-dispatch with exit 0, and a hook exception fails open STATED, so verdict.mjs exit codes would break the hook contract",
   ".playdreams/scripts/lib/test-first-store.mjs":
     "a record LIBRARY plus a Stop-hook core relayed by verify-feature-gate.mjs (FROZEN_PENDING): its only `block: true` is testFirstBlock's Stop payload, printed with exit 0, so verdict.mjs exit codes would break the hook contract. Its subject is the ONE active feature, and a feature no implementer dispatch declared is outside the rule by design (back-compat), a true non-event; under the rule every absence — no red, no passing check, a stale check — BLOCKS, never passes. The CLI verdict over the same record lives in test-first.mjs, which DOES use verdict.mjs",
+  ".playdreams/scripts/scope-state-done.mjs":
+    "the ledger commands set-feature --status and set-stage, split from scope-state-cli.mjs: imperative writers for the ONE active feature or project, not a verdict over a discovered set. Every absence of proof (no smoke, tests or capture record, no route result) is a finding and REFUSES with exit 1; a feature with nothing owed (prototype lane) is a true non-event, and a machine with no Godot is stated as 'could not be verified', never as a pass. The verdict itself is lib/done-proof.mjs, shared with verify-feature-gate.mjs (FROZEN_PENDING)",
   ".playdreams/hooks/ownership-grant.mjs":
     "the same shape as ownership-guard and memory-replay-gate above: recordGrant decides ONE in-hand Task/Agent payload — the OWNERSHIP-GRANT lines of a single dispatch prompt — not a discovered set (a prompt with no grant line simply grants nothing, which narrows nothing). Every uncertain branch fails CLOSED: a malformed or unkeyable grant line refuses the dispatch, and grantsFor resolves any missing/stale/mismatched record to NO grant. Its refusal IS the deny JSON relayed by pretool-dispatch with exit 0, and its SubagentStop entry must always exit 0 (cleanup, TTL is the backstop), so verdict.mjs exit codes would break the hook contract",
   ".playdreams/hooks/ownership-grant-message.mjs":
     "the SendMessage twin of ownership-grant above: recordMessageGrant decides ONE in-hand SendMessage payload — the OWNERSHIP-GRANT lines of a single message — not a discovered set (a message with no grant line grants nothing, a true non-event). Every uncertain branch fails CLOSED: a malformed line, a subagent sender, a missing session/transcript binding or a recipient that does not resolve to exactly one live agent refuses the send, and messageGrantsFor resolves anything uncertain to NO grant. Its refusal IS the deny JSON relayed by pretool-dispatch with exit 0, so verdict.mjs exit codes would break the hook contract",
-  ".playdreams/hooks/export-presets-check.mjs":
-    "a pure write-time lint core extracted verbatim from pretool-dispatch.mjs (FROZEN_PENDING) for the 300-line cap: it decides ONE in-hand Write/Edit payload, not a discovered set — a non-export_presets.cfg path or an empty write has nothing to lint, a true non-event. Detection lives in lint-export-presets.mjs; this only maps level -> block/warn, and pretool-dispatch relays it as deny JSON with exit 0, which verdict.mjs exit codes would break",
   ".playdreams/hooks/art-actor-gate.mjs":
     "the same shape as art-record-guard: it decides ONE in-hand Bash/PowerShell command (does it run an art generator, and does it forge PD_ART_ACTOR?) or ONE Write/Edit path (is it media?), not a discovered set — a command that runs no generator simply has no actor to stamp, a true non-event. Its answer IS the deny JSON or updatedInput on stdout with exit 0, so verdict.mjs exit codes would break the hook contract",
   ".playdreams/hooks/art-bypass-gate.mjs":
@@ -109,6 +123,8 @@ const EMPTY_OK = {
     "the same shape as block-secret-reads: it decides ONE in-hand tool call (does this Read/Grep path or shell command read the studio link token, or does this shell command or WebFetch URL name a page-key route?), not a discovered set — a call touching neither has nothing to deny, a true non-event. Its answer IS the deny JSON on stdout with exit 0 (through pretool-dispatch), so verdict.mjs exit codes would break the hook contract",
   ".playdreams/hooks/budget-guard.mjs":
     "the same shape as studio-secret-gate: it decides ONE in-hand tool call (does this Write/Edit of config.json loosen a costLedger limit, does this shell command write config.json or the budget request store, or apply a request?), not a discovered set — a call touching none has nothing to deny, a true non-event. Its answer IS the deny JSON on stdout with exit 0 (through pretool-dispatch), so verdict.mjs exit codes would break the hook contract",
+  ".playdreams/scripts/lib/guard-limits.mjs":
+    "not a gate of its own: it words the refusal the shell guards above give when ONE in-hand command is too long or too nested to check. It discovers no set, and an error that is not a limit returns null for the guard to handle, so there is no absent-input branch. The refusal is relayed as deny JSON with exit 0, so verdict.mjs exit codes would break the hook contract",
   ".playdreams/hooks/release-guard.mjs":
     "the same shape as budget-guard: it decides ONE in-hand tool call (does this Write/Edit or shell command write the release store, approvals, mint key or owner-prompt record, does it read the mint key, or does a shell command or SendMessage carry the approval phrase?), not a discovered set — a call touching none has nothing to deny, a true non-event. Its answer IS the deny JSON on stdout with exit 0 (through pretool-dispatch), so verdict.mjs exit codes would break the hook contract",
   ".playdreams/hooks/self-unlock-guard.mjs":
@@ -208,7 +224,8 @@ test("ASSERTION 3: PENDING only ever shrinks — the ratchet cannot be silently 
 // ── 4. no dead exemptions ────────────────────────────────────────────────────
 
 test("ASSERTION 4: every exemption is live — carries a reason, exists on disk, is still a gate", () => {
-  const discovered = new Set(gates.map((g) => g.path));
+  // Assertion 6 reads this list too, for a computed exit without a literal refusal.
+  const discovered = new Set([...gates, ...computedExits].map((g) => g.path));
   for (const [path, reason] of Object.entries(EMPTY_OK)) {
     assert.ok(reason?.trim().length > 20, `EMPTY_OK ${path} needs a real reason, not a shrug`);
     assert.ok(

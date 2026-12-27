@@ -81,7 +81,7 @@ export const MANIFEST = [
   {
     id: "measurements",
     needs: ["measurements"],
-    argv: (r, c) => [script("reference-measurements.mjs"), "--file", c.measurements],
+    argv: (_r, c) => [script("reference-measurements.mjs"), "--file", c.measurements],
     first: true,
     capture: { reach: REACH_MARKER },
     unverifiable: {
@@ -98,7 +98,7 @@ export const MANIFEST = [
   {
     id: "absenceList",
     needs: ["absenceList"],
-    argv: (r, c) => [script("reference-absence.mjs"), "--file", c.absenceList],
+    argv: (_r, c) => [script("reference-absence.mjs"), "--file", c.absenceList],
     why: "the coverage gaps that stayed open are the honest reason nobody may call this finished",
   },
   // THE EXTRACTION RULE — a VERIFIER row, not a producer. `footage-sweep.mjs` produces the
@@ -109,13 +109,13 @@ export const MANIFEST = [
   {
     id: "extraction",
     needs: ["measurements"],
-    argv: (r, c) => [
+    argv: (_r, c) => [
       script("footage-sweep.mjs"),
       "--verify-cited",
       "--measurements",
       c.measurements,
     ],
-    unverifiedWhen: (r, c) => {
+    unverifiedWhen: (_r, c) => {
       const cited = citedExtractions(c.measurements);
       return cited.size === 0
         ? {
@@ -137,7 +137,7 @@ export const MANIFEST = [
   {
     id: "artWired",
     needs: ["slots", "provenance"],
-    argv: (r, c) => [
+    argv: (_r, c) => [
       script("art-wired.mjs"),
       "--slots",
       c.slots,
@@ -151,7 +151,7 @@ export const MANIFEST = [
   {
     id: "contentRatio",
     needs: ["capture", "contentRoles"],
-    argv: (r, c) => [
+    argv: (_r, c) => [
       script("reference-content-ratio.mjs"),
       "--capture",
       c.capture,
@@ -172,13 +172,13 @@ export const MANIFEST = [
   {
     id: "leakageCanary",
     needs: ["buildRoot"],
-    argv: (r, c) => [script("leakage-canary.mjs"), "--build", c.buildRoot],
+    argv: (_r, c) => [script("leakage-canary.mjs"), "--build", c.buildRoot],
     why: "the decidable control over what actually leaked; it refuses when unarmed",
   },
   {
     id: "gddProvenance",
     needs: ["docs", "measurements"],
-    argv: (r, c) => [
+    argv: (_r, c) => [
       script("gdd-provenance.mjs"),
       "--docs",
       c.docs,
@@ -191,14 +191,14 @@ export const MANIFEST = [
     id: "playerDriven",
     needs: ["playerDrivenArgs"],
     provenanceSensitive: true,
-    argv: (r, c) => [script("player-driven.mjs"), ...c.playerDrivenArgs],
+    argv: (_r, c) => [script("player-driven.mjs"), ...c.playerDrivenArgs],
     why: "the static audit alone cannot clear a build; a self-playing build passes every other gate",
   },
   {
     id: "runtimeCapture",
     needs: ["capture"],
     provenanceSensitive: true,
-    argv: (r, c) => [
+    argv: (_r, c) => [
       script("art-crop-audit.mjs"),
       "--family",
       "__capture__",
@@ -212,7 +212,7 @@ export const MANIFEST = [
     id: "referenceComparison",
     provenanceSensitive: true,
     needs: ["capture", "pinnedFrames", "screen"],
-    argv: (r, c) => [
+    argv: (_r, c) => [
       script("reference-compare.mjs"),
       "--capture",
       c.capture,
@@ -280,7 +280,7 @@ export const MANIFEST = [
     id: "corpus",
     needs: ["measurements"],
     argv: () => [script("reference-corpus.mjs"), "--verify"],
-    unverifiedWhen: (r, c) => {
+    unverifiedWhen: (_r, c) => {
       const cited = citedClips(c.measurements);
       return cited.size === 0
         ? {
@@ -304,13 +304,13 @@ export const MANIFEST = [
   {
     id: "controlsWitness",
     needs: [],
-    argv: (r, c) => [
+    argv: (_r, c) => [
       script("play-witness.mjs"),
       "--verify",
       "--record",
       c.controlsWitness ?? ".playdreams/var/state/feature-verify.json",
     ],
-    unverifiedWhen: (r, c) => {
+    unverifiedWhen: (_r, c) => {
       if (producersFor(c.engine).controlsWitness === null)
         return {
           class: "cannot-judge",

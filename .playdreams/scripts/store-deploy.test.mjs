@@ -1013,30 +1013,24 @@ test("both roots DEFAULT to --project, so every existing invocation is unchanged
 });
 
 test("the roots can be split independently, and each overrides --project", () => {
-  const a = parseArgs(
-    [
-      "upload",
-      "--store",
-      "play",
-      "--project",
-      "C:/repo",
-      "--metadata-root",
-      "C:/repo/Game",
-      "--toolchain-root",
-      "C:/repo/Game",
-    ],
-    "C:/cwd",
-  );
-  assert.equal(a.metadataRoot, path.resolve("C:/repo/Game"));
-  assert.equal(a.toolchainRoot, path.resolve("C:/repo/Game"));
-  assert.equal(a.project, path.resolve("C:/repo"), "--project is left intact as the ledger root");
-  // One at a time: the unspecified root still follows --project.
-  const b = parseArgs(
-    ["upload", "--project", "C:/repo", "--metadata-root", "C:/repo/Game"],
-    "C:/c",
-  );
-  assert.equal(b.metadataRoot, path.resolve("C:/repo/Game"));
-  assert.equal(b.toolchainRoot, path.resolve("C:/repo"));
+  // Real absolute paths of this system ("C:/repo" is a relative path on Linux and a Mac), then
+  // relative ones, which count from the folder the command runs in.
+  const cwd = path.resolve("/somewhere/else");
+  for (const [repo, game, base] of [
+    [path.resolve("/repo"), path.resolve("/repo/Game"), "/"],
+    ["repo", "repo/Game", cwd],
+  ]) {
+    const full = (p) => path.resolve(base, p);
+    const both = ["--metadata-root", game, "--toolchain-root", game];
+    const a = parseArgs(["upload", "--store", "play", "--project", repo, ...both], cwd);
+    assert.equal(a.metadataRoot, full(game));
+    assert.equal(a.toolchainRoot, full(game));
+    assert.equal(a.project, full(repo), "--project is left intact as the ledger root");
+    // One at a time: the unspecified root still follows --project.
+    const b = parseArgs(["upload", "--project", repo, "--metadata-root", game], cwd);
+    assert.equal(b.metadataRoot, full(game));
+    assert.equal(b.toolchainRoot, full(repo));
+  }
 });
 
 test("only the Gemfile pair is scaffolded at the TOOLCHAIN root", () => {
@@ -1356,7 +1350,10 @@ test("preparePush: a dry run resolves the tree hash but writes no snapshot to di
     assert.equal(prepared.ok, true);
     assert.equal(prepared.snapshot.written, false);
     assert.ok(prepared.snapshot.treeHash);
-    assert.equal(existsSync(join(root, ".playdreams", "var", "release", "publish-snapshots")), false);
+    assert.equal(
+      existsSync(join(root, ".playdreams", "var", "release", "publish-snapshots")),
+      false,
+    );
     assert.equal(readLedger(root)[0].dryRun, true);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -1547,6 +1544,7 @@ test("upload: a Unity AAB with Unity-native Tier 0 + an internal override PASSES
       store: "play",
       track,
       approvedBy: "civi",
+      requirements: ["launchSmoke"],
       expiresAt: "2999-01-01T00:00:00.000Z",
       ...extra,
     });

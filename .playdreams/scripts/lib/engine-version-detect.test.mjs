@@ -90,13 +90,16 @@ test("3. godot: nothing installed and nothing declared → null and the neutral 
   assert.equal(r.line, GODOT_LINE);
 });
 
-test("4. godot: the binary wins over project.godot", () => {
+test("4. godot: an existing game's version wins over the binary; the empty starter's does not", () => {
   const root = makeTempDir("evd-");
   put(root, "project.godot", PROJECT_46);
   const env = { GODOT_BIN: fakeBin(root) };
-  const r = detectInstalledVersion({ root, engine: "godot", env, onPath: noPath, execFn: exec48 });
-  assert.equal(r.version, "4.8");
-  assert.equal(r.source, "godot-binary");
+  const at = { root, gameRoot: root, engine: "godot", env, onPath: noPath, execFn: exec48 };
+  const r = detectInstalledVersion(at);
+  assert.deepEqual([r.version, r.source], ["4.6", "project.godot"]);
+  put(root, "project.godot", `${PROJECT_46}run/main_scene=""\n`);
+  const s = detectInstalledVersion(at);
+  assert.deepEqual([s.version, s.source], ["4.8", "godot-binary"]);
 });
 
 test("5. unity: ProjectVersion.txt m_EditorVersion", () => {
@@ -125,9 +128,12 @@ test("6b. unity: a UNITY_EDITOR that exists names the editor version", () => {
 
 test("6c. unity: no UNITY_EDITOR, a Unity Hub install is found (unityCandidates)", () => {
   const root = makeTempDir("evd-");
-  const hub = noHub();
-  put(hub.env.ProgramFiles, "Unity/Hub/Editor/6000.7.1f1/Editor/Unity.exe", "");
-  put(hub.env.ProgramFiles, "Unity/Hub/Editor/6000.9.0f1/Editor/README.txt", ""); // no editor: skipped
+  // On the real fs, so in the host's own layout: win32 paths do not resolve on a POSIX disk.
+  const win = process.platform === "win32";
+  const hub = win ? noHub() : { ...noHub(), platform: "linux" };
+  const base = win ? hub.env.ProgramFiles : hub.home;
+  put(base, `Unity/Hub/Editor/6000.7.1f1/Editor/${win ? "Unity.exe" : "Unity"}`, "");
+  put(base, "Unity/Hub/Editor/6000.9.0f1/Editor/README.txt", ""); // no editor: skipped
   const r = detectInstalledVersion({ root, engine: "unity", ...hub, onPath: noPath });
   assert.deepEqual(r, { version: "6", source: "unity-hub", line: "" });
 });

@@ -8,6 +8,7 @@ import { captureTimeoutMs, DRAW_TIMEOUT_NOTE } from "./lib/capture-timeout.mjs";
 import { createIsolatedUserDir } from "./lib/isolated-user-dir.mjs";
 import { parseRunnerArgs } from "./lib/runner-cli.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
+import { timeLimits } from "./lib/time-limits.mjs";
 import { FEATURE_VERIFY, STATE_DIR } from "./paths.mjs";
 import { judgePngFile } from "./pixel-verdict.mjs";
 import { encodePng } from "./png-codec.mjs";
@@ -624,25 +625,27 @@ test("the FIRST dump wins, so a second capture in the same stdout cannot overwri
 
 // ── B02 (I078/I056/I066/I234/I080): a capture budget derived from its waits, a tree-killed hang ──
 
-test("captureTimeoutMs: 45 s floor; derived from readyTimeout + afterSeconds + 30 s", () => {
-  assert.equal(captureTimeoutMs({}), 45000, "no waits -> the 45 s floor");
+const START = timeLimits().startMs;
+
+test("captureTimeoutMs: readyTimeout + afterSeconds + one game start", () => {
+  assert.equal(captureTimeoutMs({}), START, "no waits: one game start");
   assert.ok(
-    captureTimeoutMs({ onReady: true, readyTimeout: 60 }) >= 90000,
-    "60 s ready -> >= 90 s",
+    captureTimeoutMs({ onReady: true, readyTimeout: 60 }) >= START + 60000,
+    "60 s ready on top",
   );
-  assert.equal(captureTimeoutMs({ readyTimeout: 60, afterSeconds: 10 }), 100000);
+  assert.equal(captureTimeoutMs({ readyTimeout: 60, afterSeconds: 10 }), START + 70000);
   assert.equal(
     captureTimeoutMs({ onReady: true }),
-    50000,
+    START + 20000,
     "--on-ready without a timeout counts the autoload's 20 s default",
   );
   assert.equal(captureTimeoutMs({ readyTimeout: 60, override: 5000 }), 5000, "override wins");
 });
 
-test("run-capture CLI: --ready-timeout 60 gives at least 90 s; --timeout-ms wins", () => {
+test("run-capture CLI: --ready-timeout 60 adds to the limit; --timeout-ms wins", () => {
   const derived = resolveCaptureTimeout(["s.tscn", "l", "--on-ready", "--ready-timeout", "60"]);
-  assert.ok(derived >= 90000, `got ${derived}`);
-  assert.equal(resolveCaptureTimeout(["s.tscn", "l"]), 45000);
+  assert.ok(derived >= START + 60000, `got ${derived}`);
+  assert.equal(resolveCaptureTimeout(["s.tscn", "l"]), START);
   assert.equal(
     resolveCaptureTimeout(["s.tscn", "l", "--ready-timeout", "60", "--timeout-ms", "120000"]),
     120000,

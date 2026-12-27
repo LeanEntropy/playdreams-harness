@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadEnvLocalWins } from "./jen-config.mjs";
+import { installedAdapters } from "./lib/editor-bridge.mjs";
 import { writeNpmShim } from "./lib/npm-fixtures.mjs";
 import { fixLine } from "./lib/pd-key-reasons.mjs";
 import { makeTempDir } from "./lib/test-tmp.mjs";
@@ -318,55 +319,79 @@ test("detectCapabilities is self-contained + version aware (the 4.6.2-binary vs 
   assert.equal(caps2.exportTemplates, true);
 });
 
+// The shipped config has no bridge, so these pass the Godot adapter's port data explicitly.
+const GODOT_BRIDGE = installedAdapters().find((a) => a.engine === "godot" && a.default);
+const SPEC = { id: GODOT_BRIDGE.id, label: GODOT_BRIDGE.label, ...GODOT_BRIDGE.port };
+
 test("resolveBridgePort mirrors gopeak's key order; validates 1..65535; else 6505", () => {
-  assert.equal(resolveBridgePort({}), 6505, "unset → default 6505");
-  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "6510" }), 6510);
+  assert.equal(resolveBridgePort({}, SPEC), 6505, "unset → default 6505");
+  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "6510" }, SPEC), 6510);
   // primary key wins over the aliases
-  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "6510", MCP_BRIDGE_PORT: "7000" }), 6510);
+  assert.equal(
+    resolveBridgePort({ GODOT_BRIDGE_PORT: "6510", MCP_BRIDGE_PORT: "7000" }, SPEC),
+    6510,
+  );
   // first VALID key wins: blank/invalid primary falls through to the alias
-  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "   ", MCP_BRIDGE_PORT: "7000" }), 7000);
-  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "nope", GOPEAK_BRIDGE_PORT: "6520" }), 6520);
+  assert.equal(
+    resolveBridgePort({ GODOT_BRIDGE_PORT: "   ", MCP_BRIDGE_PORT: "7000" }, SPEC),
+    7000,
+  );
+  assert.equal(
+    resolveBridgePort({ GODOT_BRIDGE_PORT: "nope", GOPEAK_BRIDGE_PORT: "6520" }, SPEC),
+    6520,
+  );
   // out-of-range → ignored → default
-  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "0" }), 6505);
-  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "70000" }), 6505);
+  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "0" }, SPEC), 6505);
+  assert.equal(resolveBridgePort({ GODOT_BRIDGE_PORT: "70000" }, SPEC), 6505);
 });
 
 test("classifyBridgePort distinguishes free / reuse / stale / foreign / unknown", () => {
-  assert.equal(classifyBridgePort({ listening: false }).verdict, "free");
-  assert.equal(classifyBridgePort({ unknown: true }).verdict, "unknown");
+  assert.equal(classifyBridgePort({ listening: false }, SPEC).verdict, "free");
+  assert.equal(classifyBridgePort({ unknown: true }, SPEC).verdict, "unknown");
   // a live gopeak owner → reuse, never kill
-  const reuse = classifyBridgePort({
-    listening: true,
-    ownerAlive: true,
-    ownerIsBridge: true,
-    owningPid: 1234,
-  });
+  const reuse = classifyBridgePort(
+    {
+      listening: true,
+      ownerAlive: true,
+      ownerIsBridge: true,
+      owningPid: 1234,
+    },
+    SPEC,
+  );
   assert.equal(reuse.verdict, "reuse");
   assert.equal(reuse.action, "none");
   // listener but the owning process is gone → stale, safe to clean
-  const stale = classifyBridgePort({ listening: true, ownerAlive: false, owningPid: 999 });
+  const stale = classifyBridgePort({ listening: true, ownerAlive: false, owningPid: 999 }, SPEC);
   assert.equal(stale.verdict, "stale");
   assert.equal(stale.action, "clean");
   // a live NON-gopeak owner → foreign, reassign the port (don't touch it)
-  const foreign = classifyBridgePort({
-    listening: true,
-    ownerAlive: true,
-    ownerIsBridge: false,
-    owningPid: 42,
-  });
+  const foreign = classifyBridgePort(
+    {
+      listening: true,
+      ownerAlive: true,
+      ownerIsBridge: false,
+      owningPid: 42,
+    },
+    SPEC,
+  );
   assert.equal(foreign.verdict, "foreign");
   assert.equal(foreign.action, "reassign");
 });
 
 test("probeBridgePort degrades to unknown off win32; bridgePreflight composes resolve+probe+classify", () => {
   // non-win32 → no probe tooling assumed → unknown verdict, but the resolved port still surfaces
-  const off = bridgePreflight({ env: { GODOT_BRIDGE_PORT: "6510" }, platform: "linux" });
+  const off = bridgePreflight({
+    env: { GODOT_BRIDGE_PORT: "6510" },
+    platform: "linux",
+    spec: SPEC,
+  });
   assert.equal(off.port, 6510);
   assert.equal(off.verdict, "unknown");
   // win32 with an injected runner reporting a live gopeak owner → reuse, on the resolved port
   const fake = bridgePreflight({
     env: {},
     platform: "win32",
+    spec: SPEC,
     runner: (port) => {
       assert.equal(port, 6505);
       return { listening: true, ownerAlive: true, ownerIsBridge: true, owningPid: 77 };
@@ -385,6 +410,9 @@ test("buildableTargets needs godot+templates; android also needs the SDK; iOS ne
     web: true,
   };
   assert.deepEqual(buildableTargets(full), ["web", "android", "ios"]);
+  const windows = { godot: true, windowsTemplate: true };
+  assert.deepEqual(buildableTargets(windows), ["windows"], "Windows needs only its own template");
+  assert.deepEqual(buildableTargets({ ...windows, godot: false }), []);
   assert.deepEqual(buildableTargets({ ...full, androidSdk: false, iosToolchain: false }), ["web"]);
   assert.deepEqual(
     buildableTargets({ ...full, exportTemplates: false }),
@@ -400,8 +428,7 @@ test("buildableTargets needs godot+templates; android also needs the SDK; iOS ne
 
 // --- config resolution is LOCAL-.env-WINS: a project .env GODOT_BIN overrides a stale OS var ---
 test("preflight resolves GODOT_BIN local-.env-wins: project .env overrides a stale OS var", async () => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
+  const { writeFileSync, rmSync } = await import("node:fs");
   const { join } = await import("node:path");
   const dir = makeTempDir("preflight-localwins-");
   const projectBin = join(dir, "Godot_v4.7-stable_win64.exe");
