@@ -86,8 +86,10 @@ the export and is supervised, because Godot can hang in a headless editor (`--te
 When it does not finish, or no `android/build/build.gradle` appears: **open the project in the Godot
 editor, run Project ▸ Install Android Build Template…, then re-run without the flag.** It is skipped when
 the template is already installed. After a Godot upgrade the old template stays, and Godot refuses to
-export with it; both export scripts warn and name the two versions. Save the project's own changes in
-`android/build`, move that folder out of the project, then install the new template in the editor.
+export with it; both export scripts warn and name the two versions. `node
+.playdreams/scripts/android-template-replace.mjs` lists what the project changed in the old template;
+`--apply` puts the new one in place and keeps the old folder as `android/build-<old version>`. It never
+merges: carry the changes over by hand. Ask the user before `--apply`.
 
 **Signature verdicts.** The debug APK check reads apksigner's stdout, stderr and exit status. Empty
 output or a launcher failure (missing java, a `.bat` that never ran) exits **2 = unverifiable** — never

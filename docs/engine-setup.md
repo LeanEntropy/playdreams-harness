@@ -40,6 +40,8 @@ The floor is 4.6 and there is no ceiling.
 
 **Several Godot versions on one machine.** For Android export, `GODOT_BIN_4_7` or `GODOT_BIN_4_6`, whichever matches the project, wins over `GODOT_BIN`.
 
+**Before you move to a new Godot version:** `/upgrade-engine 4.8 --report` shows which plugins and files to look at. It changes nothing and needs no new Godot yet.
+
 **Optional:**
 - **GoPeak live editor bridge:** connects Claude to a running editor. It is never a gate, and it is off in new projects. To add it, set `"editorBridge": "gopeak"` in `.playdreams/config.json`, run `node .playdreams/scripts/tool-currency.mjs install` and `node .playdreams/scripts/mcp-build.mjs`, then restart Claude Code.
 - **Project-index tools:** three extra code-search tools need `cd .playdreams/mcp-servers && npm install` once.
@@ -48,7 +50,7 @@ The floor is 4.6 and there is no ceiling.
 **Common failures:**
 - *"no Godot program is set"* or *"GODOT_BIN points at a program that does not exist"*: run `node .playdreams/scripts/set-godot-bin.mjs "<path>"` with the right path, then restart.
 - *An export fails:* the templates are for a different build. Install the matching folder.
-- *The Android export says the build template is from another Godot version:* save your own changes in `android/build`, move that folder out of the project, then choose **Project > Install Android Build Template…** in the Godot editor.
+- *The Android export says the build template is from another Godot version:* run `node .playdreams/scripts/android-template-replace.mjs`. It lists what you changed in the old template. With `--apply` it installs the new one and keeps the old folder as `android/build-<old version>`. Copy your changes over by hand, then delete the old folder.
 - *The export warns that the project and the binary differ:* use the matching Godot, or move the game with `/upgrade-engine`.
 - *The old binary is still active after you install a new one:* `engine-version.mjs` shows which binary is in use.
 

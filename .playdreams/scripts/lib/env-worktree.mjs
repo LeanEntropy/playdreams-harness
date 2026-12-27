@@ -78,3 +78,14 @@ export function mainCheckoutRootFs(root, fs = nodeFs, warn = stderrLine) {
   }
   return main;
 }
+
+/**
+ * The main checkout's folders whose `.env` pair counts for `root`, as [name, dir], nearest first: the
+ * same subfolder (a game that is not at the top of its repo), then the top. `names` labels the two.
+ */
+export function mainEnvDirs(root, names, fs = nodeFs, warn = stderrLine) {
+  const main = mainCheckoutRootFs(root, fs, warn);
+  if (!main) return [];
+  const sub = nodePath.relative(findDotGit(root, fs).dir, nodePath.resolve(root));
+  return [...(sub ? [[names[0], nodePath.join(main, sub)]] : []), [names[1], main]];
+}

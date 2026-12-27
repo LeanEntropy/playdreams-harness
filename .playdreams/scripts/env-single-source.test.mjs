@@ -110,6 +110,7 @@ const LIB_FED_BY_CALLER = {
     "device-perf",
   ],
   ".playdreams/scripts/companion-dns.mjs": ["companion-serve"],
+  ".playdreams/scripts/lib/android-template-swap.mjs": ["android-template-replace"],
   ".playdreams/scripts/lib/capacitor-checks.mjs": ["capacitor-doctor"],
   ".playdreams/scripts/lib/companion-publish-async.mjs": ["companion-publish", "companion-serve"],
   ".playdreams/scripts/lib/build-verify-run.mjs": ["build-verify", "export-android", "export-ios"],

@@ -4,11 +4,15 @@ const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[ -/]*[@-~]`, "g");
 const HOOK_FAIL = /before_all\/after_all assert failed/;
 
-/** The failing tests in GUT's run summary: [{ id: "tests/x.gd::test_y", messages }]. */
-export function failingTests(output) {
-  const lines = String(output ?? "")
+/** GUT's output as lines without colour codes. */
+export const plainLines = (output) =>
+  String(output ?? "")
     .replace(ANSI, "")
     .split(/\r?\n/);
+
+/** The failing tests in GUT's run summary: [{ id: "tests/x.gd::test_y", messages }]. */
+export function failingTests(output) {
+  const lines = plainLines(output);
   const found = new Map();
   let script = null;
   let name = null;

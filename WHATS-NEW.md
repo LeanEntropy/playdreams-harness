@@ -5,6 +5,30 @@ first.
 
 ---
 
+## v1.224.0 — 2026-12-27
+
+**See what a new Godot version changes before you move to it, and compare your game with the old one after.**
+You need to do nothing.
+
+### Added
+- **Look before you upgrade Godot.** `/upgrade-engine 4.8 --report` lists the native plugins to check, the
+  files that name the Godot version and what changed in Godot. It changes nothing.
+  [Engine setup](docs/engine-setup.md).
+- **A new Android build template without losing your changes.** `android-template-replace.mjs` lists what
+  you changed in the old one. With `--apply` it installs the new one and keeps the old folder.
+- **Compare two Android builds.** `compare-android.mjs` shows what differs in size, permissions, Android
+  versions, native libraries and Godot plugins.
+- **Compare two test runs.** `compare-test-runs.mjs` shows which tests fail only since the upgrade.
+- **A short list after the upgrade** of what to check by hand: saves, purchases, a way back and playing on a
+  phone.
+
+### Changed
+- **Going back to an older harness version is faster.**
+
+### Fixed
+- **A game in a subfolder of its repository uses its own `.env`,** also in a Git worktree. Before, the
+  worktree read the one at the top of the repository. That one now only fills in missing keys.
+
 ## v1.223.3 — 2026-12-27
 
 **Your `.env` is better protected, and a Godot upgrade is easier to check.**

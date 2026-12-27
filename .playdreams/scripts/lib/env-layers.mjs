@@ -18,7 +18,7 @@ import {
   registryScrubNames,
 } from "./env-keys.mjs";
 import { checkPublisherTarget, defaultPathCtx } from "./env-path-policy.mjs";
-import { mainCheckoutRootFs } from "./env-worktree.mjs";
+import { mainEnvDirs } from "./env-worktree.mjs";
 
 export class EnvConfigError extends Error {
   constructor(code, message, path = null) {
@@ -85,13 +85,12 @@ function readLayer(fs, name, path, emit) {
 }
 
 function fileLayers({ root, fallbackRoots, mainRoot, fs, emit }) {
-  const dirs = [
-    ["project", root],
-    ["main-project", mainRoot === undefined ? mainCheckoutRootFs(root, fs, emit) : mainRoot],
-  ];
+  const dirs = [["project", root]];
+  if (mainRoot !== undefined) dirs.push(["main-project", mainRoot]);
+  else dirs.push(...mainEnvDirs(root, ["main-game", "main-project"], fs, emit));
   fallbackRoots.forEach((r, i) => {
     const tag = i ? `fallback${i + 1}` : "fallback";
-    dirs.push([tag, r], [`${tag}-main`, mainCheckoutRootFs(r, fs, emit)]);
+    dirs.push([tag, r], ...mainEnvDirs(r, [`${tag}-main-game`, `${tag}-main`], fs, emit));
   });
   const seen = new Set();
   const layers = [];
@@ -167,7 +166,7 @@ function publisherNames(publisher, osEnv) {
   return s;
 }
 
-const own = (l) => /^(main-)?project(-local)?$/.test(l.name);
+const own = (l) => /^(project|main-(project|game))(-local)?$/.test(l.name);
 // Every PUBLISHER_ENV_FILE the project's own layers name, in layer order (the first one wins).
 const ownDeclarations = (layers) =>
   layers

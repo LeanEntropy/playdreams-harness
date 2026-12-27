@@ -160,6 +160,7 @@ const INTERNAL_ENV = {
   USERPROFILE: "OS folder",
   HOME: "OS folder",
   XDG_CONFIG_HOME: "OS folder",
+  XDG_DATA_HOME: "OS folder",
   PATH: "OS search path",
   USER: "OS user name",
   USERNAME: "OS user name",

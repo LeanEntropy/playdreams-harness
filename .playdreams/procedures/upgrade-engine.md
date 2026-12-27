@@ -39,7 +39,8 @@ can convert files. The exports warn about it and build.
 2. Point `.env` `GODOT_BIN` at the new binary (`set-godot-bin.mjs`, above). On Windows also `setx GODOT_BIN "<path>"` so the bundled
    MCP (which reads **only** the OS env, never `.env`) sees it.
 3. **Restart Claude Code** (the MCP reloads `GODOT_BIN` only on restart).
-4. Commit, then run `/upgrade-engine`.
+4. See what to look at first: `/upgrade-engine <version> --report`. It needs no new Godot yet.
+5. Commit, then run `/upgrade-engine`.
 
 ## `/upgrade-engine [version]` (verify, then promote)
 
@@ -48,6 +49,8 @@ Use it to verify a version in THIS project — a version newer than the harness 
 
 - `/upgrade-engine` — target the version of `.env` `GODOT_BIN`.
 - `/upgrade-engine 4.8` — target 4.8 explicitly.
+- `/upgrade-engine 4.8 --report` — reads files only: native plugins, places that name the version,
+  git-ignored files a worktree lacks, and what changed in Godot. It is information, never a stop.
 - `/upgrade-engine 4.7 --downgrade` — a version below any per-project pin; refused without the flag.
 - `--accept-failing "<file>::<test>"` (repeatable) — a failing test the user already knows. A failed
   suite lists its failing tests and prints this command. Every failing test must be accepted by name,
@@ -65,7 +68,8 @@ target binary (passed to every check): **import, boot smoke, then GUT** (GUT is 
 stays untested. A check that hit a time limit "did not finish": that says nothing about the game. An
 import that Godot finished before it crashed while closing passes, with a warning. Only on a full pass does it reconcile the per-project pins — all four or none — and
 record `.playdreams/var/state/engine-verified.json`, which clears the "untested" label for this project
-only. It prints the manual checklist (binary + templates + restart) it cannot do itself.
+only. It prints the manual steps (binary + templates + restart) it cannot do itself, and after a pass a
+short list for the user to check by hand: saves, purchases, a way back, playing on a phone.
 
 It **never edits harness files** (the validator's `validation-rules.json` stays stock).
 `/upgrade-engine <older> --downgrade` is the **only way to lower** a project's version: the
@@ -74,6 +78,18 @@ the project's own: `project.godot` `config/features` and a resolved `scope-state
 `config.json` and `engine-maps/godot.json` are mirrors (install's seed, the shipped default) that
 follow the pins when the command runs. Update the MCP fallback default (`_deps/godot/config.ts`
 `GODOT_VERSION`) by hand only when retiring an old version; it needs an MCP restart regardless.
+
+## Comparing with the old version
+
+Both commands only read files that exist already. A difference is information for the user, never a stop.
+
+- **Two Android builds:** `node .playdreams/scripts/compare-android.mjs <old> <new>` (two APKs or two AABs) names
+  what differs in size, permissions, Android versions, native libraries and Godot plugins. Keep the last
+  build of the old version for it.
+- **Two test results:** save one with each version, `node .playdreams/scripts/run-smoke.mjs --record-tests >
+  old.json`, the old version in a worktree of its own. `node .playdreams/scripts/compare-test-runs.mjs
+  old.json new.json` lists only what is new: failures, known failures with another message, tests that no
+  longer run, and engine errors. The run with the old version is the user's choice: ask first.
 
 ## What is intentionally NOT auto-changed
 

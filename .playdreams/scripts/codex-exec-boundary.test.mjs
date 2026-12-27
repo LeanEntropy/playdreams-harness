@@ -118,6 +118,7 @@ export function automaticEntrypoints() {
     settings: refsIn([".claude/settings.json", ...engineSettings]),
     // The shipped hooks plus the dev-only ones they delegate to (absent outside the dev repo).
     githooks: refsIn([...walk(".githooks", text), ...walk("harness-dev/githooks", text)]),
+    // None today: GitHub runs none of our tests. One that comes back is scanned.
     workflows: refsIn(walk(".github/workflows", (p) => /\.ya?ml$/.test(p))),
     skillsAndContexts: refsIn([
       ...walk(".playdreams/skills", text),
@@ -169,7 +170,6 @@ test("no automatic entrypoint can reach startRun, launch or the wrapper CLI", ()
   assert.ok(groups.hooks.length > 40, `scanned ${groups.hooks.length} hooks`);
   assert.ok(groups.settings.length > 0, "settings scanned");
   assert.ok(walk(".githooks", () => true).length > 0, "githooks scanned");
-  assert.ok(groups.workflows.length > 0, "the CI workflow's script commands are scanned");
   const seen = new Map();
   const reached = all
     .map((f) => paidPath(f, { read: readRepo, seen }))

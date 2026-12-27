@@ -781,6 +781,8 @@
   ".playdreams/scripts/lib/update-summary.mjs",
   ".playdreams/scripts/lib/update-tests.mjs",
   ".playdreams/scripts/lib/update-trial.mjs",
+  ".playdreams/scripts/lib/upgrade-checklist.mjs",
+  ".playdreams/scripts/lib/upgrade-report.mjs",
   ".playdreams/scripts/lib/upgrade-root.mjs",
   ".playdreams/scripts/lib/verdict-outcome.mjs",
   ".playdreams/scripts/lib/verify-override.mjs",

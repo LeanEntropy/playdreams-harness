@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { makeTempDir } from "./test-tmp.mjs";
+import { crc32 } from "./zip-file.mjs";
 
 /** A minimal ZIP from [{ name, body, store }]. Returns the path of a new temp file. */
 export function zip(entries, fileName = "app.aab") {
@@ -15,12 +16,14 @@ export function zip(entries, fileName = "app.aab") {
     const head = Buffer.alloc(30);
     head.writeUInt32LE(0x04034b50, 0);
     head.writeUInt16LE(store ? 0 : 8, 8);
+    head.writeUInt32LE(crc32(raw), 14);
     head.writeUInt32LE(data.length, 18);
     head.writeUInt32LE(raw.length, 22);
     head.writeUInt16LE(Buffer.byteLength(name), 26);
     const dir = Buffer.alloc(46);
     dir.writeUInt32LE(0x02014b50, 0);
     dir.writeUInt16LE(store ? 0 : 8, 10);
+    dir.writeUInt32LE(crc32(raw), 16);
     dir.writeUInt32LE(data.length, 20);
     dir.writeUInt32LE(raw.length, 24);
     dir.writeUInt16LE(Buffer.byteLength(name), 28);

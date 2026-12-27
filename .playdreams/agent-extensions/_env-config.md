@@ -12,7 +12,8 @@ fallback roots (each root's pair, then its main checkout's pair) > publisher fil
 
 - A blank value counts as unset in every layer.
 - A git worktree reads the main checkout's pair after its own (found from `.git` metadata; no `git`
-  spawn).
+  spawn). For a game in a subfolder of its repo that is the same subfolder's pair, then the pair at
+  the top of the repo.
 - `PUBLISHER_ENV_FILE` is read **only from the project's own `.env`/`.env.local`** (and, in a
   worktree, the main checkout's pair). A declaration in a fallback root (e.g. the harness root that
   `store-deploy` falls back to) or in the OS env is ignored, with a warning naming the key only.

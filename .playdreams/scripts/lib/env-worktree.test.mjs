@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { mainCheckoutRootFs } from "./env-worktree.mjs";
+import { declaredPublisherFiles, resolveEnv } from "./env-layers.mjs";
+import { mainCheckoutRootFs, mainEnvDirs } from "./env-worktree.mjs";
+import { ownerEnv } from "./owner-env.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 
 const quiet = () => {};
@@ -115,5 +117,74 @@ test("a malformed .git file → null plus a warning", () => {
   writeFileSync(join(base, ".git"), "not a gitdir line\n");
   const { warn, out } = collect();
   assert.equal(mainCheckoutRootFs(base, undefined, warn), null);
+  assert.equal(out.length, 1);
+});
+
+// A game in a subfolder of its repo, opened in a worktree. `files`: { "<checkout>/<folder>/.env": text }.
+function subfolderGame(files) {
+  const t = linked();
+  mkdirSync(join(t.wt, "games", "one"), { recursive: true });
+  for (const [rel, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(t.base, rel)), { recursive: true });
+    writeFileSync(join(t.base, rel), text);
+  }
+  const root = join(t.wt, "games", "one");
+  return { ...t, root, load: (at = root) => resolveEnv({ root: at, osEnv: {}, warn: quiet }) };
+}
+
+test("a game in a subfolder reads the main checkout's .env of the SAME subfolder before the top one", () => {
+  const g = subfolderGame({
+    "main/.env": "A=top\nB=top\nC=top\n",
+    "main/games/one/.env": "A=game\nB=game\n",
+    "main/games/one/.env.local": "B=not used\nD=game local\n",
+    "main/games/two/.env": "E=another game\n",
+    "wt/games/one/.env": "A=worktree\n",
+  });
+  const { env, sources } = g.load();
+  assert.deepEqual(
+    [env.A, env.B, env.C, env.D, env.E],
+    ["worktree", "game", "top", "game local", undefined],
+  );
+  assert.deepEqual([sources.B, sources.C], ["main-game", "main-project"]);
+  // The owner's own limits follow the same order.
+  const own = ownerEnv(g.root, ["B", "C"]);
+  assert.deepEqual([own.B.value, own.C.value], ["game", "top"]);
+  // From the main checkout itself the same files give the same answer.
+  const inMain = g.load(join(g.main, "games", "one")).env;
+  assert.deepEqual([inMain.B, inMain.C, inMain.D], ["game", "top", "game local"]);
+});
+
+test("only the top-level .env exists: a game in a subfolder still reads it, as before", () => {
+  const g = subfolderGame({ "main/.env": "A=top\n" });
+  assert.equal(g.load().env.A, "top");
+  assert.equal(ownerEnv(g.root, ["A"]).A.value, "top");
+});
+
+test("a game at the top of its repo: the same layers as before", () => {
+  const { wt, main } = linked();
+  assert.deepEqual(mainEnvDirs(wt, ["game", "top"], undefined, quiet), [["top", resolve(main)]]);
+  const names = resolveEnv({ root: wt, osEnv: {}, warn: quiet }).layers.map((l) => l.name);
+  assert.ok(!names.some((n) => n.startsWith("main-game")), names.join(" "));
+});
+
+test("a fallback root in a subfolder follows the same rule", () => {
+  const g = subfolderGame({ "main/.env": "A=top\n", "main/games/one/.env": "A=game\n" });
+  const elsewhere = makeTempDir("env-wt-other-");
+  const r = resolveEnv({ root: elsewhere, fallbackRoots: [g.root], osEnv: {}, warn: quiet });
+  assert.deepEqual([r.env.A, r.sources.A], ["game", "fallback-main-game"]);
+});
+
+test("the subfolder's .env may name the publisher file, and the read guard knows that file", () => {
+  const file = join(makeTempDir("env-wt-studio-"), "studio.env");
+  writeFileSync(file, "P=studio\n");
+  const g = subfolderGame({ "main/games/one/.env": `PUBLISHER_ENV_FILE=${file}\n` });
+  assert.deepEqual(declaredPublisherFiles({ root: g.root }), [file]);
+});
+
+test("broken worktree metadata is reported once", () => {
+  const { wt, admin } = linked();
+  rmSync(admin, { recursive: true });
+  const { warn, out } = collect();
+  resolveEnv({ root: wt, osEnv: {}, warn });
   assert.equal(out.length, 1);
 });

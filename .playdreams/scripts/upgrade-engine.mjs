@@ -1,4 +1,4 @@
-// Backs /upgrade-engine [version] [--downgrade] [--fix-record] [--project <dir>]: VERIFY a Godot version in this project, then promote
+// Backs /upgrade-engine [version] [--report] [--downgrade] [--fix-record] [--project <dir>]: VERIFY a Godot version in this project, then promote
 // it. It refuses a version below the floor, one the active binary (.env GODOT_BIN) is not, and one
 // below any per-project pin unless --downgrade is given. It runs import → boot smoke → GUT FIRST and
 // only on a full pass reconciles the per-project pins (all-or-none; lowering them only with
@@ -8,6 +8,7 @@
 // --fix-record is the one path without checks: the game's file and the binary already agree, only the
 // harness's record is wrong (lib/engine-record.mjs). --accept-failing <test> (repeatable): failing tests
 // the user accepted by name; the names are recorded with the verification (lib/gut-accept.mjs).
+// --report only reads files and says what to look at before the move (lib/upgrade-report.mjs).
 import "./lib/script-run.mjs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,8 @@ import { classifyVersion, invalidVersionMessage, recordVerified } from "./lib/en
 import { spawnSync } from "./lib/env-child.mjs";
 import { resolveGameRoot } from "./lib/game-dir-config.mjs";
 import { failureReport, judgeSuite } from "./lib/gut-accept.mjs";
+import { PLAYER_CHECKLIST } from "./lib/upgrade-checklist.mjs";
+import { upgradeReport } from "./lib/upgrade-report.mjs";
 import { upgradeRoot } from "./lib/upgrade-root.mjs";
 
 // A user-supplied version is a bare "4.7" or "4.7.1" — no status suffix. Default it to the ".stable" release (the export-templates dir name). Fall back to the full parser for a
@@ -119,7 +122,7 @@ export function planUpgrade({
 }
 
 const FLAGS =
-  "--project <dir>, --downgrade, --fix-record, --accept-failing <test>, --accept-errors";
+  "--project <dir>, --report, --downgrade, --fix-record, --accept-failing <test>, --accept-errors";
 // argv → { version, downgrade, and fixRecord / acceptFailing / acceptErrors when given }.
 export function parseArgs(argv) {
   const out = { version: undefined, downgrade: false };
@@ -129,6 +132,7 @@ export function parseArgs(argv) {
     if (a === "--downgrade") out.downgrade = true;
     else if (a === "--fix-record") out.fixRecord = true;
     else if (a === "--accept-errors") out.acceptErrors = true;
+    else if (a === "--report") out.report = true;
     else if (a === "--project") {
       out.project = argv[++i];
       if (!out.project || out.project.startsWith("--")) throw bad("--project needs a folder");
@@ -141,6 +145,8 @@ export function parseArgs(argv) {
   }
   if (out.fixRecord && out.version)
     throw bad("--fix-record takes no version: it uses the one the game's files are on");
+  if (out.report && !out.version)
+    throw bad("--report needs a version: /upgrade-engine 4.8 --report");
   return out;
 }
 
@@ -257,7 +263,8 @@ export function runUpgrade({
   const head = failed
     ? `[upgrade-engine] ${majorMinor} stays untested: the ${failed.id} check ${failed.how}.\n${failed.tail}${hint}`
     : `[upgrade-engine] ${majorMinor} verified in this project (${verified.join(", ")}) — recorded in engine-verified.json.`;
-  return { ok: !failed, verified: failed ? [] : verified, message: `${head}\n${plan}` };
+  const message = `${head}\n${plan}${failed ? "" : `\n\n${PLAYER_CHECKLIST}`}`;
+  return { ok: !failed, verified: failed ? [] : verified, message };
 }
 
 const entry = process.argv[1];
@@ -277,10 +284,15 @@ if (entry && import.meta.url === pathToFileURL(entry).href) {
   }
   const { root } = at;
   process.chdir(root); // a relative GODOT_BIN means the same here and in the checks
+  const game = resolveGameRoot(root);
+  console.log(`[upgrade-engine] project: ${root}\n  game folder: ${game}`);
+  if (rest.report) {
+    const r = upgradeReport({ root, game, version: rest.version });
+    console.log(r.message);
+    process.exit(r.ok ? 0 : 2);
+  }
   const godot = resolveEngineVersion({ root });
-  console.log(
-    `[upgrade-engine] project: ${root}\n  game folder: ${resolveGameRoot(root)}\n  Godot: ${godot ? `${godot.full} (${godot.bin})` : "not found"}`,
-  );
+  console.log(`  Godot: ${godot ? `${godot.full} (${godot.bin})` : "not found"}`);
   const r = runUpgrade({ root, active: () => godot, ...rest });
   console.log(r.message);
   process.exit(r.ok ? 0 : 2);

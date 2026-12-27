@@ -25,7 +25,7 @@ This adds `Signed-off-by: Your Name <you@example.com>`, matching your git `user.
 
 ## Run the tests
 
-You need Node.js 18+ (CI runs 22).
+You need Node.js 18+. The tests run on your computer: GitHub does not run them.
 
 ```bash
 npm install                                       # once: installs Biome, which one test and the linter use

@@ -758,8 +758,15 @@ async function runUpdateLocked(opts = {}) {
       const url = pathToFileURL(
         nodePath.join(sourceRoot, ".playdreams/scripts/smoke-import.mjs"),
       ).href;
-      const { smokeImport } = await (importFn ? importFn(url) : import(url));
-      smokeReport = smokeImport(cwd);
+      const gate = await (importFn ? importFn(url) : import(url));
+      // A step back leaves the newer release's modules in place, unmanaged now: hundreds of files, and
+      // the gate would start one process for each. So it checks only what the older release manages.
+      const older = summary?.compareVersion?.(toV, fromVersion) === -1;
+      const manifest = older ? gate.readManifest?.(cwd) : null;
+      const targets = manifest
+        ? gate.smokeImportTargets(cwd).filter((p) => gate.isManagedModule(p, manifest))
+        : undefined;
+      smokeReport = gate.smokeImport(cwd, targets && { targets });
     } catch {
       /* pre-feature source or an unusable gate — never block the update */
     }

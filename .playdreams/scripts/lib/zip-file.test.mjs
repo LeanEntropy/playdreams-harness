@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { listAabEntries } from "../audit-package-io.mjs";
 import { makeTempDir } from "./test-tmp.mjs";
 import { listTree, unzipTo, zipFolder } from "./zip-file.mjs";
+import { zip as testZip } from "./zip-testkit.mjs";
 
 function folder() {
   const dir = makeTempDir("pd-zip-");
@@ -35,6 +36,17 @@ test("the same content gives the same bytes", async () => {
   await zipFolder(folder(), join(out, "a.zip"));
   await zipFolder(folder(), join(out, "b.zip"));
   assert.ok(readFileSync(join(out, "a.zip")).equals(readFileSync(join(out, "b.zip"))));
+});
+
+test("folders listed in the .zip are made; a file packed another way is refused", async () => {
+  const back = makeTempDir("pd-zip-dirs-");
+  const files = [
+    { name: "a/", body: "" },
+    { name: "a/b.txt", body: "b" },
+  ];
+  await unzipTo(testZip(files), back);
+  assert.deepEqual(listTree(back), ["a/b.txt"]);
+  await assert.rejects(unzipTo(testZip([{ name: "c", body: "c", store: true }]), back), /packed/);
 });
 
 test("a damaged, cut or escaping .zip is refused", async () => {

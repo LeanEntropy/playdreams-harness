@@ -67,12 +67,11 @@ test("templateState: missing, same, other and unknown", () => {
     assert.equal(templateState(project({ version: installed }), running).state, state, installed);
 });
 
-test("another version: both versions, what to save, and the way in the editor", () => {
+test("another version: both versions, and the command that replaces it", () => {
   const { warnings, notes } = advice(project(), "4.8.stable.official.abc");
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /from Godot 4\.7\.1\.stable.*uses Godot 4\.8\.stable/);
-  assert.match(warnings[0], /Save your own changes in android\/build/);
-  assert.match(warnings[0], /Project > Install Android Build Template/);
+  assert.match(warnings[0], /See what you changed.*android-template-replace\.mjs \[--apply\]/);
   assert.deepEqual(notes, []);
 });
 

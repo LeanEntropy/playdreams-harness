@@ -6,10 +6,11 @@ allowed-tools: Bash(node "${CLAUDE_PROJECT_DIR}/.playdreams/scripts/telemetry.mj
 
 **The user decides.** Run it only when the user typed this command or said yes to the move; otherwise ask first. Suggest a commit before it.
 
-Run `node "$CLAUDE_PROJECT_DIR/.playdreams/scripts/upgrade-engine.mjs" {{args}}` and relay its output to the user verbatim, then confirm each manual-checklist item is done. Afterwards ask the user to play the game and check it.
+Run `node "$CLAUDE_PROJECT_DIR/.playdreams/scripts/upgrade-engine.mjs" {{args}}` and relay its output to the user verbatim, then confirm each manual-checklist item is done. Afterwards ask the user to play the game and check it. To compare tests or Android builds with the old version, see `.playdreams/procedures/upgrade-engine.md`.
 
 - **No argument** → target the version of the current `.env` `GODOT_BIN` (`godot --version`).
 - **`4.8`** (any `major.minor` ≥ the 4.6 floor) → target that version explicitly.
+- **`4.8 --report`** → reads files only, starts no Godot and changes nothing: native plugins to check, places that name the Godot version, git-ignored files missing in a worktree, and what changed in Godot. Offer it before a move. Tell the user in a few plain sentences what matters for this game, checking the list of changes against its code.
 - **`4.7 --downgrade`** → a version below the project's pins; refused without the flag.
 - **`--fix-record`** → the game's files and `GODOT_BIN` agree and only the harness's record names another version (an older harness changed it by itself): corrects the record, no checks, no game file changed. Ask first.
 

@@ -44,8 +44,8 @@ const PROJECT_FILES = {
   ],
   web: [],
 };
-// Godot's Android build template: an export copies the project's own files into it.
-const GENERATED_DIRS = new Set(["android/build"]);
+// Godot's Android build template (an export copies the project's own files into it), and old ones kept.
+const GENERATED_DIR = /^android\/build(?:$|-(?:\d+\.\d+|old))/;
 
 /** The code files under the game folder: { files, unreadable }, sorted game-relative paths. */
 function codeFiles(base, engine) {
@@ -56,7 +56,7 @@ function codeFiles(base, engine) {
     name.startsWith(".") ||
     name === "node_modules" ||
     (name === rel && skipTop.test(name)) ||
-    GENERATED_DIRS.has(rel);
+    GENERATED_DIR.test(rel);
   const files = [];
   const unreadable = [];
   const walk = (dir) => {

@@ -11,17 +11,15 @@
 import nodeFs from "node:fs";
 import nodePath from "node:path";
 import { parseEnvText } from "./env-layers.mjs";
-import { mainCheckoutRootFs } from "./env-worktree.mjs";
+import { mainEnvDirs } from "./env-worktree.mjs";
 
 const blank = (v) => v === undefined || v === null || String(v).trim() === "";
 
 function layerFiles(root, fs) {
   const dirs = [nodePath.resolve(root)];
-  let main = null;
   try {
-    main = mainCheckoutRootFs(root, fs, () => {});
+    dirs.push(...mainEnvDirs(root, [], fs, () => {}).map(([, d]) => nodePath.resolve(d)));
   } catch {}
-  if (main) dirs.push(nodePath.resolve(main));
   const seen = new Set();
   const out = [];
   for (const d of dirs) {

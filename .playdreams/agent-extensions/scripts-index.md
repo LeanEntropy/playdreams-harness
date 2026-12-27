@@ -11,6 +11,13 @@ mechanically from each script's leading header comment.
 Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports through
 `verdict.mjs` — adopt it in the first commit (`agent-extensions/_verdict-contract.md`).
 
+## android
+
+| Script | Purpose | Key flags |
+|---|---|---|
+| `android-doctor.mjs` | Android APK build doctor. Reports whether this machine can produce a SIGNED, installable APK and, with --fix, generates a missing debug keystore. Pairs with export-android.mjs (wh… | `--fix` |
+| `android-template-replace.mjs` | After a Godot upgrade: replace the Android build template in android/build with the one of the Godot this project uses. Without --apply it only lists what the project changed in t… | `--apply` `--project` |
+
 ## art
 
 | Script | Purpose | Key flags |
@@ -96,6 +103,13 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `companion-publish.mjs` | Publishes the built Companion site + every asset its authored sources reference into a private Cloudflare R2 bucket, namespaced under | — |
 | `companion-router.mjs` | The Companion host-router: one always-on local service behind the tunnel. The tunnel maps *-companion.<base domain> -> here; this demuxes by subdomain to the | — |
 | `companion-serve.mjs` | The Companion local server: serves the static site AND closes the bi-directional loop. It binds 127.0.0.1 ONLY (a dev tool, never exposed) and serves files from | — |
+
+## compare
+
+| Script | Purpose | Key flags |
+|---|---|---|
+| `compare-android.mjs` | What is different between two finished Android builds, for example before and after a Godot upgrade: | — |
+| `compare-test-runs.mjs` | Which tests fail only since a change, for example since a Godot upgrade. Compares two saved results: | `--record-tests` |
 
 ## conformance
 
@@ -615,7 +629,6 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | Script | Purpose | Key flags |
 |---|---|---|
 | `ac-coverage.mjs` | ac-coverage — ADVISORY acceptance-criteria -> test coverage checker. | — |
-| `android-doctor.mjs` | Android APK build doctor. Reports whether this machine can produce a SIGNED, installable APK and, with --fix, generates a missing debug keystore. Pairs with export-android.mjs (wh… | `--fix` |
 | `apply-template.mjs` | Builds ON a hosted code template: resolve it from the catalog, download the tarball, VERIFY sha256 (identity), SAFE-EXTRACT it (archive safety), apply it | `--dry-run` `--allow-unhashed` |
 | `arch-lint.mjs` | Cheap static pre-smoke lint. Catches problems that guarantee a boot failure (an unresolved preload/load resource path) before the expensive runtime smoke | — |
 | `asset-manifest.mjs` | asset-manifest.mjs — read the PACKAGED artifact's own file table and emit what actually shipped: | `--json` |
@@ -713,7 +726,7 @@ Writing a new one? Any CLI that can exit non-zero is a gate, and a gate reports 
 | `tool-currency.mjs` | tool-currency — which external tools this project uses, how current each is, and the offered update. ADVISORY, never a gate: the harness recommends; the user decides and applies. | `--json` `--offline` `--dry-run` `--days` `--finish` `--root` |
 | `tracked-check.mjs` | Did a relocation silently UNTRACK the files? Decidable from `git ls-files`, so it is a check and not a reminder (doctrine Non-negotiable #8). Forty tracked art files — an approved… | — |
 | `transcript-search.mjs` | SEARCH THIS PROJECT'S OWN PAST SESSIONS. A lexical (BM25) query over the transcripts Claude Code already keeps for this project and its worktrees, so a needle fact from an earlier | `--session-id` `--build` `--status` `--session` `--role` `--since` `--limit` `--context` |
-| `upgrade-engine.mjs` | Backs /upgrade-engine [version] [--downgrade] [--fix-record] [--project <dir>]: VERIFY a Godot version in this project, then promote it. It refuses a version below the floor, one… | `--downgrade` `--fix-record` `--project` `--accept-failing` |
+| `upgrade-engine.mjs` | Backs /upgrade-engine [version] [--report] [--downgrade] [--fix-record] [--project <dir>]: VERIFY a Godot version in this project, then promote it. It refuses a version below the… | `--report` `--downgrade` `--fix-record` `--project` `--accept-failing` |
 | `vacuity-lint.mjs` | A check whose subject is a DISCOVERED set reports success in proportion to how badly its discovery broke: enumerate nothing, iterate nothing, assert nothing, pass. Three of the fo… | — |
 | `video-read.mjs` | video-read — the `/read-video` composer's command surface. Eight subcommands, whose synopsis is `USAGE` in `video-read-argv.mjs` and is printed by `--help`: the module that owns w… | `--help` `--video` `--fps` `--width` `--spans` `--clip-id` `--what` `--resolution` |
 | `warm-worktree.mjs` | Warm a fresh git-worktree's engine import-cache from an existing warm checkout, so the editor's first open is a ~2-minute reimport-the-diff instead of a 40-minute cold import. | `--from` `--force` `--dry-run` `--sync-back` `--import` |

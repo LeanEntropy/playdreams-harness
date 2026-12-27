@@ -1061,6 +1061,47 @@ test("runUpdate: renders the fetched installer's settings.json hook-merge report
   );
 });
 
+test("runUpdate: the import check covers everything, and after a step back only the older release's modules", async () => {
+  const checked = async (from, gate = {}) => {
+    const { fsLike, gitRunner } = fakeProject();
+    fsLike._f[`proj/${template}`] = JSON.stringify({ templateVersion: from });
+    fsLike._f["proj/.playdreams/harness-version.json"] = JSON.stringify({
+      version: from,
+      commit: "oldcommit",
+      source: "SRC",
+    });
+    const calls = [];
+    const installer = fetchedInstaller([], []);
+    const res = await runUpdate({
+      cwd: "proj",
+      fsLike,
+      gitRunner,
+      sourceFlag: "SRC",
+      allowUnsigned: true, // a step back needs it
+      log: () => {},
+      importFn: async (url) =>
+        url.includes("smoke-import.mjs")
+          ? {
+              smokeImport: (...args) => {
+                calls.push(args);
+                return { checked: 1, failures: [] };
+              },
+              smokeImportTargets: () => ["old.mjs", "left-over.mjs"],
+              readManifest: () => ({}),
+              isManagedModule: (p) => p === "old.mjs",
+              ...gate,
+            }
+          : installer(url),
+    });
+    assert.equal(res.ok, true);
+    return calls;
+  };
+  assert.deepEqual(await checked("1.40"), [["proj", undefined]], "an update: the gate decides");
+  assert.deepEqual(await checked("1.200.0"), [["proj", { targets: ["old.mjs"] }]]);
+  // A release from before the manifest rule has no such function: its own check runs.
+  assert.deepEqual(await checked("1.200.0", { readManifest: undefined }), [["proj", undefined]]);
+});
+
 test("runUpdate: --adopt-all passes force into install(); --force does NOT", async () => {
   // force has always meant "bypass the cleanliness block + version check". Wiring it through to
   // install() would make the routine dirty-tree escape hatch silently destroy customizations.

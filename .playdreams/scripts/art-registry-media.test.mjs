@@ -218,6 +218,8 @@ test("engine build output is excluded: android/build under res://, .gradle and i
   const ctx = { gameDir: "Game", gameDirMode: "subdir", godotRoot: "Game" };
   assert.equal(classifyLocation("Game/android/build/res/icon.png", ctx), "excluded");
   assert.equal(classifyLocation("Game/android/icon.png", ctx), "build");
+  assert.equal(classifyLocation("Game/android/build-4.7.1.stable/icon.png", ctx), "excluded");
+  assert.notEqual(classifyLocation("Game/android/build-icons/icon.png", ctx), "excluded");
   assert.equal(classifyLocation("android/build/x.png", ctx), "wip", "outside res://");
   assert.equal(classifyLocation("Game/android/build/x.png", { ...ctx, godotRoot: null }), "build");
   assert.equal(classifyLocation("android/build/x.png", { godotRoot: "." }), "excluded");

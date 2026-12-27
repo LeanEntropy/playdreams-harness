@@ -96,8 +96,9 @@ kept. Detail: [Updating and removing](updating-and-removing.md).
 
 All settings live in `.env` (a copy of `.env.example`; gitignored; never commit it), or on the Keys
 page (`/playdreams-keys`). Every key is optional: a missing one turns off only the feature that needs
-it. Lookup order: `.env`, `.env.local`, the main checkout's pair (git worktrees), the optional
-publisher file, then the OS environment. A blank `KEY=` counts as unset.
+it. Lookup order: `.env`, `.env.local`, the main checkout's pair (git worktrees; for a
+game in a subfolder of its repo: the same subfolder's pair, then the top one), the optional publisher
+file, then the OS environment. A blank `KEY=` counts as unset.
 `node .playdreams/scripts/env-sync.mjs --explain` shows where each key comes from (names only).
 
 | Key | Enables |

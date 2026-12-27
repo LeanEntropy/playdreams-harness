@@ -186,8 +186,9 @@ export function toRepoRel(repoRoot, absOrRel) {
 
 // Which folders are excluded (mandatory + the editable Ignored folders) is art-scan-policy.mjs.
 // Under a Godot project (`res://`), `android/build/` is the installed Gradle template that export
-// regenerates: never art, and thousands of directories the scan would otherwise walk.
-const GODOT_BUILD_OUTPUT = ["android/build/"];
+// regenerates, and `android/build-<version>/` an old one that was kept: never art, and thousands of
+// directories the scan would otherwise walk.
+const GODOT_BUILD_OUTPUT = /^android\/build(?:-(?:\d+\.\d+[^/]*|old(?:-\d+)?))?\//;
 // The harness tree is an ALLOW-list: under `.playdreams/` only the studio store holds project art.
 // Everything else there (runtime output, caches, figma-review, tmp, companion, the registry) never is.
 const HARNESS_PREFIX = ".playdreams/";
@@ -239,7 +240,7 @@ export function classifyLocation(
   if (excludeDirs.some((d) => r === d || r.startsWith(`${d}/`))) return "excluded";
   if (godotRoot != null) {
     const res = godotRoot === "." ? "" : `${godotRoot}/`;
-    if (GODOT_BUILD_OUTPUT.some((p) => r.startsWith(`${res}${p}`))) return "excluded";
+    if (r.startsWith(res) && GODOT_BUILD_OUTPUT.test(r.slice(res.length))) return "excluded";
   }
   if (r.startsWith(STUDIO_PREFIX)) return "studio";
   if (r.startsWith(HARNESS_PREFIX)) return "excluded";

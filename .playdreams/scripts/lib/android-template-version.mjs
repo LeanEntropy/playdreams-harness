@@ -61,9 +61,8 @@ export function templateAdvice({ project, preset, godot, sdk, versionOf = runGod
   if (state === "other")
     out.warnings.push(
       `the Android build template in android/build is from Godot ${installed}, this build uses Godot ${running}, ` +
-        "and Godot refuses to export with another version's template. Save your own changes in android/build, " +
-        "then move that folder out of the project (Godot does not clear it), and in the Godot editor choose " +
-        "Project > Install Android Build Template…",
+        "and Godot refuses to export with another version's template. See what you changed in it, then replace " +
+        "it (the old folder is kept): node .playdreams/scripts/android-template-replace.mjs [--apply]",
     );
   if (state === "unknown")
     out.notes.push("the Godot version of the Android build template could not be checked");

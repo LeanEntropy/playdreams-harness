@@ -17,6 +17,8 @@ export const FILE_NAMES = { project: ".env", publisher: "publisher file" };
 const LAYER_NAMES = {
   project: ".env",
   "project-local": ".env.local",
+  "main-game": "the main checkout's .env (same folder)",
+  "main-game-local": "the main checkout's .env.local (same folder)",
   "main-project": "the main checkout's .env",
   "main-project-local": "the main checkout's .env.local",
   publisher: "the publisher file",

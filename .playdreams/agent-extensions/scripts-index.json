@@ -3,6 +3,7 @@
   "entrypoints": [
     "ac-coverage.mjs",
     "android-doctor.mjs",
+    "android-template-replace.mjs",
     "apply-template.mjs",
     "arch-lint.mjs",
     "art-crop-audit.mjs",
@@ -64,6 +65,8 @@
     "companion-publish.mjs",
     "companion-router.mjs",
     "companion-serve.mjs",
+    "compare-android.mjs",
+    "compare-test-runs.mjs",
     "conformance-compare.mjs",
     "conformance-run.mjs",
     "controls-witness-godot.mjs",

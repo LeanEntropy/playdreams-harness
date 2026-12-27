@@ -7,10 +7,12 @@ import path from "node:path";
 import zlib from "node:zlib";
 
 const fwd = (p) => String(p || "").replaceAll("\\", "/");
+// The old Android templates that android-template-replace.mjs keeps: no part of a build.
+const KEPT_TEMPLATE = /^(?:android\/)?build-(?:\d+\.\d+[^/]*|old(?:-\d+)?)\//;
 const DEFAULT_SKIP = new Set([".git", ".godot", ".import", "node_modules", ".export"]);
 // Gradle BUILD-OUTPUT dirs — never a source of authored plugins (they hold jetified/cached copies of
 // every dependency). Skipped when discovering plugins so the list is real plugins, not build artifacts.
-const BUILD_OUTPUT_SKIP = new Set([
+export const BUILD_OUTPUT_SKIP = new Set([
   ...DEFAULT_SKIP,
   "build",
   ".gradle",
@@ -183,7 +185,8 @@ export function readGradleFiles(projectDir, opts = {}) {
   return collectFiles(path.join(projectDir, "android"), {
     ...opts,
     maxDepth: 8,
-    match: (n) => n === "build.gradle" || n === "settings.gradle" || n === "gradle.properties",
+    match: (n, rel) =>
+      /^(?:build\.gradle|settings\.gradle|gradle\.properties)$/.test(n) && !KEPT_TEMPLATE.test(rel),
     wantText: true,
   });
 }
@@ -196,7 +199,7 @@ export function readJavaPlugins(projectDir, opts = {}) {
     ...opts,
     skip: opts.skip ?? BUILD_OUTPUT_SKIP,
     maxDepth: 8,
-    match: (n) => n.endsWith(".gdap") || n.endsWith(".aar") || n.endsWith(".jar"),
+    match: (n, rel) => /\.(?:gdap|aar|jar)$/.test(n) && !KEPT_TEMPLATE.test(rel),
     wantText: false,
   });
   const roots = new Set();

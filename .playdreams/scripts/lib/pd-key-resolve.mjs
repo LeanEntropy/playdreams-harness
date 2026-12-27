@@ -8,7 +8,7 @@ import { isPdKey, keyFilePath, PD_KEY_VAR, readKeyFile } from "./pd-key-file.mjs
 const blank = (v) => v === undefined || v === null || String(v).trim() === "";
 
 function layerSource(name) {
-  if (/^(main-project|project|fallback)/.test(name)) return ".env";
+  if (/^(main-|project|fallback)/.test(name)) return ".env";
   if (name === "publisher") return "publisher";
   return null; // "os" was checked first
 }

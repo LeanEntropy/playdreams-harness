@@ -50,6 +50,7 @@ test("the code revision moves on source and project files, never on docs, data o
   for (const f of ["Game/main.gd.uid", "Game/levels.json", "Game/a.csv", "other/x.gd"]) same(f);
   for (const f of ["Game/.godot/x.gd", "Game/build/x.gd", "Game/node_modules/x.cs"]) same(f);
   same("Game/android/build/assets/main.gd");
+  same("Game/android/build-4.7.1.stable/assets/main.gd");
   for (const f of ["Game/main.gd", "Game/project.godot", "Game/ui/menu.tscn"]) moves(f);
   moves("Game/scripts/build/tower.gd"); // a tool folder's name deeper in the game is game code
   moves("Game/New.GD");

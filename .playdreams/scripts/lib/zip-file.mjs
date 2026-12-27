@@ -35,7 +35,7 @@ function crcTable() {
   return table;
 }
 // zlib.crc32 came with Node 22.2; the harness runs on 18.
-function crc32(buf, prev = 0) {
+export function crc32(buf, prev = 0) {
   if (zlib.crc32) return zlib.crc32(buf, prev);
   const t = crcTable();
   let c = ~prev >>> 0;
@@ -132,7 +132,8 @@ export async function zipFolder(dir, zipPath) {
   return { files: names, bytes: pos };
 }
 
-/** Unpack a .zip made by zipFolder into `dir`, checking every checksum. Throws on any damage. */
+/** Unpack a deflated .zip (zipFolder's, Godot's templates) into `dir`, checking every checksum.
+ * Throws on any damage. */
 export async function unzipTo(zipPath, dir) {
   const size = statSync(zipPath).size;
   const fd = openSync(zipPath, "r");
@@ -154,11 +155,17 @@ export async function unzipTo(zipPath, dir) {
       const packed = dirBuf.readUInt32LE(o + 20);
       const nameLen = dirBuf.readUInt16LE(o + 28);
       const at = dirBuf.readUInt32LE(o + 42);
+      const method = dirBuf.readUInt16LE(o + 10);
       const rel = dirBuf.toString("utf8", o + 46, o + 46 + nameLen);
       o += 46 + nameLen + dirBuf.readUInt16LE(o + 30) + dirBuf.readUInt16LE(o + 32);
       const target = path.resolve(dir, rel);
       if (!target.startsWith(path.resolve(dir) + path.sep))
         throw new Error(`${zipPath}: "${rel}" points outside the folder`);
+      if (rel.endsWith("/")) {
+        mkdirSync(target, { recursive: true });
+        continue;
+      }
+      if (method !== 8) throw new Error(`${zipPath}: "${rel}" is packed in a way this cannot read`);
       mkdirSync(path.dirname(target), { recursive: true });
       const local = read(at, 30);
       const start = at + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);

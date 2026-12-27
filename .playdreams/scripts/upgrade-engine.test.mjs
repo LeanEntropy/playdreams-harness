@@ -138,6 +138,7 @@ test("runUpgrade: every check passes → verified record + config promoted", () 
     now,
   });
   assert.equal(r.ok, true, r.message);
+  assert.match(r.message, /check by hand:\n {2}- Saves[\s\S]+Purchases[\s\S]+A way back/);
   assert.deepEqual(r.verified, ["import", "smoke", "gut"]);
   assert.deepEqual(readVerified(root).godot["4.8"].checks, ["import", "smoke", "gut"]);
   assert.equal(cfgGodot(root), "4.8");
@@ -158,6 +159,7 @@ test("runUpgrade: a failing check leaves the version untested and names the chec
   assert.match(r.message, /4\.8 stays untested/);
   assert.match(r.message, /smoke/);
   assert.match(r.message, /smoke exploded: line 42/);
+  assert.doesNotMatch(r.message, /check by hand/);
   assert.equal(c.calls.length, 2, "gut is not run after smoke fails");
   // Review M2: verification runs BEFORE any store is written, so a failure leaves them as they were.
   assert.equal(cfgGodot(root), "4.7");
