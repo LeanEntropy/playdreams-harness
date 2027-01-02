@@ -1,0 +1,64 @@
+{
+  "id": "wind-physics-noise-field",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_game": "scripts/game/wind_platformer.gd",
+    "script_particle": "scripts/effects/wind_particle.gd"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "WindPlatformer",
+    "children": [
+      { "type": "MultiMeshInstance2D", "name": "MultiMeshInstance2D" },
+      { "type": "CharacterBody2D", "name": "Player" },
+      { "type": "Camera2D", "name": "Camera2D" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# wind_platformer.gd - FastNoiseLite wind field with MultiMesh particle visualization\n# Uses a noise function to generate a continuous wind force field.\n# 1200+ particles rendered via MultiMesh visualize the wind flow.\n# Player and other objects sample the wind force at their position.\n\nextends Node2D\n\n@export var wind_noise: FastNoiseLite  ## Configure in editor: frequency, type, seed\n@export var world_size: Vector2i = Vector2i(2000, 1100)\n@export var num_particles: int = 1200\n@export var wind_strength: float = 10.0  ## Multiplier for noise -> angle conversion\n\n@onready var multi_mesh: MultiMeshInstance2D = $MultiMeshInstance2D\n@onready var player: CharacterBody2D = $Player\n@onready var camera: Camera2D = $Camera2D\n\nvar particles: Array = []  ## Array of WindParticle\n\n\nfunc _ready() -> void:\n\twind_noise.seed = randi()\n\n\t# Initialize MultiMesh\n\tmulti_mesh.multimesh.instance_count = num_particles\n\n\t# Spawn initial particles\n\tfor i in num_particles:\n\t\t_spawn_random_particle()\n\n\n## Get the wind force vector at a world position\nfunc get_force_at(pos: Vector2) -> Vector2:\n\tvar noise_value: float = wind_noise.get_noise_2dv(pos)\n\tvar angle: float = wrapf(noise_value * wind_strength, -PI, PI)\n\treturn Vector2.from_angle(angle)\n\n\nfunc _process(delta: float) -> void:\n\t# Update and render all particles\n\tmulti_mesh.multimesh.instance_count = particles.size()\n\n\tfor i in particles.size():\n\t\tvar particle = particles[i]\n\t\tparticle.tick(delta)\n\t\tif not particle.velocity.is_zero_approx():\n\t\t\tmulti_mesh.multimesh.set_instance_transform_2d(\n\t\t\t\ti, Transform2D(particle.velocity.angle(), particle.position)\n\t\t\t)\n\n\n## Apply wind forces to particles (run every other physics frame for performance)\nfunc _physics_process(delta: float) -> void:\n\tif Engine.get_physics_frames() % 2 != 0:\n\t\treturn\n\n\tvar adjusted_delta: float = delta * 2.0  ## Compensate for skipping frames\n\tfor particle in particles:\n\t\tparticle.add_force(get_force_at(particle.position) * adjusted_delta * 60.0)\n\n\nfunc _spawn_random_particle() -> void:\n\tvar pos := Vector2(\n\t\trandi() % world_size.x,\n\t\trandi() % world_size.y\n\t)\n\t# Offset relative to camera for visible area\n\tpos.y += player.position.y - get_viewport_rect().size.y / 2.0\n\t_add_particle(pos)\n\n\nfunc _add_particle(pos: Vector2) -> void:\n\tvar particle = WindParticle.new()\n\tparticle.position = pos\n\tparticle.destroyed.connect(_on_particle_destroyed.bind(particle))\n\tparticles.append(particle)\n\n\nfunc _on_particle_destroyed(particle) -> void:\n\tparticles.erase(particle)\n\t_spawn_random_particle()\n\n\n# ============================================================\n# wind_particle.gd - Lightweight particle with velocity and lifetime\n# ============================================================\n# class_name WindParticle\n#\n# signal destroyed\n#\n# var velocity: Vector2 = Vector2.ZERO\n# var position: Vector2 = Vector2.ZERO\n# var life_time: float\n# var damping: float = 1.0\n#\n# func _init() -> void:\n# \tlife_time = randf_range(1.0, 3.0)\n#\n# func add_force(force: Vector2) -> void:\n# \tvelocity += force\n#\n# func tick(delta: float) -> void:\n# \tlife_time -= delta\n# \tif life_time <= 0:\n# \t\tdestroyed.emit()\n# \t\treturn\n# \tvelocity *= (1.0 - damping * delta)\n# \tposition += velocity * delta\n\n\n# ============================================================\n# Player integration:\n# ============================================================\n# In the player's _physics_process:\n# var wind_force: Vector2 = game.get_force_at(global_position) * wind_impact\n# velocity += wind_force\n#\n# FastNoiseLite recommended settings:\n# - noise_type: TYPE_SIMPLEX_SMOOTH\n# - frequency: 0.005 (larger = more turbulent)\n# - fractal_octaves: 3\n# - fractal_gain: 0.5",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": ["FastNoiseLite resource (created in editor)"],
+  "asset_fallback": "Create a FastNoiseLite resource in the Inspector. Set noise_type to TYPE_SIMPLEX_SMOOTH, frequency to 0.005. The MultiMesh uses a simple QuadMesh (4x1 pixels) for particles. No external textures needed.",
+  "common_mistakes": [
+    "Wind feels static because the noise seed never changes - randomize the seed on each game start with wind_noise.seed = randi()",
+    "Particles are invisible because MultiMesh instance_count is 0 - set instance_count to particles.size() every frame before setting transforms",
+    "Performance drops with 1200+ particles because force is calculated every physics frame - skip frames with Engine.get_physics_frames() % 2 and double the delta to compensate",
+    "Wind force is identical everywhere because noise frequency is too low - increase frequency (0.005-0.01) for local variation. Very low frequency creates uniform wind.",
+    "Particles cluster in one area because they spawn at fixed positions - randomize spawn positions across the visible area and respawn dead particles at new random positions"
+  ],
+  "verification": {
+    "scene_checks": [
+      "FastNoiseLite resource is configured on the wind_noise export",
+      "MultiMeshInstance2D has a MultiMesh with a small mesh (QuadMesh)",
+      "Player CharacterBody2D is in the scene"
+    ],
+    "behavior_checks": [
+      "Particles flow in visible wind patterns across the screen",
+      "get_force_at returns different vectors at different positions",
+      "Player is affected by wind force when in the air",
+      "Dead particles are replaced with new ones at random positions",
+      "Wind pattern changes each game start due to random seed"
+    ],
+    "integration_checks": [
+      "Player character drifts in the wind when airborne",
+      "Particles visually indicate wind direction before the player jumps",
+      "Wind force does not affect grounded movement (or only slightly)",
+      "Difficulty increases over time as wind_strength grows or noise changes"
+    ]
+  },
+  "error_recovery": {
+    "No visible particles": "Check that MultiMesh has instance_count > 0 and the mesh is assigned. Verify particle positions are within the camera's visible area.",
+    "Wind has no effect on player": "Ensure get_force_at is called in the player's _physics_process. Check that the returned Vector2 is non-zero. Print noise values to debug.",
+    "Particles move erratically": "The force multiplier may be too high. Reduce wind_strength or the delta multiplier. Check that damping is positive (1.0 = moderate drag)."
+  },
+  "adaptation_guide": [
+    "Add wind gusts: Periodically multiply wind_strength by 2-3x for a few seconds, then return to normal. Use a Timer to trigger gusts. Particles speed up visually during gusts.",
+    "Add wind zones: Define rectangular areas with custom wind overrides. Inside a zone, add a constant directional force to the noise-based wind. Useful for updrafts, downdrafts, or tunnels.",
+    "Add GPU particles: Replace the MultiMesh manual approach with GPUParticles2D. Use a particle shader that samples the noise texture for velocity. Much better performance for 5000+ particles."
+  ]
+}

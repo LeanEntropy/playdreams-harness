@@ -1,0 +1,140 @@
+{
+  "id": "godotshaders-fire-smoke-procedural",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/fire_smoke.gd",
+    "shader": "shaders/fire_procedural.gdshader"
+  },
+  "scene_tree": {
+    "type": "Sprite2D",
+    "name": "FireSprite",
+    "notes": "For 2D canvas_item fire shaders. Size the Sprite2D to the desired flame area. For 3D fire, use MeshInstance3D with a billboard quad mesh."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# fire_smoke.gd\n# Procedural fire and smoke shaders from GodotShaders.com\n# No particles required — all GPU procedural.\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. Balatro Background Shader (10,119 votes) - 2D canvas_item\n#    SOURCE: https://godotshaders.com/shader/balatro-background-shader/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    The swirling plasma/fire background from the card game Balatro.\n#    Rich animated gradient with fire-like movement.\n#    Key uniforms: color1, color2, speed, distortion\n#\n# 2. Balatro Fire Shader (77 votes) - canvas_item fire\n#    SOURCE: https://godotshaders.com/shader/balatro-fire-shader/\n#    Author: xxidbr9 | License: CC0 | Web: YES (canvas_item)\n#    Recreation of Balatro fire effect. Has live preview.\n#    Key uniforms: fire_color, intensity, speed\n#\n# 3. Stylized fire 3D (177 votes) - spatial\n#    SOURCE: https://godotshaders.com/shader/stylized-fire/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/stylized-fire-preview.jpg\n#    Author: gdquest | License: MIT | Web: YES (no screen/depth texture)\n#    GDQuest cartoon/cel-shaded 3D fire. Apply to billboard quad MeshInstance3D.\n#    Key uniforms: fire_color_low, fire_color_high, height, speed, noise_scale\n#\n# 4. Stylized Smoke Shader (63 votes) - spatial\n#    SOURCE: https://godotshaders.com/shader/stylized-smoke-shader/\n#    Author: Loop_Box | License: CC0 | Web: YES (spatial, no screen/depth)\n#    3D stylized smoke. Has demo project.\n#\n# 5. Smoke Shader (32 votes) - spatial billboard\n#    SOURCE: https://godotshaders.com/shader/smoke-shader/\n#    Author: arlez80 | License: MIT | Web: YES (spatial, no screen/depth)\n#    Billboard smoke using procedural 3D value noise. Has live Godot preview.\n#    Key uniforms: smoke_color, density, speed, scale\n#\n# 6. Stylized Flame 3D (43 votes) - spatial\n#    SOURCE: https://godotshaders.com/shader/stylized-flame/\n#    Author: Thundergecko8 | License: MIT | Web: YES\n#    Procedural 3D flame with animated noise.\n#\n# 7. Stylized BOTW Fire (42 votes) - spatial\n#    SOURCE: https://godotshaders.com/shader/stylized-botw-fire/\n#    Author: Loop_Box | License: CC0 | Web: YES\n#    Breath of the Wild inspired 3D fire. Has demo project.\n#\n# 8. Burn Sprite (55 votes) - canvas_item\n#    SOURCE: https://godotshaders.com/shader/burn-sprite/\n#    Author: AquaBaby | License: CC0 | Web: YES (canvas_item)\n#    2D burn/fire animation overlay on sprites.\n#\n# 9. Fireball or Candle fire shader (31 votes) - canvas_item\n#    SOURCE: https://godotshaders.com/shader/fireball-or-candle-fire-shader/\n#    Author: mujtaba-io | License: MIT | Web: YES (canvas_item)\n#    2D fireball or candle flame shapes procedurally.\n#\n# 10. Procedural Torch & Candle Shader (20 votes) - canvas_item\n#    SOURCE: https://godotshaders.com/shader/procedural-torch-candle-shader-fire-smoke-sparks/\n#    Author: CaptainLaptop | License: CC0 | Web: YES\n#    Fully procedural: fire + smoke + sparks in one shader. No textures.\n#    Performance: loop-heavy, best for small areas.\n#\n# 11. Omen's Smoke Bomb from Valorant (30 votes) - spatial\n#    SOURCE: https://godotshaders.com/shader/omens-smoke-bomb-from-valorant/\n#    Author: NekotoArts | License: CC0 | Web: YES (spatial, no screen/depth)\n#    Sphere smoke with fresnel and dissolve effects.\n#\n# NOT INCLUDED (web incompatible):\n# - Spatial Fire Raymarched v2.0 (65 votes) - uses depth_texture\n# - Fire Distortion (48 votes) - uses screen_texture\n# - Animated Screen Outline flaming rainbow (65 votes) - uses SCREEN_TEXTURE\n# - 3D Explosion VFX (40 votes) - uses depth_texture\n\nextends Node\n\n\n## Apply Balatro background plasma (fire-like background effect)\nfunc apply_balatro_background(\n\trect: ColorRect,\n\tcolor1: Color = Color(0.9, 0.2, 0.05),\n\tcolor2: Color = Color(1.0, 0.7, 0.0),\n\tspeed: float = 1.0\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/balatro-background-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/balatro_background.gdshader\")\n\tmat.set_shader_parameter(\"color1\", color1)\n\tmat.set_shader_parameter(\"color2\", color2)\n\tmat.set_shader_parameter(\"speed\", speed)\n\trect.material = mat\n\n\n## Apply 2D canvas fire effect to a ColorRect or Sprite2D\nfunc apply_2d_fire(\n\tnode: CanvasItem,\n\tfire_color: Color = Color(1.0, 0.5, 0.0),\n\tintensity: float = 1.0\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/balatro-fire-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/fire_2d.gdshader\")\n\tmat.set_shader_parameter(\"fire_color\", fire_color)\n\tmat.set_shader_parameter(\"intensity\", intensity)\n\tnode.material = mat\n\n\n## Apply 3D stylized fire to a billboard MeshInstance3D (GDQuest quality)\nfunc apply_3d_stylized_fire(\n\tmesh: MeshInstance3D,\n\tcolor_low: Color = Color(1.0, 0.3, 0.0),\n\tcolor_high: Color = Color(1.0, 0.9, 0.2),\n\theight: float = 1.5,\n\tspeed: float = 2.0\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/stylized-fire/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/fire_3d_stylized.gdshader\")\n\tmat.set_shader_parameter(\"fire_color_low\", color_low)\n\tmat.set_shader_parameter(\"fire_color_high\", color_high)\n\tmat.set_shader_parameter(\"height\", height)\n\tmat.set_shader_parameter(\"speed\", speed)\n\tmat.set_shader_parameter(\"noise_scale\", 3.0)\n\tmesh.material_override = mat\n\n\n## Apply 3D billboard smoke\nfunc apply_3d_smoke(\n\tmesh: MeshInstance3D,\n\tsmoke_color: Color = Color(0.3, 0.3, 0.3, 0.6),\n\tdensity: float = 0.8,\n\tspeed: float = 0.5\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/smoke-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/smoke_3d.gdshader\")\n\tmat.set_shader_parameter(\"smoke_color\", smoke_color)\n\tmat.set_shader_parameter(\"density\", density)\n\tmat.set_shader_parameter(\"speed\", speed)\n\tmesh.material_override = mat\n\n\n## Apply procedural torch/candle (fire + smoke + sparks, no textures needed)\nfunc apply_torch_candle(\n\tsprite: Sprite2D,\n\tflame_color: Color = Color(1.0, 0.6, 0.1)\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/procedural-torch-candle-shader-fire-smoke-sparks/\n\t# Performance note: loop-heavy shader, best for small sprites (<64x128 pixels screen area)\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/torch_candle.gdshader\")\n\tmat.set_shader_parameter(\"flame_color\", flame_color)\n\tsprite.material = mat\n\n\n## Apply candle/fireball 2D (simple shapes)\nfunc apply_fireball(\n\tsprite: Sprite2D,\n\tmode: int = 0  ## 0=fireball, 1=candle\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/fireball-or-candle-fire-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/fireball_candle.gdshader\")\n\tmat.set_shader_parameter(\"mode\", mode)\n\tsprite.material = mat\n\n\n## Apply Valorant smoke bomb effect to a sphere MeshInstance3D\nfunc apply_smoke_bomb(\n\tmesh: MeshInstance3D,\n\tsmoke_color: Color = Color(0.1, 0.05, 0.2)\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/omens-smoke-bomb-from-valorant/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/smoke_bomb.gdshader\")\n\tmat.set_shader_parameter(\"smoke_color\", smoke_color)\n\tmesh.material_override = mat\n\n\n## Animate fire intensity (e.g., torch lighting up)\nfunc animate_fire_intensity(node: CanvasItem, from: float, to: float, duration: float) -> void:\n\tif not node.material is ShaderMaterial:\n\t\treturn\n\tvar mat := node.material as ShaderMaterial\n\tvar tween := node.create_tween()\n\ttween.tween_method(\n\t\tfunc(v: float): mat.set_shader_parameter(\"intensity\", v),\n\t\tfrom, to, duration\n\t)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "All shaders are procedural (noise-based) — no external textures required",
+    "3D fire/smoke shaders: require a MeshInstance3D with billboard quad mesh",
+    "All shaders: fetch .gdshader source from URL listed in each comment"
+  ],
+  "asset_fallback": "All shaders in this group are fully procedural using mathematical noise functions. No textures, sprites, or particle systems are needed. The Procedural Torch shader explicitly generates fire, smoke, and sparks entirely from math.",
+  "common_mistakes": [
+    "Procedural Torch & Candle shader applied to a large area — this shader has a loop-heavy fragment function. Applied to a large ColorRect it will cause significant GPU load. Keep it to small sprites (torch flame area, not full-screen).",
+    "3D fire shader applied to a standard cube mesh — the fire shader assumes a billboard quad aligned to face the camera. Use a QuadMesh and enable billboard mode in the SpatialMaterial or implement billboard in the vertex shader.",
+    "Not setting render_mode unshaded on fire shaders — fire should not receive scene lighting (it emits its own). Most fire shaders already set this but check the source.",
+    "2D fire shader on a sprite that has a background — fire shaders expect ALPHA to be 0 outside the flame area. If your Sprite2D is a white rectangle, the fire won't look right. Use a transparent PNG or a plain ColorRect.",
+    "Balatro background applied with wrong canvas layer order — it should be behind game sprites but above the solid background color."
+  ],
+  "verification": {
+    "scene_checks": [
+      "2D fire: Sprite2D or ColorRect has ShaderMaterial with fire shader",
+      "3D fire: MeshInstance3D uses QuadMesh with billboard orientation",
+      "Torch shader: Sprite2D is small (under 128x256 screen pixels) for acceptable performance"
+    ],
+    "behavior_checks": [
+      "Fire animates continuously with natural-looking turbulence",
+      "Fire color transitions from base color (bottom) to tip color (top)",
+      "Smoke rises above fire position",
+      "Balatro background shows swirling plasma motion"
+    ],
+    "integration_checks": [
+      "3D fire is correctly billboarded (always faces camera)",
+      "Multiple fire instances do not share ShaderMaterial (each has its own to allow individual parameter changes)",
+      "Torch candle shader has acceptable GPU load (< 1ms per frame for 4-6 instances)"
+    ]
+  },
+  "error_recovery": {
+    "Fire appears as solid colored rectangle": "The shader likely has render_mode disabled or alpha is not being set correctly. Check that the shader sets ALPHA based on noise and distance from edges. Also verify the sprite texture has transparent areas for 2D fire.",
+    "3D fire does not face camera": "Add billboard mode to the MeshInstance3D. In Godot 4, use a QuadMesh and set the shader vertex function to rotate toward CAMERA_POSITION_WORLD. Or use a CPUParticles3D with draw_order = BY_DISTANCE and the fire shader as draw pass material.",
+    "Torch shader causing frame drops": "Reduce the sprite size or switch to Balatro Fire Shader (simpler implementation). Alternatively, bake the torch animation to a flipbook texture and use a flipbook shader for better performance with many torches.",
+    "Smoke bomb sphere clipping through floor": "Adjust the sphere mesh position upward so the sphere center is at ground level and only the top half is visible. Or add a clipping uniform to the shader."
+  },
+  "adaptation_guide": [
+    "Campfire: Combine 3D stylized fire (GDQuest) for the flame body with the Smoke Shader billboard above it. Add a GPUParticles3D for embers using a simple spark material. Position a PointLight3D at fire position with orange color and animation.",
+    "Boss arena fire pillars: Use the Balatro Background Shader on a tall ColorRect behind the boss arena. Apply stylized BOTW fire to MeshInstance3D pillars on the arena edges.",
+    "Torch lighting progression: Use animate_fire_intensity() to light torches as the player approaches, animating intensity from 0 to 1 over 0.5 seconds. Simultaneously animate a PointLight3D energy.",
+    "Health indicator: Apply burn_sprite shader to the player sprite at low health. As health decreases, increase burn_amount from 0 toward 0.6 (not 1.0 — at 1.0 the sprite is fully consumed).",
+    "Destruction sequence: Animate the 2D fire shader onto a building sprite, hold for 2 seconds, then trigger the burn dissolve transition shader to remove it."
+  ],
+  "tags": [
+    "2d",
+    "3d",
+    "4.2",
+    "Canvas item",
+    "GLSL",
+    "Procedural",
+    "Smoke",
+    "ammo",
+    "animated",
+    "balatro",
+    "bomb",
+    "botw",
+    "burn",
+    "burning",
+    "campfire",
+    "candle",
+    "canvas",
+    "cartoon",
+    "cel-shading",
+    "distortion",
+    "effect",
+    "energy",
+    "explode",
+    "explosion",
+    "fire",
+    "fire-shader",
+    "fireball",
+    "flame",
+    "futuristic",
+    "game",
+    "glow",
+    "godot",
+    "light",
+    "omen",
+    "outline",
+    "particles",
+    "pixel",
+    "rainbow",
+    "raymarching",
+    "realistic",
+    "smoke screen",
+    "smokescreen",
+    "spatial",
+    "sprite",
+    "stylized",
+    "thruster",
+    "tile effect",
+    "valorant",
+    "vfx"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/procedural-torch-candle-shader-fire-smoke-sparks/",
+    "https://godotshaders.com/shader/updated-futuristic-jet-thruster-advanced-end-edge-fading/",
+    "https://godotshaders.com/shader/stylized-fire/",
+    "https://godotshaders.com/shader/balatro-fire-shader/",
+    "https://godotshaders.com/shader/stylized-smoke-shader/",
+    "https://godotshaders.com/shader/spatial-fire-raymarched/",
+    "https://godotshaders.com/shader/animated-screen-outline/",
+    "https://godotshaders.com/shader/playwithfurcifers-sprite-pixel-explosion/",
+    "https://godotshaders.com/shader/burn-sprite/",
+    "https://godotshaders.com/shader/fire-distortion/",
+    "https://godotshaders.com/shader/stylized-flame/",
+    "https://godotshaders.com/shader/stylized-botw-fire/",
+    "https://godotshaders.com/shader/3d-explosion-vfx/",
+    "https://godotshaders.com/shader/fireball-or-candle-fire-shader/",
+    "https://godotshaders.com/shader/omens-smoke-bomb-from-valorant/",
+    "https://godotshaders.com/shader/smoke-shader/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2025/12/cover_rotated.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/stylized-fire-preview.jpg"
+  ]
+}

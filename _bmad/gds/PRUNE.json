@@ -1,0 +1,25 @@
+{
+  "why": "Upstream BMAD GDS content no harness skill, command, hook or test reaches. Removed from the vendored copy; re-applied after every BMAD refresh by the dev-only bmad-prune.mjs. See VERSION.md § Pruned files.",
+  "upstream": "bmad-code-org/bmad-module-game-dev-studio",
+  "basis": "v0.6.0",
+  "decided": "2026-12-06",
+  "research": "2026-12-06-bmad-retirement-track.md (dev-only research folder)",
+  "paths": [
+    "_bmad/gds/agents/gds-agent-game-dev/gametest",
+    "_bmad/gds/agents/gds-agent-game-solo-dev",
+    "_bmad/gds/workflows/1-preproduction/research",
+    "_bmad/gds/workflows/2-design/gds-prd",
+    "_bmad/gds/workflows/2-design/gds-ux",
+    "_bmad/gds/workflows/3-technical/gds-create-epics-and-stories",
+    "_bmad/gds/workflows/3-technical/gds-generate-project-context",
+    "_bmad/gds/workflows/4-production/gds-code-review",
+    "_bmad/gds/workflows/4-production/gds-correct-course",
+    "_bmad/gds/workflows/4-production/gds-create-story",
+    "_bmad/gds/workflows/4-production/gds-dev-story",
+    "_bmad/gds/workflows/4-production/gds-retrospective",
+    "_bmad/gds/workflows/4-production/gds-sprint-planning",
+    "_bmad/gds/workflows/4-production/gds-sprint-status",
+    "_bmad/gds/workflows/gametest",
+    "_bmad/gds/workflows/gds-quick-flow"
+  ]
+}

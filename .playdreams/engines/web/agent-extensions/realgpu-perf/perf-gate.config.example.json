@@ -1,0 +1,24 @@
+{
+  "doc": "EXAMPLE: a three.js prototype whose window.__GAME_TEST__ exposes renderer, shot() and chaseView(). Replace url, views and expressions with your game's own hooks. setupExpr runs in the page before the COLD window of that view.",
+  "url": "http://127.0.0.1:4801/?testMode=1",
+  "projectDir": ".",
+  "tiersFile": "tiers.json",
+  "thresholdsFile": "thresholds.json",
+  "readyExpr": "!!window.__GAME_TEST__",
+  "rendererExpr": "window.__GAME_TEST__.renderer.getContext()",
+  "infoExpr": "window.__GAME_TEST__.renderer.info",
+  "prewarmExpr": null,
+  "buildIdExpr": null,
+  "window": { "width": 1920, "height": 1080 },
+  "windowMs": 10100,
+  "warmupMs": 10000,
+  "phases": ["cold", "warm"],
+  "presented": true,
+  "outDir": "perf-runs",
+  "lock": { "path": null, "waitOn": [], "maxWaitMin": 20 },
+  "device": { "requireAc": true, "maxCpuBusyPct": 50, "maxGpuUtilPct": 30 },
+  "views": [
+    { "id": "start", "setupExpr": "(()=>{const a=window.__GAME_TEST__;a.shot(-512,.15,0);a.chaseView()})()" },
+    { "id": "basin", "setupExpr": "(()=>{const a=window.__GAME_TEST__;a.shot(-330,.15,0);a.chaseView()})()" }
+  ]
+}

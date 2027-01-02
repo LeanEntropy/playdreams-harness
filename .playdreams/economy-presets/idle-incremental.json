@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "currencies": [{ "id": "essence", "kind": "soft", "start": 10 }],
+  "faucets": [
+    { "id": "tick-income", "currency": "essence", "amount": 5, "per": "minute_active" },
+    { "id": "completion-bonus", "currency": "essence", "amount": 20, "per": "level_complete" },
+    { "id": "offline-chest", "currency": "essence", "amount": 500, "per": "day" },
+    {
+      "id": "ad-boost",
+      "currency": "essence",
+      "amount": 200,
+      "per": "session_start",
+      "capPerDay": 3,
+      "rewardedAd": true,
+      "adoption": {
+        "f2p": { "value": 0.6, "source": "genre-guide", "note": "idle: rewarded boosts are core loop" },
+        "minnow": { "value": 0.5, "source": "genre-guide" },
+        "dolphin": { "value": 0.3, "source": "genre-guide" },
+        "whale": { "value": 0.1, "source": "genre-guide" }
+      }
+    }
+  ],
+  "drains": [
+    { "id": "upgrade", "currency": "essence", "amount": 30, "per": "level_attempt", "probability": 0.9, "optional": true },
+    { "id": "generator", "currency": "essence", "amount": 400, "per": "day", "probability": 0.9, "optional": true },
+    { "id": "prestige-reset", "currency": "essence", "amount": 2000, "per": "tier_advance", "optional": true }
+  ],
+  "progression": {
+    "unit": "stage",
+    "tiers": [
+      { "upTo": 50, "winRate": { "value": 0.9, "source": "genre-guide", "note": "idle: almost every tap advances" }, "minutesPerAttempt": { "value": 0.5, "source": "assumption" } },
+      { "upTo": 500, "winRate": { "value": 0.85, "source": "genre-guide" }, "minutesPerAttempt": { "value": 0.5, "source": "assumption" } },
+      { "upTo": 1000000, "winRate": { "value": 0.8, "source": "genre-guide" }, "minutesPerAttempt": { "value": 0.5, "source": "assumption" } }
+    ]
+  },
+  "segments": [
+    {
+      "id": "f2p",
+      "share": { "value": 0.96, "source": "genre-guide", "note": "idle: many short sessions" },
+      "sessionsPerDay": { "value": 6, "source": "genre-guide" },
+      "minutesPerSession": { "value": 4, "source": "genre-guide" },
+      "iap": null
+    },
+    {
+      "id": "minnow",
+      "share": { "value": 0.025, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 6, "source": "genre-guide" },
+      "minutesPerSession": { "value": 5, "source": "genre-guide" },
+      "iap": { "packId": "starter", "propensityPerDay": { "value": 0.02, "source": "genre-guide" } }
+    },
+    {
+      "id": "dolphin",
+      "share": { "value": 0.01, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 8, "source": "genre-guide" },
+      "minutesPerSession": { "value": 5, "source": "genre-guide" },
+      "iap": { "packId": "value", "propensityPerDay": { "value": 0.04, "source": "genre-guide" } }
+    },
+    {
+      "id": "whale",
+      "share": { "value": 0.005, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 10, "source": "genre-guide" },
+      "minutesPerSession": { "value": 6, "source": "genre-guide" },
+      "iap": { "packId": "mega", "propensityPerDay": { "value": 0.06, "source": "genre-guide" } }
+    }
+  ],
+  "monetization": {
+    "iapCatalog": [
+      { "id": "starter", "usd": 2.99, "grants": [{ "currency": "essence", "amount": 3000 }] },
+      { "id": "value", "usd": 9.99, "grants": [{ "currency": "essence", "amount": 12000 }] },
+      { "id": "mega", "usd": 49.99, "grants": [{ "currency": "essence", "amount": 30000 }] }
+    ],
+    "ads": {
+      "interstitialPerSession": 1,
+      "ecpmUsd": { "value": 8, "source": "genre-guide", "note": "idle interstitial band" },
+      "rewardedEcpmUsd": { "value": 15, "source": "genre-guide" }
+    }
+  },
+  "churn": {
+    "baseline": {
+      "d1": { "value": 0.38, "source": "genre-guide" },
+      "d7": { "value": 0.18, "source": "genre-guide" },
+      "d30": { "value": 0.1, "source": "genre-guide" }
+    },
+    "grindWallMinutes": 600
+  },
+  "thresholds": { "starvedDays": 3, "inflationMultiple": 60 },
+  "horizonDays": 30
+}

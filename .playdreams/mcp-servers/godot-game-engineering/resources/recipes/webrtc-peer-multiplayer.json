@@ -1,0 +1,76 @@
+{
+  "id": "webrtc-peer-multiplayer",
+  "source": "Tabletop-Club",
+  "confidence": "verified",
+  "system": "networking",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_lobby": "scripts/networking/lobby.gd",
+    "script_signaling": "scripts/networking/signaling_client.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# lobby.gd - WebRTC peer-to-peer multiplayer lobby\n# Manages room creation, joining, and WebRTC peer connections.\n# Uses a signaling server for the initial handshake, then direct P2P.\n# Ported from Tabletop-Club's Lobby pattern (Godot 3.x -> 4.6).\n\nclass_name Lobby\nextends Node\n\nsignal player_connected(peer_id: int)\nsignal player_disconnected(peer_id: int)\nsignal room_created(room_code: String)\nsignal room_joined(room_code: String)\nsignal connection_failed(reason: String)\n\nconst MAX_PLAYERS: int = 8\n\nvar _rtc_peer := WebRTCMultiplayerPeer.new()\nvar _signaling: SignalingClient\nvar _room_code: String = \"\"\nvar _is_host: bool = false\n\n\nfunc _ready() -> void:\n\t_signaling = SignalingClient.new()\n\tadd_child(_signaling)\n\t_signaling.offer_received.connect(_on_offer_received)\n\t_signaling.answer_received.connect(_on_answer_received)\n\t_signaling.ice_candidate_received.connect(_on_ice_candidate_received)\n\n\n## Host a new room. Returns the room code.\nfunc create_room() -> void:\n\t_is_host = true\n\t_room_code = _generate_room_code()\n\tvar err := _rtc_peer.create_server()\n\tif err != OK:\n\t\tconnection_failed.emit(\"Failed to create WebRTC server\")\n\t\treturn\n\tmultiplayer.multiplayer_peer = _rtc_peer\n\t_signaling.register_room(_room_code)\n\troom_created.emit(_room_code)\n\n\n## Join an existing room by code.\nfunc join_room(room_code: String) -> void:\n\t_is_host = false\n\t_room_code = room_code\n\tvar err := _rtc_peer.create_client()\n\tif err != OK:\n\t\tconnection_failed.emit(\"Failed to create WebRTC client\")\n\t\treturn\n\tmultiplayer.multiplayer_peer = _rtc_peer\n\t_signaling.join_room(_room_code)\n\troom_joined.emit(_room_code)\n\n\n## Leave the current room.\nfunc leave_room() -> void:\n\t_rtc_peer.close()\n\tmultiplayer.multiplayer_peer = null\n\t_room_code = \"\"\n\n\nfunc is_host() -> bool:\n\treturn _is_host\n\n\nfunc get_room_code() -> String:\n\treturn _room_code\n\n\nfunc _generate_room_code() -> String:\n\tvar chars := \"ABCDEFGHJKLMNPQRSTUVWXYZ23456789\"\n\tvar code := \"\"\n\tfor i in 6:\n\t\tcode += chars[randi() % chars.length()]\n\treturn code\n\n\nfunc _on_offer_received(peer_id: int, offer: String) -> void:\n\tvar connection := _rtc_peer.get_peer(peer_id)\n\tif connection:\n\t\tconnection.connection.set_remote_description(\"offer\", offer)\n\n\nfunc _on_answer_received(peer_id: int, answer: String) -> void:\n\tvar connection := _rtc_peer.get_peer(peer_id)\n\tif connection:\n\t\tconnection.connection.set_remote_description(\"answer\", answer)\n\n\nfunc _on_ice_candidate_received(peer_id: int, media: String, index: int, sdp: String) -> void:\n\tvar connection := _rtc_peer.get_peer(peer_id)\n\tif connection:\n\t\tconnection.connection.add_ice_candidate(media, index, sdp)\n\n\n# ============================================================\n# signaling_client.gd - WebSocket signaling for WebRTC handshake\n# ============================================================\n\n# class_name SignalingClient\n# extends Node\n#\n# signal offer_received(peer_id: int, offer: String)\n# signal answer_received(peer_id: int, answer: String)\n# signal ice_candidate_received(peer_id: int, media: String, index: int, sdp: String)\n#\n# var _ws := WebSocketPeer.new()\n# var _server_url: String = \"wss://your-signaling-server.example.com\"\n#\n#\n# func register_room(room_code: String) -> void:\n# \t_ws.connect_to_url(_server_url)\n# \t# Send: { type: \"create\", room: room_code }\n#\n#\n# func join_room(room_code: String) -> void:\n# \t_ws.connect_to_url(_server_url)\n# \t# Send: { type: \"join\", room: room_code }\n#\n#\n# func _process(_delta: float) -> void:\n# \t_ws.poll()\n# \twhile _ws.get_available_packet_count() > 0:\n# \t\tvar packet := _ws.get_packet()\n# \t\tvar msg: Dictionary = JSON.parse_string(packet.get_string_from_utf8())\n# \t\tmatch msg.get(\"type\", \"\"):\n# \t\t\t\"offer\":\n# \t\t\t\toffer_received.emit(msg[\"peer_id\"], msg[\"sdp\"])\n# \t\t\t\"answer\":\n# \t\t\t\tanswer_received.emit(msg[\"peer_id\"], msg[\"sdp\"])\n# \t\t\t\"ice\":\n# \t\t\t\tice_candidate_received.emit(msg[\"peer_id\"], msg[\"media\"], msg[\"index\"], msg[\"sdp\"])",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "player_connected",
+      "from": "Lobby",
+      "to": "Player list UI / Game state",
+      "method_signature": "func _on_player_connected(peer_id: int) -> void"
+    },
+    {
+      "signal": "room_created",
+      "from": "Lobby",
+      "to": "UI room code display",
+      "method_signature": "func _on_room_created(room_code: String) -> void"
+    },
+    {
+      "signal": "connection_failed",
+      "from": "Lobby",
+      "to": "Error UI",
+      "method_signature": "func _on_connection_failed(reason: String) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Requires a WebSocket signaling server for the initial WebRTC handshake. For testing, use a local Node.js signaling server.",
+  "common_mistakes": [
+    "Skipping the signaling server - WebRTC requires an out-of-band exchange of SDP offers/answers. You must have a signaling mechanism (WebSocket, HTTP, etc.)",
+    "Not handling ICE candidates - all ICE candidates must be relayed through the signaling server for NAT traversal to work",
+    "Room code collision - use a long enough code (6+ chars from a restricted alphabet) and check for duplicates on the server",
+    "WebSocket connection not polled - call _ws.poll() every frame in _process, not just once",
+    "Peer disconnection not handled - connect multiplayer.peer_disconnected to update player lists and game state"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Lobby node is an autoload or persistent singleton",
+      "SignalingClient connects to the correct server URL",
+      "WebRTCMultiplayerPeer is used as the multiplayer_peer"
+    ],
+    "behavior_checks": [
+      "Host creates a room and gets a room code",
+      "Client joins with the room code and connects to the host",
+      "SDP offer/answer exchange completes via signaling server",
+      "ICE candidates are exchanged for NAT traversal",
+      "Player list updates on connect and disconnect"
+    ],
+    "integration_checks": [
+      "Game state syncs via RPC calls after connection is established",
+      "Host can kick players by closing their peer connection",
+      "Room code is displayed in the UI for sharing",
+      "Connection failure shows a user-friendly error message"
+    ]
+  },
+  "error_recovery": {
+    "Connection times out": "Add a timeout timer (10s). If no answer is received, emit connection_failed. Suggest the player check the room code.",
+    "NAT traversal fails": "Add TURN server support as a fallback relay. Configure ICE servers with both STUN and TURN URLs.",
+    "Host disconnects": "Detect host loss via multiplayer.server_disconnected. Show a 'host left' dialog and return to the menu."
+  },
+  "adaptation_guide": [
+    "Add TURN relay: Configure WebRTCPeerConnection with TURN server credentials for users behind strict NATs. This ensures connectivity at the cost of latency.",
+    "Add matchmaking: Replace room codes with a server-side matchmaking queue. Players are automatically paired based on skill rating or game preferences.",
+    "Add voice chat: Create an additional WebRTC data channel for audio. Use Godot's AudioEffectCapture to stream microphone input between peers.",
+    "Ported from Godot 3.x: Original used WebRTCMultiplayer (not WebRTCMultiplayerPeer), WebSocketClient (not WebSocketPeer). All converted to 4.6 equivalents."
+  ]
+}

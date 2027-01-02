@@ -1,0 +1,14 @@
+{
+  "name": "playdreams-harness",
+  "private": true,
+  "scripts": {
+    "lint": "biome check .playdreams/scripts .playdreams/hooks",
+    "lint:ci": "biome ci .playdreams/scripts .playdreams/hooks",
+    "lint:fix": "biome check --write .playdreams/scripts .playdreams/hooks",
+    "format": "biome format --write .playdreams/scripts .playdreams/hooks",
+    "test": "node --test --test-timeout=600000 \".playdreams/scripts/**/*.test.mjs\" \".playdreams/hooks/**/*.test.mjs\" \".playdreams/engines/**/*.test.mjs\" \".playdreams/cloudflare/**/*.test.mjs\" \".playdreams/studio-plugins/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.3"
+  }
+}

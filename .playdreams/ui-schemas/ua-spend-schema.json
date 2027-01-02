@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams UA Spend",
+  "description": "Dani's MANUAL record of paid UA spend (.playdreams/var/dani/ua-spend.json — Dani single-writes it). One entry per spend cohort: what was spent, on which channel, over which dates, and where its installs and retention are read from in the pulled metrics. growth-observe.mjs joins it with daily-metrics.csv into growth-observations.json. Spend is manual until an ads cost adapter exists.",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": { "enum": [1] },
+        "note": { "type": "string" }
+      }
+    },
+    "entries": { "type": "array", "items": { "$ref": "#/definitions/entry" } }
+  },
+  "definitions": {
+    "day": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "entry": {
+      "type": "object",
+      "required": ["id", "channel", "platform", "dateRange", "spendUsd", "installsFrom", "ga4ChannelGroup"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "channel": { "type": "string", "description": "Matches an acquisition.channels[].id in the growth model." },
+        "platform": { "enum": ["android", "ios", "web"] },
+        "dateRange": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/day" },
+          "description": "[from, to] YYYY-MM-DD, inclusive. Exactly two dates, from <= to."
+        },
+        "spendUsd": { "type": "number", "minimum": 0 },
+        "installsFrom": {
+          "enum": ["play", "manual"],
+          "description": "play: sum Play store_listing_acquisitions for playTrafficSource over dateRange. manual: use installs."
+        },
+        "playTrafficSource": {
+          "type": "string",
+          "description": "The Play install_source bucket (google_ads, third_party, instant, organic, other, unknown). Required when installsFrom is play."
+        },
+        "installs": { "type": "integer", "minimum": 0, "description": "Required when installsFrom is manual." },
+        "ga4ChannelGroup": {
+          "type": "string",
+          "description": "The GA4 first-user default channel group whose retention the cohort reads (e.g. Paid Search)."
+        },
+        "revenueUsd": { "type": "number", "minimum": 0 },
+        "revenueIsProxy": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

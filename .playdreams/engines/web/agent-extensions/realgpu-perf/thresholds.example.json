@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "doc": "Project budgets. defaults apply to WARM windows of every tier; cold applies to COLD windows (first visit, no warm-up). Tier budgets in tiers.json override these. Keys: rafP95Ms rafP99Ms over50Count gpuP95Ms drawsMax trisMax presentedP95Ms presentedP99Ms gameCpuP95Ms. A budgeted metric with no data makes the verdict PENDING, never PASS.",
+  "hitchMs": 50,
+  "minWindowMs": 10000,
+  "requirePresented": false,
+  "requireGpuTimer": false,
+  "defaults": { "rafP99Ms": 33.3, "over50Count": 0 },
+  "cold": { "rafP99Ms": 50 }
+}

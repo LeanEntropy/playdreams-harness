@@ -1,0 +1,38 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".playdreams/scripts/mcp-env-launch.mjs",
+        "--pkg",
+        "@upstash/context7-mcp:context7-mcp"
+      ],
+      "description": "Up-to-date library docs (Godot 4.6+, Unity/C#, anything); engine-agnostic. Run `node .playdreams/scripts/tool-currency.mjs install` once; it launches through mcp-env-launch.mjs, never npx. Detail: .playdreams/agent-extensions/_tool-currency.md § How MCP servers launch."
+    },
+    "framelink-figma": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".playdreams/scripts/mcp-env-launch.mjs",
+        "--pkg",
+        "figma-developer-mcp:figma-developer-mcp",
+        "--map",
+        "FIGMA_API_KEY=FIGMA_PAT",
+        "--",
+        "--stdio"
+      ],
+      "requiresEnv": [
+        "FIGMA_PAT"
+      ],
+      "description": "Jen's Figma bridge: read designs, push UI specs, pull director edits; works when Jen is dispatched. Composed only when FIGMA_PAT is set: set it in .env, then run `node .playdreams/scripts/mcp-build.mjs` and `node .playdreams/scripts/tool-currency.mjs install` once, and restart. Detail: docs/figma-round-trip.md and .playdreams/agent-extensions/_tool-currency.md."
+    },
+    "playdreams": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".playdreams/scripts/playdreams-mcp/server.mjs"
+      ]
+    }
+  }
+}

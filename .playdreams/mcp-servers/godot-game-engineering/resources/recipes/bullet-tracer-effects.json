@@ -1,0 +1,61 @@
+{
+  "id": "bullet-tracer-effects",
+  "source": "KYRO (MIT, https://github.com/100-Devs-1-Game/KYRO)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/effects/bullet_tracer.gd",
+    "shader": "shaders/tracer.gdshader"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "BulletTracer",
+    "children": [
+      { "type": "MeshInstance3D", "name": "TracerMesh" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# bullet_tracer.gd - Animated bullet tracer using shader material\n# Spawns a stretched mesh from the muzzle to the hit point.\n# A shader animates the tracer traveling along its length, then fades.\n# Auto-frees after the animation completes.\n\nclass_name BulletTracer\nextends Node3D\n\n@export var tracer_speed: float = 0.3  ## Seconds for full animation\n@export var tracer_color: Color = Color(1.0, 0.9, 0.3, 1.0)  ## Warm yellow\n@export var tracer_width: float = 0.02  ## Meters\n\n@onready var tracer_mesh: MeshInstance3D = $TracerMesh\n\n\n## Fire the tracer toward a target position, then auto-free\nfunc fire_at(target: Vector3) -> void:\n\t# Orient toward target\n\tvar origin := global_position\n\tvar distance := origin.distance_to(target)\n\n\tif distance < 0.1:\n\t\tqueue_free()\n\t\treturn\n\n\tlook_at(target, Vector3.UP)\n\n\t# Scale mesh to span the distance\n\tif tracer_mesh.mesh is BoxMesh:\n\t\tvar box := tracer_mesh.mesh as BoxMesh\n\t\tbox.size = Vector3(tracer_width, tracer_width, distance)\n\t\ttracer_mesh.position.z = -distance / 2.0\n\n\t# Configure shader parameters\n\tvar material := tracer_mesh.get_active_material(0)\n\tif material is ShaderMaterial:\n\t\tvar shader_mat := material as ShaderMaterial\n\t\tshader_mat.set_shader_parameter(\"tracer_color\", tracer_color)\n\t\tshader_mat.set_shader_parameter(\"tracer_dist\", 0.0)\n\t\tshader_mat.set_shader_parameter(\"tracer_thickness\", 1.0)\n\n\t\t# Animate the tracer traveling along its length\n\t\tvar tween := create_tween()\n\t\ttween.tween_method(\n\t\t\tfunc(value: float): shader_mat.set_shader_parameter(\"tracer_dist\", value),\n\t\t\t0.0, 1.0, tracer_speed * 0.6\n\t\t)\n\t\t# Fade out by reducing thickness\n\t\ttween.tween_method(\n\t\t\tfunc(value: float): shader_mat.set_shader_parameter(\"tracer_thickness\", value),\n\t\t\t1.0, 0.0, tracer_speed * 0.4\n\t\t)\n\t\ttween.tween_callback(queue_free)\n\telse:\n\t\t# Fallback: simple fade without shader\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(tracer_mesh, \"transparency\", 1.0, tracer_speed)\n\t\ttween.tween_callback(queue_free)\n\n\n# ============================================================\n# tracer.gdshader - Simple tracer shader\n# ============================================================\n# shader_type spatial;\n# render_mode unshaded, cull_disabled;\n#\n# uniform vec4 tracer_color : source_color = vec4(1.0, 0.9, 0.3, 1.0);\n# uniform float tracer_dist : hint_range(0.0, 1.0) = 0.0;\n# uniform float tracer_thickness : hint_range(0.0, 1.0) = 1.0;\n#\n# void fragment() {\n#     // UV.y = 0 at start, 1 at end of tracer\n#     float head = tracer_dist;\n#     float tail = max(tracer_dist - 0.3, 0.0);\n#\n#     // Visible portion of the tracer\n#     float mask = step(tail, UV.y) * step(UV.y, head);\n#\n#     // Fade at edges for soft look\n#     float edge_fade = 1.0 - abs(UV.x - 0.5) * 2.0;\n#     edge_fade = smoothstep(0.0, 0.3, edge_fade);\n#\n#     ALBEDO = tracer_color.rgb;\n#     ALPHA = mask * edge_fade * tracer_thickness;\n# }\n\n\n# ============================================================\n# Spawning from a gun system:\n# ============================================================\n# @export var tracer_scene: PackedScene  ## Preloaded BulletTracer scene\n#\n# func _spawn_tracer(hit_pos: Vector3) -> void:\n# \tvar tracer := tracer_scene.instantiate() as BulletTracer\n# \tget_tree().root.add_child(tracer)\n# \ttracer.global_position = muzzle.global_position\n# \ttracer.fire_at(hit_pos)\n\n\n# ============================================================\n# Simple alternative without shader (MeshInstance3D only):\n# ============================================================\n# func fire_at_simple(target: Vector3) -> void:\n# \tlook_at(target, Vector3.UP)\n# \tvar dist := global_position.distance_to(target)\n# \tvar box := BoxMesh.new()\n# \tbox.size = Vector3(0.01, 0.01, dist)\n# \ttracer_mesh.mesh = box\n# \ttracer_mesh.position.z = -dist / 2.0\n# \tvar mat := StandardMaterial3D.new()\n# \tmat.albedo_color = tracer_color\n# \tmat.emission_enabled = true\n# \tmat.emission = tracer_color\n# \tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA\n# \ttracer_mesh.material_override = mat\n# \tvar tween := create_tween()\n# \ttween.tween_property(mat, \"albedo_color:a\", 0.0, tracer_speed)\n# \ttween.tween_callback(queue_free)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": ["tracer.gdshader (optional, shader for animated tracer effect)"],
+  "asset_fallback": "The shader is optional. Without it, the fallback uses a StandardMaterial3D with alpha fade. The tracer mesh is a BoxMesh created at runtime sized to span muzzle-to-target distance. No external textures needed.",
+  "common_mistakes": [
+    "Tracer points the wrong direction because look_at uses incorrect up vector - use Vector3.UP as the up parameter. If the tracer is vertical, use Vector3.RIGHT instead to avoid gimbal lock",
+    "Tracer mesh is not visible because the box is too thin - ensure tracer_width is at least 0.01 meters. Use emission on the material to make it visible in dark scenes",
+    "Tracers accumulate and cause lag because they are never freed - always call queue_free via tween_callback at the end of the animation. The tracer must auto-destroy.",
+    "Shader parameters have no effect because the material is shared between instances - duplicate the ShaderMaterial per instance or use set_surface_override_material to avoid shared state",
+    "Tracer appears offset from the gun barrel because global_position is set before adding to tree - add the tracer to the scene tree first, then set global_position"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BulletTracer scene has a MeshInstance3D child with a BoxMesh",
+      "ShaderMaterial is assigned with tracer_dist and tracer_thickness parameters",
+      "Tracer scene is assigned to the gun system's tracer_scene export"
+    ],
+    "behavior_checks": [
+      "Tracer stretches from muzzle position to hit point",
+      "Tracer animates along its length via shader parameter tweening",
+      "Tracer fades out and auto-frees after animation completes",
+      "Multiple tracers can exist simultaneously without flickering"
+    ],
+    "integration_checks": [
+      "Gun fires a tracer on every shot",
+      "Tracer end point matches the actual raycast hit position",
+      "Tracers are visible against both bright and dark backgrounds",
+      "No performance impact with rapid fire (tracers clean up promptly)"
+    ]
+  },
+  "error_recovery": {
+    "Tracers are invisible": "Check that the mesh has a material (ShaderMaterial or StandardMaterial3D). Enable emission for visibility. Verify the mesh size is non-zero (tracer_width > 0, distance > 0).",
+    "Tracers persist forever": "The tween must end with tween_callback(queue_free). If the tween is interrupted (e.g., node removed from tree), add a safety timer: get_tree().create_timer(2.0).timeout.connect(queue_free).",
+    "Shader parameters do not animate": "Verify the ShaderMaterial uniform names match exactly (tracer_dist, tracer_thickness). Godot is case-sensitive. Print shader_mat.get_shader_parameter('tracer_dist') to check."
+  },
+  "adaptation_guide": [
+    "Add tracer color by weapon type: Pass a color parameter to fire_at. Different weapons use different colors (yellow for rifles, red for lasers, blue for plasma). Set tracer_color on the ShaderMaterial per instance.",
+    "Add ricochet tracers: When the raycast hits a reflective surface, spawn a second tracer from the hit point in the reflected direction. Chain up to 2-3 bounces. Calculate reflection with velocity.bounce(normal).",
+    "Add GPU particle trail: Instead of a mesh, use GPUParticles3D with a trail material. Set the emitter to follow a path from muzzle to target. This creates a more organic-looking tracer with particle dispersion."
+  ]
+}

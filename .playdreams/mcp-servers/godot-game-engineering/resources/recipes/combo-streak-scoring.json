@@ -1,0 +1,82 @@
+{
+  "id": "combo-streak-scoring",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "score_manager",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/score_manager.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "ScoreManager",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# Combo Streak Scoring System\n# Time-based combo that decays if the player doesn't score again quickly.\n# Features:\n#   - Base points + combo bonus per match/action\n#   - Combo timer resets on each successful action\n#   - Timer duration DECREASES as combo increases (configurable ramp)\n#   - Milestone bonuses at specific combo levels (e.g., 3x = \"Good\", 5x = \"Great\")\n#   - Separate tracking of match/combo/milestone points for score breakdown\n#\n# Generalizable to: tile-matching, rhythm games, combat combos, endless runners,\n# any game where rapid successive actions should be rewarded with escalating bonuses.\n\nclass_name ScoreManager\nextends Node\n\nsignal score_changed(new_score: int)\nsignal combo_changed(new_combo: int)\nsignal milestone_reached(combo_level: int, bonus: int, message: String)\n\n# Score components (separated for final breakdown screen)\nvar score: int = 0\nvar combo: int = 0\nvar match_points: int = 0\nvar combo_points: int = 0\nvar milestone_points: int = 0\n\n# Configuration (set these from a Resource or constants)\nvar base_score: int = 100\nvar combo_step: int = 30\nvar streak_max_time: float = 6.0   ## Decay time at combo 1\nvar streak_min_time: float = 2.0   ## Decay time at max ramp\nvar streak_ramp_steps: int = 4     ## Steps from max to min decay time\n\n# Milestone configuration (parallel arrays)\nvar milestone_levels: PackedInt32Array = PackedInt32Array([3, 5])\nvar milestone_bonuses: PackedInt32Array = PackedInt32Array([100, 500])\nvar milestone_messages: PackedStringArray = PackedStringArray([\"Good\", \"Great\"])\n\nvar _combo_timer: float = 0.0\nvar _current_streak_duration: float = 2.0\n\n\nfunc _process(delta: float) -> void:\n\tif combo > 0:\n\t\t_combo_timer -= delta\n\t\tif _combo_timer <= 0.0:\n\t\t\t_decay_combo()\n\n\nfunc add_action() -> void:\n\t## Call this on each successful scoring action (match, hit, etc.)\n\tcombo += 1\n\t_current_streak_duration = _compute_streak_duration()\n\t_combo_timer = _current_streak_duration\n\n\tvar combo_bonus: int = (combo - 1) * combo_step\n\tmatch_points += base_score\n\tcombo_points += combo_bonus\n\tscore = match_points + combo_points + milestone_points\n\n\tscore_changed.emit(score)\n\tcombo_changed.emit(combo)\n\t_check_milestones()\n\n\nfunc reset() -> void:\n\tscore = 0\n\tcombo = 0\n\tmatch_points = 0\n\tcombo_points = 0\n\tmilestone_points = 0\n\t_combo_timer = 0.0\n\tscore_changed.emit(score)\n\tcombo_changed.emit(combo)\n\n\nfunc get_current_action_value() -> int:\n\t## Returns what the next action would score (for popup display)\n\treturn base_score + combo * combo_step\n\n\nfunc get_streak_duration() -> float:\n\treturn _current_streak_duration\n\n\nfunc compute_time_bonus(time_remaining: float, per_second: float = 10.0) -> int:\n\treturn int(time_remaining * per_second)\n\n\nfunc _compute_streak_duration() -> float:\n\t## Streak window shrinks linearly from max to min over ramp_steps combos.\n\t## At combo 1: streak_max_time. At combo ramp_steps+1: streak_min_time.\n\tvar step_size: float = (streak_max_time - streak_min_time) / maxf(streak_ramp_steps, 1.0)\n\treturn maxf(streak_min_time, streak_max_time - (combo - 1) * step_size)\n\n\nfunc _decay_combo() -> void:\n\tcombo = 0\n\t_combo_timer = 0.0\n\tcombo_changed.emit(combo)\n\n\nfunc _check_milestones() -> void:\n\tfor i in range(milestone_levels.size()):\n\t\tif combo == milestone_levels[i]:\n\t\t\tvar bonus: int = milestone_bonuses[i] if i < milestone_bonuses.size() else 0\n\t\t\tvar msg: String = milestone_messages[i] if i < milestone_messages.size() else \"Nice\"\n\t\t\tmilestone_points += bonus\n\t\t\tscore = match_points + combo_points + milestone_points\n\t\t\tscore_changed.emit(score)\n\t\t\tmilestone_reached.emit(combo, bonus, msg)\n\t\t\treturn",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "score_changed",
+      "from": "ScoreManager",
+      "to": "HUD",
+      "method_signature": "func _on_score_changed(new_score: int) -> void"
+    },
+    {
+      "signal": "combo_changed",
+      "from": "ScoreManager",
+      "to": "HUD",
+      "method_signature": "func _on_combo_changed(new_combo: int) -> void"
+    },
+    {
+      "signal": "milestone_reached",
+      "from": "ScoreManager",
+      "to": "AnimationManager / HUD",
+      "method_signature": "func _on_milestone_reached(combo_level: int, bonus: int, message: String) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Pure scoring logic. UI elements for combo display and streak meter are handled by the HUD recipe.",
+  "common_mistakes": [
+    "Not separating match_points, combo_points, and milestone_points: without separation, you cannot show a score breakdown at game end. Always track components individually.",
+    "Combo timer running in _process when combo is 0: wastes cycles. Guard with 'if combo > 0' before decrementing.",
+    "Streak duration not decreasing: the ramp formula must subtract (combo-1)*step_size from max_time. At combo 1, duration should equal streak_max_time (no reduction yet).",
+    "Milestone check triggers multiple times for the same combo level: use 'return' after the first match in _check_milestones to prevent awarding multiple bonuses per action.",
+    "Forgetting to emit combo_changed(0) on decay: the HUD needs to know when the combo resets to hide the combo display."
+  ],
+  "verification": {
+    "scene_checks": [
+      "ScoreManager is a Node (not Node2D) since it has no visual representation",
+      "All three signals are defined: score_changed, combo_changed, milestone_reached"
+    ],
+    "behavior_checks": [
+      "First action scores base_score with combo 1",
+      "Second rapid action scores base_score + combo_step with combo 2",
+      "Combo resets to 0 after streak_duration expires without another action",
+      "Streak duration at combo 1 equals streak_max_time",
+      "Streak duration decreases with each combo until reaching streak_min_time",
+      "Milestone at combo 3 awards the configured bonus and emits milestone_reached"
+    ],
+    "integration_checks": [
+      "HUD updates score display on score_changed signal",
+      "HUD shows combo counter on combo_changed (hidden when combo < 2)",
+      "Streak meter bar width tracks _current_streak_duration and _combo_timer ratio",
+      "Score breakdown screen shows match_points + combo_points + milestone_points + time_bonus = total"
+    ]
+  },
+  "error_recovery": {
+    "Score jumps unexpectedly": "Check that score is always recomputed as match_points + combo_points + milestone_points, not incremented separately. A common bug is adding to 'score' directly instead of the component.",
+    "Combo never decays": "Verify _process is being called (ScoreManager must be in the scene tree). Check that _combo_timer starts positive after add_action.",
+    "Streak meter doesn't animate": "The HUD needs both the duration and remaining time. Expose get_streak_duration() and let the HUD compute ratio = _combo_timer / _current_streak_duration.",
+    "Milestones fire at wrong combo levels": "milestone_levels is a PackedInt32Array, not a regular Array. Make sure the comparison uses == not 'in'. Also verify the levels match your game design (e.g., [3, 5, 10])."
+  },
+  "adaptation_guide": [
+    "For chain-based combos (no timer): remove _process and _combo_timer. Instead, call add_action() for each link in a chain and call a separate end_chain() to reset the combo when the chain ends.",
+    "For multiplier-based scoring: replace the additive combo_bonus with a multiplier. Score per action = base_score * (1 + combo * multiplier_step). Adjust combo_points tracking accordingly.",
+    "For team/multi-player: add a player_id parameter to add_action and maintain separate combo/score state per player.",
+    "For negative combos (miss penalty): add a miss() function that resets combo and optionally deducts points. This creates risk/reward tension.",
+    "For visual feedback: connect combo_changed to a screen shake system (intensity scales with combo level) and milestone_reached to a praise text popup animation."
+  ]
+}

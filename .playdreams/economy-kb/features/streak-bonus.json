@@ -1,0 +1,23 @@
+{
+  "featureId": "streak-bonus",
+  "title": "Win/login streak bonus",
+  "aliases": ["win-streak", "streak-rewards", "hot-streak"],
+  "matchTerms": ["streak", "win streak", "consecutive wins", "combo bonus", "on fire"],
+  "recommends": ["daily-bonus"],
+  "intent": [
+    { "behaviour": "keep the consecutive-win streak alive rather than stop playing", "framing": "loss", "strength": "soft", "kpi": ["retention"], "lever": "loss-aversion" },
+    { "behaviour": "push one more level while the streak multiplier is hot", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" }
+  ],
+  "adds": {
+    "faucets": [
+      { "id": "streak-bonus", "currency": "@soft", "amount": { "$param": "amount" }, "per": "level_complete", "role": "streak-grant" }
+    ]
+  },
+  "params": {
+    "default": { "amount": { "value": 20, "source": "direct", "note": "EV-collapsed streak award ~40% of the win reward; streak state is not yet a sim axis" } }
+  },
+  "ranges": {
+    "shareOfValue": { "low": 0.35, "high": 0.35, "source": "direct", "note": "Candy Crush win-streak awards = $23.51 of its $67.96 L1-25 total (35%) — second only to Level Awards" }
+  },
+  "provenance": { "source": "direct", "note": "Dream Blast win-streak boost grants + Candy Crush streak-award share; approximated as an EV faucet per the learnings (streak-conditionality noted, not schematized)" }
+}

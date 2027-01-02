@@ -1,0 +1,15 @@
+/* The shared clip viewer (clip-viewer.js, plan 2026-11-20 §6.7). The box height is set by the
+   script (automatic, stored or dragged); the video fills the box and keeps its aspect, so a drag
+   SCALES the clip. The one grid track is minmax(0,1fr) both ways: an auto track grows to the video's
+   intrinsic height, and the box (overflow hidden) then crops the clip instead of scaling it. */
+body.sprite-studio .clip-viewer{display:flex;flex-direction:column}
+body.sprite-studio .clip-viewer .cv-box{height:260px;min-height:160px;box-sizing:border-box;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+body.sprite-studio .clip-viewer .cv-box > *{grid-area:1/1}
+body.sprite-studio .clip-viewer .stage-tag{align-self:start;justify-self:start}
+body.sprite-studio .clip-viewer .cv-video{display:block;width:100%;height:100%;min-width:0;min-height:0;max-height:none;object-fit:contain;background:var(--video-bg)}
+body.sprite-studio .clip-viewer .cv-handle{height:14px;display:grid;place-items:center;cursor:ns-resize;touch-action:none;border-radius:6px;outline:0}
+body.sprite-studio .clip-viewer .cv-handle::before{content:"";width:44px;height:4px;border-radius:2px;background:var(--border-2)}
+body.sprite-studio .clip-viewer .cv-handle:hover::before{background:var(--dim)}
+body.sprite-studio .clip-viewer .cv-handle.dragging::before{background:var(--accent)}
+body.sprite-studio .clip-viewer .cv-handle:focus-visible{box-shadow:0 0 0 2px var(--focus)}
+body.sprite-studio .clip-viewer .cv-handle:focus-visible::before{background:var(--accent)}

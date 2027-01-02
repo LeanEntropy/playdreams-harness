@@ -1,0 +1,252 @@
+{
+  "$comment": "Pinned unified tool catalogue (plan, MCP tool surface): what tests pin; the server serves each hosted upstream live list. Godot portion (Phase 4a): every tool of the bundled Godot dispatch; readOnlyHint true on each tool mcp-action-gate does not gate; godot-bridge.mjs lists only names pinned here. Hosted portion (Phase 4b, names from the upstream tools/list of 2026-11-15): gdk_* and templates_* carry the forced readOnlyHint; assets_* carry no pinned annotations (the live upstream annotations are served). Drift between a live list and this pin shows in pd_status upstreams[].drift.",
+  "tools": [
+    {
+      "name": "godot_add_input_action",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_add_node_to_scene",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_connect_signal",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_create_resource",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_create_scene",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_diagnose_build_error",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_addon_details",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_dependency_graph",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_implementation_blueprint",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_project_index",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_server_info",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_signal_flow",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_system_recipe",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_get_technical_design",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_instance_scene",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_register_autoload",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_remove_node_from_scene",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_search_addons",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_search_recipes",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_set_collision_layers",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_set_node_property",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_set_project_setting",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "godot_validate_project",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "gdk_get_available_cameras",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "gdk_get_camera_guide",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "gdk_get_feature_template",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "gdk_get_game_design_guide",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "gdk_get_genre_details",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "gdk_get_server_info",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "gdk_get_taxonomy",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "gdk_search_genres",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "assets_browse_packs"
+    },
+    {
+      "name": "assets_get_asset_bank_info"
+    },
+    {
+      "name": "assets_get_pack_contents"
+    },
+    {
+      "name": "assets_import_assets"
+    },
+    {
+      "name": "assets_search_assets"
+    },
+    {
+      "name": "templates_get_template_manifest",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "templates_list_templates",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+  ]
+}

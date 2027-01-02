@@ -1,0 +1,207 @@
+{
+  "note": "The four ad-hoc footage-analysis sidecars this project actually wrote, frozen 2026-08-17. Three naming spellings; span ids restart at span-01 in every one of them (gap-log G11).",
+  "analyses": [
+    {
+      "file": "footage-analysis.json",
+      "video": "/media/reference/clip-01-source.mov",
+      "clipId": null,
+      "spanIdsQualified": false,
+      "spans": [
+        {
+          "id": "span-01",
+          "startS": 0,
+          "endS": 2
+        },
+        {
+          "id": "span-02",
+          "startS": 2,
+          "endS": 5
+        },
+        {
+          "id": "span-03",
+          "startS": 5,
+          "endS": 9
+        },
+        {
+          "id": "span-04",
+          "startS": 9,
+          "endS": 23.8
+        },
+        {
+          "id": "span-05",
+          "startS": 23.8,
+          "endS": 27.2
+        },
+        {
+          "id": "span-06",
+          "startS": 27.2,
+          "endS": 29
+        },
+        {
+          "id": "span-07",
+          "startS": 29,
+          "endS": 48.6
+        },
+        {
+          "id": "span-08",
+          "startS": 48.6,
+          "endS": 51.2
+        },
+        {
+          "id": "span-09",
+          "startS": 51.2,
+          "endS": 55.2
+        },
+        {
+          "id": "span-10",
+          "startS": 55.2,
+          "endS": 56.53
+        }
+      ]
+    },
+    {
+      "file": "footage-analysis-clip2.json",
+      "video": "/media/reference/clip-02-source.mov",
+      "clipId": null,
+      "spanIdsQualified": false,
+      "spans": [
+        {
+          "id": "span-01",
+          "startS": 0,
+          "endS": 0.8
+        },
+        {
+          "id": "span-02",
+          "startS": 0.8,
+          "endS": 2.6
+        },
+        {
+          "id": "span-03",
+          "startS": 2.6,
+          "endS": 4.6
+        },
+        {
+          "id": "span-04",
+          "startS": 4.6,
+          "endS": 8
+        },
+        {
+          "id": "span-05",
+          "startS": 8,
+          "endS": 10.8
+        },
+        {
+          "id": "span-06",
+          "startS": 10.8,
+          "endS": 14.2
+        },
+        {
+          "id": "span-07",
+          "startS": 14.2,
+          "endS": 15.8
+        },
+        {
+          "id": "span-08",
+          "startS": 15.8,
+          "endS": 17.4
+        },
+        {
+          "id": "span-09",
+          "startS": 17.4,
+          "endS": 20.47
+        }
+      ]
+    },
+    {
+      "file": "footage-analysis-clip03.json",
+      "video": "/media/reference/clip-03-source.mov",
+      "clipId": null,
+      "spanIdsQualified": false,
+      "spans": [
+        {
+          "id": "span-01",
+          "startS": 0,
+          "endS": 0.033
+        },
+        {
+          "id": "span-02",
+          "startS": 0.033,
+          "endS": 52.8
+        },
+        {
+          "id": "span-03",
+          "startS": 52.8,
+          "endS": 55.2
+        },
+        {
+          "id": "span-04",
+          "startS": 55.2,
+          "endS": 57.2
+        },
+        {
+          "id": "span-05",
+          "startS": 57.2,
+          "endS": 60.2
+        },
+        {
+          "id": "span-06",
+          "startS": 60.2,
+          "endS": 115.8
+        },
+        {
+          "id": "span-07",
+          "startS": 115.8,
+          "endS": 118.07
+        }
+      ]
+    },
+    {
+      "file": "footage-analysis-clip04.json",
+      "video": "/media/reference/clip-04-source.MOV",
+      "clipId": null,
+      "spanIdsQualified": false,
+      "spans": [
+        {
+          "id": "span-01",
+          "startS": 0,
+          "endS": 0.017
+        },
+        {
+          "id": "span-02",
+          "startS": 0.017,
+          "endS": 52.6
+        },
+        {
+          "id": "span-03",
+          "startS": 52.6,
+          "endS": 55.2
+        },
+        {
+          "id": "span-04",
+          "startS": 55.2,
+          "endS": 57.2
+        },
+        {
+          "id": "span-05",
+          "startS": 57.2,
+          "endS": 60.2
+        },
+        {
+          "id": "span-06",
+          "startS": 60.2,
+          "endS": 115.8
+        },
+        {
+          "id": "span-07",
+          "startS": 115.8,
+          "endS": 117.4
+        },
+        {
+          "id": "span-08",
+          "startS": 117.4,
+          "endS": 118.09
+        }
+      ]
+    }
+  ]
+}

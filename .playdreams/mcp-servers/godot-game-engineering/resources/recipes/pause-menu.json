@@ -1,0 +1,114 @@
+{
+  "id": "pause-menu",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/ui/pause_menu.gd",
+    "scene": "scenes/ui/pause_menu.tscn"
+  },
+  "scene_tree": {
+    "type": "Control",
+    "name": "PauseMenu",
+    "properties": {
+      "process_mode": "PROCESS_MODE_WHEN_PAUSED",
+      "anchors_preset": "PRESET_FULL_RECT"
+    },
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "Overlay",
+        "properties": {
+          "color": "Color(0, 0, 0, 0.5)",
+          "anchors_preset": "PRESET_FULL_RECT"
+        }
+      },
+      {
+        "type": "PanelContainer",
+        "name": "Panel",
+        "properties": {
+          "anchors_preset": "PRESET_CENTER",
+          "custom_minimum_size": "Vector2(300, 250)"
+        },
+        "children": [
+          {
+            "type": "VBoxContainer",
+            "name": "VBox",
+            "children": [
+              { "type": "Label", "name": "TitleLabel", "properties": { "text": "Paused" } },
+              { "type": "Button", "name": "ResumeButton", "properties": { "text": "Resume" } },
+              { "type": "Button", "name": "RestartButton", "properties": { "text": "Restart" } },
+              { "type": "Button", "name": "QuitButton", "properties": { "text": "Quit" } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/ui/pause_menu.gd\" id=\"1\"]\n\n[node name=\"PauseMenu\" type=\"Control\"]\nprocess_mode = 3\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nmouse_filter = 0\nscript = ExtResource(\"1\")\n\n[node name=\"Overlay\" type=\"ColorRect\" parent=\".\"]\nlayout_mode = 1\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\ncolor = Color(0, 0, 0, 0.5)\n\n[node name=\"Panel\" type=\"PanelContainer\" parent=\".\"]\nlayout_mode = 1\nanchors_preset = 8\nanchor_left = 0.5\nanchor_top = 0.5\nanchor_right = 0.5\nanchor_bottom = 0.5\noffset_left = -150.0\noffset_top = -125.0\noffset_right = 150.0\noffset_bottom = 125.0\ncustom_minimum_size = Vector2(300, 250)\n\n[node name=\"VBox\" type=\"VBoxContainer\" parent=\"Panel\"]\nlayout_mode = 2\nalignment = 1\n\n[node name=\"TitleLabel\" type=\"Label\" parent=\"Panel/VBox\"]\ntext = \"Paused\"\nhorizontal_alignment = 1\n\n[node name=\"ResumeButton\" type=\"Button\" parent=\"Panel/VBox\"]\ntext = \"Resume\"\n\n[node name=\"RestartButton\" type=\"Button\" parent=\"Panel/VBox\"]\ntext = \"Restart\"\n\n[node name=\"QuitButton\" type=\"Button\" parent=\"Panel/VBox\"]\ntext = \"Quit\"",
+  "gdscript": "extends Control\n\nsignal resumed\nsignal restarted\nsignal quit_pressed\n\n@onready var resume_button: Button = $Panel/VBox/ResumeButton\n@onready var restart_button: Button = $Panel/VBox/RestartButton\n@onready var quit_button: Button = $Panel/VBox/QuitButton\n\n\nfunc _ready() -> void:\n\tprocess_mode = Node.PROCESS_MODE_WHEN_PAUSED\n\tvisible = false\n\tresume_button.pressed.connect(_on_resume)\n\trestart_button.pressed.connect(_on_restart)\n\tquit_button.pressed.connect(_on_quit)\n\n\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif event.is_action_pressed(\"ui_cancel\"):\n\t\tif visible:\n\t\t\t_on_resume()\n\t\telse:\n\t\t\tpause_game()\n\t\tget_viewport().set_input_as_handled()\n\n\nfunc pause_game() -> void:\n\tvisible = true\n\tget_tree().paused = true\n\n\nfunc _on_resume() -> void:\n\tvisible = false\n\tget_tree().paused = false\n\tresumed.emit()\n\n\nfunc _on_restart() -> void:\n\tvisible = false\n\tget_tree().paused = false\n\trestarted.emit()\n\tget_tree().reload_current_scene()\n\n\nfunc _on_quit() -> void:\n\tvisible = false\n\tget_tree().paused = false\n\tquit_pressed.emit()",
+  "project_godot_config": {
+    "input": {
+      "ui_cancel": { "keyboard": "Escape" }
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "resumed",
+      "from": "PauseMenu",
+      "to": "Main",
+      "method_signature": "func _on_resumed() -> void"
+    },
+    {
+      "signal": "restarted",
+      "from": "PauseMenu",
+      "to": "Main",
+      "method_signature": "func _on_restarted() -> void"
+    },
+    {
+      "signal": "quit_pressed",
+      "from": "PauseMenu",
+      "to": "Main",
+      "method_signature": "func _on_quit() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Panel uses default theme. Overlay is a semi-transparent black ColorRect.",
+  "common_mistakes": [
+    "Pause menu does not respond to ESC when paused - MUST set process_mode = PROCESS_MODE_WHEN_PAUSED on the root Control node, not just individual buttons",
+    "Game objects still move while paused - get_tree().paused = true only stops nodes with default PROCESS_MODE_INHERIT. Verify no game nodes use PROCESS_MODE_ALWAYS.",
+    "ESC key toggles pause AND does other things (like closing other menus) - call get_viewport().set_input_as_handled() to prevent event propagation",
+    "Restart does not unpause - must set get_tree().paused = false BEFORE reload_current_scene() or the reloaded scene starts paused"
+  ],
+  "verification": {
+    "scene_checks": [
+      "PauseMenu root Control has process_mode = PROCESS_MODE_WHEN_PAUSED (value 3)",
+      "Overlay ColorRect covers full screen with semi-transparent color",
+      "Panel is centered with VBox containing title and buttons"
+    ],
+    "behavior_checks": [
+      "ESC opens pause menu and pauses tree",
+      "ESC again (or Resume button) closes menu and unpauses",
+      "Restart unpauses then reloads scene",
+      "Quit emits signal for parent to handle (scene change or app exit)"
+    ],
+    "integration_checks": [
+      "PauseMenu is added to Main scene or as CanvasLayer child",
+      "No game nodes override process_mode to ALWAYS unless intended",
+      "Audio continues or stops based on AudioStreamPlayer process_mode"
+    ]
+  },
+  "error_recovery": {
+    "Game stays paused after resume": "Verify get_tree().paused = false is called. Check that no other script re-pauses the tree after resume.",
+    "Menu visible but buttons unresponsive": "Ensure process_mode is PROCESS_MODE_WHEN_PAUSED on the menu AND all parent Control nodes. A parent with INHERIT stops processing.",
+    "ESC does not open menu": "_unhandled_input only fires if no other node handles the input first. Check that no UI element is consuming the ESC key.",
+    "Scene reloads but still paused": "Must unpause BEFORE reload. get_tree().paused = false must come before reload_current_scene() in _on_restart()."
+  },
+  "adaptation_guide": [
+    "Add settings panel: Add volume sliders and toggle buttons below the main buttons. Connect to SoundManager.toggle_sound() and toggle_music().",
+    "Add save game: Add a 'Save & Quit' button that serializes game state to a file before quitting. Load state in Main._ready() if save file exists.",
+    "Animate open/close: Tween Panel scale from 0.8 to 1.0 with TRANS_BACK on open. Tween Overlay alpha from 0 to 0.5. Reverse on close."
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "draft",
+    "characters",
+    "items"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "draft": {
+      "const": true
+    },
+    "characters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,47}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "items": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,47}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rev",
+          "licence",
+          "source",
+          "files"
+        ],
+        "properties": {
+          "rev": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "licence": {
+            "const": "CC0-1.0"
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^blender/[a-z][a-z0-9_]{0,47}[.]py$"
+          },
+          "files": {
+            "$ref": "#/$defs/files"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default"
+      ],
+      "properties": {
+        "default": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256",
+            "decoders"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*[.][a-f0-9]{64}[.](glb|json)$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "decoders": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      }
+    },
+    "socket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node",
+        "bone"
+      ],
+      "properties": {
+        "node": {
+          "type": "string",
+          "pattern": "^socket_(hand_[LR]|[a-z][a-z0-9_]{0,31})$"
+        },
+        "bone": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+        }
+      }
+    },
+    "loadout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rev",
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "rev": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*[.][a-f0-9]{64}[.](glb|json)$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rev",
+        "rigHash",
+        "socketSetSha",
+        "clips",
+        "files",
+        "sockets",
+        "loadouts"
+      ],
+      "properties": {
+        "rev": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "rigHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "socketSetSha": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "clips": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "files": {
+          "$ref": "#/$defs/files"
+        },
+        "sockets": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^(hand_[LR]|[a-z][a-z0-9_]{0,31})$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/socket"
+          }
+        },
+        "loadouts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 _-]{0,31}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/loadout"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+blob-report/
+.vite/
+*.local
+*.log
+.DS_Store
+# Third-party research screenshots (copyrighted): never commit them to a public repo; remove the rule below to commit them.
+/refs/

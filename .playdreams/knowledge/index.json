@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    ".playdreams/knowledge/civi/family/casual/hyper-casual.jsonl": "8079b3a860591f20ba11bb2ff40b46e8032fc912beac3102f678e27a8699d531",
+    ".playdreams/knowledge/civi/family/casual/puzzle.jsonl": "61d731c17ffb6f8367afe81338e9abcf831adaa4b3f9a510e8998ba13fc94296",
+    ".playdreams/knowledge/civi/genre/casual/puzzle/solitaire-mahjong.jsonl": "21d328175ae8aaf38b6b52b2d870c1aea609421bac85b9d2268f19acf0e8ee82",
+    ".playdreams/knowledge/civi/universal/all.jsonl": "6e48e101c8f13137e96ab2de06c40726d7849f8ba6a3504c0a8cb576c274c129",
+    ".playdreams/knowledge/dani/universal/all.jsonl": "5a107d8bb71b5e1e369423cc5543528ecb7d30e03fa733bee8aba5dc96b16800",
+    ".playdreams/knowledge/jen/family/casual/puzzle.jsonl": "6e3da9b4623550ef3c380d0687634fbc0e3ab8bb6cabe81c627dd79ad7af6165",
+    ".playdreams/knowledge/jen/universal/all.jsonl": "16275723b5cfaf0ea1c14e7cfa6a46197cd1132cfe7d1fb409fa183cc75f5015"
+  }
+}

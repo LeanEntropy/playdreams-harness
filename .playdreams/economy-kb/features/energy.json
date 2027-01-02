@@ -1,0 +1,32 @@
+{
+  "featureId": "energy",
+  "title": "Energy / lives session limiter",
+  "aliases": ["lives", "stamina", "hearts", "tickets"],
+  "matchTerms": ["energy", "lives", "life refill", "stamina", "hearts", "session limit"],
+  "recommends": ["iap-shop", "rewarded-ads"],
+  "intent": [
+    { "behaviour": "return for the refill instead of churning out of a long session", "framing": "loss", "strength": "soft", "kpi": ["retention"], "lever": "loss-aversion" },
+    { "behaviour": "pay (or watch an ad) to keep playing when lives hit 0 mid-streak", "framing": "loss", "strength": "hard", "kpi": ["monetization"], "lever": "sunk-cost" }
+  ],
+  "adds": {
+    "currencies": [{ "role": "energy", "fromRoleDefault": true }],
+    "faucets": [
+      { "id": "energy-regen", "currency": "@self:energy", "amount": { "$param": "cap" }, "per": "session_start", "role": "energy-regen" }
+    ],
+    "drains": [
+      { "id": "energy-cost", "currency": "@self:energy", "amount": 1, "per": "level_attempt", "optional": false, "limitsEvent": true, "onFail": true, "role": "energy-drain" }
+    ]
+  },
+  "params": {
+    "default": { "cap": 5, "regenMinutes": 30 },
+    "byGenre": {
+      "mid-core": { "cap": 60, "regenMinutes": 5 }
+    }
+  },
+  "ranges": {
+    "unitUsd": { "low": 0.02, "high": 1.0, "source": "direct", "note": "$/life spans ~50x across the 25-game sheet ($0.02 DBZ stamina - $1.00 Best Fiends) — a pricing CHOICE, not a constant" },
+    "regenMinutes": { "low": 10, "high": 30, "source": "direct", "note": "Dream Blast tunes the regen timer itself as a rank award: 10/15/20/30 min per life" },
+    "startingCap": { "low": 5, "high": 5, "source": "direct", "note": "all five L1-25 match-3 games start at an identical 5-unit cap; Best Fiends grows it 5->10 inside L1-25" }
+  },
+  "provenance": { "source": "direct", "note": "Dream Blast + L1-25 + 25-game methodology teardowns; the fail -> retry -> life-drain -> paywall loop IS casual-puzzle monetization" }
+}

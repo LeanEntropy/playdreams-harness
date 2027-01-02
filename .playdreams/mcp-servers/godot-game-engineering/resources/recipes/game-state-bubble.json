@@ -1,0 +1,94 @@
+{
+  "id": "game-state-bubble",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "game_state",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/game_state.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "GameState",
+    "children": []
+  },
+  "tscn_snippet": "",
+  "gdscript": "extends Node\n\nsignal score_changed(new_score: int)\nsignal time_changed(time_left: float)\nsignal turns_without_match_changed(turns: int)\nsignal game_over(won: bool, final_score: int)\nsignal game_started\n\nvar score: int = 0\nvar time_left: float = 0.0\nvar turns_without_match: int = 0\nvar is_playing: bool = false\nvar game_won: bool = false\n\nfunc _process(delta: float) -> void:\n\tif is_playing:\n\t\ttime_left -= delta\n\t\ttime_changed.emit(time_left)\n\t\tif time_left <= 0:\n\t\t\ttime_left = 0\n\t\t\tend_game(false)\n\nfunc start_game() -> void:\n\tscore = 0\n\ttime_left = Config.GAME_DURATION\n\tturns_without_match = 0\n\tis_playing = true\n\tgame_won = false\n\tscore_changed.emit(score)\n\ttime_changed.emit(time_left)\n\tturns_without_match_changed.emit(turns_without_match)\n\tgame_started.emit()\n\nfunc add_score(bubbles_popped: int, dropped_bubbles: int = 0) -> void:\n\tif bubbles_popped <= 0:\n\t\treturn\n\tvar points := bubbles_popped * Config.BASE_BUBBLE_SCORE\n\tif bubbles_popped > Config.MIN_MATCH_COUNT:\n\t\tpoints += (bubbles_popped - Config.MIN_MATCH_COUNT) * Config.COMBO_BONUS_PER_BUBBLE\n\tpoints += dropped_bubbles * Config.DROP_BONUS\n\tscore += points\n\tscore_changed.emit(score)\n\nfunc register_shot(removed_bubbles: bool) -> bool:\n\tif removed_bubbles:\n\t\tturns_without_match = 0\n\t\tturns_without_match_changed.emit(turns_without_match)\n\t\treturn false\n\tturns_without_match += 1\n\tturns_without_match_changed.emit(turns_without_match)\n\tif turns_without_match >= Config.TURNS_UNTIL_NEW_LINE:\n\t\tturns_without_match = 0\n\t\tturns_without_match_changed.emit(turns_without_match)\n\t\treturn true\n\treturn false\n\nfunc board_cleared() -> void:\n\tscore += int(time_left) * Config.TIME_BONUS_MULTIPLIER\n\tscore_changed.emit(score)\n\tend_game(true)\n\nfunc end_game(won: bool) -> void:\n\tis_playing = false\n\tgame_won = won\n\tgame_over.emit(won, score)\n\nfunc get_time_bonus() -> int:\n\treturn int(time_left) * Config.TIME_BONUS_MULTIPLIER",
+  "project_godot_config": {
+    "autoload": {
+      "GameState": "*res://scripts/game_state.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "score_changed",
+      "from": "GameState",
+      "to": "HUD",
+      "method_signature": "func _on_score_changed(new_score: int) -> void"
+    },
+    {
+      "signal": "time_changed",
+      "from": "GameState",
+      "to": "HUD",
+      "method_signature": "func _on_time_changed(time_left: float) -> void"
+    },
+    {
+      "signal": "turns_without_match_changed",
+      "from": "GameState",
+      "to": "HUD",
+      "method_signature": "func _on_turns_changed(turns: int) -> void"
+    },
+    {
+      "signal": "game_over",
+      "from": "GameState",
+      "to": "Main",
+      "method_signature": "func _on_game_over(won: bool, final_score: int) -> void"
+    },
+    {
+      "signal": "game_started",
+      "from": "GameState",
+      "to": "self",
+      "method_signature": "signal game_started"
+    }
+  ],
+  "depends_on": [
+    "game-config-bubble"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. GameState is a pure logic autoload.",
+  "common_mistakes": [
+    "Calling add_score with bubbles_popped=0 still triggers score_changed signal in some implementations: the guard clause (if bubbles_popped <= 0: return) prevents this but must not be removed.",
+    "Not resetting turns_without_match when bubbles are popped: register_shot(true) must reset the counter to 0, otherwise the row push accumulates incorrectly.",
+    "Using FileAccess for leaderboard persistence in web exports: FileAccess does not work in HTML5 builds. Remove leaderboard file I/O for web-only games or use JavaScript bridge.",
+    "Timer continues after game ends: _process checks is_playing before decrementing time_left, but end_game must set is_playing=false before emitting game_over to prevent race conditions."
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameState.gd is listed in project.godot [autoload] section",
+      "Autoload name is exactly 'GameState'"
+    ],
+    "behavior_checks": [
+      "start_game resets score to 0 and time_left to GAME_DURATION",
+      "add_score calculates combo bonus for matches above MIN_MATCH_COUNT",
+      "register_shot returns true when turns_without_match reaches TURNS_UNTIL_NEW_LINE",
+      "Timer counts down each frame and triggers end_game(false) at zero"
+    ],
+    "integration_checks": [
+      "HUD connects to score_changed, time_changed, and turns_without_match_changed",
+      "Main connects to game_over for showing game over screen",
+      "board_cleared adds time bonus before ending game"
+    ]
+  },
+  "error_recovery": {
+    "Score does not update on screen": "Verify HUD connects to GameState.score_changed signal. Check that add_score() is called from Main._on_bubbles_popped() with correct count.",
+    "Timer does not count down": "Check that GameState.start_game() sets is_playing=true. Verify _process is not overridden in a subclass without calling super.",
+    "Row push never triggers": "Verify register_shot(false) is called on bubble_landed (no match). Check that TURNS_UNTIL_NEW_LINE is not set to 0.",
+    "Game over fires twice": "Ensure end_game sets is_playing=false immediately. The _process timer check will not trigger again once is_playing is false."
+  },
+  "adaptation_guide": [
+    "Add lives system by tracking a lives counter and decrementing on row push instead of using a fixed timer.",
+    "Add level progression by increasing difficulty (fewer initial rows, faster timer, more colors) when board is cleared.",
+    "Replace timer with move counter by removing _process timer logic and decrementing a move_count in register_shot()."
+  ]
+}

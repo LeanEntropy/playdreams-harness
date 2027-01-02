@@ -1,0 +1,73 @@
+{
+  "id": "options-settings-manager",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "metagame",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_manager": "scripts/autoload/options_manager.gd",
+    "script_save": "scripts/data/options_save.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# options_manager.gd - Autoload for game settings with apply/cancel pattern\n# Maintains a current (active) and tentative (editing) copy of settings.\n# The tentative copy is modified by the UI. Apply commits changes;\n# Cancel discards them. Settings persist via ConfigFile.\n\nextends Node\n\nsignal settings_applied\nsignal settings_canceled\n\nvar current: OptionsSave\nvar tentative: OptionsSave\n\nconst SAVE_PATH := \"user://options.cfg\"\n\n\nfunc _ready() -> void:\n\tcurrent = OptionsSave.new()\n\tcurrent.load_from_file(SAVE_PATH)\n\tcurrent.apply_all()\n\ttentative = current.duplicate()\n\n\n## Apply tentative settings as the new current settings\nfunc apply_settings() -> void:\n\tcurrent = tentative.duplicate()\n\tcurrent.apply_all()\n\tcurrent.save_to_file(SAVE_PATH)\n\tsettings_applied.emit()\n\n\n## Discard tentative changes, revert to current\nfunc cancel_settings() -> void:\n\ttentative = current.duplicate()\n\tsettings_canceled.emit()\n\n\n## Reset to factory defaults\nfunc reset_to_defaults() -> void:\n\ttentative = OptionsSave.new()\n\n\n# ============================================================\n# options_save.gd - Settings data object with file persistence\n# ============================================================\n# class_name OptionsSave\n# extends Resource\n#\n# ## Video\n# @export var window_mode: int = DisplayServer.WINDOW_MODE_WINDOWED\n# @export var vsync_mode: int = DisplayServer.VSYNC_ENABLED\n# @export var max_fps: int = 0  ## 0 = unlimited\n# @export var resolution_scale: float = 1.0\n#\n# ## Audio (0.0 to 1.0 for each bus)\n# @export var master_volume: float = 1.0\n# @export var music_volume: float = 0.8\n# @export var sfx_volume: float = 1.0\n#\n# ## Gameplay\n# @export var mouse_sensitivity: float = 1.0\n# @export var invert_y: bool = false\n# @export var fov: float = 75.0\n# @export var camera_shake: bool = true\n#\n#\n# ## Apply all settings to the engine\n# func apply_all() -> void:\n# \t_apply_video()\n# \t_apply_audio()\n#\n#\n# ## Save settings to a ConfigFile\n# func save_to_file(path: String) -> void:\n# \tvar config := ConfigFile.new()\n# \tconfig.set_value(\"video\", \"window_mode\", window_mode)\n# \tconfig.set_value(\"video\", \"vsync_mode\", vsync_mode)\n# \tconfig.set_value(\"video\", \"max_fps\", max_fps)\n# \tconfig.set_value(\"video\", \"resolution_scale\", resolution_scale)\n# \tconfig.set_value(\"audio\", \"master_volume\", master_volume)\n# \tconfig.set_value(\"audio\", \"music_volume\", music_volume)\n# \tconfig.set_value(\"audio\", \"sfx_volume\", sfx_volume)\n# \tconfig.set_value(\"gameplay\", \"mouse_sensitivity\", mouse_sensitivity)\n# \tconfig.set_value(\"gameplay\", \"invert_y\", invert_y)\n# \tconfig.set_value(\"gameplay\", \"fov\", fov)\n# \tconfig.set_value(\"gameplay\", \"camera_shake\", camera_shake)\n# \tconfig.save(path)\n#\n#\n# ## Load settings from a ConfigFile\n# func load_from_file(path: String) -> void:\n# \tvar config := ConfigFile.new()\n# \tif config.load(path) != OK:\n# \t\treturn  # Use defaults\n# \twindow_mode = config.get_value(\"video\", \"window_mode\", window_mode)\n# \tvsync_mode = config.get_value(\"video\", \"vsync_mode\", vsync_mode)\n# \tmax_fps = config.get_value(\"video\", \"max_fps\", max_fps)\n# \tresolution_scale = config.get_value(\"video\", \"resolution_scale\", resolution_scale)\n# \tmaster_volume = config.get_value(\"audio\", \"master_volume\", master_volume)\n# \tmusic_volume = config.get_value(\"audio\", \"music_volume\", music_volume)\n# \tsfx_volume = config.get_value(\"audio\", \"sfx_volume\", sfx_volume)\n# \tmouse_sensitivity = config.get_value(\"gameplay\", \"mouse_sensitivity\", mouse_sensitivity)\n# \tinvert_y = config.get_value(\"gameplay\", \"invert_y\", invert_y)\n# \tfov = config.get_value(\"gameplay\", \"fov\", fov)\n# \tcamera_shake = config.get_value(\"gameplay\", \"camera_shake\", camera_shake)\n#\n#\n# func _apply_video() -> void:\n# \tDisplayServer.window_set_mode(window_mode)\n# \tDisplayServer.window_set_vsync_mode(vsync_mode)\n# \tEngine.max_fps = max_fps\n#\n#\n# func _apply_audio() -> void:\n# \t_set_bus_volume(\"Master\", master_volume)\n# \t_set_bus_volume(\"Music\", music_volume)\n# \t_set_bus_volume(\"SFX\", sfx_volume)\n#\n#\n# func _set_bus_volume(bus_name: String, linear_volume: float) -> void:\n# \tvar bus_idx := AudioServer.get_bus_index(bus_name)\n# \tif bus_idx < 0:\n# \t\treturn\n# \tif linear_volume <= 0.0:\n# \t\tAudioServer.set_bus_mute(bus_idx, true)\n# \telse:\n# \t\tAudioServer.set_bus_mute(bus_idx, false)\n# \t\tAudioServer.set_bus_volume_db(bus_idx, linear_to_db(linear_volume))\n#\n#\n# ## Get effective mouse sensitivity (base * multiplier)\n# func get_mouse_sensitivity() -> Vector2:\n# \tvar base := Vector2(0.003, 0.003)\n# \tvar y_mult := -1.0 if invert_y else 1.0\n# \treturn base * mouse_sensitivity * Vector2(1.0, y_mult)\n\n\n# ============================================================\n# UI integration:\n# ============================================================\n# Options menu reads/writes to OptionsManager.tentative:\n#\n# func _ready() -> void:\n# \tvar opts = OptionsManager.tentative\n# \tvolume_slider.value = opts.master_volume\n# \tsensitivity_slider.value = opts.mouse_sensitivity\n#\n# func _on_volume_slider_changed(value: float) -> void:\n# \tOptionsManager.tentative.master_volume = value\n#\n# func _on_apply_pressed() -> void:\n# \tOptionsManager.apply_settings()\n#\n# func _on_cancel_pressed() -> void:\n# \tOptionsManager.cancel_settings()\n# \t_refresh_ui()  # Re-read from tentative (which is now = current)",
+  "project_godot_config": {
+    "autoloads": {
+      "OptionsManager": "res://scripts/autoload/options_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "settings_applied",
+      "from": "OptionsManager",
+      "to": "Options UI / gameplay systems",
+      "method_signature": "func _on_settings_applied() -> void"
+    },
+    {
+      "signal": "settings_canceled",
+      "from": "OptionsManager",
+      "to": "Options UI",
+      "method_signature": "func _on_settings_canceled() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. ConfigFile stores settings in user://options.cfg. Audio buses (Master, Music, SFX) must exist in the project's default_bus_layout.tres. Create them in the Audio tab of the editor.",
+  "common_mistakes": [
+    "Changes apply immediately without the user clicking Apply because the UI writes directly to current instead of tentative - always modify tentative only, apply commits it to current",
+    "Cancel does not revert changes because tentative was not replaced - cancel must set tentative = current.duplicate() to get a fresh copy of the committed settings",
+    "Volume slider goes silent at low values because linear_to_db(0) is negative infinity - mute the bus when volume is 0, unmute and set dB when volume > 0",
+    "Settings are lost on restart because save_to_file is never called - apply_settings must call save_to_file after updating current",
+    "New settings crash because config file has old format - use config.get_value with a default parameter for every field so missing keys use defaults instead of crashing"
+  ],
+  "verification": {
+    "scene_checks": [
+      "OptionsManager is registered as an Autoload in Project Settings",
+      "Audio buses (Master, Music, SFX) exist in the audio bus layout",
+      "Options UI sliders are connected to OptionsManager.tentative properties"
+    ],
+    "behavior_checks": [
+      "Changing a slider updates tentative but not current",
+      "Clicking Apply commits tentative to current and saves to file",
+      "Clicking Cancel reverts tentative to match current",
+      "Settings load correctly on game restart from the saved file",
+      "Default values are used when no save file exists"
+    ],
+    "integration_checks": [
+      "Changing master volume immediately affects audio (after apply)",
+      "Mouse sensitivity setting affects camera look speed",
+      "Window mode change switches between fullscreen and windowed",
+      "FOV setting updates the camera field of view"
+    ]
+  },
+  "error_recovery": {
+    "Settings file is corrupted": "ConfigFile.load returns an error code. On failure, use default values. Never crash on a bad config file. Optionally delete the corrupted file and recreate it.",
+    "Audio bus not found": "AudioServer.get_bus_index returns -1 for missing buses. Always check for -1 before setting volume. Log a warning if the bus is missing.",
+    "Window mode change causes black screen": "Some window mode transitions need a frame to settle. Call get_tree().process_frame after changing window mode if the display does not update."
+  },
+  "adaptation_guide": [
+    "Add keybind remapping: Store an InputMap dictionary in OptionsSave. On apply, iterate the dictionary and call InputMap.action_erase_events + InputMap.action_add_event for each action. Save keybinds as event resource paths in the ConfigFile.",
+    "Add graphics quality presets: Create Low/Medium/High/Ultra preset functions that set resolution_scale, shadow quality, and other visual settings as a batch. The preset selector calls the function then lets the user fine-tune individual settings.",
+    "Add accessibility options: Add settings for colorblind mode (shader filter), subtitle size, screen reader compatibility, and reduced motion. Each setting applies via a global signal that UI components listen to."
+  ]
+}

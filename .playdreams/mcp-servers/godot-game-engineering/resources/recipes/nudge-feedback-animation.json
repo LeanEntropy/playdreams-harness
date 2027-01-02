@@ -1,0 +1,52 @@
+{
+  "id": "nudge-feedback-animation",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/nudge_feedback.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# nudge_feedback.gd - Decaying oscillation feedback for wrong-move rejection\n# Attach to any Node2D that needs a \"bounce back\" effect when an action is blocked.\n# Uses exp(-decay * t) * cos(freq * t) for natural spring-like motion.\nclass_name NudgeFeedback\nextends RefCounted\n\n## Oscillation frequency in radians/second (higher = faster wobble)\nconst OSCILLATION_FREQ: float = 35.0\n## Damping factor (higher = faster decay to rest)\nconst OSCILLATION_DECAY: float = 7.0\n\nvar _active: bool = false\nvar _forward_phase: bool = true\nvar _distance: float = 0.0\nvar _speed_forward: float = 0.0\nvar _return_time: float = 0.0\nvar _current_offset: float = 0.0\nvar _forward_duration: float = 0.15\n\n\nfunc start(distance: float, forward_duration: float = 0.15) -> void:\n\t## Begin a nudge animation. distance = how far to lunge forward (pixels).\n\t_active = true\n\t_forward_phase = true\n\t_distance = maxf(distance, 5.0)\n\t_forward_duration = forward_duration\n\t_speed_forward = _distance / _forward_duration\n\t_return_time = 0.0\n\t_current_offset = 0.0\n\n\nfunc is_active() -> bool:\n\treturn _active\n\n\nfunc get_offset() -> float:\n\t## Returns the current displacement along the nudge direction.\n\treturn _current_offset\n\n\nfunc update(delta: float) -> void:\n\t## Call this every frame from _process(delta).\n\tif not _active:\n\t\treturn\n\n\tif _forward_phase:\n\t\t_current_offset += _speed_forward * delta\n\t\tif _current_offset >= _distance:\n\t\t\t_current_offset = _distance\n\t\t\t_forward_phase = false\n\t\t\t_return_time = 0.0\n\telse:\n\t\t# Decaying cosine oscillation: springs back naturally\n\t\t_return_time += delta\n\t\tvar t := _return_time\n\t\t_current_offset = _distance * exp(-OSCILLATION_DECAY * t) * cos(OSCILLATION_FREQ * t)\n\n\t\t# Done when oscillation is negligible\n\t\tif absf(_current_offset) < 0.5 and t > 0.15:\n\t\t\t_current_offset = 0.0\n\t\t\t_active = false\n\n\n# =============================================================================\n# Example usage in a Node2D:\n# =============================================================================\n#\n# var _nudge := NudgeFeedback.new()\n# var _nudge_direction := Vector2.RIGHT\n# var _base_position := Vector2.ZERO\n#\n# func nudge_toward(target_pos: Vector2) -> void:\n#     _base_position = position\n#     _nudge_direction = (target_pos - position).normalized()\n#     var distance := (target_pos - position).length() * 0.5\n#     _nudge.start(distance)\n#\n# func _process(delta: float) -> void:\n#     if _nudge.is_active():\n#         _nudge.update(delta)\n#         position = _base_position + _nudge_direction * _nudge.get_offset()\n#     else:\n#         position = _base_position\n\n\n# =============================================================================\n# Alternative: Simple tween-based nudge for single-cell objects\n# =============================================================================\n#\n# func tween_nudge(node: Node2D, direction: Vector2, distance: float = 30.0,\n#         duration: float = 0.3) -> void:\n#     var original_pos := node.position\n#     var nudge_pos := original_pos + direction * distance\n#     var tween := node.create_tween()\n#     tween.tween_property(node, \"position\", nudge_pos, duration * 0.4) \\\n#         .set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)\n#     tween.tween_property(node, \"position\", original_pos, duration * 0.6) \\\n#         .set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. This is a pure math-driven animation with no visual dependencies.",
+  "common_mistakes": [
+    "Applying the offset as absolute position instead of relative - always store and restore the base position",
+    "Forgetting to call update(delta) every frame - the animation will freeze at the initial offset",
+    "Using too low a decay value causing the object to oscillate indefinitely - 7.0 works well for snappy feedback",
+    "Not clamping minimum distance - very small distances produce invisible nudges, use maxf(distance, 5.0)"
+  ],
+  "verification": {
+    "scene_checks": [
+      "NudgeFeedback is instantiated as RefCounted, not added to scene tree"
+    ],
+    "behavior_checks": [
+      "start() initiates forward movement toward the target distance",
+      "After reaching peak distance, oscillation decays smoothly back to zero",
+      "is_active() returns false after the oscillation settles (typically under 0.5 seconds)",
+      "get_offset() returns 0.0 when not active"
+    ],
+    "integration_checks": [
+      "Game piece calls nudge when a move is rejected (blocked path, invalid action)",
+      "Base position is saved before nudge starts and restored after it completes",
+      "Screen shake or haptic feedback can be triggered alongside the nudge for extra juice"
+    ]
+  },
+  "error_recovery": {
+    "Object drifts from original position after nudge": "Ensure you save _base_position before calling start() and reset position to _base_position when is_active() returns false.",
+    "Nudge feels too slow or too fast": "Adjust OSCILLATION_FREQ (speed of wobble) and OSCILLATION_DECAY (how fast it settles). Higher freq = faster wobble, higher decay = quicker stop.",
+    "Nudge direction is wrong": "The offset is a scalar along a direction you choose. Make sure the direction vector points from the object toward the blocker."
+  },
+  "adaptation_guide": [
+    "Add screen shake: Combine with a camera shake (random offset on Camera2D) triggered at the same time as the nudge for stronger impact feedback.",
+    "Apply to rotation: Instead of translating position, apply get_offset() as a rotation angle for a rocking/tilting rejection effect.",
+    "Chain with color flash: Tween the object's modulate to red and back during the nudge to visually reinforce the rejection.",
+    "Use for UI elements: Apply to buttons or panels that reject invalid input (e.g., shake a locked button when tapped)."
+  ]
+}

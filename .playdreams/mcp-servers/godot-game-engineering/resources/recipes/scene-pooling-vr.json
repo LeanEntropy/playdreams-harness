@@ -1,0 +1,66 @@
+{
+  "id": "scene-pooling-vr",
+  "source": "BeepSaber",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_scene_pool": "scripts/systems/scene_pool.gd"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "ScenePool",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# scene_pool.gd - Pre-instantiation pool for VR/high-performance scenes\n# Unlike a basic object pool, this pool:\n# - Pre-allocates all instances during _ready (presizing) to avoid runtime allocation\n# - Forces shader compilation by briefly making instances visible at startup\n# - Emits signals for parent to attach instances to the scene tree\n# - Tracks free/total counts for debug HUD display\n# Designed for VR where frame drops cause motion sickness.\n\nclass_name ScenePool\nextends Node3D\n\nsignal scene_instanced(obj: Node3D, during_presizing: bool)\n\n@export var pooled_scene: PackedScene\n@export var initial_size: int = 50\n\nvar _free_pool: Array[Node3D] = []\nvar _active_pool: Array[Node3D] = []\nvar _total: int = 0\n\n\nfunc _ready() -> void:\n\tif pooled_scene:\n\t\tpresize(initial_size)\n\n\n## Pre-allocate instances. Each instance is briefly visible for shader warm-up.\nfunc presize(count: int) -> void:\n\tfor i in count:\n\t\tvar obj := pooled_scene.instantiate() as Node3D\n\t\t_total += 1\n\t\tscene_instanced.emit(obj, true)\n\t\t_deactivate(obj)\n\t\t_free_pool.append(obj)\n\n\n## Acquire an instance from the pool. Returns null if exhausted.\nfunc acquire() -> Node3D:\n\tif _free_pool.is_empty():\n\t\tpush_warning(\"ScenePool exhausted for: %s\" % pooled_scene.resource_path)\n\t\treturn null\n\n\tvar obj := _free_pool.pop_back()\n\t_activate(obj)\n\t_active_pool.append(obj)\n\tscene_instanced.emit(obj, false)\n\treturn obj\n\n\n## Return an instance to the pool.\nfunc release(obj: Node3D) -> void:\n\t_active_pool.erase(obj)\n\t_deactivate(obj)\n\t_free_pool.append(obj)\n\n\n## Return all active instances to the pool.\nfunc release_all() -> void:\n\tfor obj in _active_pool.duplicate():\n\t\trelease(obj)\n\n\nfunc free_count() -> int:\n\treturn _free_pool.size()\n\n\nfunc active_count() -> int:\n\treturn _active_pool.size()\n\n\nfunc total_count() -> int:\n\treturn _total\n\n\nfunc _activate(obj: Node3D) -> void:\n\tobj.visible = true\n\tobj.process_mode = Node.PROCESS_MODE_INHERIT\n\tif obj.has_method(\"on_pool_acquire\"):\n\t\tobj.on_pool_acquire()\n\n\nfunc _deactivate(obj: Node3D) -> void:\n\tobj.visible = false\n\tobj.process_mode = Node.PROCESS_MODE_DISABLED\n\tif obj.has_method(\"on_pool_release\"):\n\t\tobj.on_pool_release()\n\n\n# ============================================================\n# Usage example - VR rhythm game spawning cubes:\n# ============================================================\n# @onready var cube_pool: ScenePool = $CubePool\n#\n# func _ready() -> void:\n#     cube_pool.scene_instanced.connect(_on_scene_instanced)\n#\n# func _on_scene_instanced(obj: Node3D, during_presizing: bool) -> void:\n#     $Track.add_child(obj)\n#     if during_presizing:\n#         # Briefly visible for shader warm-up, then hide\n#         obj.position.z = -2.0\n#         await get_tree().process_frame\n#         obj.visible = false\n#\n# func spawn_cube(pos: Vector3, color: int) -> void:\n#     var cube := cube_pool.acquire()\n#     if not cube:\n#         return\n#     cube.global_position = pos\n#     cube.setup(color)\n#\n# func return_cube(cube: Node3D) -> void:\n#     cube_pool.release(cube)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "scene_instanced",
+      "from": "ScenePool",
+      "to": "Parent scene (for tree attachment)",
+      "method_signature": "func _on_scene_instanced(obj: Node3D, during_presizing: bool) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Works with any PackedScene that extends Node3D. The pooled scene should support being hidden/shown without side effects. For VR, ensure the scene's shaders are simple enough for the presizing warm-up.",
+  "common_mistakes": [
+    "Not presizing enough instances - acquire() returns null during peak spawning. Size the pool for the worst-case simultaneous count (e.g., max visible notes in a rhythm game).",
+    "Shader stutter on first acquire despite presizing - instances must be rendered (visible=true) for at least one frame during presizing to compile shaders. Hiding them immediately skips compilation.",
+    "Pooled instances retain state from previous use - always call a reset method (on_pool_acquire) when acquiring. Position, rotation, animation state, and collision must be reset.",
+    "Using queue_free() on pooled instances - this permanently destroys the node. Always use pool.release() instead.",
+    "Collision shapes remain active on deactivated instances - set process_mode to DISABLED and consider disabling CollisionShape3D separately if the instance has physics."
+  ],
+  "verification": {
+    "scene_checks": [
+      "ScenePool has pooled_scene assigned in the Inspector",
+      "initial_size matches the expected peak concurrent objects",
+      "scene_instanced signal is connected for tree attachment"
+    ],
+    "behavior_checks": [
+      "Presizing creates initial_size instances during _ready",
+      "acquire() returns a visible, active instance",
+      "release() hides and deactivates the instance",
+      "free_count() + active_count() equals total_count()",
+      "No shader stutter occurs when the first instance becomes visible in gameplay"
+    ],
+    "integration_checks": [
+      "Debug HUD shows pool statistics (free_count / total_count)",
+      "Spawner code uses acquire() instead of instantiate()",
+      "Return-to-pool logic replaces all queue_free() calls",
+      "No new instantiate() calls occur after _ready"
+    ]
+  },
+  "error_recovery": {
+    "Pool exhausted during gameplay": "Increase initial_size. Add auto-grow: if _free_pool is empty, instantiate a new node, emit scene_instanced, and return it. Cap at a maximum to prevent unbounded growth.",
+    "Shader stutter despite presizing": "Ensure presizing instances are rendered for at least 2-3 frames before hiding. Add await get_tree().process_frame between showing and hiding.",
+    "Instances behave incorrectly after reuse": "The on_pool_acquire() method is not resetting all state. Add explicit reset of position, velocity, animation, and any custom properties."
+  },
+  "adaptation_guide": [
+    "Add auto-grow: When acquire() finds an empty pool and auto_grow is true, instantiate a new node on demand. Emit scene_instanced so the parent can attach it to the tree.",
+    "Add pool statistics overlay: Display free_count/total_count in a debug label. Useful for tuning initial_size to match actual peak usage.",
+    "Add warm-up queue: Instead of presizing all at once (which can cause a loading spike), spread presizing across multiple frames using a coroutine that instantiates N per frame."
+  ]
+}

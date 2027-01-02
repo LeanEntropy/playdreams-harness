@@ -1,0 +1,10 @@
+{
+  "doc": "The game ran on the integrated GPU while the tier expects the discrete one (Chrome's default adapter on a hybrid laptop).",
+  "tier": { "name": "medium", "flags": ["--force_high_performance_gpu"], "expect": "nvidia" },
+  "adapters": {
+    "igpu": { "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009A68) Direct3D11 vs_5_0 ps_5_0, D3D11)", "source": "game-canvas", "verified": true },
+    "swiftshader": { "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)", "source": "game-canvas", "verified": true },
+    "throwaway": { "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU Direct3D11 vs_5_0 ps_5_0, D3D11)", "source": "throwaway", "verified": false },
+    "ok": { "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU Direct3D11 vs_5_0 ps_5_0, D3D11)", "source": "renderer-expr", "verified": true }
+  }
+}

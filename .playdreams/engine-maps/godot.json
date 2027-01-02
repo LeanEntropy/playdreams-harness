@@ -1,0 +1,36 @@
+{
+  "engine": "godot",
+  "engineVersion": null,
+  "description": "Semantic UI -> Godot mapping for ui-resolve. The ONLY place Godot specifics live. Mirrors the node-type table in _ui-generation.md. `fonts` maps a semantic role -> a res:// font path (empty here per the built-in-default font policy: an unconfigured role resolves to the engine built-in theme font, never a broken path; a project fills this map to use custom fonts). Unity is engine-maps/unity.json (one file, both UI systems under `uiSystems`: ugui + uitoolkit).",
+  "nodes": {
+    "text": "Label",
+    "richtext": "RichTextLabel",
+    "button": "Button",
+    "image": "TextureRect",
+    "texturebutton": "TextureButton",
+    "vstack": "VBoxContainer",
+    "hstack": "HBoxContainer",
+    "grid": "GridContainer",
+    "panel": "PanelContainer",
+    "box": "MarginContainer",
+    "scroll": "ScrollContainer",
+    "spacer": "Control",
+    "fill": "ColorRect",
+    "progress": "ProgressBar",
+    "slider": "HSlider",
+    "vslider": "VSlider",
+    "toggle": "CheckButton",
+    "checkbox": "CheckBox",
+    "dropdown": "OptionButton",
+    "input": "LineEdit"
+  },
+  "styleType": "StyleBoxFlat",
+  "fonts": {},
+  "rootByScreenType": {
+    "menu": "CanvasLayer",
+    "overlay": "CanvasLayer",
+    "dialog": "CanvasLayer",
+    "hud": "CanvasLayer",
+    "fullscreen": "Control"
+  }
+}

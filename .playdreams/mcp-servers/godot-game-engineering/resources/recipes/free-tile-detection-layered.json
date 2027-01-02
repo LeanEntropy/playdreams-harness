@@ -1,0 +1,56 @@
+{
+  "id": "free-tile-detection-layered",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "board_logic",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/board_logic.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# Free Tile Detection for Layered Boards\n# Pure logic class (no Node dependency) that determines which tiles are\n# \"free\" — available for selection/removal — in a layered grid.\n#\n# Coordinate system: Vector3i(x, y, z) where x,y are half-tile grid units\n# (each tile occupies a 2x2 area) and z is the layer (0 = bottom).\n#\n# A tile is FREE when:\n#   1. No tile on the layer above overlaps its 2x2 area\n#   2. At least one side (left OR right) has no adjacent tile on the same layer\n#\n# Generalizable to: mahjong solitaire, stacking card games, layered puzzles,\n# any game where pieces can be blocked by neighbors or covered by pieces above.\n\nclass_name BoardLogic\nextends RefCounted\n\nvar active_positions: Array[Vector3i] = []\nvar tile_data: Dictionary = {}  # Vector3i -> game-specific tile data\n\n\nfunc is_tile_free(pos: Vector3i) -> bool:\n\tif pos not in active_positions:\n\t\treturn false\n\t# Rule 1: not covered from above\n\tif _is_covered(pos):\n\t\treturn false\n\t# Rule 2: at least one side is open\n\tvar left_blocked: bool = _has_left_neighbor(pos)\n\tvar right_blocked: bool = _has_right_neighbor(pos)\n\treturn not left_blocked or not right_blocked\n\n\nfunc get_all_free_tiles() -> Array[Vector3i]:\n\tvar free_tiles: Array[Vector3i] = []\n\tfor pos in active_positions:\n\t\tif is_tile_free(pos):\n\t\t\tfree_tiles.append(pos)\n\treturn free_tiles\n\n\nfunc has_available_matches() -> bool:\n\t## Check if any pair of free tiles can be matched.\n\t## Override match logic for your game's specific rules.\n\tvar free_tiles: Array[Vector3i] = get_all_free_tiles()\n\tfor i in range(free_tiles.size()):\n\t\tfor j in range(i + 1, free_tiles.size()):\n\t\t\tvar a: Dictionary = tile_data[free_tiles[i]]\n\t\t\tvar b: Dictionary = tile_data[free_tiles[j]]\n\t\t\tif _tiles_match(a, b):\n\t\t\t\treturn true\n\treturn false\n\n\nfunc find_hint() -> Array[Vector3i]:\n\t## Returns a matching pair of free tile positions, or empty array.\n\tvar free_tiles: Array[Vector3i] = get_all_free_tiles()\n\tfor i in range(free_tiles.size()):\n\t\tfor j in range(i + 1, free_tiles.size()):\n\t\t\tvar a: Dictionary = tile_data[free_tiles[i]]\n\t\t\tvar b: Dictionary = tile_data[free_tiles[j]]\n\t\t\tif _tiles_match(a, b):\n\t\t\t\treturn [free_tiles[i], free_tiles[j]]\n\treturn []\n\n\nfunc remove_tile(pos: Vector3i) -> void:\n\tactive_positions.erase(pos)\n\ttile_data.erase(pos)\n\n\n## Override this for your game's specific matching rules.\nfunc _tiles_match(a: Dictionary, b: Dictionary) -> bool:\n\treturn a.get(\"type\", -1) == b.get(\"type\", -2)\n\n\nfunc _is_covered(pos: Vector3i) -> bool:\n\t## A tile is covered if any tile on the layer above overlaps its 2x2 area.\n\t## Two tiles overlap when both dx < 2 and dy < 2 (half-tile grid math).\n\tvar above_z: int = pos.z + 1\n\tfor other in active_positions:\n\t\tif other.z != above_z:\n\t\t\tcontinue\n\t\tif abs(other.x - pos.x) < 2 and abs(other.y - pos.y) < 2:\n\t\t\treturn true\n\treturn false\n\n\nfunc _has_left_neighbor(pos: Vector3i) -> bool:\n\t## A tile is left-blocked if any same-layer tile is exactly 2 units left\n\t## and within 1 unit vertically (overlapping in the y dimension).\n\tfor other in active_positions:\n\t\tif other.z != pos.z:\n\t\t\tcontinue\n\t\tif other.x == pos.x - 2 and abs(other.y - pos.y) < 2:\n\t\t\treturn true\n\treturn false\n\n\nfunc _has_right_neighbor(pos: Vector3i) -> bool:\n\tfor other in active_positions:\n\t\tif other.z != pos.z:\n\t\t\tcontinue\n\t\tif other.x == pos.x + 2 and abs(other.y - pos.y) < 2:\n\t\t\treturn true\n\treturn false",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Pure logic class operating on Vector3i arrays and Dictionary data.",
+  "common_mistakes": [
+    "Using abs(dx) <= 2 instead of abs(dx) < 2 for overlap: tiles occupy a 2-unit area, so tiles exactly 2 units apart do NOT overlap. The correct check is strictly less than 2.",
+    "Checking only the exact layer above (z+1) for coverage: if your game has multi-height pieces that span 2+ layers, you need to check z+1 through z+piece_height.",
+    "Forgetting that a tile blocked on BOTH sides is not free: the condition is 'not (left_blocked AND right_blocked)', not 'not left_blocked AND not right_blocked'. A tile blocked only on one side IS free.",
+    "Not updating free states after every tile removal: when a tile is removed, tiles that were covered or side-blocked by it may become free. Always recalculate after removal.",
+    "Linear scan performance on large boards: for boards with 200+ positions, the O(n) scan in _is_covered and _has_left/right_neighbor adds up. Consider building a Dictionary keyed by Vector3i for O(1) lookups."
+  ],
+  "verification": {
+    "scene_checks": [
+      "BoardLogic class exists with active_positions and tile_data properties",
+      "is_tile_free, get_all_free_tiles, has_available_matches, find_hint, remove_tile methods all exist"
+    ],
+    "behavior_checks": [
+      "A tile with no tiles above it and no tile on both sides returns is_free = true",
+      "A tile with any tile on the layer directly above (within 2x2 overlap) returns is_free = false",
+      "A tile blocked on the left only is still free (right side is open)",
+      "A tile blocked on both left and right (same layer, adjacent) returns is_free = false",
+      "After removing a tile, previously blocked tiles correctly become free"
+    ],
+    "integration_checks": [
+      "find_hint returns empty array when no matching pair of free tiles exists",
+      "has_available_matches returns false when no matches exist, triggering game-over",
+      "get_all_free_tiles count decreases as tiles are removed from the board"
+    ]
+  },
+  "error_recovery": {
+    "Tiles that should be free are shown as blocked": "Check the overlap math. Print abs(other.x - pos.x) and abs(other.y - pos.y) for the specific tile. Common issue: using tile pixel coordinates instead of grid coordinates.",
+    "All tiles show as free": "Verify active_positions is populated. If using a separate data structure, ensure it stays in sync when tiles are removed.",
+    "find_hint returns a pair but tiles cannot actually be matched": "The _tiles_match function in BoardLogic must use the same matching rules as the game. If you have wildcard matching (e.g., seasons match any season), this must be reflected in _tiles_match.",
+    "Performance drops with many tiles": "Replace the Array linear scans with a Dictionary keyed by Vector3i. Check coverage with: occupied.has(Vector3i(pos.x, pos.y, pos.z+1)) etc."
+  },
+  "adaptation_guide": [
+    "For hexagonal tile layouts: change the neighbor check from x +/- 2 to hex-specific offsets. The coverage check (layer above) stays the same.",
+    "For non-uniform tile sizes: if tiles are larger than 2x2 grid units, increase the overlap threshold in _is_covered from abs < 2 to abs < tile_width_in_grid_units.",
+    "For top-only blocking (no side restriction): remove _has_left_neighbor and _has_right_neighbor checks. is_tile_free becomes simply 'not _is_covered(pos)'.",
+    "For gravity-based puzzles: after removing a tile, shift tiles above it down by one layer. Then recalculate free states for the entire board."
+  ]
+}

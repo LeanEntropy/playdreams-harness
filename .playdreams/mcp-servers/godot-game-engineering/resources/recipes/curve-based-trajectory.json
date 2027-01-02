@@ -1,0 +1,67 @@
+{
+  "id": "curve-based-trajectory",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/objects/arc_projectile.gd"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "ArcProjectile",
+    "children": [
+      { "type": "Sprite2D", "name": "Sprite2D" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# arc_projectile.gd - Curve-based arc trajectory for thrown objects\n# Uses a Curve resource to define the height profile of the arc.\n# The projectile moves horizontally at constant speed while the\n# vertical position follows the curve. Great for thrown items,\n# food catching, and lobbed projectiles.\n\nclass_name ArcProjectile\nextends Node2D\n\nsignal reached_target\nsignal expired\n\n@export var height_curve: Curve  ## Defines the arc shape (0=start, 1=end)\n@export var travel_time: float = 2.0  ## Seconds to complete the arc\n@export var arc_height: float = 300.0  ## Maximum height of the arc (pixels)\n@export var auto_free: bool = true\n\nvar start_position: Vector2\nvar end_position: Vector2\nvar elapsed: float = 0.0\nvar is_active: bool = false\n\n\n## Launch the projectile from start to end following the curve\nfunc launch(from: Vector2, to: Vector2) -> void:\n\tstart_position = from\n\tend_position = to\n\tglobal_position = from\n\telapsed = 0.0\n\tis_active = true\n\n\nfunc _process(delta: float) -> void:\n\tif not is_active:\n\t\treturn\n\n\telapsed += delta\n\tvar t: float = elapsed / travel_time\n\n\tif t >= 1.0:\n\t\t# Reached the end\n\t\tglobal_position = end_position\n\t\tis_active = false\n\t\treached_target.emit()\n\t\tif auto_free:\n\t\t\tqueue_free()\n\t\treturn\n\n\t# Horizontal: linear interpolation from start to end\n\tvar horizontal := start_position.lerp(end_position, t)\n\n\t# Vertical: curve samples the height offset\n\tvar height_offset: float = 0.0\n\tif height_curve:\n\t\theight_offset = height_curve.sample(t) * arc_height\n\telse:\n\t\t# Fallback: simple parabola\n\t\theight_offset = sin(t * PI) * arc_height\n\n\tglobal_position = horizontal + Vector2(0, -height_offset)\n\n\t# Rotate sprite to face movement direction\n\tif elapsed > delta:\n\t\tvar prev_pos := start_position.lerp(end_position, (elapsed - delta) / travel_time)\n\t\tvar prev_height: float\n\t\tif height_curve:\n\t\t\tprev_height = height_curve.sample((elapsed - delta) / travel_time) * arc_height\n\t\telse:\n\t\t\tprev_height = sin((elapsed - delta) / travel_time * PI) * arc_height\n\t\tvar prev := prev_pos + Vector2(0, -prev_height)\n\t\trotation = (global_position - prev).angle()\n\n\nfunc _on_expired() -> void:\n\tis_active = false\n\texpired.emit()\n\tif auto_free:\n\t\tqueue_free()\n\n\n# ============================================================\n# Curve setup in the editor:\n# ============================================================\n# Create a Curve resource in the Inspector.\n# The X axis is time (0 to 1), Y axis is height (0 to 1).\n#\n# Simple arc:    Point at (0, 0), peak at (0.5, 1.0), end at (1.0, 0)\n# Fast rise:     Peak at (0.3, 1.0) - object rises quickly, falls slowly\n# Bounce:        Peak at (0.4, 1.0), dip at (0.7, 0.2), peak at (0.85, 0.5)\n# Flat top:      Rise to (0.2, 1.0), flat to (0.8, 1.0), drop to (1.0, 0)\n\n\n# ============================================================\n# Usage:\n# ============================================================\n# var projectile := ArcProjectile.new()\n# projectile.height_curve = preload(\"res://resources/arc_curve.tres\")\n# projectile.travel_time = 1.5\n# projectile.arc_height = 200.0\n# add_child(projectile)\n# projectile.launch(spawn_pos, target_pos)\n# await projectile.reached_target",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "reached_target",
+      "from": "ArcProjectile",
+      "to": "Game logic (catch/damage system)",
+      "method_signature": "func _on_reached_target() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": ["Curve resource (created in Godot editor)"],
+  "asset_fallback": "Create a Curve resource in the Inspector. Add 3 points: (0, 0), (0.5, 1.0), (1.0, 0) for a simple arc. The fallback code uses sin(t * PI) if no curve is assigned.",
+  "common_mistakes": [
+    "Arc is flat because arc_height is too small relative to the distance - increase arc_height or use the curve Y value range (0 to 1) to control the proportion",
+    "Projectile teleports instead of arcing because travel_time is too short - use at least 0.5 seconds for visible arcs. Faster projectiles can use 0.3s minimum.",
+    "Curve sample returns wrong values because the curve X range is not 0-1 - always normalize t to 0.0-1.0 before sampling. The Curve resource X axis should span 0 to 1.",
+    "Rotation jitters on the first frame because there is no previous position to compare - skip rotation calculation on the first frame (elapsed <= delta)"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ArcProjectile has a height_curve resource assigned",
+      "Curve resource has at least 3 points defining an arc shape",
+      "Sprite2D is visible and has a texture assigned"
+    ],
+    "behavior_checks": [
+      "launch() moves the projectile from start to end in travel_time seconds",
+      "The vertical position follows the curve shape during flight",
+      "reached_target signal fires when t >= 1.0",
+      "Sprite rotates to face the direction of movement",
+      "auto_free cleans up the projectile after arrival"
+    ],
+    "integration_checks": [
+      "Thrown objects follow a visible arc between thrower and catcher",
+      "Different curves produce different arc shapes (high arc, low arc, bounce)",
+      "Multiple projectiles can be in flight simultaneously",
+      "Catch timing is based on reached_target signal"
+    ]
+  },
+  "error_recovery": {
+    "Projectile goes in wrong direction": "Check that start_position and end_position are in global coordinates. Verify the height offset is subtracted (Vector2(0, -height_offset)) since Y-down in 2D.",
+    "Arc is invisible (moves too fast)": "Increase travel_time for slower, more visible arcs. Add a trail effect (Line2D with recent positions) to make fast arcs visible.",
+    "Curve produces unexpected shapes": "Open the Curve resource in the editor and verify the points. Point 0 should be at X=0, point 1 at X=0.5, point 2 at X=1.0. Adjust tangent handles for smooth curves."
+  },
+  "adaptation_guide": [
+    "Add homing behavior: Recalculate end_position each frame to track a moving target. The horizontal lerp follows the target while the vertical curve maintains the arc shape. Creates seeking projectiles.",
+    "Add catch mechanic: At t >= 0.9, check if a catcher is near the end_position. Emit a catchable signal. If the player presses the action button within the window, the catch succeeds. Missed catches trigger a penalty.",
+    "Add wind influence: Add a wind_offset Vector2 that shifts the horizontal position during flight. Sample from a noise function or use a constant direction. Stronger wind at higher arc heights creates realistic drift."
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "featureId": "boosters",
+  "title": "Boosters / power-ups (soft + premium variants)",
+  "aliases": ["power-ups", "boosts", "consumables", "side-bet"],
+  "matchTerms": ["booster", "power-up", "boost", "add moves", "pre-level", "in-level", "upgrade", "side bet"],
+  "recommends": ["iap-shop"],
+  "intent": [
+    { "behaviour": "spend banked soft currency on a win-chance edge instead of hoarding it", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" },
+    { "behaviour": "convert hard currency on a level already failed several times", "framing": "gain", "strength": "soft", "kpi": ["monetization"], "lever": "sunk-cost" }
+  ],
+  "adds": {
+    "drains": [
+      { "id": { "$param": "softId" }, "currency": "@soft", "amount": { "$param": "softAmount" }, "per": "level_attempt", "probability": { "$param": "softProbability" }, "optional": true, "role": "booster-soft" },
+      { "id": { "$param": "premiumId" }, "currency": "@hard", "amount": { "$param": "premiumAmount" }, "per": { "$param": "premiumPer" }, "probability": { "$param": "premiumProbability" }, "optional": true, "ifRolePresent": "hard-primary", "role": "booster-premium" }
+    ]
+  },
+  "params": {
+    "default": { "softId": "booster", "softAmount": 80, "softProbability": 0.35, "premiumId": "premium-booster", "premiumAmount": 25, "premiumPer": "level_attempt", "premiumProbability": 0.5 },
+    "byGenre": {
+      "casual/simulation": { "softId": "upgrade", "softAmount": 30, "softProbability": 0.9 },
+      "casino": { "softId": "side-bet", "softAmount": 200, "softProbability": 0.06, "premiumId": "gem-spin", "premiumAmount": 50, "premiumProbability": 0.1 },
+      "mid-core": { "softId": "gear-upgrade", "softAmount": 120, "softProbability": 0.4, "premiumId": "premium-summon", "premiumAmount": 60, "premiumPer": "session_start", "premiumProbability": 0.5 }
+    }
+  },
+  "ranges": {
+    "addMovesUsd": { "low": 1.33, "high": 1.33, "source": "direct", "note": "'Add 5 Moves' priced at exactly $1.33 in both Candy Crush and Toon Blast — a held cross-game price point" },
+    "unlockLevel": { "low": 14, "high": 14, "source": "direct", "note": "boosters are progression-gated content: 3 boosts unlock at L14 in the Candy Crush family; boost cost rises with level" }
+  },
+  "provenance": { "source": "direct", "note": "L1-25 + 25-game teardowns; mid-core premium variant (premium-summon) is the EV-collapsed premium spend — add the gacha feature for the full outcome table" }
+}

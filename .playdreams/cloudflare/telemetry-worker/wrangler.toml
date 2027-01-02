@@ -1,0 +1,76 @@
+# Deploy AND migration steps (order matters — migrate before deploy; pd-auth deploys first): README.md beside this file.
+# First deploy only: wrangler d1 create playdreams-telemetry  (paste the id below)
+#         wrangler d1 execute playdreams-telemetry --file schema.sql --remote
+#         wrangler secret put INGEST_KEY   (the LEGACY shared write-only key; must equal
+#           TELEMETRY_KEY in .playdreams/scripts/telemetry-sync.mjs — baked into old clients)
+#         wrangler secret put REPORT_KEY   (owner-only READ key; never shipped — set
+#           HARNESS_TELEMETRY_REPORT_KEY to this value in your harness-dev env to run --central)
+#         wrangler secret put SENDER_SALT  (random, never shipped; keys the HMAC sender ids)
+#         wrangler deploy
+# Uploads authenticate with the user's PD key (verified by pd-auth over PD_AUTH, below).
+name = "playdreams-telemetry"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "playdreams-telemetry"
+database_id = "59dc8a71-aba1-4157-acc7-8a45f8476d8c"
+
+# pd-auth (key verification). verify(keyHash, "telemetry", null, null): tool = null charges no quota.
+[[services]]
+binding = "PD_AUTH"
+service = "pd-auth"
+entrypoint = "PdAuth"
+
+[vars]
+# "on": the baked legacy INGEST_KEY still uploads, at 20 requests/min per IP and DAILY_LEGACY_WRITES a
+# day in total. Turning it "off" is a LAUNCH step (README): legacy clients then get 410 and keep
+# their data local. PD-key uploads are unaffected.
+LEGACY_INGEST = "on"
+# "required": a key whose pd-auth user lacks the `telemetry` scope is refused (403, nothing stored),
+# so `pd-admin users scopes <login> <csv-without-telemetry>` blocks one user's uploads.
+# DEPLOY pd-auth FIRST (its migration 0006_telemetry_scope.sql grants the scope to every user):
+# with an older pd-auth every PD-key upload is refused. Only the exact value "lenient" accepts a
+# scope-forbidden answer; anything else (omitted, misspelled) enforces the scope.
+TELEMETRY_SCOPE = "required"
+# Daily caps in ESTIMATED D1 ROWS WRITTEN (src/budget.js, src/write-cost.js: each row costs 1 + its
+# table's indexes, plus 4 per request). Sized for Workers PAID (50M D1 rows written a month included,
+# then $1 per million): ingest 1.5M + retention 150k a day = 49.5M a month at most, and only a flood
+# reaches it. On Workers FREE (100k a day for the whole account, shared with pd-auth and asset-bank)
+# use the fallback set in README.md ("Daily caps"): 10000 / 40000 / 5000 / 2000 / 10000.
+DAILY_SENDER_WRITES = "150000"
+DAILY_GLOBAL_WRITES = "1500000"
+DAILY_LEGACY_WRITES = "50000"
+DAILY_CAPABILITY_WRITES = "20000"
+DAILY_RETENTION_WRITES = "150000"
+DAILY_MINTS = "10"
+
+# Per-minute flood brakes: Cloudflare's built-in Workers Rate Limiting (GA; wrangler >= 4.36.0), so a
+# refused request writes nothing to D1 (src/ingest-limit.js). Counters are per Cloudflare location.
+# namespace_id is account-unique: 1101-1104 here, pd-auth uses 1201-1202. Limits must equal the
+# *_LIMIT_PER_MIN constants (src/ingest-limit.js, src/capability.js; worker.test.mjs checks).
+[[ratelimits]]
+name = "ADMIT_LIMITER"
+namespace_id = "1101"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "SENDER_LIMITER"
+namespace_id = "1102"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "LEGACY_LIMITER"
+namespace_id = "1103"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "CAPABILITY_LIMITER"
+namespace_id = "1104"
+simple = { limit = 3, period = 60 }
+
+# 17 3 * * * (daily): retention — events/aux older than 180 days, ingest_daily older than 7 days,
+# within DAILY_RETENTION_WRITES per run (src/budget.js). Must equal RETENTION_CRON in src/worker.js.
+[triggers]
+crons = ["17 3 * * *"]

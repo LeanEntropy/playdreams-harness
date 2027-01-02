@@ -1,0 +1,11 @@
+{
+  "doc": "Minimal config. The game (or a hook script) must expose samplePose and advanceTime; see postcard-hooks.example.js. No cutoffs: the report is REPORT-ONLY until the project sets gate.median / gate.min.",
+  "url": "http://127.0.0.1:5173/?testMode=1",
+  "hooksExpr": "window.__POSTCARD__ || window.__GAME_TEST__",
+  "expectAdapter": ".",
+  "strata": [
+    { "id": "ground", "slots": 3, "camera": { "pitch": [0.05, 0.4], "distance": [5, 15] } },
+    { "id": "high", "slots": 1, "camera": { "pitch": [0.5, 0.9], "distance": [20, 40] } }
+  ],
+  "sets": { "fixed": [101, 202, 303, 404], "heldout": { "count": 8 } }
+}

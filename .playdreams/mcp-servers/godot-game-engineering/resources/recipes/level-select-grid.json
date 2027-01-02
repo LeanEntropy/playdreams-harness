@@ -1,0 +1,96 @@
+{
+  "id": "level-select-grid",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/ui/level_select.gd",
+    "scene": "scenes/ui/level_select.tscn"
+  },
+  "scene_tree": {
+    "type": "PanelContainer",
+    "name": "LevelSelect",
+    "properties": {
+      "anchors_preset": "PRESET_FULL_RECT"
+    },
+    "children": [
+      {
+        "type": "VBoxContainer",
+        "name": "VBox",
+        "children": [
+          { "type": "Label", "name": "TitleLabel", "properties": { "text": "Select Level" } },
+          {
+            "type": "ScrollContainer",
+            "name": "ScrollContainer",
+            "children": [
+              {
+                "type": "GridContainer",
+                "name": "GridContainer",
+                "properties": {
+                  "columns": 4
+                }
+              }
+            ]
+          },
+          { "type": "Button", "name": "BackButton", "properties": { "text": "Back" } }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/ui/level_select.gd\" id=\"1\"]\n\n[node name=\"LevelSelect\" type=\"PanelContainer\"]\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nscript = ExtResource(\"1\")\n\n[node name=\"VBox\" type=\"VBoxContainer\" parent=\".\"]\nlayout_mode = 2\n\n[node name=\"TitleLabel\" type=\"Label\" parent=\"VBox\"]\nlayout_mode = 2\ntext = \"Select Level\"\nhorizontal_alignment = 1\n\n[node name=\"ScrollContainer\" type=\"ScrollContainer\" parent=\"VBox\"]\nlayout_mode = 2\nsize_flags_vertical = 3\n\n[node name=\"GridContainer\" type=\"GridContainer\" parent=\"VBox/ScrollContainer\"]\nlayout_mode = 2\nsize_flags_horizontal = 3\ncolumns = 4\n\n[node name=\"BackButton\" type=\"Button\" parent=\"VBox\"]\nlayout_mode = 2\ntext = \"Back\"",
+  "gdscript": "# level_select.gd - Grid-based level select with locked/unlocked states and high scores\nextends PanelContainer\n\nsignal level_selected(level_index: int)\nsignal back_pressed()\n\n@export var campaign_data: Resource  ## Resource with level_data: Array and level_scores: Array[int]\n@export var columns: int = 4\n\n@onready var grid_container: GridContainer = $VBox/ScrollContainer/GridContainer\n@onready var back_button: Button = $VBox/BackButton\n\n\nfunc _ready() -> void:\n\tgrid_container.columns = columns\n\tback_button.pressed.connect(func(): back_pressed.emit())\n\trefresh()\n\n\nfunc refresh() -> void:\n\t# Clear existing children\n\tfor child in grid_container.get_children():\n\t\tchild.queue_free()\n\n\tif campaign_data == null:\n\t\treturn\n\n\tvar levels: Array = campaign_data.level_data\n\tvar scores: Array = campaign_data.level_scores\n\n\tfor i in levels.size():\n\t\tvar is_unlocked: bool = _is_level_unlocked(i)\n\t\tvar high_score: int = scores[i] if i < scores.size() else 0\n\n\t\tvar btn := Button.new()\n\t\tbtn.custom_minimum_size = Vector2(120, 120)\n\n\t\tif is_unlocked:\n\t\t\tvar label_text := \"Level %d\" % (i + 1)\n\t\t\tif high_score > 0:\n\t\t\t\tlabel_text += \"\\nBest: %d\" % high_score\n\t\t\tbtn.text = label_text\n\t\t\tbtn.pressed.connect(_on_level_pressed.bind(i))\n\t\telse:\n\t\t\tbtn.text = \"Locked\"\n\t\t\tbtn.disabled = true\n\t\t\tvar unlock_score: int = _get_unlock_score(i)\n\t\t\tbtn.tooltip_text = \"Score %d to unlock\" % unlock_score\n\n\t\tgrid_container.add_child(btn)\n\n\nfunc _is_level_unlocked(index: int) -> bool:\n\tif index == 0:\n\t\treturn true  # First level always unlocked\n\tvar prev_score: int = campaign_data.level_scores[index - 1] if index - 1 < campaign_data.level_scores.size() else 0\n\treturn prev_score >= _get_unlock_score(index)\n\n\nfunc _get_unlock_score(level_index: int) -> int:\n\treturn level_index * 5  # Customize: score needed to unlock each level\n\n\nfunc _on_level_pressed(index: int) -> void:\n\tlevel_selected.emit(index)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "level_selected",
+      "from": "LevelSelect",
+      "to": "Main / GameManager",
+      "method_signature": "func _on_level_selected(level_index: int) -> void"
+    },
+    {
+      "signal": "back_pressed",
+      "from": "LevelSelect",
+      "to": "Main / SceneManager",
+      "method_signature": "func _on_back_pressed() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Level buttons are created programmatically using Button nodes. Customize with a theme for locked/unlocked visual states.",
+  "common_mistakes": [
+    "Grid not filling horizontally because GridContainer.columns is not set - set columns in _ready() or in the inspector",
+    "All levels show as locked because campaign_data is null or level_scores array is empty - initialize level_scores with zeros if not loaded from save",
+    "Level buttons not cleaned up on refresh because queue_free() is deferred - old buttons may still exist for one frame. Use immediate removal if needed.",
+    "First level is locked because _is_level_unlocked does not special-case index 0 - always return true for the first level",
+    "ScrollContainer does not scroll because GridContainer does not expand - set size_flags_horizontal = SIZE_EXPAND_FILL on the GridContainer"
+  ],
+  "verification": {
+    "scene_checks": [
+      "LevelSelect has GridContainer inside ScrollContainer",
+      "GridContainer.columns is set to desired value",
+      "BackButton is connected to navigation"
+    ],
+    "behavior_checks": [
+      "First level is always enabled",
+      "Locked levels show 'Locked' text and are disabled",
+      "Clicking an unlocked level emits level_selected with correct index",
+      "After completing a level, the next level becomes unlocked on refresh"
+    ],
+    "integration_checks": [
+      "campaign_data resource is assigned in the inspector or set in code",
+      "level_scores array is loaded from save data before refresh() is called",
+      "level_selected signal is connected to start the selected level"
+    ]
+  },
+  "error_recovery": {
+    "All levels locked": "Check that campaign_data is not null and level_scores is populated. Verify _get_unlock_score returns achievable values.",
+    "Buttons do not appear": "Verify grid_container reference is correct. Check that campaign_data.level_data is not empty.",
+    "Score not updating after level completion": "Ensure the game calls campaign_data.update_level_score() after level completion, then call refresh() on the level select."
+  },
+  "adaptation_guide": [
+    "Add star ratings: Show 1-3 stars on each level button based on score thresholds. Use TextureRect with star icons inside each button.",
+    "Add world/chapter tabs: Group levels into worlds. Add a TabContainer above the grid. Each tab filters to show only that world's levels.",
+    "Add animated unlock: When a level becomes newly unlocked, play a tween animation on its button (scale bounce from 0 to 1 with TRANS_ELASTIC)."
+  ]
+}

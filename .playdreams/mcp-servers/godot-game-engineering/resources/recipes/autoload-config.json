@@ -1,0 +1,59 @@
+{
+  "id": "autoload-config",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "configuration",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/config.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "Config",
+    "properties": {
+      "script": "config.gd"
+    }
+  },
+  "tscn_snippet": ";; Config is an autoload.\n;; Add to project.godot [autoload] section:\n;; Config=\"*res://scripts/config.gd\"",
+  "gdscript": "extends Node\n\n## Game configuration constants. Autoload singleton.\n## All values are compile-time constants or derived in _ready().\n\n# Screen\nconst SCREEN_WIDTH: float = 720.0\nconst SCREEN_HEIGHT: float = 1280.0\n\n# Game rules\nconst MAX_LIVES: int = 3\nconst GAME_DURATION: float = 180.0\nconst MIN_MATCH_COUNT: int = 3\n\n# Movement\nconst PLAYER_SPEED: float = 300.0\nconst GRAVITY: float = 980.0\nconst JUMP_VELOCITY: float = -400.0\n\n# Scoring\nconst BASE_SCORE: int = 10\nconst COMBO_MULTIPLIER: int = 15\nconst TIME_BONUS_PER_SECOND: int = 100\n\n# UI\nconst ANIMATION_DURATION: float = 0.2\nconst FADE_DURATION: float = 0.3\n\n# Derived values (calculated from constants at runtime)\nvar tile_size: float = 0.0\nvar grid_offset: Vector2 = Vector2.ZERO\n\n\nfunc _ready() -> void:\n\t_calculate_derived_values()\n\n\nfunc _calculate_derived_values() -> void:\n\t# Override this with actual layout calculations\n\ttile_size = SCREEN_WIDTH / 8.0\n\tgrid_offset = Vector2(tile_size / 2.0, SCREEN_HEIGHT * 0.15)",
+  "project_godot_config": {
+    "autoload": {
+      "Config": "*res://scripts/config.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Pure configuration script with constants.",
+  "common_mistakes": [
+    "Using const for values that depend on viewport size - use var with _ready() calculation instead since viewport is not available at const evaluation time",
+    "Duplicating config values across scripts - centralize ALL magic numbers in Config autoload, reference via Config.VALUE_NAME",
+    "Making Config too complex with nested Dictionaries - use flat const values grouped by comments for simplicity and autocomplete",
+    "Godot 4.6: If you set class_name on an autoloaded script, it must NOT match the autoload entry name — that causes 'Parse Error: Class X hides an autoload singleton'. Easiest: omit class_name and use the autoload name as the global identifier.",
+    "Godot 4.6: Direct autoload-name access works for methods, signals, constants, and variables alike (verified empirically in 4.6.2). Config.get_value(), Config.value_changed.connect(...), Config.MAX_LIVES, and Config.score all work from any script. No get_node(\"/root/Config\") workaround is needed when the autoload has no conflicting class_name."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Config is registered as autoload in project.godot"
+    ],
+    "behavior_checks": [
+      "All const values are accessible via Config.CONST_NAME from any script",
+      "Derived values are calculated after _ready() runs",
+      "_calculate_derived_values() can be overridden for different screen sizes"
+    ],
+    "integration_checks": [
+      "Game scripts reference Config.PLAYER_SPEED instead of hardcoded 300.0",
+      "UI scripts reference Config.ANIMATION_DURATION for consistent timing"
+    ]
+  },
+  "error_recovery": {
+    "Config values not accessible": "Ensure Config is in autoload list and the script path is correct. Autoload name must match exactly (case-sensitive).",
+    "Derived values are zero": "_ready() has not run yet. Other autoloads that depend on derived values should await get_tree().process_frame or check directly.",
+    "Changing const at runtime fails": "const values cannot be modified. Use var for values that may change (like tile_size from viewport). Only use const for truly fixed values."
+  },
+  "adaptation_guide": [
+    "Convert to @export resource: Create a Resource subclass with @export vars. Save as .tres file. Load in autoload. Allows editor tweaking without code changes.",
+    "Add difficulty presets: Create static functions like get_easy(), get_normal(), get_hard() that return different speed/score values. Store active difficulty as var.",
+    "Split into categories: For large games, create separate autoloads (ConfigMovement, ConfigScoring, ConfigUI) to keep each file small and focused."
+  ]
+}

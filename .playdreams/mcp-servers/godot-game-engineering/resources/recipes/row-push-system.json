@@ -1,0 +1,68 @@
+{
+  "id": "row-push-system",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "row_push",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/bubble_grid.gd",
+    "scene": "scenes/main.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "BubbleGrid",
+    "children": []
+  },
+  "tscn_snippet": "[node name=\"BubbleGrid\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(0, 100)\nscript = ExtResource(\"2_grid\")",
+  "gdscript": "# Row Push System - add this method to BubbleGrid\n# Requires: hex-grid-bubble-shooter (grid, grid_to_world, get_row_columns, is_row_offset, row_offset)\n# Requires: bfs-match-detection (check_danger_line, update_active_colors)\n\nfunc add_row_at_top() -> void:\n\t# Clear bottom row to prevent overflow\n\tfor col in range(get_row_columns(Config.GRID_ROWS - 1)):\n\t\tif grid[Config.GRID_ROWS - 1][col] != null:\n\t\t\tgrid[Config.GRID_ROWS - 1][col].queue_free()\n\t\t\tgrid[Config.GRID_ROWS - 1][col] = null\n\n\t# Shift all rows down by one\n\tfor row in range(Config.GRID_ROWS - 1, 0, -1):\n\t\tfor col in range(Config.GRID_COLUMNS):\n\t\t\tgrid[row][col] = grid[row - 1][col]\n\t\t\tif grid[row][col] != null:\n\t\t\t\tgrid[row][col].grid_position.y = row\n\n\t# Clear top row\n\tfor col in range(Config.GRID_COLUMNS):\n\t\tgrid[0][col] = null\n\n\t# Toggle row offset (changes which rows are indented)\n\trow_offset = 1 - row_offset\n\n\t# Create new bubbles at row 0\n\tfor col in range(get_row_columns(0)):\n\t\tvar bubble := bubble_scene.instantiate() as Bubble\n\t\tadd_child(bubble)\n\t\tbubble.set_bubble_color(Bubble.get_random_color())\n\t\tbubble.grid_position = Vector2i(col, 0)\n\t\tbubble.is_attached = true\n\t\tgrid[0][col] = bubble\n\t\tvar target_pos := grid_to_world(col, 0)\n\t\tbubble.position = Vector2(target_pos.x, target_pos.y - Config.TILE_HEIGHT)\n\n\t# Animate all bubbles sliding to new positions\n\tfor row in range(Config.GRID_ROWS):\n\t\tfor col in range(get_row_columns(row)):\n\t\t\tif grid[row][col] != null:\n\t\t\t\tvar tween := grid[row][col].create_tween()\n\t\t\t\ttween.tween_property(grid[row][col], \"position\", grid_to_world(col, row), Config.ROW_SLIDE_DURATION).set_ease(Tween.EASE_OUT)\n\n\tupdate_active_colors()\n\tget_tree().create_timer(Config.ROW_SLIDE_DURATION).timeout.connect(check_danger_line)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "danger_line_reached",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_danger_line_reached() -> void"
+    }
+  ],
+  "depends_on": [
+    "hex-grid-bubble-shooter",
+    "bfs-match-detection"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Uses existing bubble scene for new row generation.",
+  "common_mistakes": [
+    "Forgetting to toggle row_offset after shifting rows: all coordinate conversions (grid_to_world, world_to_grid, get_neighbors) become offset by one, causing visual misalignment and broken snap positions.",
+    "Not clearing bottom row before shifting: bubbles pushed off the grid remain in memory without queue_free(), causing a memory leak.",
+    "Iterating rows top-to-bottom when shifting down: overwrites data before it is moved. Must iterate from bottom (GRID_ROWS-1) to top (1).",
+    "Checking danger line immediately instead of after animation: check_danger_line runs before bubbles reach their final positions, causing false negatives. Use a timer matching ROW_SLIDE_DURATION."
+  ],
+  "verification": {
+    "scene_checks": [
+      "BubbleGrid script contains add_row_at_top method",
+      "Config.ROW_SLIDE_DURATION is defined for animation timing"
+    ],
+    "behavior_checks": [
+      "After add_row_at_top, all existing bubbles shift down by one row",
+      "New bubbles appear at row 0 with random colors",
+      "row_offset toggles between 0 and 1 on each call",
+      "Bottom row bubbles are freed before shift"
+    ],
+    "integration_checks": [
+      "add_row_at_top is called when turns_without_match reaches TURNS_UNTIL_NEW_LINE",
+      "danger_line_reached signal fires after animation completes if bubbles reach bottom rows",
+      "Active colors update after new row is added"
+    ]
+  },
+  "error_recovery": {
+    "Bubbles overlap after row push": "Verify row_offset toggles correctly. Check that grid_to_world accounts for the new offset state. All bubbles must be animated to their new grid_to_world positions.",
+    "Game over triggers during row push animation": "check_danger_line is deferred via create_timer. Ensure the timer duration matches ROW_SLIDE_DURATION so the check happens after animation completes.",
+    "New row has wrong number of bubbles": "get_row_columns(0) depends on current row_offset. Ensure row_offset is toggled BEFORE creating new bubbles.",
+    "Memory grows after repeated row pushes": "Verify bottom row bubbles call queue_free() before being overwritten. Check that grid array references are set to null."
+  },
+  "adaptation_guide": [
+    "Add row push from bottom instead of top by reversing the shift direction and creating new bubbles at the last row.",
+    "Add weighted color distribution by using Bubble.get_random_color_from_set() with the current active_colors to avoid introducing orphan colors.",
+    "Add row push warning animation by flashing the danger line or shaking existing bubbles 0.5s before the push happens."
+  ]
+}

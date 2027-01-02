@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3 uid="uid://cpknavbutton0"]
+
+[ext_resource type="PackedScene" uid="uid://cpkthemedicon0" path="res://ui/popup_kit/components/themed_icon.tscn" id="1_icon"]
+
+[node name="NavButton" type="Button"]
+custom_minimum_size = Vector2(46, 46)
+focus_mode = 0
+theme_type_variation = &"PopupNav"
+
+[node name="Glyph" parent="." instance=ExtResource("1_icon")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 9.0
+offset_top = 9.0
+offset_right = -9.0
+offset_bottom = -9.0
+grow_horizontal = 2
+grow_vertical = 2
+icon_role = &"chevron"
+tint_key = &"glyph_tint"

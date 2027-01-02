@@ -1,0 +1,3 @@
+# The game's web build is copied into www/ again for every app build.
+node_modules/
+www/

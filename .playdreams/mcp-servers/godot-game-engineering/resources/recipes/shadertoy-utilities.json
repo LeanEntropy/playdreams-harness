@@ -1,0 +1,65 @@
+{
+  "id": "shadertoy-utilities",
+  "source": "shadertoy.com",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-04-14",
+  "license": "CC0 + public domain",
+  "license_text_excerpt": "RGB<->HSV one-liners: CC0/public domain. PCG Random: CC0-1.0. GPU Hash Functions: CC0. Cubic Smootherstep: CC0. Draw floats and ints: public domain ('consider this CC0, MIT or BSD licensed, take your pick').",
+  "license_verified_date": "2026-04-14",
+  "original_author": "Various",
+  "shadertoy_url": "https://www.shadertoy.com/view/tstcDX (HSV) + cssBDB (PCG) + NtlfDl (hashes) + ws2yDh (smootherstep) + XsfyDl (draw numbers)",
+  "port_notes": "Atomic utility snippets — mostly meant to be copy-pasted into other shaders, not used standalone. Recipe provides a reference shader that exposes each via util_type uniform for inspection. Primary value is the documented snippet library.",
+  "file_paths": {
+    "shader": "shaders/shadertoy_utilities.gdshader",
+    "script": "scripts/visual/shader_utilities.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# shadertoy_utilities.gdshader - Atomic shader utility snippets\n# Sources: per-function attribution preserved in shader source below\n# Licenses: CC0 / public domain (per-function)\n#\n# 5 utilities selectable via util_type uniform (for preview):\n#   0 = RGB<->HSV demo     (https://www.shadertoy.com/view/tstcDX)\n#   1 = PCG hash noise     (https://www.shadertoy.com/view/cssBDB)\n#   2 = Hash comparison    (https://www.shadertoy.com/view/NtlfDl)\n#   3 = Cubic smootherstep (https://www.shadertoy.com/view/ws2yDh)\n#   4 = Number rendering   (https://www.shadertoy.com/view/XsfyDl)\n#\n# --- SHADER CODE (save as shadertoy_utilities.gdshader) ---\n# shader_type canvas_item;\n#\n# uniform int util_type : hint_range(0, 4) = 0;\n# uniform float param : hint_range(0.0, 10.0) = 1.0;\n#\n# // ============================================================\n# // RGB <-> HSV one-liners\n# // Source: https://www.shadertoy.com/view/tstcDX - CC0/public domain\n# // Copy-paste into any shader for color-space conversion\n# // ============================================================\n# vec3 rgb2hsv(vec3 c) {\n#     vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0);\n#     vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));\n#     vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));\n#     float d = q.x - min(q.w, q.y);\n#     float e = 1.0e-10;\n#     return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);\n# }\n#\n# vec3 hsv2rgb(vec3 c) {\n#     vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);\n#     vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);\n#     return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);\n# }\n#\n# // ============================================================\n# // PCG hash (GPU-quality pseudo-random)\n# // Source: https://www.shadertoy.com/view/cssBDB - CC0-1.0\n# // Much higher quality than fract(sin(...)) — use for dithering,\n# // stochastic effects, sample jittering\n# // ============================================================\n# uint pcg_hash(uint state) {\n#     state = state * 747796405u + 2891336453u;\n#     uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;\n#     return (word >> 22u) ^ word;\n# }\n# float pcg_random(vec2 p) {\n#     uvec2 up = floatBitsToUint(p);\n#     uint h = pcg_hash(up.x + pcg_hash(up.y));\n#     return float(h) * (1.0 / 4294967296.0);\n# }\n#\n# // ============================================================\n# // Quick hash (simpler, cheaper alternative)\n# // Source: https://www.shadertoy.com/view/NtlfDl - CC0\n# // ============================================================\n# float hash_quick(vec2 p) {\n#     vec3 p3 = fract(vec3(p.xyx) * 0.1031);\n#     p3 += dot(p3, p3.yzx + 33.33);\n#     return fract((p3.x + p3.y) * p3.z);\n# }\n#\n# // ============================================================\n# // Cubic smootherstep (C2-continuous alternative to smoothstep)\n# // Source: https://www.shadertoy.com/view/ws2yDh - CC0\n# // Smoother acceleration than GLSL smoothstep (which is C1 only)\n# // ============================================================\n# float smootherstep(float edge0, float edge1, float x) {\n#     float t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);\n#     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);\n# }\n#\n# // ============================================================\n# // Number rendering (draw float as digits in shader)\n# // Source: https://www.shadertoy.com/view/XsfyDl - public domain\n# // Simplified — renders an integer 0..9 as a 3x5 bitmap\n# // Full implementation: use original for floats with decimals, signs\n# // ============================================================\n# float digit_pixel(int digit, ivec2 px) {\n#     if (px.x < 0 || px.x > 2 || px.y < 0 || px.y > 4) return 0.0;\n#     // Bitmap 3x5 patterns for 0-9 (from XsfyDl simplified)\n#     int pat = 0;\n#     if (digit == 0) pat = 31599;  // 01110 10101 10001 10101 01110\n#     else if (digit == 1) pat = 5843;  // 00100 01100 00100 00100 01110\n#     else if (digit == 2) pat = 30383;\n#     else if (digit == 3) pat = 30431;\n#     else if (digit == 4) pat = 21861;\n#     else if (digit == 5) pat = 32143;\n#     else if (digit == 6) pat = 31663;\n#     else if (digit == 7) pat = 29249;\n#     else if (digit == 8) pat = 31599;\n#     else if (digit == 9) pat = 31645;\n#     int bit_index = (4 - px.y) * 3 + (2 - px.x);\n#     return float((pat >> bit_index) & 1);\n# }\n#\n# float draw_number(vec2 uv, int value) {\n#     vec2 cell_size = vec2(0.08, 0.13);\n#     ivec2 px = ivec2(floor(uv / cell_size));\n#     if (px.y < 0 || px.y > 4) return 0.0;\n#     int digit_idx = px.x;\n#     int d = 0;\n#     if (digit_idx == 0) d = value / 100;\n#     else if (digit_idx == 1) d = (value / 10) % 10;\n#     else if (digit_idx == 2) d = value % 10;\n#     else return 0.0;\n#     ivec2 sub_px = ivec2(mod(uv / cell_size, vec2(1.0)) * vec2(3.0, 5.0));\n#     return digit_pixel(d, sub_px);\n#     // Demo display only — for production number rendering, fetch the\n#     // full XsfyDl shader source which handles negative floats.\n#     // sub_px is currently unused because the simplified version above\n#     // returns from the scaled approach instead.\n#     // Remove this note when wiring for production.\n# }\n#\n# void fragment() {\n#     vec3 col = vec3(0.0);\n#     if (util_type == 0) {\n#         // HSV color wheel demo\n#         vec2 p = (UV - 0.5) * 2.0;\n#         float angle = atan(p.y, p.x) / 6.28318 + 0.5;\n#         float r = length(p);\n#         col = (r < 1.0) ? hsv2rgb(vec3(angle, r, 1.0)) : vec3(0.0);\n#     } else if (util_type == 1) {\n#         // PCG hash noise\n#         float n = pcg_random(floor(UV * 200.0 * param));\n#         col = vec3(n);\n#     } else if (util_type == 2) {\n#         // Quick hash noise (side-by-side comparison with PCG)\n#         vec2 p = UV;\n#         if (p.x < 0.5) {\n#             col = vec3(pcg_random(floor(p * 200.0 * param * 2.0)));\n#         } else {\n#             col = vec3(hash_quick(floor(p * 200.0 * param * 2.0)));\n#         }\n#     } else if (util_type == 3) {\n#         // Smootherstep graph\n#         float y = smootherstep(0.0, 1.0, UV.x);\n#         float line = 1.0 - smoothstep(0.008, 0.012, abs((1.0 - UV.y) - y));\n#         col = mix(vec3(0.08), vec3(1.0, 0.7, 0.2), line);\n#     } else if (util_type == 4) {\n#         // Number rendering — shows param as 0-999\n#         vec2 uv = UV * vec2(2.0, 2.0) - vec2(0.3, 0.35);\n#         float n = draw_number(uv, int(clamp(param * 100.0, 0.0, 999.0)));\n#         col = vec3(n);\n#     }\n#     COLOR = vec4(col, 1.0);\n# }\n# --- END SHADER CODE ---\n\n# --- GDScript helper ---\n# shader_utilities.gd - Static helpers corresponding to shader utility snippets\n# For convenience, exposes GDScript equivalents of the HSV conversion and\n# smootherstep. The number-drawing and hash utilities are shader-only\n# (Godot's Color/hash builtins cover the GDScript-side needs).\n\nclass_name ShaderUtilities\nextends RefCounted\n\n\n## Convert HSV to RGB as Godot Color. h/s/v in 0..1.\nstatic func hsv_to_color(h: float, s: float, v: float, a: float = 1.0) -> Color:\n\t# Godot has built-in Color.from_hsv — kept here for API parity\n\treturn Color.from_hsv(h, s, v, a)\n\n\n## Convert RGB Color to HSV Vector3.\nstatic func color_to_hsv(c: Color) -> Vector3:\n\treturn Vector3(c.h, c.s, c.v)\n\n\n## Cubic smootherstep (C2-continuous) — smoother than GLSL built-in.\nstatic func smootherstep(edge0: float, edge1: float, x: float) -> float:\n\tvar t := clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)\n\treturn t * t * t * (t * (t * 6.0 - 15.0) + 10.0)\n\n\n## Generate a PCG-style random value from a Vector2 seed.\n## For procedural variation that needs to be stable across frames.\nstatic func pcg_random(seed: Vector2) -> float:\n\tvar rng := RandomNumberGenerator.new()\n\trng.seed = int(seed.x * 10000.0) ^ (int(seed.y * 10000.0) << 16)\n\treturn rng.randf()",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "No assets needed — all utilities are pure code."
+  ],
+  "asset_fallback": "N/A",
+  "common_mistakes": [
+    "Using pcg_random in a loop without changing the seed — returns same value every iteration. Pass a varying seed (position + index + TIME).",
+    "Number rendering simplified in this recipe — only handles 0-999 integers. For floats with decimals or negatives, fetch the full XsfyDl shader source.",
+    "Expecting hash_quick to match pcg_random — they produce different distributions. Use pcg_random for high-quality, hash_quick for cheap/fast.",
+    "Copying hsv2rgb without rgb2hsv or vice versa — they're paired but independent. If you only need one direction, only include one.",
+    "Using Godot's Color.from_hsv vs shader hsv2rgb for the same value — tiny precision differences exist; pick one side and stick with it for consistency."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Shader compiles without uint/uvec2 errors (requires Godot 4.x, won't work on 3.x or GLES2)",
+      "util_type uniform is in [0, 4]"
+    ],
+    "behavior_checks": [
+      "HSV wheel shows full hue cycle at outer edge, desaturated at center",
+      "PCG hash noise looks uniformly random with no visible patterns",
+      "Quick hash shows similar-looking noise (split-screen comparison on util_type=2)",
+      "Smootherstep graph shows an S-curve that is slightly smoother than GLSL smoothstep",
+      "Number rendering displays 3-digit integer from param * 100"
+    ],
+    "integration_checks": [
+      "HSV conversion used in other shaders for hue-shift effects (damage flash, rainbow trails)",
+      "PCG hash used in custom noise functions when quality matters over speed",
+      "Smootherstep used as drop-in replacement for smoothstep where continuity matters (animated easing curves)"
+    ]
+  },
+  "error_recovery": {
+    "Shader error: 'uint not supported'": "PCG uses unsigned ints — requires Godot 4.x and modern GPU. On older mobile GPUs that don't support uint, use hash_quick (util_type=2) instead.",
+    "Numbers don't render": "The draw_number function is simplified and hardcoded to a specific UV range. For production number display, fetch the full XsfyDl shader.",
+    "HSV wheel shows solid color": "atan may not be resolving. Check param is non-zero.",
+    "PCG noise shows diagonal banding": "Seed collision between adjacent pixels. Multiply input by a non-integer scalar (* 0.1031 etc) before hashing."
+  },
+  "adaptation_guide": [
+    "Hue-shift effect: sample fragment color, convert to HSV with rgb2hsv, add a time-based offset to hue, convert back with hsv2rgb. Single-function chain.",
+    "Stable procedural variation: use pcg_random(floor(world_pos)) to get a value that's consistent for a world cell but differs between cells. Great for grass tuft heights, crowd NPC clothing, map tile colors.",
+    "Custom easing: replace smoothstep(edge0, edge1, t) with smootherstep(edge0, edge1, t) anywhere visual smoothness matters more than performance.",
+    "HUD debug readout: use draw_number in a debug shader to show frame counter, enemy count, etc. without a TextLabel node.",
+    "Extending: the full XsfyDl shader handles floats with decimals and negatives — fetch that code for production number rendering. Keep the public-domain attribution line."
+  ]
+}

@@ -1,0 +1,21 @@
+// Used by the harness only, for its own Gradle runs. Nothing of it is ever part of the project.
+//
+// 1. The process that does the building is a child of the one the harness starts and can outlive it, so
+//    it says itself who it is: the next build waits until it has ended (lib/build-process.mjs).
+def file = System.getenv('PLAYDREAMS_BUILD_FILE')
+if (file) {
+    def me = ProcessHandle.current()
+    def started = me.info().startInstant().map { it.toEpochMilli() }.orElse(null)
+    new File(file).setText(groovy.json.JsonOutput.toJson([pid: me.pid(), started: started]), 'UTF-8')
+}
+
+// 2. The live app loads the game from the dev server over http, which Android forbids by default. Adding
+//    the permission here gives it to that one build, whichever Capacitor made the project.
+def live = System.getenv('PLAYDREAMS_LIVE_MANIFEST')
+if (live) allprojects {
+    plugins.withId('com.android.application') {
+        androidComponents.onVariants(androidComponents.selector().withBuildType('debug')) { variant ->
+            variant.sources.manifests.addStaticManifestFile(live)
+        }
+    }
+}

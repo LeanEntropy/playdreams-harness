@@ -1,0 +1,13 @@
+{
+  "id": "masonry",
+  "program": "masonry",
+  "doc": "Running-bond brick with recessed mortar. Exterior/interior wall. Dielectric, deeper relief than ground so the joint reads at grazing angles.",
+  "category": "environment",
+  "bake": {
+    "size": 512,
+    "worldSizeM": 1.35,
+    "reliefM": 0.02,
+    "seed": 4242
+  },
+  "params": {}
+}

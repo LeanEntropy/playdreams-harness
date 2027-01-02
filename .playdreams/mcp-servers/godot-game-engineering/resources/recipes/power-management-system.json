@@ -1,0 +1,52 @@
+{
+  "id": "power-management-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/systems/power_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# power_manager.gd - Production, consumption, and storage power management\n# Parts produce power (generators, solar panels) and consume power (guns, engines).\n# When consumption exceeds production, stored power is drained.\n# When stored power is depleted, parts operate at reduced efficiency (power_supply_ratio).\n\nclass_name PowerManager\nextends RefCounted\n\nvar available_power: float = 0.0  ## Total produced this tick\nvar used_power: float = 0.0  ## Total consumed this tick\nvar stored_power: float = 0.0  ## Battery reserve\nvar power_capacity: float = 0.0  ## Max storage\nvar power_supply_ratio: float = 1.0  ## 0-1, how much power demand is met\n\n\n## Call once per tick with all active parts\nfunc update(parts: Array) -> void:\n\tvar total_production: float = 0.0\n\tvar total_consumption: float = 0.0\n\n\tfor part in parts:\n\t\ttotal_production += part.get_power_production()\n\t\ttotal_consumption += part.get_power_consumption()\n\n\tavailable_power = total_production\n\tused_power = total_consumption\n\n\t# Clamp stored power to capacity\n\tstored_power = minf(stored_power, power_capacity)\n\n\tvar total_available := total_production\n\n\tif total_consumption > total_production:\n\t\t# Drain stored power to make up the deficit\n\t\tvar deficit := total_consumption - total_production\n\t\tvar from_storage := minf(deficit, stored_power)\n\t\ttotal_available += from_storage\n\t\tstored_power -= from_storage\n\telse:\n\t\t# Surplus power goes to storage\n\t\tvar surplus := total_production - total_consumption\n\t\tstored_power = minf(stored_power + surplus, power_capacity)\n\n\t# Calculate supply ratio (how much of demand is met)\n\tif total_consumption > 0:\n\t\tpower_supply_ratio = clampf(total_available / total_consumption, 0.0, 1.0)\n\telse:\n\t\tpower_supply_ratio = 1.0\n\n\n## Parts should multiply their effectiveness by this ratio\n## e.g., reload_timer -= delta * power_supply_ratio\nfunc get_supply_ratio() -> float:\n\treturn power_supply_ratio\n\n\n# ============================================================\n# Example part interface (implement on each part type):\n# ============================================================\n# class_name PowerPart\n# extends Resource\n#\n# @export var power_produced: int = 0  ## Generators produce power\n# @export var power_consumed: int = 0  ## Guns/engines consume power\n#\n# func get_power_production() -> float:\n#     return power_produced\n#\n# func get_power_consumption() -> float:\n#     return power_consumed\n#\n# ## In the part's tick function:\n# func tick(delta: float, supply_ratio: float) -> void:\n#     # Gun example: reload speed scales with power\n#     reload_timer -= delta * supply_ratio\n#     # Engine example: force scales with power\n#     acceleration = base_acceleration * supply_ratio\n\n\n# ============================================================\n# Power storage part (extends the base part):\n# ============================================================\n# class_name PowerStoragePart\n# extends PowerPart\n#\n# @export var storage_capacity: int = 100\n#\n# func get_power_production() -> float:\n#     return 0\n#\n# func get_power_consumption() -> float:\n#     return 0",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": ["modular-tile-construction"],
+  "required_assets": [],
+  "asset_fallback": "No visual assets needed for the power system itself. The HUD shows power bars: a green bar for production, a red bar for consumption, and a blue bar for stored power.",
+  "common_mistakes": [
+    "Power supply ratio goes above 1.0 when production exceeds consumption - clamp with clampf(ratio, 0.0, 1.0)",
+    "Stored power goes negative because the deficit is larger than stored_power - use minf(deficit, stored_power) to cap drainage",
+    "Parts ignore power_supply_ratio and operate at full speed even when underpowered - every part tick must multiply by supply_ratio",
+    "Power capacity is 0 because no storage parts are mounted - initialize power_capacity from the sum of all storage parts",
+    "NaN in power_supply_ratio because total_consumption is 0 - guard with if total_consumption > 0 before dividing"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "With surplus power, stored_power increases up to capacity",
+      "With deficit power, stored_power drains and parts slow down",
+      "When stored_power is empty and demand exceeds supply, power_supply_ratio < 1.0",
+      "With no consumption, power_supply_ratio is 1.0",
+      "Adding a generator increases available_power and improves supply_ratio"
+    ],
+    "integration_checks": [
+      "Vehicle/base tick calls power_manager.update(active_parts) each frame",
+      "All parts read power_manager.get_supply_ratio() to scale their effectiveness",
+      "HUD displays available_power, used_power, stored_power, and power_capacity",
+      "Part info panel shows power_consumed/power_produced for each part"
+    ]
+  },
+  "error_recovery": {
+    "Everything stops working": "Check that at least one generator part exists and is enabled. Print available_power and used_power to diagnose.",
+    "Power bar shows NaN": "Guard against division by zero. If used_power is 0, ratio is 1.0.",
+    "Stored power never fills": "Check power_capacity is set. It should be the sum of all storage parts' capacity."
+  },
+  "adaptation_guide": [
+    "Add power priority: Give each part a priority (LOW, MEDIUM, HIGH). When power is limited, disable LOW priority parts first. Iterate parts sorted by priority.",
+    "Add solar day/night cycle: Solar panel production varies with a day_progress float (0-1). Multiply solar_power by sin(day_progress * PI) for a day/night cycle.",
+    "Add overcharge mechanic: When stored_power reaches 100%, allow a brief 150% power_supply_ratio burst that drains storage rapidly."
+  ]
+}

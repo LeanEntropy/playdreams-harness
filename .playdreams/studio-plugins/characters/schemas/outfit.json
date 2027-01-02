@@ -1,0 +1,13 @@
+{
+  "type":"object","additionalProperties":false,
+  "required":["rev","model","uvHash","mask","slots","tints"],
+  "properties":{
+    "rev":{"enum":["r0-legacy"]},
+    "model":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "uvHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "mask":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "slots":{"type":"object","additionalProperties":false,"properties":{}},
+    "tints":{"type":"object","additionalProperties":false,"required":["jumper"],
+      "properties":{"jumper":{"type":"string","pattern":"^#[0-9a-f]{6}$"}}}
+  }
+}

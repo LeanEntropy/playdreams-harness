@@ -1,0 +1,108 @@
+{
+  "id": "particle-weather",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/weather_emitter.gd",
+    "scene": "scenes/effects/weather.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "WeatherSystem",
+    "children": [
+      {
+        "type": "CPUParticles2D",
+        "name": "RainDrops",
+        "properties": {
+          "amount": 100,
+          "lifetime": 1.5,
+          "randomness": 0.3,
+          "emission_shape": 2,
+          "emission_sphere_radius": 1.0,
+          "direction": {"x": 0.2, "y": 1},
+          "spread": 5.0,
+          "gravity": {"x": 20, "y": 800},
+          "initial_velocity_min": 200.0,
+          "initial_velocity_max": 300.0,
+          "scale_amount_max": 2.0,
+          "color_ramp": "blue-grey(0.6,0.7,0.9,a=0.6) -> blue-grey(0.5,0.6,0.8,a=0.3)",
+          "note": "emission_rect_extents set via code to cover screen width"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "SnowFlakes",
+        "properties": {
+          "amount": 50,
+          "lifetime": 5.0,
+          "preprocess": 3.0,
+          "randomness": 0.5,
+          "emission_shape": 2,
+          "emission_sphere_radius": 1.0,
+          "direction": {"x": 0.3, "y": 1},
+          "spread": 15.0,
+          "gravity": {"x": 10, "y": 50},
+          "initial_velocity_min": 20.0,
+          "initial_velocity_max": 40.0,
+          "angular_velocity_min": -90.0,
+          "angular_velocity_max": 90.0,
+          "scale_amount_min": 2.0,
+          "scale_amount_max": 5.0,
+          "color_ramp": "white(1,1,1,a=1) -> near-white(0.95,0.95,1,a=0.8) -> white-transparent(0.9,0.9,0.95,a=0)",
+          "note": "emission_rect_extents set via code to cover screen width"
+        }
+      }
+    ],
+    "note": "Both effects need emission_rect_extents set to match screen/camera size. Position the Node2D above the camera view by at least the screen height so particles fall into frame."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# weather_emitter.gd\n# Covers: rain_drops (fast vertical streaks) and snow_flakes (slow drifting rotation)\n# Both use CPUParticles2D - fully web-safe.\n# Both require emission_rect_extents to cover the visible screen area.\n#\n# Setup: Attach this script to a Node2D. The Node2D position determines\n# where particles spawn. Position it above the camera top edge so rain/snow\n# falls INTO the viewport from the top.\n#\n# WEB FIX: CPUParticles2D works on web without modification.\n# If you switch to GPUParticles2D and particles are invisible on web export:\n#   var mat = CanvasItemMaterial.new()\n#   mat.particles_animation = false\n#   particles.material = mat\n\nextends Node2D\n\nenum WeatherType { RAIN, SNOW }\n\nvar _active_weather: CPUParticles2D = null\nvar _weather_type: WeatherType = WeatherType.RAIN\n\n\n# ============================================================\n# Option A: Using the VFX manager singleton (recommended)\n# Requires: addons/vfx_library plugin installed as autoload EnvVFX\n# ============================================================\nfunc spawn_via_manager_examples(camera: Camera2D) -> void:\n\t# Rain over 1280px wide area (full screen)\n\t# EnvVFX.create_rain(camera, 1280.0)\n\t#   Internally sets emission_rect_extents = Vector2(area_width/2, 5)\n\t#\n\t# Snow over full screen\n\t# EnvVFX.create_snow(camera, 1280.0)\n\tpass\n\n\n# ============================================================\n# Option B: Full-screen weather system (no addon required)\n# Position above camera, cover full viewport width.\n# ============================================================\n\nfunc start_weather(type: WeatherType, viewport_size: Vector2, camera: Camera2D) -> void:\n\t# Stop any existing weather\n\tstop_weather()\n\n\tvar p := CPUParticles2D.new()\n\t_weather_type = type\n\n\tmatch type:\n\t\tWeatherType.RAIN:\n\t\t\t# rain_drops.tscn: fast angled streaks\n\t\t\tp.amount = 100\n\t\t\tp.lifetime = 1.5\n\t\t\tp.randomness = 0.3\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE\n\t\t\t# Cover full screen width + extra for angled rain overshoot\n\t\t\tp.emission_rect_extents = Vector2(viewport_size.x * 0.6, 5.0)\n\t\t\tp.direction = Vector2(0.2, 1)  # slight angle = wind effect\n\t\t\tp.spread = 5.0  # tight streaks, not scattered\n\t\t\tp.gravity = Vector2(20, 800)  # strong down + slight sideways drift\n\t\t\tp.initial_velocity_min = 200.0\n\t\t\tp.initial_velocity_max = 300.0\n\t\t\tp.scale_amount_max = 2.0  # scale_amount_min defaults to 1.0\n\t\t\t# rain_drops.tscn gradient (only 2 stops, no offsets = default 0 and 1)\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(0.6, 0.7, 0.9, 0.6),  # blue-grey semi-transparent\n\t\t\t\tColor(0.5, 0.6, 0.8, 0.3)   # fade out\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\n\t\tWeatherType.SNOW:\n\t\t\t# snow_flakes.tscn: gentle tumbling flakes\n\t\t\tp.amount = 50\n\t\t\tp.lifetime = 5.0\n\t\t\tp.preprocess = 3.0  # starts with flakes already mid-fall\n\t\t\tp.randomness = 0.5\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE\n\t\t\t# Cover screen width, spawn high above for long fall path\n\t\t\tp.emission_rect_extents = Vector2(viewport_size.x * 0.6, 5.0)\n\t\t\tp.direction = Vector2(0.3, 1)  # slightly more angled than rain\n\t\t\tp.spread = 15.0  # more spread = flakes scatter naturally\n\t\t\tp.gravity = Vector2(10, 50)  # gentle fall\n\t\t\tp.initial_velocity_min = 20.0\n\t\t\tp.initial_velocity_max = 40.0\n\t\t\tp.angular_velocity_min = -90.0\n\t\t\tp.angular_velocity_max = 90.0  # flakes tumble\n\t\t\tp.scale_amount_min = 2.0\n\t\t\tp.scale_amount_max = 5.0  # size variety for depth illusion\n\t\t\t# snow_flakes.tscn exact gradient:\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\t\t\tgrad.colors = PackedColorArray([\n\t\t\t\tColor(1.0, 1.0, 1.0, 1.0),    # pure white\n\t\t\t\tColor(0.95, 0.95, 1.0, 0.8),  # near-white\n\t\t\t\tColor(0.9, 0.9, 0.95, 0.0)    # transparent\n\t\t\t])\n\t\t\tp.color_ramp = grad\n\n\t# Position above camera so particles fall into view\n\tcamera.add_child(p)\n\t# In camera-space: position above the viewport top\n\tp.position = Vector2(0, -viewport_size.y * 0.5 - 50)\n\n\t_active_weather = p\n\n\nfunc stop_weather() -> void:\n\tif is_instance_valid(_active_weather):\n\t\t_active_weather.emitting = false\n\t\tget_tree().create_timer(_active_weather.lifetime).timeout.connect(\n\t\t\t_active_weather.queue_free\n\t\t)\n\t\t_active_weather = null\n\n\nfunc set_intensity(intensity: float) -> void:\n\t## intensity: 0.0 = light, 1.0 = heavy\n\tif not is_instance_valid(_active_weather):\n\t\treturn\n\tmatch _weather_type:\n\t\tWeatherType.RAIN:\n\t\t\t_active_weather.amount = int(lerp(30.0, 200.0, intensity))\n\t\t\t_active_weather.initial_velocity_max = lerp(200.0, 400.0, intensity)\n\t\tWeatherType.SNOW:\n\t\t\t_active_weather.amount = int(lerp(20.0, 100.0, intensity))\n\t\t\t# Add wind for blizzard: increase x gravity and direction.x\n\t\t\t_active_weather.gravity = Vector2(lerp(10.0, 80.0, intensity), 50.0)\n\n\n# ============================================================\n# Usage example: attach to a WeatherManager autoload\n# ============================================================\n# var _weather_emitter: Node = null\n#\n# func enable_rain(camera: Camera2D) -> void:\n# \tif _weather_emitter == null:\n# \t\t_weather_emitter = preload(\"res://scripts/effects/weather_emitter.gd\").new()\n# \t\tget_tree().root.add_child(_weather_emitter)\n# \tvar vp_size := get_viewport().get_visible_rect().size\n# \t_weather_emitter.start_weather(WeatherEmitter.WeatherType.RAIN, vp_size, camera)\n#\n# func disable_weather() -> void:\n# \tif _weather_emitter != null:\n# \t\t_weather_emitter.stop_weather()",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Both rain and snow use no texture (texture=null). Rain renders as small rectangles that read as streaks at high velocity. Snow renders as small squares that read as flakes due to rotation and size variation. No external assets needed for either effect.",
+  "common_mistakes": [
+    "Rain or snow only appears in a small spot: emission_rect_extents must be set to cover the screen. The default emission is a point (EMISSION_SHAPE_SPHERE with radius 1). Must change to EMISSION_SHAPE_RECTANGLE and set extents to half the screen dimensions: Vector2(viewport_width/2, 5).",
+    "Weather spawns at wrong position: The CPUParticles2D should be added as a child of the Camera2D node, then positioned above the viewport top (-viewport_height/2). This way it follows the camera as the camera moves.",
+    "Rain looks like falling sand, not streaks: scale_amount must be kept small (max 2.0) with high velocity (200-300). Large scale particles look like blobs. Rain streak appearance comes from fast thin particles.",
+    "Snow does not look like snow without rotation: angular_velocity_min=-90 and angular_velocity_max=90 is required. Without rotation all flakes fall as uniform squares.",
+    "Weather stops appearing after camera scroll: The emitter must be parented to the camera or updated to follow the camera position. If parented to the root or a static node, particles keep spawning at the original position.",
+    "preprocess missing for snow: Snow needs preprocess=3.0 so flakes are already falling when the effect activates. Without preprocess the sky starts empty and fills in slowly."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CPUParticles2D uses EMISSION_SHAPE_RECTANGLE (not sphere) with rect extents matching screen width",
+      "Node is parented to Camera2D or follows camera position",
+      "Node positioned above viewport top edge (negative y offset)",
+      "Snow variant has angular_velocity_min=-90, angular_velocity_max=90"
+    ],
+    "behavior_checks": [
+      "Rain covers full screen width with angled fast-falling streaks",
+      "Snow drifts slowly with individual flake tumbling",
+      "Weather persists as camera scrolls (emitter follows camera)",
+      "Stopping weather fades out remaining particles cleanly"
+    ],
+    "integration_checks": [
+      "Rain/snow transitions cleanly (stop previous, start new)",
+      "Intensity scaling adjusts particle density at runtime",
+      "Weather effect auto-cleans up on scene change",
+      "No performance issues at normal intensity (100 rain or 50 snow particles)"
+    ]
+  },
+  "error_recovery": {
+    "Weather only visible in one corner": "Set emission_shape to EMISSION_SHAPE_RECTANGLE and emission_rect_extents to Vector2(viewport_width/2, 5). The default sphere emission produces a small cluster.",
+    "Rain/snow disappears when camera moves": "Parent the CPUParticles2D to the Camera2D node, not the world. In camera local space, position at Vector2(0, -viewport_height/2 - 50). It will then follow the camera automatically.",
+    "Particles accumulate above/below view": "The particles have a fixed lifetime (1.5s rain, 5.0s snow). They auto-expire. If you see buildup, verify lifetime is set correctly and that the emit direction has a downward y component.",
+    "Set intensity has no visible effect": "CPUParticles2D amount changes take effect on the next particle spawn cycle. There may be a delay of up to 1 lifetime before the new density is visible."
+  },
+  "adaptation_guide": [
+    "Heavy rain: Increase amount to 200, initial_velocity_max to 400, increase gravity y to 1200. Add direction.x offset of 0.4 for storm wind. This creates intense downpour.",
+    "Light drizzle: Reduce amount to 30, initial_velocity_min to 100, initial_velocity_max to 150. Increase lifetime to 2.0 for slower fall. Reduce alpha in color_ramp to 0.3 max.",
+    "Blizzard: Increase snow amount to 120, add wind by increasing gravity.x to 80 and direction.x to 0.6. Increase spread to 30. Large flakes: scale_amount_max to 8.",
+    "Hail: Use rain params but increase scale_amount_min to 3 and max to 6 (chunky particles). Remove angular_velocity (hail falls without spinning). Increase gravity to 1000 (fast fall). Change color to white/grey: Color(0.9,0.9,1,1).",
+    "Indoor rain effect (window): Create the emitter at the top of the window frame, set emission_rect_extents to match window width exactly. Use small amount (15) and short lifetime (0.8) for light drizzle pattern on glass."
+  ]
+}

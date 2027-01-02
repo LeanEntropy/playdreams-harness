@@ -1,0 +1,25 @@
+# .playdreams/cloudflare/companion-auth-worker/wrangler.toml
+name = "companion-auth"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# One Worker route covers every project's flat companion host (<game>-companion.<your zone>).
+# Replace games.example (a reserved placeholder) with YOUR Cloudflare zone here AND in [vars]
+# below before deploying. If Cloudflare rejects the mid-label wildcard on deploy, widen to
+# "*.<your zone>/*" (harmless — only the per-project -companion DNS records resolve to the tunnel).
+routes = [
+  { pattern = "*-companion.games.example/*", zone_name = "games.example" }
+]
+
+# Private bucket -- the Worker's binding is the ONLY reader (no public bucket URL, no
+# R2 custom domain), so every byte still sits behind the same Basic Auth password.
+[[r2_buckets]]
+binding = "COMPANION_SITES"
+bucket_name = "companion-sites"
+
+[vars]
+COMPANION_CLOUDFLARE_USER = "director"
+# Your zone (placeholder). The Worker has no default: unset, no host resolves to a project.
+COMPANION_CLOUDFLARE_BASE_DOMAIN = "games.example"
+# The password is a SECRET, never in this file:
+#   wrangler secret put COMPANION_CLOUDFLARE_PASSWORD

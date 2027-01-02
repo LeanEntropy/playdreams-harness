@@ -1,0 +1,701 @@
+{
+  "contentVersion": "2026.11.29-1+a59eeb4c",
+  "ids": [
+    "casual",
+    "casual/arcade",
+    "casual/arcade/arcade-combat",
+    "casual/arcade/eat-and-grow",
+    "casual/arcade/launch-flight",
+    "casual/arcade/other-arcade",
+    "casual/arcade/party-game",
+    "casual/arcade/platformer",
+    "casual/arcade/tower-defense",
+    "casual/hyper-casual",
+    "casual/hyper-casual/hc-io",
+    "casual/hyper-casual/hc-other",
+    "casual/hyper-casual/hc-puzzle",
+    "casual/hyper-casual/hc-steer",
+    "casual/hyper-casual/hc-swipe-drag",
+    "casual/hyper-casual/hc-tap",
+    "casual/hyper-casual/multiplying-gates",
+    "casual/lifestyle",
+    "casual/lifestyle/ar-location-based",
+    "casual/lifestyle/customization",
+    "casual/lifestyle/idol-band-management",
+    "casual/lifestyle/interactive-story",
+    "casual/lifestyle/music-rhythm",
+    "casual/lifestyle/text-adventure",
+    "casual/lifestyle/visual-novel",
+    "casual/adventure",
+    "casual/adventure/point-and-click",
+    "casual/puzzle",
+    "casual/puzzle/action-puzzle",
+    "casual/puzzle/arrow-puzzle",
+    "casual/puzzle/block-puzzle",
+    "casual/puzzle/board-games",
+    "casual/puzzle/bubble-shooter",
+    "casual/puzzle/card-solitaire",
+    "casual/puzzle/chain-puzzle",
+    "casual/puzzle/collapse",
+    "casual/puzzle/coloring",
+    "casual/puzzle/conveyor-shooter",
+    "casual/puzzle/destruction-physics",
+    "casual/puzzle/drop-merge-puzzle",
+    "casual/puzzle/environmental-puzzle",
+    "casual/puzzle/hidden-objects",
+    "casual/puzzle/jam-unblock",
+    "casual/puzzle/jigsaw",
+    "casual/puzzle/logic-grid",
+    "casual/puzzle/marble-shooter",
+    "casual/puzzle/match-3",
+    "casual/puzzle/maze-puzzle",
+    "casual/puzzle/merge-games",
+    "casual/puzzle/other-puzzle",
+    "casual/puzzle/riddle-brain-teaser",
+    "casual/puzzle/roll-and-score-dice",
+    "casual/puzzle/screw-puzzle",
+    "casual/puzzle/solitaire-mahjong",
+    "casual/puzzle/sort-puzzle",
+    "casual/puzzle/spot-the-differences",
+    "casual/puzzle/tap-away-unlock",
+    "casual/puzzle/tile-matching-solitaire",
+    "casual/puzzle/triple-tile-match",
+    "casual/puzzle/trivia",
+    "casual/puzzle/word-games",
+    "casual/simulation",
+    "casual/simulation/adventures-life-sim",
+    "casual/simulation/breeding",
+    "casual/simulation/cleanup-sim",
+    "casual/simulation/driving-flight-simulator",
+    "casual/simulation/farming",
+    "casual/simulation/idler",
+    "casual/simulation/sandbox",
+    "casual/simulation/simulator",
+    "casual/simulation/time-management",
+    "casual/simulation/tycoon-crafting",
+    "casual/simulation/virtual-pet",
+    "mid-core",
+    "mid-core/rpg",
+    "mid-core/rpg/action-rpg",
+    "mid-core/rpg/fighting-rpg",
+    "mid-core/rpg/idle-rpg",
+    "mid-core/rpg/mmorpg",
+    "mid-core/rpg/open-world-crime-roleplay",
+    "mid-core/rpg/otome-gacha-rpg",
+    "mid-core/rpg/puzzle-rpg",
+    "mid-core/rpg/sovereign-games",
+    "mid-core/rpg/survival-rpg",
+    "mid-core/rpg/tower-defense-rpg",
+    "mid-core/rpg/turn-based-rpg",
+    "mid-core/shooter",
+    "mid-core/shooter/battle-royale",
+    "mid-core/shooter/classic-fps-tps",
+    "mid-core/shooter/extraction-shooter",
+    "mid-core/shooter/rail-shooter",
+    "mid-core/shooter/snipers",
+    "mid-core/shooter/tactical-shooter",
+    "mid-core/shooter/top-down-hero-shooter",
+    "mid-core/shooter/vehicle-team-shooter",
+    "mid-core/horror",
+    "mid-core/horror/escape-room-horror",
+    "mid-core/horror/psychological-horror",
+    "mid-core/strategy",
+    "mid-core/strategy/4x-strategy",
+    "mid-core/strategy/asymmetric-survival",
+    "mid-core/strategy/build-battle",
+    "mid-core/strategy/card-arena-pvp",
+    "mid-core/strategy/moba",
+    "mid-core/strategy/tactical-battler",
+    "mid-core/strategy/takeover-strategy",
+    "mid-core/strategy/turn-based-tactics",
+    "mid-core/action",
+    "mid-core/action/action-sandbox",
+    "mid-core/action/beat-em-up",
+    "mid-core/action/fighting-game",
+    "mid-core/action/metroidvania",
+    "mid-core/action/roguelike",
+    "mid-core/action/shoot-em-up",
+    "mid-core/action/stealth",
+    "card-games",
+    "card-games/card-battler",
+    "card-games/card-chance",
+    "card-games/classic-card-games",
+    "card-games/deck-builder",
+    "casino",
+    "casino/bingo",
+    "casino/casual-casino",
+    "casino/other-casino",
+    "casino/poker-cards",
+    "casino/slots",
+    "sports-driving",
+    "sports-driving/driving",
+    "sports-driving/driving/arcade-driving",
+    "sports-driving/driving/realistic-driving",
+    "sports-driving/sports",
+    "sports-driving/sports/arcade-sports",
+    "sports-driving/sports/realistic-sports",
+    "sports-driving/sports/water-sports"
+  ],
+  "genres": [
+    {
+      "id": "casual/puzzle/action-puzzle",
+      "name": "Action Puzzle"
+    },
+    {
+      "id": "casual/puzzle/arrow-puzzle",
+      "name": "Arrow Puzzle"
+    },
+    {
+      "id": "casual/puzzle/board-games",
+      "name": "Board Games"
+    },
+    {
+      "id": "casual/puzzle/bubble-shooter",
+      "name": "Bubble Shooter"
+    },
+    {
+      "id": "casual/puzzle/match-3",
+      "name": "Match-3 Puzzle"
+    },
+    {
+      "id": "casual/puzzle/merge-games",
+      "name": "Merge Games"
+    },
+    {
+      "id": "casual/puzzle/other-puzzle",
+      "name": "Other Puzzle (Logic & Physics)"
+    },
+    {
+      "id": "casual/puzzle/word-games",
+      "name": "Word Games"
+    },
+    {
+      "id": "casual/puzzle/trivia",
+      "name": "Trivia Games"
+    },
+    {
+      "id": "casual/puzzle/coloring",
+      "name": "Coloring Games"
+    },
+    {
+      "id": "casual/puzzle/hidden-objects",
+      "name": "Hidden Objects"
+    },
+    {
+      "id": "casual/puzzle/solitaire-mahjong",
+      "name": "Mahjong Solitaire (pair matching)"
+    },
+    {
+      "id": "casual/puzzle/tile-matching-solitaire",
+      "name": "Tile-Matching Solitaire (family)"
+    },
+    {
+      "id": "casual/puzzle/triple-tile-match",
+      "name": "Triple Tile Match (tray)"
+    },
+    {
+      "id": "casual/arcade/platformer",
+      "name": "Platformer"
+    },
+    {
+      "id": "mid-core/action/beat-em-up",
+      "name": "Beat 'em Up"
+    },
+    {
+      "id": "mid-core/action/shoot-em-up",
+      "name": "Shoot 'em Up"
+    },
+    {
+      "id": "casual/arcade/other-arcade",
+      "name": "Other Arcade"
+    },
+    {
+      "id": "casual/arcade/tower-defense",
+      "name": "Tower Defense"
+    },
+    {
+      "id": "casual/hyper-casual/hc-puzzle",
+      "name": "HC - Puzzle"
+    },
+    {
+      "id": "casual/hyper-casual/hc-tap",
+      "name": "HC - Tap"
+    },
+    {
+      "id": "casual/hyper-casual/hc-steer",
+      "name": "HC - Steer"
+    },
+    {
+      "id": "casual/hyper-casual/hc-swipe-drag",
+      "name": "HC - Swipe/Drag"
+    },
+    {
+      "id": "casual/hyper-casual/hc-io",
+      "name": "HC - .io"
+    },
+    {
+      "id": "casual/hyper-casual/hc-other",
+      "name": "HC - Other"
+    },
+    {
+      "id": "casual/lifestyle/customization",
+      "name": "Customization"
+    },
+    {
+      "id": "casual/lifestyle/interactive-story",
+      "name": "Interactive Story"
+    },
+    {
+      "id": "casual/lifestyle/music-rhythm",
+      "name": "Music/Band (Rhythm Games)"
+    },
+    {
+      "id": "casual/lifestyle/ar-location-based",
+      "name": "AR / Location Based"
+    },
+    {
+      "id": "casual/simulation/adventures-life-sim",
+      "name": "Adventures (Life Simulation)"
+    },
+    {
+      "id": "casual/simulation/breeding",
+      "name": "Breeding"
+    },
+    {
+      "id": "casual/simulation/tycoon-crafting",
+      "name": "Tycoon/Crafting (Construction and Management)"
+    },
+    {
+      "id": "casual/simulation/sandbox",
+      "name": "Sandbox"
+    },
+    {
+      "id": "casual/simulation/time-management",
+      "name": "Time Management"
+    },
+    {
+      "id": "casual/simulation/idler",
+      "name": "Idler (Incremental)"
+    },
+    {
+      "id": "casual/simulation/farming",
+      "name": "Farming / Resource Management"
+    },
+    {
+      "id": "casual/adventure/point-and-click",
+      "name": "Point-and-Click Adventure"
+    },
+    {
+      "id": "mid-core/rpg/action-rpg",
+      "name": "Action RPG"
+    },
+    {
+      "id": "mid-core/rpg/tower-defense-rpg",
+      "name": "Tower Defence RPG"
+    },
+    {
+      "id": "mid-core/rpg/turn-based-rpg",
+      "name": "Turn-based RPG"
+    },
+    {
+      "id": "mid-core/rpg/fighting-rpg",
+      "name": "Fighting RPG"
+    },
+    {
+      "id": "mid-core/rpg/mmorpg",
+      "name": "MMORPG"
+    },
+    {
+      "id": "mid-core/rpg/puzzle-rpg",
+      "name": "Puzzle RPG"
+    },
+    {
+      "id": "mid-core/rpg/idle-rpg",
+      "name": "Idle RPG"
+    },
+    {
+      "id": "mid-core/rpg/survival-rpg",
+      "name": "Survival RPG"
+    },
+    {
+      "id": "mid-core/rpg/sovereign-games",
+      "name": "Sovereign Games"
+    },
+    {
+      "id": "mid-core/strategy/4x-strategy",
+      "name": "4X Strategy"
+    },
+    {
+      "id": "mid-core/strategy/asymmetric-survival",
+      "name": "Asymmetric Survival"
+    },
+    {
+      "id": "mid-core/strategy/build-battle",
+      "name": "Build & Battle"
+    },
+    {
+      "id": "mid-core/strategy/moba",
+      "name": "MOBA (Multiplayer Online Battle Arena)"
+    },
+    {
+      "id": "mid-core/strategy/tactical-battler",
+      "name": "Tactical Battler"
+    },
+    {
+      "id": "mid-core/strategy/card-arena-pvp",
+      "name": "Card Arena PvP"
+    },
+    {
+      "id": "mid-core/shooter/battle-royale",
+      "name": "Battle Royale"
+    },
+    {
+      "id": "mid-core/shooter/classic-fps-tps",
+      "name": "Classic FPS/TPS"
+    },
+    {
+      "id": "mid-core/shooter/snipers",
+      "name": "Snipers"
+    },
+    {
+      "id": "mid-core/shooter/tactical-shooter",
+      "name": "Squad Tactical Shooter"
+    },
+    {
+      "id": "mid-core/shooter/rail-shooter",
+      "name": "Rail Shooter"
+    },
+    {
+      "id": "casual/lifestyle/visual-novel",
+      "name": "Visual Novel"
+    },
+    {
+      "id": "casual/lifestyle/text-adventure",
+      "name": "Text Adventure"
+    },
+    {
+      "id": "casual/arcade/party-game",
+      "name": "Party Game"
+    },
+    {
+      "id": "mid-core/strategy/turn-based-tactics",
+      "name": "Turn-Based Tactics"
+    },
+    {
+      "id": "mid-core/action/roguelike",
+      "name": "Roguelike / Roguelite"
+    },
+    {
+      "id": "mid-core/action/metroidvania",
+      "name": "Metroidvania / Action-Adventure"
+    },
+    {
+      "id": "mid-core/action/fighting-game",
+      "name": "Fighting Game"
+    },
+    {
+      "id": "mid-core/action/stealth",
+      "name": "Stealth Game"
+    },
+    {
+      "id": "mid-core/horror/psychological-horror",
+      "name": "Psychological Horror"
+    },
+    {
+      "id": "mid-core/horror/escape-room-horror",
+      "name": "Escape Room Horror"
+    },
+    {
+      "id": "card-games/card-battler",
+      "name": "Card Battler"
+    },
+    {
+      "id": "card-games/card-chance",
+      "name": "Card / Chance"
+    },
+    {
+      "id": "card-games/deck-builder",
+      "name": "Deck Builder"
+    },
+    {
+      "id": "sports-driving/sports/arcade-sports",
+      "name": "Arcade Sports"
+    },
+    {
+      "id": "sports-driving/sports/realistic-sports",
+      "name": "Realistic Sports"
+    },
+    {
+      "id": "sports-driving/driving/arcade-driving",
+      "name": "Arcade Driving"
+    },
+    {
+      "id": "sports-driving/driving/realistic-driving",
+      "name": "Realistic Driving (Sim Racing)"
+    },
+    {
+      "id": "sports-driving/sports/water-sports",
+      "name": "Water Sports"
+    },
+    {
+      "id": "casino/bingo",
+      "name": "Bingo"
+    },
+    {
+      "id": "casino/casual-casino",
+      "name": "Casual Casino"
+    },
+    {
+      "id": "casino/other-casino",
+      "name": "Other Casino"
+    },
+    {
+      "id": "casino/poker-cards",
+      "name": "Poker/Cards"
+    },
+    {
+      "id": "casino/slots",
+      "name": "Slots"
+    },
+    {
+      "id": "casual/arcade/launch-flight",
+      "name": "Launch / Flight"
+    },
+    {
+      "id": "casual/simulation/virtual-pet",
+      "name": "Virtual Pet"
+    },
+    {
+      "id": "casual/puzzle/destruction-physics",
+      "name": "Destruction Physics"
+    },
+    {
+      "id": "casual/puzzle/block-puzzle",
+      "name": "Block Puzzle"
+    },
+    {
+      "id": "casual/puzzle/sort-puzzle",
+      "name": "Sort Puzzle"
+    },
+    {
+      "id": "casual/puzzle/jam-unblock",
+      "name": "Jam & Unblock"
+    },
+    {
+      "id": "casual/puzzle/conveyor-shooter",
+      "name": "Conveyor Shooter"
+    },
+    {
+      "id": "casual/puzzle/logic-grid",
+      "name": "Logic Grid"
+    },
+    {
+      "id": "casual/puzzle/screw-puzzle",
+      "name": "Screw Puzzle"
+    },
+    {
+      "id": "casual/puzzle/riddle-brain-teaser",
+      "name": "Riddle / Brain Teaser"
+    },
+    {
+      "id": "casual/puzzle/spot-the-differences",
+      "name": "Spot the Differences"
+    },
+    {
+      "id": "casual/arcade/eat-and-grow",
+      "name": "Eat & Grow (Hole)"
+    },
+    {
+      "id": "casual/hyper-casual/multiplying-gates",
+      "name": "Multiplying Gates"
+    },
+    {
+      "id": "casual/simulation/cleanup-sim",
+      "name": "Cleanup Simulator"
+    },
+    {
+      "id": "mid-core/rpg/open-world-crime-roleplay",
+      "name": "Open-World Crime Roleplay"
+    },
+    {
+      "id": "mid-core/rpg/otome-gacha-rpg",
+      "name": "Otome / Romance Gacha RPG"
+    },
+    {
+      "id": "mid-core/shooter/extraction-shooter",
+      "name": "Extraction Shooter"
+    },
+    {
+      "id": "mid-core/shooter/top-down-hero-shooter",
+      "name": "Top-down Hero Shooter"
+    },
+    {
+      "id": "mid-core/strategy/takeover-strategy",
+      "name": "Takeover Strategy"
+    },
+    {
+      "id": "cameras/2d/static",
+      "name": "Static Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/side-scrolling",
+      "name": "Side Scrolling Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/top-down",
+      "name": "Top Down Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/free-pan-rts",
+      "name": "Free-Pan / RTS Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/room-based",
+      "name": "Room-Based Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/rail-path",
+      "name": "Rail / Path Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/fixed-area",
+      "name": "Fixed-Area Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/multi-target",
+      "name": "Multi-Target Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/split-screen",
+      "name": "Split-Screen Camera (2D)"
+    },
+    {
+      "id": "cameras/2d/orientation-flip",
+      "name": "Orientation-Flip Camera (2D)"
+    },
+    {
+      "id": "cameras/3d/first-person",
+      "name": "First Person Camera (3D)"
+    },
+    {
+      "id": "cameras/3d/third-person",
+      "name": "Third Person Camera (3D)"
+    },
+    {
+      "id": "cameras/3d/over-the-shoulder",
+      "name": "Over-the-Shoulder Camera (3D)"
+    },
+    {
+      "id": "cameras/3d/top-down",
+      "name": "Top-Down Camera (3D)"
+    },
+    {
+      "id": "cameras/3d/isometric",
+      "name": "Isometric Camera (3D)"
+    },
+    {
+      "id": "cameras/3d/free-camera",
+      "name": "Free Camera (3D)"
+    },
+    {
+      "id": "cameras/3d/fixed-camera",
+      "name": "Fixed Camera (3D)"
+    },
+    {
+      "id": "cameras/3d/tank",
+      "name": "Tank Camera (3D)"
+    },
+    {
+      "id": "casual/puzzle/match-3-specials",
+      "name": "Match-3 Special Gems & Boosters"
+    },
+    {
+      "id": "casual/puzzle/match-3-design",
+      "name": "Match-3 Core Design"
+    },
+    {
+      "id": "casual/puzzle/match-3-difficulty",
+      "name": "Match-3 Difficulty & Testing"
+    },
+    {
+      "id": "casual/puzzle/match-3-blockers",
+      "name": "Match-3 Blockers & Scoring"
+    },
+    {
+      "id": "casual/puzzle/match-3-metagame",
+      "name": "Match-3 Metagame & Monetization"
+    },
+    {
+      "id": "casual/puzzle/match-3-art",
+      "name": "Match-3 Art Guidelines"
+    },
+    {
+      "id": "casual/puzzle/chain-puzzle",
+      "name": "Chain Puzzle"
+    },
+    {
+      "id": "casual/puzzle/collapse",
+      "name": "Collapse Puzzle"
+    },
+    {
+      "id": "casual/puzzle/drop-merge-puzzle",
+      "name": "Drop-and-Merge Physics Puzzle"
+    },
+    {
+      "id": "casual/puzzle/marble-shooter",
+      "name": "Marble Shooter"
+    },
+    {
+      "id": "casual/puzzle/card-solitaire",
+      "name": "Card Solitaire"
+    },
+    {
+      "id": "casual/puzzle/jigsaw",
+      "name": "Jigsaw Puzzle"
+    },
+    {
+      "id": "casual/puzzle/maze-puzzle",
+      "name": "Maze Puzzle"
+    },
+    {
+      "id": "casual/puzzle/environmental-puzzle",
+      "name": "Environmental Puzzle"
+    },
+    {
+      "id": "casual/puzzle/tap-away-unlock",
+      "name": "Tap-Away Unlock (Rings and Untangle)"
+    },
+    {
+      "id": "casual/arcade/arcade-combat",
+      "name": "Arcade Combat"
+    },
+    {
+      "id": "casual/puzzle/roll-and-score-dice",
+      "name": "Roll-and-Score Dice"
+    },
+    {
+      "id": "casual/lifestyle/idol-band-management",
+      "name": "Idol / Band Management"
+    },
+    {
+      "id": "casual/simulation/simulator",
+      "name": "Job Simulator"
+    },
+    {
+      "id": "casual/simulation/driving-flight-simulator",
+      "name": "Driving / Flight Simulator"
+    },
+    {
+      "id": "mid-core/shooter/vehicle-team-shooter",
+      "name": "Vehicle Team Shooter"
+    },
+    {
+      "id": "card-games/classic-card-games",
+      "name": "Classic Card Games"
+    },
+    {
+      "id": "mid-core/action/action-sandbox",
+      "name": "Action Sandbox"
+    }
+  ]
+}

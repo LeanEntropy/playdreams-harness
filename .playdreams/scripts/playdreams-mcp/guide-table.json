@@ -1,0 +1,84 @@
+{
+  "$comment": "pd_guide's table (plan Phase 4, decision 3): task -> the tools and skills to use, in order. A deterministic lookup served read-only; no model chooses tools on the server. Every name is checked by pd-guide.test.mjs.",
+  "tasks": [
+    {
+      "task": "write-gdscript",
+      "summary": "Write or change GDScript in a Godot project.",
+      "steps": [
+        { "tool": "godot_search_recipes", "why": "find an engineered recipe for the system first" },
+        { "tool": "godot_get_system_recipe", "why": "read the matching recipe" },
+        { "skill": "validate", "why": "project-level validation before commit" }
+      ]
+    },
+    {
+      "task": "edit-godot-scene",
+      "summary": "Create or change a Godot scene, node or project setting.",
+      "steps": [
+        { "tool": "godot_get_project_index", "why": "learn the project's scenes and scripts" },
+        { "tool": "godot_create_scene", "why": "scene writes go through the gated action tools" },
+        { "tool": "godot_add_node_to_scene" },
+        { "tool": "godot_validate_project", "why": "check the project still loads" },
+        { "skill": "boot-smoke", "why": "runtime gate for a visible feature" },
+        { "skill": "capture-screenshot", "why": "capture for Jen's verdict" }
+      ]
+    },
+    {
+      "task": "game-design-discovery",
+      "summary": "Discovery for a new game: genre, design guide, feature template, then the brief.",
+      "steps": [
+        { "tool": "gdk_search_genres" },
+        { "tool": "gdk_get_genre_details" },
+        { "tool": "gdk_get_game_design_guide" },
+        { "tool": "gdk_get_feature_template" },
+        { "skill": "gds-create-game-brief" }
+      ]
+    },
+    {
+      "task": "camera-design",
+      "summary": "Choose and tune a camera for the game.",
+      "steps": [{ "tool": "gdk_get_available_cameras" }, { "tool": "gdk_get_camera_guide" }]
+    },
+    {
+      "task": "find-art-assets",
+      "summary": "Find and import CC0 asset packs.",
+      "steps": [
+        { "tool": "assets_search_assets" },
+        { "tool": "assets_browse_packs" },
+        { "tool": "assets_get_pack_contents" },
+        { "tool": "assets_import_assets", "why": "returns an import manifest" }
+      ]
+    },
+    {
+      "task": "start-from-template",
+      "summary": "Check the code-template catalogue before writing game code from scratch.",
+      "steps": [{ "tool": "templates_list_templates" }, { "tool": "templates_get_template_manifest" }]
+    },
+    {
+      "task": "generate-art",
+      "summary": "Generate an image in the studio; every paid run needs the artist's Approve click.",
+      "steps": [
+        { "tool": "studio_open" },
+        { "tool": "art_quote", "why": "price it first" },
+        { "tool": "art_generate_image" },
+        { "tool": "art_show" },
+        { "skill": "art-investigate", "why": "after a rejected image, before a retry" }
+      ]
+    },
+    {
+      "task": "test-sprite-take",
+      "summary": "Test an animation take, then approve it.",
+      "steps": [
+        { "tool": "art_test_play" },
+        { "tool": "art_test_seam" },
+        { "tool": "art_test_alpha" },
+        { "tool": "art_test_size" },
+        { "tool": "art_approve_take" }
+      ]
+    },
+    {
+      "task": "studio-chat",
+      "summary": "Answer the artist in the studio. Without channel push, read first.",
+      "steps": [{ "tool": "chat_read" }, { "tool": "chat_reply" }, { "tool": "chat_ask" }]
+    }
+  ]
+}

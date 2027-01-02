@@ -1,0 +1,54 @@
+{
+  "id": "variant-visual-resource",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "metagame",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_variant": "scripts/data/creature_variant.gd",
+    "script_visual": "scripts/objects/creature_visual.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# creature_variant.gd - Visual variant Resource for sprite-swapping\n# Stores SpriteFrames for different life stages. Each variant is a\n# distinct visual style (color, pattern) that the creature can have.\n# Variants are selected randomly at birth or unlocked via gameplay.\n\nclass_name CreatureVariant\nextends Resource\n\n@export var variant_name: String = \"Default\"\n@export var baby_sprites: SpriteFrames\n@export var adult_sprites: SpriteFrames\n@export var elder_sprites: SpriteFrames\n@export var end_sprites: SpriteFrames\n\n\n## Get the SpriteFrames for a given life stage\nfunc get_sprites_for_stage(stage: int) -> SpriteFrames:\n\t# Map stage enum values to sprite fields\n\t# 0=EGG (no variant sprites), 1=BABY, 2=ADULT, 3=ELDERLY, 4=END\n\tmatch stage:\n\t\t1: return baby_sprites\n\t\t2: return adult_sprites\n\t\t3: return elder_sprites\n\t\t4: return end_sprites\n\t\t_: return null\n\n\n# ============================================================\n# creature_visual.gd - Applies variant sprites to an AnimatedSprite2D\n# ============================================================\n# extends Node2D\n#\n# @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D\n#\n# var current_variant: CreatureVariant\n# var current_stage: int = 0\n#\n#\n# func set_variant(variant: CreatureVariant) -> void:\n# \tcurrent_variant = variant\n# \t_update_sprites()\n#\n#\n# func set_stage(stage: int) -> void:\n# \tcurrent_stage = stage\n# \t_update_sprites()\n#\n#\n# func _update_sprites() -> void:\n# \tif not current_variant:\n# \t\treturn\n# \tvar frames := current_variant.get_sprites_for_stage(current_stage)\n# \tif frames:\n# \t\tsprite.sprite_frames = frames\n# \t\tsprite.play(\"default\")\n#\n#\n# ## Play a stage transition animation\n# func play_evolution_effects(new_stage: int) -> void:\n# \t# Flash white\n# \tvar tween := create_tween()\n# \ttween.tween_property(sprite, \"modulate\", Color.WHITE * 2.0, 0.3)\n# \ttween.tween_property(sprite, \"modulate\", Color.WHITE, 0.3)\n# \tawait tween.finished\n#\n# \tset_stage(new_stage)\n\n\n# ============================================================\n# Variant registry pattern:\n# ============================================================\n# @export var variants: Array[CreatureVariant]  ## Configured in editor\n#\n# func get_random_variant() -> CreatureVariant:\n# \treturn variants.pick_random()\n#\n# func get_variant_by_index(index: int) -> CreatureVariant:\n# \tif index >= 0 and index < variants.size():\n# \t\treturn variants[index]\n# \treturn variants[0]  ## Fallback to first variant",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": ["resource-state-signals"],
+  "required_assets": ["SpriteFrames resources for each variant and life stage"],
+  "asset_fallback": "Create simple SpriteFrames with 2-3 frame idle animations. Use different color tints for each variant (blue, green, red). Each life stage can be a scaled version of the same base art.",
+  "common_mistakes": [
+    "get_sprites_for_stage returns null for the EGG stage because eggs have a shared appearance - handle null return gracefully in the visual (keep current sprites or use a default egg sprite)",
+    "Variant index saved in save data does not match the array order after adding new variants - save the variant by name or ID rather than array index, or ensure the array order never changes",
+    "SpriteFrames animations do not play because the animation name is wrong - always use sprite.play('default') or check sprite_frames.get_animation_names() for available animations",
+    "All creatures look the same because the variant is shared instead of per-creature - assign a unique CreatureVariant to each creature instance at creation time"
+  ],
+  "verification": {
+    "scene_checks": [
+      "CreatureVariant resources have SpriteFrames assigned for each stage",
+      "Variant array is populated in the game scene",
+      "AnimatedSprite2D is accessible by the visual controller"
+    ],
+    "behavior_checks": [
+      "set_variant changes the visual appearance",
+      "set_stage swaps sprites to the correct life stage SpriteFrames",
+      "get_sprites_for_stage returns correct SpriteFrames per stage",
+      "Evolution effects play during stage transitions"
+    ],
+    "integration_checks": [
+      "Random variant is assigned at creature creation",
+      "Variant persists across save/load via index or name",
+      "Different creatures can have different variants simultaneously",
+      "Adding new variants does not break existing saves"
+    ]
+  },
+  "error_recovery": {
+    "Sprite is invisible after variant change": "Check that the SpriteFrames resource is not null and has at least one animation. Print sprite.sprite_frames to verify. Ensure sprite.play() is called after assignment.",
+    "Wrong variant loads from save": "Verify the saved variant index matches the current array order. Consider saving variant_name instead of index for robustness.",
+    "Evolution animation does not transition correctly": "Ensure play_evolution_effects awaits the tween before calling set_stage. The sprite swap should happen after the visual effect completes."
+  },
+  "adaptation_guide": [
+    "Add seasonal variants: Create variants tied to real-world seasons. Check the current date and offer seasonal variants during their season. Outside the season, they become rare collectibles.",
+    "Add breeding system: When two creatures have different variants, their offspring has a chance to inherit either parent's variant or produce a rare hybrid variant. Track variant genetics in a simple inheritance table.",
+    "Add variant-specific abilities: Each variant has a unique ability or stat modifier. Blue variants move faster, red variants have more health, etc. Display the variant bonus in the UI."
+  ]
+}

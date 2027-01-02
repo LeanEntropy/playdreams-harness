@@ -1,0 +1,51 @@
+{
+  "id": "modular-tile-construction",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/construction/build_layout.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# build_layout.gd - Grid-based modular construction layout\n# Tracks structure tiles and mounted parts on a Dictionary[Vector2i, ...] grid.\n# Supports adjacency checks, integrity validation, and part mounting.\n\nclass_name BuildLayout\nextends Resource\n\nconst TILE_SIZE: int = 128\n\n@export var structure_tiles: Dictionary = {}  ## { Vector2i: StructureTileData }\n@export var mounted_parts: Dictionary = {}  ## { Vector2i: MountedPartInfo }\n\n\n## Add a structure tile at a grid position\nfunc add_structure(pos: Vector2i, data: StructureTileData) -> void:\n\tstructure_tiles[pos] = data\n\n\n## Mount a part on an existing structure tile\nfunc mount_part(pos: Vector2i, part: MountedPartData) -> void:\n\tassert(has_structure_at(pos) and not has_mounted_part_at(pos))\n\tvar info := MountedPartInfo.new()\n\tinfo.part = part\n\tmounted_parts[pos] = info\n\n\n## Remove a structure tile (and its mounted part)\nfunc remove_structure(pos: Vector2i) -> void:\n\tif has_mounted_part_at(pos):\n\t\tmounted_parts.erase(pos)\n\tstructure_tiles.erase(pos)\n\n\n## Check if a structure tile exists at position\nfunc has_structure_at(pos: Vector2i) -> bool:\n\treturn structure_tiles.has(pos)\n\n\nfunc has_mounted_part_at(pos: Vector2i) -> bool:\n\treturn mounted_parts.has(pos)\n\n\n## Check if a new structure can be placed (must have adjacent neighbor)\nfunc can_build_at(pos: Vector2i) -> bool:\n\tif has_structure_at(pos):\n\t\treturn false\n\treturn has_neighbor(pos)\n\n\n## Check for cardinal neighbors (up/down/left/right)\nfunc has_neighbor(pos: Vector2i) -> bool:\n\tfor offset in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:\n\t\tif has_structure_at(pos + offset):\n\t\t\treturn true\n\treturn false\n\n\n## Get all cardinal neighbors that have structures\nfunc get_neighbors(pos: Vector2i) -> Array[Vector2i]:\n\tvar result: Array[Vector2i] = []\n\tfor offset in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:\n\t\tvar neighbor := pos + offset\n\t\tif has_structure_at(neighbor):\n\t\t\tresult.append(neighbor)\n\treturn result\n\n\n## Integrity check: find disconnected patches (BFS from origin)\nfunc integrity_check() -> Array[Array]:\n\tvar patches: Array[Array] = []\n\tvar visited: Array[Vector2i] = []\n\n\t# First patch starts from origin (driver seat)\n\tpatches.append(_flood_fill(Vector2i.ZERO, visited))\n\n\t# Find any remaining unvisited tiles\n\tfor tile in structure_tiles.keys():\n\t\tif tile not in visited:\n\t\t\tpatches.append(_flood_fill(tile, visited))\n\n\treturn patches\n\n\nfunc _flood_fill(start: Vector2i, visited: Array[Vector2i]) -> Array[Vector2i]:\n\tvar patch: Array[Vector2i] = [start]\n\tvar queue: Array[Vector2i] = [start]\n\tvisited.append(start)\n\n\twhile not queue.is_empty():\n\t\tvar current := queue.pop_front()\n\t\tfor neighbor in get_neighbors(current):\n\t\t\tif neighbor not in visited:\n\t\t\t\tvisited.append(neighbor)\n\t\t\t\tpatch.append(neighbor)\n\t\t\t\tqueue.append(neighbor)\n\n\treturn patch\n\n\n## Get total weight of all tiles and parts\nfunc get_total_weight() -> int:\n\tvar total := 0\n\tfor data in structure_tiles.values():\n\t\ttotal += data.weight\n\tfor info in mounted_parts.values():\n\t\ttotal += info.part.weight\n\treturn total\n\n\n# ============================================================\n# structure_tile_data.gd - Resource for a single structure tile type\n# ============================================================\n# class_name StructureTileData\n# extends Resource\n#\n# @export var tile_name: String\n# @export var hitpoints: int = 10\n# @export var weight: int = 5\n# @export var texture_stages: Array[Texture2D] = []  ## Damage stages\n#\n# func get_texture(damage_ratio: float) -> Texture2D:\n#     var index := int(damage_ratio * texture_stages.size())\n#     return texture_stages[clampi(index, 0, texture_stages.size() - 1)]\n\n\n# ============================================================\n# mounted_part_data.gd - Base Resource for mountable parts\n# ============================================================\n# class_name MountedPartData\n# extends Resource\n#\n# @export var part_name: String\n# @export var weight: int = 3\n# @export var power_required: int = 0\n# @export var texture: Texture2D\n#\n# func tick(_info: MountedPartInfo, _delta: float) -> void:\n#     pass  # Override in subclasses (guns, engines, generators)\n\n\n# ============================================================\n# mounted_part_info.gd - Instance data for a mounted part\n# ============================================================\n# class_name MountedPartInfo\n# extends RefCounted\n#\n# var part: MountedPartData\n# var enabled: bool = true\n# var live_data: Dictionary = {}  ## Runtime state (reload timers, targets, etc.)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Structure tiles can be simple colored squares (128x128). Different tile types use different colors. Mounted parts are smaller icons centered on their tile. Damage stages darken or crack the texture.",
+  "common_mistakes": [
+    "Building at non-adjacent positions because has_neighbor only checks cardinal directions - for diagonal adjacency, add diagonal offsets to the check",
+    "Integrity check crashes because Vector2i.ZERO has no structure - always ensure the origin tile exists before running integrity_check",
+    "Mounted part persists after its structure tile is removed - remove_structure must erase the mounted_part at the same position",
+    "Weight calculation is wrong because mounted_parts values are MountedPartInfo, not MountedPartData - access info.part.weight not info.weight",
+    "Grid positions use pixel coordinates instead of tile indices - always use Vector2i tile positions, convert to pixels with pos * TILE_SIZE for rendering"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "Can build structure at positions adjacent to existing tiles",
+      "Cannot build at positions without neighbors",
+      "Can mount parts on structure tiles, cannot mount on empty positions",
+      "Removing a structure removes its mounted part",
+      "Integrity check returns one patch when all tiles are connected, multiple patches when disconnected"
+    ],
+    "integration_checks": [
+      "Build mode UI reads can_build_at() to highlight valid positions",
+      "Rendering system reads structure_tiles and mounted_parts to display the grid",
+      "Damage system calls remove_structure and runs integrity_check to detach loose sections"
+    ]
+  },
+  "error_recovery": {
+    "Parts fall off for no reason": "Integrity check removes disconnected patches. If a tile between the origin and an extremity is destroyed, the extremity detaches. This is by design.",
+    "Cannot build anywhere": "Ensure at least one starting tile exists at Vector2i.ZERO. Without it, has_neighbor returns false for all positions.",
+    "Weight seems wrong": "Print all structure_tiles.values() weights and mounted_parts.values() part.weight to verify the sum."
+  },
+  "adaptation_guide": [
+    "Add rotation for mounted parts: Store a rotation Vector2i (UP/DOWN/LEFT/RIGHT) in MountedPartInfo. Rotate the part texture in the renderer.",
+    "Add tile health and damage stages: Track damage per tile in a separate Dictionary[Vector2i, float]. When damage exceeds hitpoints, remove the tile and run integrity_check.",
+    "Add build cost: Each StructureTileData and MountedPartData has a cost. The build UI checks CurrencyManager.can_afford before allowing placement."
+  ]
+}

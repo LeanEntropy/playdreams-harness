@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams UI Design Tokens",
+  "description": "Engine-agnostic, SEMANTIC design system shared by every screen (docs/ui/tokens.json). Compiled by ui-resolve into a Godot ui-spec's palette/typography/styles. No engine node types, no res:// paths — `font` is a semantic role the resolver maps to an engine font.",
+  "type": "object",
+  "properties": {
+    "palette": {
+      "type": "object",
+      "description": "Semantic color name -> hex (#RRGGBB or #RRGGBBAA).",
+      "additionalProperties": { "type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$" }
+    },
+    "typography": {
+      "type": "object",
+      "description": "Typographic role (title/body/button/...) -> { size, optional semantic font role }.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["size"],
+        "properties": {
+          "size": { "type": "integer", "minimum": 1 },
+          "font": { "type": "string", "description": "Semantic font role; ui-resolve maps it to an engine font path." }
+        },
+        "additionalProperties": false
+      }
+    },
+    "styles": {
+      "type": "object",
+      "description": "Semantic component styles (button/panel/...) referenced by element `style`.",
+      "additionalProperties": { "$ref": "#/definitions/token_style" }
+    },
+    "spacing": {
+      "type": "object",
+      "description": "Named spacing scale in px.",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "token_style": {
+      "type": "object",
+      "description": "A semantic component style. `fill` / `border.color` / `font_color` reference palette NAMES, not hex.",
+      "properties": {
+        "fill": { "type": "string", "description": "palette name for the background" },
+        "corner_radius": { "type": "integer", "minimum": 0 },
+        "border": {
+          "type": "object",
+          "properties": { "color": { "type": "string" }, "width": { "type": "integer", "minimum": 0 } },
+          "additionalProperties": false
+        },
+        "content_margin": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+        "font_color": { "type": "string", "description": "palette name" },
+        "shadow": {
+          "type": "object",
+          "description": "Drop shadow. `color` references a palette NAME (or hex); `size` = blur radius px; `offset` = [x,y] px. ui-resolve maps it to shadow_color/shadow_size/shadow_offset.",
+          "properties": {
+            "color": { "type": "string", "description": "palette name or hex" },
+            "size": { "type": "integer", "minimum": 0 },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          },
+          "additionalProperties": false
+        },
+        "states": {
+          "type": "object",
+          "properties": {
+            "hover": { "$ref": "#/definitions/token_style" },
+            "pressed": { "$ref": "#/definitions/token_style" },
+            "disabled": { "$ref": "#/definitions/token_style" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

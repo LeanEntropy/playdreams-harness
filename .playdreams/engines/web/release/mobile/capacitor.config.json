@@ -1,0 +1,11 @@
+{
+  "appId": "",
+  "appName": "",
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "hidden": true
+    }
+  }
+}

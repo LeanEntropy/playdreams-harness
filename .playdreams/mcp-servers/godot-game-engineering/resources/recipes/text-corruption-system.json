@@ -1,0 +1,66 @@
+{
+  "id": "text-corruption-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoload/corruption_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# corruption_manager.gd - Text corruption system with multiple character sets\n# Replaces normal characters with Unicode variants for horror/glitch effects.\n# Supports 4 corruption styles: unicode glitch, block art, symbols, and zalgo.\n# Corruption probability and intensity can be adjusted dynamically.\n# Register as an Autoload.\n\nextends Node\n\nsignal corruption_applied(original_text: String, corrupted_text: String)\n\n# Character replacement maps for each corruption style\nconst CORRUPTION_SETS: Dictionary = {\n\t\"unicode_glitch\": {\n\t\t\"a\": \"\\u0105\", \"b\": \"\\u04cd\", \"c\": \"\\u00e7\", \"d\": \"\\u0501\", \"e\": \"\\u00eb\",\n\t\t\"f\": \"\\u0192\", \"g\": \"\\u011f\", \"h\": \"\\u0127\", \"i\": \"\\u00ef\", \"j\": \"\\u029d\",\n\t\t\"k\": \"\\u0137\", \"l\": \"\\u0142\", \"m\": \"\\u0271\", \"n\": \"\\u0144\", \"o\": \"\\u00f8\",\n\t\t\"p\": \"\\u00fe\", \"q\": \"\\u024b\", \"r\": \"\\u0155\", \"s\": \"\\u015f\", \"t\": \"\\u0163\",\n\t\t\"u\": \"\\u00fc\", \"v\": \"\\u1e7f\", \"w\": \"\\u1e85\", \"x\": \"\\u1e8b\", \"y\": \"\\u00ff\",\n\t\t\"z\": \"\\u1e91\"\n\t},\n\t\"block_corruption\": {\n\t\t\"a\": \"\\u2588\", \"b\": \"\\u2593\", \"c\": \"\\u2592\", \"d\": \"\\u2591\",\n\t\t\"e\": \"\\u25a0\", \"f\": \"\\u25a1\", \"g\": \"\\u25aa\", \"h\": \"\\u25ab\",\n\t\t\"i\": \"\\u25ac\", \"j\": \"\\u25ad\", \"k\": \"\\u25ae\", \"l\": \"\\u25af\",\n\t\t\"m\": \"\\u25b2\", \"n\": \"\\u25b3\", \"o\": \"\\u25bc\", \"p\": \"\\u25bd\",\n\t\t\"q\": \"\\u25c6\", \"r\": \"\\u25c7\", \"s\": \"\\u25c8\", \"t\": \"\\u25c9\",\n\t\t\"u\": \"\\u25ca\", \"v\": \"\\u25cb\", \"w\": \"\\u25cc\", \"x\": \"\\u25ce\",\n\t\t\"y\": \"\\u25cf\", \"z\": \"\\u25d0\"\n\t},\n\t\"symbol_corruption\": {\n\t\t\"a\": \"\\u2200\", \"b\": \"\\u00df\", \"c\": \"\\u00a2\", \"d\": \"\\u2202\",\n\t\t\"e\": \"\\u20ac\", \"f\": \"\\u0192\", \"g\": \"\\u00b6\", \"h\": \"\\u210f\",\n\t\t\"i\": \"\\u00a1\", \"j\": \"\\u2206\", \"k\": \"\\u03ba\", \"l\": \"\\u03bb\",\n\t\t\"m\": \"\\u00b5\", \"n\": \"\\u03b7\", \"o\": \"\\u03a9\", \"p\": \"\\u03c0\",\n\t\t\"q\": \"\\u03b8\", \"r\": \"\\u00ae\", \"s\": \"\\u00a7\", \"t\": \"\\u2020\",\n\t\t\"u\": \"\\u03c5\", \"v\": \"\\u221a\", \"w\": \"\\u03c9\", \"x\": \"\\u03c7\",\n\t\t\"y\": \"\\u00a5\", \"z\": \"\\u03b6\"\n\t}\n}\n\n# Settings\nvar corruption_enabled: bool = false\nvar corruption_probability: float = 0.3  ## Per-word corruption chance (0.0-1.0)\nvar current_corruption_set: String = \"unicode_glitch\"\nvar corruption_intensity: float = 1.0  ## Multiplier for probability\n\n# Cache for consistent corruption of the same word\nvar _word_cache: Dictionary = {}\nconst MAX_CACHE_SIZE: int = 500\n\n\n## Apply corruption to a full text string (per-word basis)\nfunc apply_corruption(text: String) -> String:\n\tif not corruption_enabled:\n\t\treturn text\n\n\tvar words: PackedStringArray = text.split(\" \")\n\tvar result_words: PackedStringArray = []\n\n\tfor word in words:\n\t\tif should_corrupt_word():\n\t\t\tresult_words.append(corrupt_word(word))\n\t\telse:\n\t\t\tresult_words.append(word)\n\n\tvar result: String = \" \".join(result_words)\n\tif result != text:\n\t\tcorruption_applied.emit(text, result)\n\treturn result\n\n\n## Check if a word should be corrupted based on probability\nfunc should_corrupt_word() -> bool:\n\treturn randf() < (corruption_probability * corruption_intensity)\n\n\n## Corrupt every character in a word using the current set\nfunc corrupt_word(word: String) -> String:\n\tif word.is_empty():\n\t\treturn word\n\n\t# Check cache for consistency\n\tvar cache_key: String = word + \"_\" + current_corruption_set\n\tif _word_cache.has(cache_key):\n\t\treturn _word_cache[cache_key]\n\n\tvar char_map: Dictionary = CORRUPTION_SETS.get(current_corruption_set, {})\n\tvar result: String = \"\"\n\n\tfor i in word.length():\n\t\tvar ch: String = word[i]\n\t\tresult += char_map.get(ch.to_lower(), ch)\n\n\t# Cache with size limit\n\tif _word_cache.size() >= MAX_CACHE_SIZE:\n\t\t_word_cache.clear()\n\t_word_cache[cache_key] = result\n\n\treturn result\n\n\n## Change the active corruption style\nfunc set_corruption_style(style_name: String) -> void:\n\tif style_name in CORRUPTION_SETS:\n\t\tcurrent_corruption_set = style_name\n\t\t_word_cache.clear()\n\n\n## Configure corruption for progressive escalation\nfunc configure_for_level(level: int) -> void:\n\tmatch level:\n\t\t1:\n\t\t\tcorruption_enabled = false\n\t\t2:\n\t\t\tcorruption_enabled = true\n\t\t\tcorruption_probability = 0.1\n\t\t\tcurrent_corruption_set = \"unicode_glitch\"\n\t\t3:\n\t\t\tcorruption_enabled = true\n\t\t\tcorruption_probability = 0.3\n\t\t\tcurrent_corruption_set = \"block_corruption\"\n\t\t4:\n\t\t\tcorruption_enabled = true\n\t\t\tcorruption_probability = 0.5\n\t\t\tcurrent_corruption_set = \"symbol_corruption\"\n\t\t_:\n\t\t\tcorruption_enabled = true\n\t\t\tcorruption_probability = 0.7\n\t\t\tcurrent_corruption_set = \"symbol_corruption\"\n\n\n## Get available corruption style names\nfunc get_available_styles() -> Array[String]:\n\tvar styles: Array[String] = []\n\tfor key in CORRUPTION_SETS.keys():\n\t\tstyles.append(key)\n\treturn styles\n\n\n## Preview corruption for settings UI\nfunc preview(text: String, style: String = \"\") -> String:\n\tvar original_set: String = current_corruption_set\n\tvar original_enabled: bool = corruption_enabled\n\n\tif not style.is_empty():\n\t\tcurrent_corruption_set = style\n\tcorruption_enabled = true\n\n\tvar result: String = apply_corruption(text)\n\n\tcurrent_corruption_set = original_set\n\tcorruption_enabled = original_enabled\n\treturn result",
+  "project_godot_config": {
+    "autoloads": {
+      "CorruptionManager": "res://scripts/autoload/corruption_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "corruption_applied",
+      "from": "CorruptionManager",
+      "to": "Visual effects / glitch overlay",
+      "method_signature": "func _on_corruption_applied(original: String, corrupted: String) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Uses Unicode characters built into any standard font. For best results use a font with wide Unicode coverage (e.g., Noto Sans). Block corruption characters may need a monospace font.",
+  "common_mistakes": [
+    "Corruption characters do not render because the font lacks Unicode coverage - use a font like Noto Sans that includes Latin Extended and Box Drawing blocks",
+    "Corrupted text is different length than original because some Unicode chars are multi-byte - this breaks character-by-character comparison. Always validate against the original text, display the corrupted version.",
+    "Word cache grows unbounded causing memory leak - limit cache size and clear when changing corruption sets",
+    "Corruption probability > 1.0 when intensity multiplier is applied - clamp the final probability to 1.0",
+    "All words are corrupted making the game unreadable - keep probability low (0.1-0.3) for playable corruption. Reserve high values for dramatic moments."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CorruptionManager is registered as an Autoload",
+      "Game font supports the Unicode characters in all corruption sets"
+    ],
+    "behavior_checks": [
+      "apply_corruption replaces characters according to the selected set",
+      "should_corrupt_word respects probability setting",
+      "Cache returns consistent corruption for the same word",
+      "configure_for_level progressively increases corruption",
+      "preview shows corruption without changing active settings"
+    ],
+    "integration_checks": [
+      "Typing game displays corrupted text but validates against original",
+      "Progressive levels increase corruption probability and change styles",
+      "Horror effects trigger when corruption_applied signal fires",
+      "Settings UI lets player preview each corruption style"
+    ]
+  },
+  "error_recovery": {
+    "Characters display as boxes or question marks": "The font does not support the Unicode characters. Switch to Noto Sans or another font with wide Unicode coverage.",
+    "All text is corrupted immediately": "corruption_probability is too high. Set to 0.1-0.2 for subtle corruption. Check that intensity is not multiplying it above 1.0.",
+    "Performance drops with large text": "The character-by-character loop is O(n). For very large texts, consider corrupting only visible text or caching full-text results."
+  },
+  "adaptation_guide": [
+    "Add progressive word corruption: Instead of corrupting entire words, corrupt individual characters with increasing probability. Start by corrupting 1 character, then 2, etc.",
+    "Add screen glitch effects: When corruption_applied fires, trigger visual glitch overlays (screen shake, color shift, scanlines). Increase effect intensity with corruption_intensity.",
+    "Add reversible corruption: Let the player 'fix' corrupted words by typing them correctly. Track fixed_words count. Fixing all corrupted words completes a bonus objective."
+  ]
+}

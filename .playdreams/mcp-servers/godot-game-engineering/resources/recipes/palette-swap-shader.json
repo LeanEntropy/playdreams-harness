@@ -1,0 +1,58 @@
+{
+  "id": "palette-swap-shader",
+  "source": "tiny_crate",
+  "confidence": "verified",
+  "system": "visual",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "shader_palette": "shaders/palette_swap.gdshader",
+    "script_palette_manager": "scripts/visual/palette_manager.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# palette_swap.gdshader - Per-slot color replacement shader\n# Replaces specific source colors in a sprite with target colors.\n# Each slot maps one source color to one replacement color.\n# Ideal for character customization, team colors, or theme switching.\n# Ported from Tiny Crate's palette_swap pattern (Godot 3.x -> 4.6).\n\n# --- SHADER CODE (save as palette_swap.gdshader) ---\n# shader_type canvas_item;\n#\n# uniform vec4 color_0 : source_color = vec4(0.0);\n# uniform vec4 swap_0 : source_color = vec4(0.0);\n# uniform vec4 color_1 : source_color = vec4(0.0);\n# uniform vec4 swap_1 : source_color = vec4(0.0);\n# uniform vec4 color_2 : source_color = vec4(0.0);\n# uniform vec4 swap_2 : source_color = vec4(0.0);\n# uniform vec4 color_3 : source_color = vec4(0.0);\n# uniform vec4 swap_3 : source_color = vec4(0.0);\n# uniform float tolerance : hint_range(0.0, 0.1) = 0.01;\n#\n# void fragment() {\n# \tvec4 col = texture(TEXTURE, UV);\n# \tif (distance(col, color_0) < tolerance) { col = swap_0; }\n# \telse if (distance(col, color_1) < tolerance) { col = swap_1; }\n# \telse if (distance(col, color_2) < tolerance) { col = swap_2; }\n# \telse if (distance(col, color_3) < tolerance) { col = swap_3; }\n# \tCOLOR = col;\n# }\n\n# --- GDScript manager ---\n# palette_manager.gd - Manages palette swap shader uniforms from GDScript\n\nclass_name PaletteManager\nextends Node\n\n## A palette definition: maps slot names to source and swap colors.\nvar _palettes: Dictionary = {}  ## { palette_name: { slot_name: { source: Color, swap: Color } } }\n\n\n## Register a palette with named color slots.\nfunc register_palette(palette_name: String, slots: Dictionary) -> void:\n\t_palettes[palette_name] = slots\n\n\n## Apply a palette to a CanvasItem (Sprite2D, AnimatedSprite2D, etc.).\nfunc apply_palette(target: CanvasItem, palette_name: String) -> void:\n\tvar palette: Dictionary = _palettes.get(palette_name, {})\n\tvar mat := target.material as ShaderMaterial\n\tif not mat:\n\t\tpush_error(\"Target has no ShaderMaterial assigned\")\n\t\treturn\n\n\tvar index := 0\n\tfor slot_name: String in palette:\n\t\tvar slot: Dictionary = palette[slot_name]\n\t\tmat.set_shader_parameter(\"color_%d\" % index, slot[\"source\"])\n\t\tmat.set_shader_parameter(\"swap_%d\" % index, slot[\"swap\"])\n\t\tindex += 1\n\t\tif index >= 4:  # Shader supports 4 slots\n\t\t\tbreak\n\n\n## Change a single swap color at runtime (e.g., for customization UI).\nfunc set_swap_color(target: CanvasItem, slot_index: int, color: Color) -> void:\n\tvar mat := target.material as ShaderMaterial\n\tif mat:\n\t\tmat.set_shader_parameter(\"swap_%d\" % slot_index, color)\n\n\n## Create a unique material for a target so palette changes don't affect other instances.\nfunc make_unique(target: CanvasItem) -> void:\n\tif target.material:\n\t\ttarget.material = target.material.duplicate()",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "Pixel art sprites with distinct, non-anti-aliased colors for swapping"
+  ],
+  "asset_fallback": "Create a simple pixel art character with 4 distinct colors (hat, skin, shirt, pants). Each color must be exact (no gradients or anti-aliasing) for the shader to match them.",
+  "common_mistakes": [
+    "Anti-aliased sprites have blended edge pixels that don't match any source color - use pixel art with nearest-neighbor filtering, or increase tolerance",
+    "All instances share the same material - palette changes affect every sprite. Call make_unique() to duplicate the material per instance.",
+    "hint_color renamed to source_color in Godot 4.x - use 'source_color' hint in shader uniforms",
+    "Exact color matching fails due to floating point - add a tolerance uniform that uses distance() instead of == comparison",
+    "Too many color slots slow the shader - keep to 4-8 slots. For more, use a palette texture lookup instead."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Sprite has a ShaderMaterial with the palette_swap shader assigned",
+      "Source colors in the shader match the exact pixel colors in the sprite",
+      "Each instance that needs unique colors has make_unique() called"
+    ],
+    "behavior_checks": [
+      "apply_palette replaces source colors with swap colors",
+      "set_swap_color changes a single slot without affecting others",
+      "Pixels that don't match any source color are unchanged",
+      "Multiple instances can have different palettes simultaneously"
+    ],
+    "integration_checks": [
+      "Character customization UI lets players pick colors per slot",
+      "Team games assign team palette to player sprites",
+      "Enemy variants use palette swaps for visual differentiation",
+      "Palette selection persists across scenes via save data"
+    ]
+  },
+  "error_recovery": {
+    "Colors don't swap": "Check that the source color in the shader exactly matches the pixel color. Use a color picker tool on the sprite. Increase tolerance if needed.",
+    "Swap affects wrong pixels": "Two slots have similar source colors. Make source colors in the sprite art more distinct (at least 10% different per channel).",
+    "Performance issue with many sprites": "The shader runs per-pixel per-sprite. For hundreds of sprites, consider using a palette texture (1D gradient) instead of individual uniforms."
+  },
+  "adaptation_guide": [
+    "Add palette texture lookup: Instead of 4 uniform pairs, use a 1D texture where each pixel represents a color. Map source colors to texture coordinates for unlimited palette sizes.",
+    "Add animated palette cycling: Tween swap colors over time to create pulsing, rainbow, or damage flash effects without changing the sprite art.",
+    "Add palette unlocks: Store palettes as Resources. Players unlock new palettes through gameplay achievements. The customization screen shows locked palettes as greyed out.",
+    "Ported from Godot 3.x: Original used 'hint_color' (now 'source_color' in Godot 4.x). Exact color comparison replaced with distance() + tolerance for robustness."
+  ]
+}

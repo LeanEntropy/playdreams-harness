@@ -1,0 +1,75 @@
+{
+  "id": "player-state-manager",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/core/player_state_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# player_state_manager.gd - First-person player interaction state management\n# Handles transitions between walking, sitting at objects, and using keypads.\n# Saves/restores player position, rotation, and camera state on transitions.\n# Supports fade transitions for smooth state changes.\n\nclass_name PlayerStateManager\nextends Node\n\nsignal state_changed(old_state: int, new_state: int)\nsignal interaction_started\nsignal interaction_ended\n\nenum PlayerState { WALKING, SEATED, INTERACTING, CUSTOM }\n\n# Core references (set during initialization)\nvar player: CharacterBody3D\nvar head: Node3D\nvar camera: Camera3D\n\n# Current state\nvar current_state: PlayerState = PlayerState.WALKING\nvar _is_state_saved: bool = false\n\n# Saved state for restoration\nvar _saved_position: Vector3\nvar _saved_rotation: Vector3\nvar _saved_head_rotation: Vector3\nvar _saved_camera_position: Vector3\n\n\n## Initialize with required node references\nfunc initialize(player_ref: CharacterBody3D, head_ref: Node3D, camera_ref: Camera3D) -> void:\n\tplayer = player_ref\n\thead = head_ref\n\tcamera = camera_ref\n\n\n## Transition to seated state at a specific position\nfunc sit_at(seat_position: Vector3, seat_rotation: Vector3, camera_offset: Vector3 = Vector3.ZERO) -> void:\n\tif current_state != PlayerState.WALKING:\n\t\treturn\n\n\t_save_state()\n\tvar old_state := current_state\n\tcurrent_state = PlayerState.SEATED\n\n\t# Disable movement\n\t_set_player_active(false)\n\n\t# Teleport to seat\n\tif player:\n\t\tplayer.global_position = seat_position\n\t\tplayer.rotation = seat_rotation\n\tif camera and camera_offset != Vector3.ZERO:\n\t\tcamera.position = camera_offset\n\tif head:\n\t\thead.rotation = Vector3.ZERO\n\n\tinteraction_started.emit()\n\tstate_changed.emit(old_state, current_state)\n\n\n## Transition to interacting state (keypad, terminal, etc.)\nfunc start_interaction(interaction_position: Vector3, interaction_rotation: Vector3) -> void:\n\tif current_state != PlayerState.WALKING:\n\t\treturn\n\n\t_save_state()\n\tvar old_state := current_state\n\tcurrent_state = PlayerState.INTERACTING\n\n\t_set_player_active(false)\n\n\tif player:\n\t\tplayer.global_position = interaction_position\n\t\tplayer.rotation = interaction_rotation\n\tif head:\n\t\thead.rotation = Vector3.ZERO\n\n\tinteraction_started.emit()\n\tstate_changed.emit(old_state, current_state)\n\n\n## Return to walking from any interaction state\nfunc return_to_walking() -> void:\n\tif current_state == PlayerState.WALKING:\n\t\treturn\n\n\tvar old_state := current_state\n\tcurrent_state = PlayerState.WALKING\n\n\t_restore_state()\n\t_set_player_active(true)\n\n\tinteraction_ended.emit()\n\tstate_changed.emit(old_state, current_state)\n\n\n## Handle exit input (call from _unhandled_input)\nfunc handle_exit_input(event: InputEvent) -> bool:\n\tif event is InputEventKey and event.pressed and not event.echo:\n\t\tif event.physical_keycode == KEY_TAB or event.physical_keycode == KEY_ESCAPE:\n\t\t\tif current_state != PlayerState.WALKING:\n\t\t\t\treturn_to_walking()\n\t\t\t\treturn true\n\treturn false\n\n\n## State queries\nfunc is_walking() -> bool:\n\treturn current_state == PlayerState.WALKING\n\nfunc is_busy() -> bool:\n\treturn current_state != PlayerState.WALKING\n\nfunc can_interact() -> bool:\n\treturn current_state == PlayerState.WALKING\n\n\n## Save the current player transform\nfunc _save_state() -> void:\n\tif _is_state_saved:\n\t\treturn\n\tif player:\n\t\t_saved_position = player.global_position\n\t\t_saved_rotation = player.rotation\n\tif head:\n\t\t_saved_head_rotation = head.rotation\n\tif camera:\n\t\t_saved_camera_position = camera.position\n\t_is_state_saved = true\n\n\n## Restore the saved player transform\nfunc _restore_state() -> void:\n\tif not _is_state_saved:\n\t\treturn\n\tif player:\n\t\tplayer.global_position = _saved_position\n\t\tplayer.rotation = _saved_rotation\n\tif head:\n\t\thead.rotation = _saved_head_rotation\n\tif camera:\n\t\tcamera.position = _saved_camera_position\n\t_is_state_saved = false\n\n\nfunc _set_player_active(active: bool) -> void:\n\tif player and \"is_active\" in player:\n\t\tplayer.is_active = active\n\tif head and \"can_move_camera\" in head:\n\t\thead.can_move_camera = active\n\n\n# ============================================================\n# Usage:\n# ============================================================\n# func _ready() -> void:\n#     var psm = $PlayerStateManager\n#     psm.initialize($Player, $Player/Head, $Player/Head/Camera)\n#\n# func interact_with_computer(pc: Node3D) -> void:\n#     var transform = pc.get_interaction_transform()\n#     $PlayerStateManager.sit_at(\n#         transform.origin,\n#         Vector3(0, transform.basis.get_euler().y, 0),\n#         Vector3(0, -0.3, 0)\n#     )\n#\n# func _unhandled_input(event: InputEvent) -> void:\n#     if $PlayerStateManager.handle_exit_input(event):\n#         return  # Input was consumed",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "state_changed",
+      "from": "PlayerStateManager",
+      "to": "UI / input forwarding system",
+      "method_signature": "func _on_state_changed(old_state: int, new_state: int) -> void"
+    },
+    {
+      "signal": "interaction_started",
+      "from": "PlayerStateManager",
+      "to": "Interaction prompt UI",
+      "method_signature": "func _on_interaction_started() -> void"
+    },
+    {
+      "signal": "interaction_ended",
+      "from": "PlayerStateManager",
+      "to": "Interaction prompt UI",
+      "method_signature": "func _on_interaction_ended() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Works with any CharacterBody3D player controller. Interaction points are defined by Marker3D nodes on interactable objects.",
+  "common_mistakes": [
+    "Player teleports to wrong position because global_position is used when local was expected - always use global_position for world-space teleportation",
+    "Head rotation is not restored causing the camera to face the wrong direction after standing up - save and restore head.rotation alongside player position",
+    "State is saved multiple times because _save_state is called without checking _is_state_saved - this overwrites the original position with the interaction position",
+    "Player can interact while already interacting because current_state check is missing - guard all interaction methods with if current_state != PlayerState.WALKING: return",
+    "Movement remains disabled after exiting interaction because _set_player_active(true) was not called - always restore active state in return_to_walking"
+  ],
+  "verification": {
+    "scene_checks": [
+      "PlayerStateManager is in the scene tree with valid references",
+      "Interactable objects have Marker3D children for positioning",
+      "Player has is_active property, head has can_move_camera property"
+    ],
+    "behavior_checks": [
+      "sit_at teleports player and disables movement",
+      "return_to_walking restores exact original position and rotation",
+      "Cannot start a new interaction while already in one",
+      "Tab/Escape key exits any interaction state",
+      "State signals fire with correct old/new values"
+    ],
+    "integration_checks": [
+      "Computer interaction seats the player and enables monitor",
+      "Keypad interaction positions the player facing the keypad",
+      "Exit prompt shows while in non-walking state",
+      "Input forwarding activates only when seated/interacting"
+    ]
+  },
+  "error_recovery": {
+    "Player is stuck in interaction state": "Call return_to_walking() manually. Check that _is_state_saved is true before restore. Add a debug key to force-reset the state.",
+    "Camera position is wrong after returning": "The camera offset may not have been saved. Ensure _save_state captures camera.position before the interaction modifies it.",
+    "Player falls through floor after teleportation": "CharacterBody3D may need a frame to settle after position change. Add a brief delay or call move_and_slide() once after teleporting."
+  },
+  "adaptation_guide": [
+    "Add fade transitions: Before teleporting, fade the screen to black. After positioning, fade back in. Use a ColorRect with alpha tweening as an overlay.",
+    "Add third-person support: Instead of teleporting, tween the player to the seat position over 0.5 seconds. The camera follows smoothly, showing the player sitting down.",
+    "Add interaction queue: If the player tries to interact while busy, queue the interaction. Process it when the current interaction ends. Prevents lost inputs."
+  ]
+}

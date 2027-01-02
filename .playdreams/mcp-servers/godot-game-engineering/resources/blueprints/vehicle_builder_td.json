@@ -1,0 +1,149 @@
+{
+  "genre_id": "vehicle_builder_td",
+  "game_design_genre_id": "casual/arcade/tower-defense",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "modular-tile-construction",
+      "role": "Grid-based vehicle construction: snap parts to tiles, integrity checks, damage per-tile"
+    },
+    {
+      "id": "power-management-system",
+      "role": "Power production, consumption, and storage tracking across vehicle parts with tick-based updates"
+    },
+    {
+      "id": "procedural-corridor-generator",
+      "role": "Procedural level generation with branching corridors, ore placement, and difficulty tuning"
+    },
+    {
+      "id": "auto-aim-turret-los",
+      "role": "Rotating turrets with automatic target acquisition, line-of-sight checks, and fire rate cooldowns"
+    },
+    {
+      "id": "wave-spawn-system",
+      "role": "Wave-based enemy spawning from corridor endpoints with escalating difficulty"
+    }
+  ],
+  "collision_layers": {
+    "vehicle": 1,
+    "level": 2,
+    "enemies": 3,
+    "ground_enemies": 4,
+    "pickup": 9,
+    "ore_tile": 10,
+    "clouds": 11,
+    "drill": 12
+  },
+  "input_actions": {
+    "forward": {
+      "keyboard": "W, Up Arrow",
+      "description": "Drive vehicle forward"
+    },
+    "backward": {
+      "keyboard": "S, Down Arrow",
+      "description": "Drive vehicle backward"
+    },
+    "turn_left": {
+      "keyboard": "A, Left Arrow",
+      "description": "Turn vehicle left"
+    },
+    "turn_right": {
+      "keyboard": "D, Right Arrow",
+      "description": "Turn vehicle right"
+    },
+    "brake": {
+      "keyboard": "Space",
+      "description": "Apply brakes / stop vehicle"
+    }
+  },
+  "physics": {
+    "gravity": 0.0,
+    "notes": "Top-down 2D with zero gravity. Vehicle uses CharacterBody2D with custom steering. Enemies use pathfinding or direct pursuit. Turrets rotate independently of vehicle hull."
+  },
+  "autoloads": {
+    "GameData": {
+      "path": "*res://global/game_data.tscn",
+      "purpose": "Persistent game data: unlocked parts, currencies, campaign progress"
+    },
+    "EventManager": {
+      "path": "*res://global/event_manager.gd",
+      "purpose": "Global event bus for part_damaged, enemy_killed, wave_started, resource_collected"
+    },
+    "Global": {
+      "path": "*res://global/global.gd",
+      "purpose": "General utility functions and shared state"
+    },
+    "GameConstants": {
+      "path": "*res://global/game_constants.tscn",
+      "purpose": "Balance constants: part stats, enemy stats, wave scaling formulas"
+    },
+    "CollisionLayers": {
+      "path": "*res://global/collision_layers.gd",
+      "purpose": "Named collision layer constants for readable layer assignments"
+    },
+    "SceneManager": {
+      "path": "*res://global/scene_manager.tscn",
+      "purpose": "Scene transitions between main menu, build mode, and combat"
+    },
+    "AudioManager": {
+      "path": "*res://global/audio_manager.gd",
+      "purpose": "Pooled audio with distance-based priority for explosion and impact sounds"
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "modular-tile-construction",
+    "power-management-system",
+    "auto-aim-turret-los",
+    "procedural-corridor-generator",
+    "wave-spawn-system"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "window_width_override": 1152,
+    "window_height_override": 648,
+    "stretch_mode": "viewport",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://main_menu/main_menu.tscn",
+    "main_scene_script": "extends Control\n\nfunc _ready() -> void:\n\t%PlayButton.pressed.connect(_on_play)\n\t%BuildButton.pressed.connect(_on_build)\n\t%QuitButton.pressed.connect(_on_quit)\n\nfunc _on_play() -> void:\n\tSceneManager.change_scene(\"res://level/level.tscn\")\n\nfunc _on_build() -> void:\n\tSceneManager.change_scene(\"res://build_mode/build_mode.tscn\")\n\nfunc _on_quit() -> void:\n\tget_tree().quit()",
+    "scene_hierarchy": {
+      "MainMenu (Control)": [
+        "Background (TextureRect)",
+        "VBoxContainer -> PlayButton, BuildButton, QuitButton"
+      ],
+      "BuildMode (Node2D)": [
+        "VehicleGrid (Node2D) - grid of part slots",
+        "PartPalette (Control) - available parts to drag onto grid",
+        "StatsPanel (Control) - power budget, weight, durability display",
+        "ConfirmButton (Button)"
+      ],
+      "Level (Node2D)": [
+        "ProceduralMap (TileMapLayer) - generated corridors and walls",
+        "OreDeposits (Node2D) - mineable resources",
+        "Vehicle (CharacterBody2D) -> Parts (Node2D, child parts), Camera2D",
+        "EnemyRoot (Node2D) - spawned enemies",
+        "Minimap (SubViewport + TextureRect)"
+      ],
+      "VehiclePart (Node2D)": [
+        "Sprite2D (part visual)",
+        "CollisionShape2D (part hitbox)",
+        "HealthComponent (Node)",
+        "PowerComponent (Node) - production or consumption"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not recalculating power budget after adding/removing parts - vehicle runs with negative power",
+    "Placing turrets without LOS check - they shoot through vehicle parts",
+    "Forgetting to update collision shape after modular construction - hitbox doesn't match visual",
+    "Spawning enemies before corridor generation completes - enemies appear in walls"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic",
+    "game-over-screen"
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "id": "godotshaders-color-grading",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/color_grading.gd",
+    "shader": "shaders/palette_swap.gdshader"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "ColorGradingLayer",
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "GradingRect",
+        "properties": {
+          "anchors_preset": 15,
+          "mouse_filter": 2
+        },
+        "notes": "For screen-wide color effects. Sprite-level effects apply directly to Sprite2D."
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# color_grading.gd\n# Color grading, palette, and dithering shaders from GodotShaders.com\n# All canvas_item shaders — web compatible.\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. PixelDither - Color quantizer with palette (9,114 votes)\n#    SOURCE: https://godotshaders.com/shader/pixeldither-color-quantizer-with-palette-support/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2025/05/Captura-de-pantalla-6.jpg\n#    Author: annie | License: CC0 | Web: YES\n#    Palette-based color quantization + optional ordered dithering.\n#    For ColorRect: use SCREEN_TEXTURE instead of TEXTURE.\n#    Key uniforms:\n#      palette_texture (sampler2D) - palette PNG (Lospec compatible)\n#      dither_strength (float 0-1)\n#      color_depth (int) - number of colors to quantize to\n#\n# 2. Palette Swap no recolor/recolor (5,154 votes)\n#    SOURCE: https://godotshaders.com/shader/palette-swap-no-recolor-recolor/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/Annotation-2021-03-13-224112.png\n#    Author: Exuin | License: CC0 | Web: YES\n#    Two palette swap modes. UV-based palette texture lookup. Alpha preserved.\n#    Key uniforms:\n#      palette_texture (sampler2D)\n#      palette_index (int) - which row of the palette to use\n#\n# 3. Earthbound battle background (3,133 votes)\n#    SOURCE: https://godotshaders.com/shader/earthbound-like-battle-background-shader-w-scroll-effect-and-palette-cycling/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/SquareAndCircles-2.gif\n#    Author: r3tr0_dev | License: see page | Web: YES\n#    Horizontal/vertical oscillation, infinite scrolling, palette cycling.\n#    Apply to TextureRect. Use grayscale texture + gradient for palette cycling.\n#    Texture import: Repeat enabled, Filter disabled.\n#    Key uniforms:\n#      scroll_speed (vec2)\n#      oscillation_x (float), oscillation_y (float)\n#      palette_texture (sampler2D) - gradient for cycling\n#\n# 4. Arbitrary Color Reduction + Palette Dithering (2,081 votes)\n#    SOURCE: https://godotshaders.com/shader/arbitrary-color-reduction-ordered-dithering/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/dither-2.png\n#    Author: markdibarry | License: MIT | Web: YES\n#    Quantize, Dither, Adjustment, Palette mapping. Bayer 2x2/4x4/8x8.\n#    World/local-space pixel snapping. Sprite2D, TextureRect, ColorRect, Meshes.\n#    Key uniforms:\n#      quantize_steps (int) - color depth\n#      dither_pattern (int) - 0=2x2, 1=4x4, 2=8x8\n#      palette_texture (sampler2D)\n#\n# 5. Game Boy Palette Overlay (1,106 votes)\n#    SOURCE: https://godotshaders.com/shader/game-boy-palette-overlay/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/pal-overlay-2.gif\n#    Author: datagoblin | License: see page | Web: YES (hint_screen_texture)\n#    Maps screen to 4-color Game Boy output. Custom 4x1 pixel PNG palettes.\n#    BackBufferCopy needed when stacking screen-reading shaders.\n#    Key uniforms:\n#      palette_texture (sampler2D) - 4x1 pixel PNG with 4 colors\n#      brightness (float 0-1)\n#\n# 6. 2D Cel/Toon Shader v2 Plus (10,123 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-cel-toon-shader-v2-plus/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    2D cel shading with configurable light/shadow bands.\n#    Key uniforms: light_color, shadow_color, outline_width, band_count\n#\n# 7. Palette shader lospec compatible (434 votes)\n#    SOURCE: https://godotshaders.com/shader/palette-shader-lospec-compatible/\n#    Web: YES (canvas_item) | License: see page\n#    Palette shader compatible with Lospec palette format.\n#\n# 8. Palette Swap using two textures (430 votes)\n#    SOURCE: https://godotshaders.com/shader/palette-swap-using-two-textures/\n#    Web: YES (canvas_item) | License: see page\n#    Palette swap using two texture inputs.\n#\n# 9. 3D Post-Processing Dithering + Color Palettes (439 votes)\n#    SOURCE: https://godotshaders.com/shader/extensible-color-palette-for-vulkan/\n#    Web: YES (canvas_item) | License: see page\n#    3D post-processing with dithering + color palettes.\n\nextends Node\n\n@onready var grading_rect: ColorRect = $GradingRect\n\n\n## Apply screen-wide palette/dithering (e.g., Game Boy green)\nfunc apply_gameboy_palette(palette_texture: Texture2D, brightness: float = 0.5) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/game-boy-palette-overlay/\n\t# palette_texture: 4x1 pixel PNG with 4 colors (lightest to darkest)\n\t# If stacking with other screen-reading shaders, add BackBufferCopy node\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/gameboy_palette.gdshader\")\n\tif palette_texture:\n\t\tmat.set_shader_parameter(\"palette_texture\", palette_texture)\n\tmat.set_shader_parameter(\"brightness\", brightness)\n\tgrading_rect.material = mat\n\n\n## Apply PixelDither color quantization (great for retro/pixel aesthetic)\nfunc apply_pixel_dither(\n\tpalette_texture: Texture2D = null,\n\tdither_strength: float = 0.5\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/pixeldither-color-quantizer-with-palette-support/\n\t# For ColorRect, the shader should use SCREEN_TEXTURE not TEXTURE\n\t# Lospec palettes (https://lospec.com/palette-list) work directly\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/pixeldither.gdshader\")\n\tif palette_texture:\n\t\tmat.set_shader_parameter(\"palette_texture\", palette_texture)\n\tmat.set_shader_parameter(\"dither_strength\", dither_strength)\n\tgrading_rect.material = mat\n\n\n## Apply palette swap to a sprite (change character colors for teams/variants)\nfunc apply_palette_swap_sprite(\n\tsprite: Sprite2D,\n\tpalette_texture: Texture2D,\n\tpalette_row: int = 0\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/palette-swap-no-recolor-recolor/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/palette_swap.gdshader\")\n\tmat.set_shader_parameter(\"palette_texture\", palette_texture)\n\tmat.set_shader_parameter(\"palette_index\", palette_row)\n\tsprite.material = mat\n\n\n## Apply Earthbound battle background to a TextureRect\nfunc apply_earthbound_background(\n\trect: TextureRect,\n\toscillation_speed: float = 3.0,\n\tscroll_speed: Vector2 = Vector2(0.5, 0.0)\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/earthbound-like-battle-background-shader-w-scroll-effect-and-palette-cycling/\n\t# IMPORTANT: In Import settings for the texture:\n\t#   - Repeat: Enabled\n\t#   - Filter: Disabled\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/earthbound_bg.gdshader\")\n\tmat.set_shader_parameter(\"oscillation_x\", oscillation_speed)\n\tmat.set_shader_parameter(\"oscillation_y\", oscillation_speed * 0.5)\n\tmat.set_shader_parameter(\"scroll_speed\", scroll_speed)\n\trect.material = mat\n\n\n## Apply 2D toon/cel shading to sprites\nfunc apply_toon_shader(\n\tsprite: CanvasItem,\n\tlight_color: Color = Color.WHITE,\n\tshadow_color: Color = Color(0.2, 0.2, 0.4),\n\tbands: int = 3\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/2d-cel-toon-shader-v2-plus/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/toon_2d.gdshader\")\n\tmat.set_shader_parameter(\"light_color\", light_color)\n\tmat.set_shader_parameter(\"shadow_color\", shadow_color)\n\tmat.set_shader_parameter(\"band_count\", bands)\n\tsprite.material = mat\n\n\n## Apply Bayer dithering for retro-era color depth\nfunc apply_bayer_dither(\n\tnode: CanvasItem,\n\tquantize_steps: int = 4,\n\tdither_pattern: int = 1  ## 0=2x2, 1=4x4, 2=8x8\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/arbitrary-color-reduction-ordered-dithering/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/bayer_dither.gdshader\")\n\tmat.set_shader_parameter(\"quantize_steps\", quantize_steps)\n\tmat.set_shader_parameter(\"dither_pattern\", dither_pattern)\n\tnode.material = mat\n\n\n## Remove color grading effect\nfunc remove_effect() -> void:\n\tgrading_rect.material = null",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "Game Boy shader: 4x1 pixel PNG palette texture (create in any image editor)",
+    "PixelDither: palette PNG from Lospec (https://lospec.com/palette-list) or custom",
+    "Palette swap: palette texture with original colors in row 0, alternates in rows 1+",
+    "Earthbound background: tileable grayscale texture with Repeat=ON, Filter=OFF in Import"
+  ],
+  "asset_fallback": "The Earthbound and toon shaders are procedural and need no textures. Palette shaders need palette textures — without them they default to a basic quantization or show no effect. Create simple palette PNGs using any pixel art software (e.g., Aseprite, GIMP).",
+  "common_mistakes": [
+    "PixelDither shader on ColorRect uses TEXTURE but needs SCREEN_TEXTURE — when applying to a ColorRect for full-screen effect, the shader's texture sampling must use SCREEN_TEXTURE not TEXTURE. Read the shader's note on the page about this distinction.",
+    "Earthbound texture not set to Repeat=Enabled in Import — without repeat mode, the scrolling background shows black instead of tiling. Change in the Import dock with the texture selected.",
+    "Game Boy palette PNG filter not disabled — palette textures must have Filter=Disabled (nearest-neighbor) in Import settings. Linear filtering causes color bleeding between palette entries.",
+    "Stacking two screen-reading canvas_item shaders without BackBufferCopy — when using hint_screen_texture in two stacked ColorRects, add a BackBufferCopy between them to prevent the second from reading the first's own output.",
+    "Palette swap row index out of bounds — if palette_index exceeds the number of rows in the palette texture, the shader returns garbage colors. Clamp the index to the palette height."
+  ],
+  "verification": {
+    "scene_checks": [
+      "GradingRect is full-rect ColorRect with mouse_filter = IGNORE",
+      "Palette textures have Filter=Disabled in Import settings",
+      "Earthbound texture has Repeat=Enabled in Import settings"
+    ],
+    "behavior_checks": [
+      "Game Boy shader: scene renders in 4-color palette",
+      "Palette swap: sprite changes to the specified palette row colors",
+      "Earthbound background: oscillating waves and scrolling animation visible",
+      "Toon shader: visible light/shadow banding on sprites"
+    ],
+    "integration_checks": [
+      "Color grading does not affect UI layer (apply only below HUD CanvasLayer)",
+      "Palette swap works correctly on animated sprites (AnimatedSprite2D)",
+      "Bayer dither world-space mode doesn't shift with camera movement"
+    ]
+  },
+  "error_recovery": {
+    "Game Boy shader shows wrong colors": "The palette texture must be 4x1 pixels exactly with 4 distinct colors ordered from darkest to lightest (or vice versa, check the shader's expected order). Also ensure Filter=Disabled in Import.",
+    "Palette swap shows no color change": "Verify palette_index is not 0 if row 0 is the original colors. Row 0 = original palette, row 1+ = swap palettes. Also check that the shader file is the Godot 4 version (source_color hints).",
+    "Earthbound background shows black borders": "Texture Repeat is disabled in Import. Select the texture in FileSystem, open Import tab, enable Repeat, and reimport.",
+    "PixelDither has no effect on ColorRect": "ColorRect does not have a TEXTURE to sample by default. The shader needs to use SCREEN_TEXTURE (hint_screen_texture) for full-screen application. Check the shader's usage notes on the GodotShaders page."
+  },
+  "adaptation_guide": [
+    "Team colors: For multiplayer games, give each player sprite a separate ShaderMaterial with palette_swap. Define a palette PNG where row 0=default, rows 1-4=team colors (red, blue, green, yellow). Set palette_index to player.team_id.",
+    "Night vision: Apply PixelDither with a green 4-color palette (black, dark green, medium green, bright green). Combine with a color vignette in dark grey for full night vision effect.",
+    "Game Boy commemorative mode: Apply Game Boy Palette Overlay with Nintendo's actual DMG palette (hex: #0f380f, #306230, #8bac0f, #9bbc0f). Great for special achievement unlocks.",
+    "JRPG battle transitions: Use Earthbound background shader on a ColorRect that slides in during battle entry. Animate oscillation from 0 to 3 over 0.5s for the warp-in effect.",
+    "Retroization toggle: Let players switch between native rendering and retroization (PixelDither + Bayer dither) in accessibility/visual settings. Store the preference and reapply on scene load."
+  ],
+  "tags": [
+    "background",
+    "battle",
+    "color",
+    "color palette",
+    "dither",
+    "dithering",
+    "earthbound",
+    "gameboy",
+    "lospec",
+    "oklch",
+    "palette",
+    "palette swap",
+    "palette-swap",
+    "pixel-art",
+    "post process",
+    "post processing",
+    "posterization",
+    "ps1",
+    "psx",
+    "retro",
+    "sprite",
+    "wobble"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/pixeldither-color-quantizer-with-palette-support/",
+    "https://godotshaders.com/shader/palette-swap-no-recolor-recolor/",
+    "https://godotshaders.com/shader/earthbound-like-battle-background-shader-w-scroll-effect-and-palette-cycling/",
+    "https://godotshaders.com/shader/arbitrary-color-reduction-ordered-dithering/",
+    "https://godotshaders.com/shader/game-boy-palette-overlay/",
+    "https://godotshaders.com/shader/palette-shader-lospec-compatible/",
+    "https://godotshaders.com/shader/palette-swap-using-two-textures/",
+    "https://godotshaders.com/shader/extensible-color-palette-for-vulkan/",
+    "https://godotshaders.com/shader/oklch-posterization-color-palette-shader/",
+    "https://godotshaders.com/shader/palette-swap-post-process-image-parametrized/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2025/05/Captura-de-pantalla-6.jpg",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Annotation-2021-03-13-224112.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/SquareAndCircles-2.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/dither-2.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/pal-overlay-2.gif"
+  ]
+}

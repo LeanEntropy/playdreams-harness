@@ -1,0 +1,83 @@
+{
+  "id": "component-combat-hitbox-hurtbox",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_health": "scripts/components/health_component.gd",
+    "script_attack_data": "scripts/components/attack_data.gd",
+    "script_hitbox": "scripts/components/hitbox.gd",
+    "script_hurtbox": "scripts/components/hurtbox.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# health_component.gd - Reusable health component for any entity\n# Attach as a child node to any CharacterBody2D that needs health.\n# Manages current_health, damage, death, invincibility frames, and knockback.\n# Decoupled from the entity - communicates via signals.\n\nclass_name HealthComponent\nextends Node\n\nsignal health_changed(current: int, maximum: int)\nsignal damaged(attack_data: AttackData, source: Node)\nsignal died(source: Node)\n\n@export var max_health: int = 10\n@export var iframes_enabled: bool = true\n@export var iframe_duration: float = 0.5\n@export var flicker_on_iframes: bool = true\n@export var flicker_interval: float = 0.08\n@export var flicker_sprite: Node2D  ## Sprite to toggle visibility during iframes\n@export var apply_knockback: bool = true\n@export var knockback_resistance: float = 0.0  ## 0-1, reduces knockback force\n\nvar current_health: int\nvar invulnerable: bool = false\nvar _declared_dead: bool = false\nvar _iframe_timer: Timer\nvar _flicker_timer: Timer\n\n\nfunc _ready() -> void:\n\tcurrent_health = max_health\n\n\t_iframe_timer = Timer.new()\n\t_iframe_timer.one_shot = true\n\t_iframe_timer.timeout.connect(_end_iframes)\n\tadd_child(_iframe_timer)\n\n\t_flicker_timer = Timer.new()\n\t_flicker_timer.timeout.connect(_tick_flicker)\n\tadd_child(_flicker_timer)\n\n\nfunc take_damage(attack_data: AttackData, source: Node) -> void:\n\tif _declared_dead or (iframes_enabled and invulnerable):\n\t\treturn\n\n\tvar dmg: int = attack_data.damage\n\tcurrent_health = clampi(current_health - dmg, 0, max_health)\n\thealth_changed.emit(current_health, max_health)\n\tdamaged.emit(attack_data, source)\n\n\tif iframes_enabled:\n\t\t_begin_iframes()\n\n\t# Apply knockback to parent if it has the method\n\tif apply_knockback and attack_data.knockback != Vector2.ZERO:\n\t\tvar parent := get_parent()\n\t\tif parent and parent.has_method(\"apply_knockback\"):\n\t\t\tvar dir_x := 1.0\n\t\t\tif source is Node2D and parent is Node2D:\n\t\t\t\tdir_x = signf(parent.global_position.x - source.global_position.x)\n\t\t\t\tif dir_x == 0.0:\n\t\t\t\t\tdir_x = 1.0\n\t\t\tvar kb := Vector2(dir_x * attack_data.knockback.x, -attack_data.knockback.y)\n\t\t\tvar resist := 1.0 - clampf(knockback_resistance, 0.0, 1.0)\n\t\t\tparent.apply_knockback(source, kb * resist)\n\n\tif current_health <= 0:\n\t\t_declared_dead = true\n\t\tdied.emit(source)\n\n\nfunc heal(amount: int) -> void:\n\tcurrent_health = mini(current_health + amount, max_health)\n\thealth_changed.emit(current_health, max_health)\n\n\nfunc _begin_iframes() -> void:\n\tinvulnerable = true\n\t_iframe_timer.wait_time = iframe_duration\n\t_iframe_timer.start()\n\tif flicker_on_iframes and flicker_sprite:\n\t\t_flicker_timer.wait_time = flicker_interval\n\t\t_flicker_timer.start()\n\n\nfunc _end_iframes() -> void:\n\tinvulnerable = false\n\t_flicker_timer.stop()\n\tif flicker_sprite:\n\t\tflicker_sprite.visible = true\n\n\nfunc _tick_flicker() -> void:\n\tif flicker_sprite and invulnerable:\n\t\tflicker_sprite.visible = not flicker_sprite.visible\n\n\n# ============================================================\n# attack_data.gd - Resource defining attack properties\n# ============================================================\n# class_name AttackData\n# extends Resource\n#\n# @export var damage: int = 1\n# @export var knockback: Vector2 = Vector2.ZERO  ## (horizontal, vertical)\n# @export var hitstun: float = 0.0  ## Seconds target is stunned\n# @export var damage_type: String = \"physical\"\n\n\n# ============================================================\n# hitbox.gd - Area2D that deals damage to overlapping hurtboxes\n# ============================================================\n# class_name Hitbox\n# extends Area2D\n#\n# @export var attack_data: AttackData\n# @export var one_shot: bool = false  ## If true, only damages once then disables\n#\n# var _owner_node: Node\n# var _hit_targets: Array[Area2D] = []\n#\n#\n# func _ready() -> void:\n#     _owner_node = get_parent()\n#     area_entered.connect(_on_area_entered)\n#\n#\n# func _on_area_entered(area: Area2D) -> void:\n#     if area is Hurtbox and area not in _hit_targets:\n#         _hit_targets.append(area)\n#         area.receive_hit(attack_data, _owner_node)\n#         if one_shot:\n#             set_deferred(\"monitoring\", false)\n\n\n# ============================================================\n# hurtbox.gd - Area2D that receives hits and forwards to HealthComponent\n# ============================================================\n# class_name Hurtbox\n# extends Area2D\n#\n# @export var health_component: HealthComponent\n#\n#\n# func receive_hit(attack_data: AttackData, source: Node) -> void:\n#     if source == get_parent():\n#         return  ## Do not hit self\n#     if health_component:\n#         health_component.take_damage(attack_data, source)",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_3": "Hitboxes",
+      "layer_4": "Hurtboxes"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "health_changed",
+      "from": "HealthComponent",
+      "to": "HUD / Health bar",
+      "method_signature": "func _on_health_changed(current: int, maximum: int) -> void"
+    },
+    {
+      "signal": "died",
+      "from": "HealthComponent",
+      "to": "Entity / Spawn manager",
+      "method_signature": "func _on_died(source: Node) -> void"
+    },
+    {
+      "signal": "area_entered",
+      "from": "Hitbox",
+      "to": "Hitbox._on_area_entered()",
+      "method_signature": "func _on_area_entered(area: Area2D) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No visual assets needed for the components themselves. Hitbox and Hurtbox are invisible Area2D nodes with CollisionShape2D. Use different collision layers (hitbox on layer 3, hurtbox mask on layer 3) to control what can hit what.",
+  "common_mistakes": [
+    "Hitbox hits its own entity's hurtbox - the hurtbox receive_hit must check source == get_parent() and reject self-damage",
+    "Iframes do not work because invulnerable is checked after damage is applied - check invulnerable at the top of take_damage before applying damage",
+    "Knockback direction is wrong because source and target positions are not compared correctly - always compute direction from source to target (target.x - source.x)",
+    "HealthComponent is not connected to the hurtbox - the @export health_component must be assigned in the editor or set in _ready",
+    "Hitbox damages the same target multiple times because _hit_targets is not tracked - maintain a hit list and skip already-hit targets"
+  ],
+  "verification": {
+    "scene_checks": [
+      "HealthComponent is a child of the entity (player, enemy)",
+      "Hitbox Area2D collision_layer is set to the hitbox layer",
+      "Hurtbox Area2D collision_mask includes the hitbox layer",
+      "AttackData Resources are created for each attack type"
+    ],
+    "behavior_checks": [
+      "Taking damage reduces current_health by attack_data.damage",
+      "health_changed signal fires with correct values",
+      "died signal fires when health reaches 0",
+      "Iframes prevent damage during the immunity window",
+      "Knockback pushes the target away from the source"
+    ],
+    "integration_checks": [
+      "Player and enemies both use HealthComponent (same code, different @export values)",
+      "HUD health bar connects to health_changed signal",
+      "Enemy death triggers death animation and loot drops via died signal",
+      "Different AttackData Resources define different attacks (light=1dmg, heavy=3dmg+knockback)"
+    ]
+  },
+  "error_recovery": {
+    "No damage is dealt": "Check that Hitbox monitoring is true and Hurtbox monitorable is true. Verify collision layers: hitbox collision_layer matches hurtbox collision_mask.",
+    "Entity dies instantly": "max_health may be too low or the attack_data.damage is too high. Print current_health in take_damage to diagnose.",
+    "Knockback does not work": "Ensure the parent entity has an apply_knockback(source, force) method. Check knockback_resistance is not 1.0."
+  },
+  "adaptation_guide": [
+    "Add damage types: Add a damage_type string to AttackData ('fire', 'ice', 'physical'). HealthComponent can have resistance_map: Dictionary[String, float] that reduces damage of specific types.",
+    "Add hitstop: When a hitbox connects, pause the game for attack_data.hitstop_duration seconds using Engine.time_scale = 0 briefly. Gives attacks a powerful feel.",
+    "Add damage numbers: On the damaged signal, instantiate a floating Label at the hit position showing the damage amount. Tween it upward and fade out."
+  ]
+}

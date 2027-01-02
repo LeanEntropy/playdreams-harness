@@ -1,0 +1,10 @@
+{
+  "type":"object","additionalProperties":false,
+  "required":["id","name","kind","licence","source","sha256","grip"],
+  "properties":{
+    "id":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,47}$"},"name":{"type":"string","minLength":1,"maxLength":64},
+    "kind":{"const":"rigid"},"licence":{"const":"CC0-1.0"},"source":{"type":"string","pattern":"^blender/[a-z][a-z0-9_]{0,47}[.]py$"},
+    "sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "grip":{"type":"array","minItems":3,"maxItems":3,"items":{"const":0}}
+  }
+}

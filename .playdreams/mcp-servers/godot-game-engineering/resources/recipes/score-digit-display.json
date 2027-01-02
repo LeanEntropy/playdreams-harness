@@ -1,0 +1,69 @@
+{
+  "id": "score-digit-display",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "score_display",
+  "genre_id": "endless_runner_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/score_display.gd",
+    "scene": "scenes/main.tscn"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "Digits",
+    "children": [
+      {
+        "type": "Sprite2D",
+        "name": "PointsDigit",
+        "properties": {
+          "unique_name_in_owner": true,
+          "position": "Vector2(144, 34)"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[node name=\"Digits\" type=\"Node\" parent=\".\"]\n\n[node name=\"PointsDigit\" type=\"Sprite2D\" parent=\"Digits\"]\nunique_name_in_owner = true\nposition = Vector2(144, 34)",
+  "gdscript": "## Score digit display: one Sprite2D per score digit, each showing that digit's own texture.\n## This code integrates into the main game script (not a standalone scene).\n## Assign ten digit textures (0-9) to digit_textures in the inspector; any digit art works.\n\n## Add these members to your main game script:\n\n@export var digit_textures: Array[Texture2D] = []  ## One texture per digit: index 0 shows \"0\" ... index 9 shows \"9\".\n@export var digit_spacing: float = 24.0  ## Horizontal distance between digit centres; match your digit art width.\n\nvar points: int = 0\nvar digits: Array[Sprite2D] = []\n\n@onready var points_digit: Sprite2D = %PointsDigit\n\n\nfunc _ready() -> void:\n\tdigits.append(points_digit)\n\tupdate_digits()\n\n\nfunc add_digit() -> void:\n\tfor digit: Sprite2D in digits:\n\t\tdigit.position.x -= digit_spacing / 2.0\n\tvar new_digit: Sprite2D = digits[-1].duplicate() as Sprite2D\n\tnew_digit.position.x += digit_spacing\n\tdigits[-1].add_sibling(new_digit)\n\tdigits.append(new_digit)\n\n\nfunc update_digits() -> void:\n\tvar text: String = str(points)\n\tfor i: int in digits.size():\n\t\tvar value: int = text[i].to_int()\n\t\tif value < digit_textures.size():\n\t\t\tdigits[i].texture = digit_textures[value]\n\n\nfunc on_point_acquired() -> void:\n\tpoints += 1\n\n\tif points == int(pow(10, digits.size())):\n\t\tadd_digit()\n\n\tupdate_digits()\n",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [
+    "game-manager-flappy"
+  ],
+  "required_assets": [
+    "assets/digits/0.png ... assets/digits/9.png (one texture per digit, your own art)"
+  ],
+  "asset_fallback": "Use a Label node instead of sprite-based digits for a simpler approach. Set label.text = str(points) in on_point_acquired(). The sprite approach is only needed for pixel-art style number rendering.",
+  "common_mistakes": [
+    "digit_textures must hold exactly 10 textures in digit order (index 0 = \"0\"); a missing entry leaves that digit showing its previous texture",
+    "Forgetting to call update_digits() after add_digit() - new digit will show wrong number until next score change",
+    "Using split() on a number string splits into individual characters - this is intentional for extracting each digit, but str(points).split('') would fail in GDScript"
+  ],
+  "verification": {
+    "scene_checks": [
+      "PointsDigit is a plain Sprite2D (no region needed)",
+      "digit_textures on the main script holds 10 textures in digit order",
+      "PointsDigit shows the \"0\" texture on start"
+    ],
+    "behavior_checks": [
+      "Score increments on each point_acquired call",
+      "New digit Sprite2D is added when score reaches 10, 100, etc.",
+      "Existing digits shift left to center the score display",
+      "Each digit sprite shows the texture for its digit value"
+    ],
+    "integration_checks": [
+      "on_point_acquired is called from the game manager when Environment emits point_acquired",
+      "points_digit uses %PointsDigit unique name reference"
+    ]
+  },
+  "error_recovery": {
+    "Score shows wrong digits": "Check the order of digit_textures: index N must be the texture for digit N.",
+    "Digits overlap or have gaps": "Set digit_spacing to the width of your digit art (plus any gap you want).",
+    "Score resets to 0 unexpectedly": "This system uses reload_current_scene() for restart which resets all variables. If you need persistent high scores, store them in an autoload before reloading."
+  },
+  "adaptation_guide": [
+    "Replace with Label node: For simplicity, use a Label with a custom font instead of digit sprites. Set label.text = str(points) and center it with anchors. Remove digit_textures and the digit array logic.",
+    "Add score animation: Create a Tween in on_point_acquired() that scales the digit container up to Vector2(1.2, 1.2) then back to Vector2.ONE for a 'pop' effect on each point.",
+    "Add combo multiplier: Track consecutive quick scores. Display a multiplier text next to the score that fades out after a delay using a Timer or Tween."
+  ]
+}

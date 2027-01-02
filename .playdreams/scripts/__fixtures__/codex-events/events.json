@@ -1,0 +1,377 @@
+{
+  "codex": "0.179.0",
+  "note": "One recorded event of each kind (session A, 2026-12-25, Windows). Folder, prompts, answers and ids are replaced.",
+  "events": [
+    {
+      "session_id": "id:1d514836",
+      "cwd": "C:\\game",
+      "hook_event_name": "SessionEnd",
+      "reason": "other",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "cwd": "C:\\game",
+      "hook_event_name": "SessionStart",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "source": "startup",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "UserPromptSubmit",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "prompt": "made-up prompt"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Add File: C:/game/notes/new.txt\n+a new file\n*** End Patch"
+      },
+      "tool_use_id": "id:1a5bf54a",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Add File: C:/game/notes/new.txt\n+a new file\n*** End Patch"
+      },
+      "tool_use_id": "id:1a5bf54a",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_response": "made-up output",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Update File: C:/game/notes/colors.txt\n@@\n-red\n+blue\n*** End Patch"
+      },
+      "tool_use_id": "id:c870dae2",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Update File: C:/game/notes/colors.txt\n@@\n-red\n+blue\n*** End Patch"
+      },
+      "tool_use_id": "id:c870dae2",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_response": "made-up output",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Delete File: C:/game/notes/remove-me.txt\n*** End Patch"
+      },
+      "tool_use_id": "id:d2c242ae",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Delete File: C:/game/notes/remove-me.txt\n*** End Patch"
+      },
+      "tool_use_id": "id:d2c242ae",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_response": "made-up output",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node probe/look.mjs round2 shell:%OS%/$PSHOME/$BASH_VERSION"
+      },
+      "tool_use_id": "id:e11da6c5",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node probe/look.mjs round2 shell:%OS%/$PSHOME/$BASH_VERSION"
+      },
+      "tool_use_id": "id:e11da6c5",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_response": "made-up output"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "mcp__probe__say_word",
+      "tool_use_id": "id:adc5102f",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_input": {}
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PermissionRequest",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "mcp__probe__say_word",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_input": {}
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "mcp__probe__say_word",
+      "tool_use_id": "id:adc5102f",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_input": {},
+      "tool_response": {
+        "content": [
+          {
+            "type": "text",
+            "text": "The word is lantern."
+          }
+        ]
+      }
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "collaborationspawn_agent",
+      "tool_use_id": "id:79603ec6",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_input": {
+        "task_name": "look_around",
+        "fork_turns": "none",
+        "message": "Run one command, then stop."
+      }
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "collaborationspawn_agent",
+      "tool_use_id": "id:79603ec6",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_input": {
+        "task_name": "look_around",
+        "fork_turns": "none",
+        "message": "Run one command, then stop."
+      },
+      "tool_response": "made-up output"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:c1318aa7",
+      "cwd": "C:\\game",
+      "hook_event_name": "SubagentStart",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "agent_id": "id:0c09ee02",
+      "agent_type": "default",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "collaborationwait_agent",
+      "tool_use_id": "id:b55a5d33",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_input": {
+        "timeout_ms": 60000
+      }
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:c1318aa7",
+      "agent_id": "id:0c09ee02",
+      "agent_type": "default",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node probe/look.mjs child shell:%OS%/$PSHOME/$BASH_VERSION"
+      },
+      "tool_use_id": "id:04515d93",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:c1318aa7",
+      "agent_id": "id:0c09ee02",
+      "agent_type": "default",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "node probe/look.mjs child shell:%OS%/$PSHOME/$BASH_VERSION"
+      },
+      "tool_use_id": "id:04515d93",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_response": "made-up output"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:c1318aa7",
+      "cwd": "C:\\game",
+      "hook_event_name": "SubagentStop",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "stop_hook_active": false,
+      "agent_id": "id:0c09ee02",
+      "agent_type": "default",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "agent_transcript_path": "C:/home/.codex/sessions/made-up-child.jsonl",
+      "last_assistant_message": "made-up answer"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "collaborationwait_agent",
+      "tool_use_id": "id:b55a5d33",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_input": {
+        "timeout_ms": 60000
+      },
+      "tool_response": "made-up output"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:a76d77d2",
+      "cwd": "C:\\game",
+      "hook_event_name": "Stop",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "stop_hook_active": false,
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "last_assistant_message": "made-up answer"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:844891d6",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Update File: C:/game/notes/old-name.txt\n*** Move to: C:/game/notes/new-name.txt\n@@\n this file gets a new name\n*** End Patch"
+      },
+      "tool_use_id": "id:5d179584",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:844891d6",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostToolUse",
+      "model": "gpt-6.1-sol",
+      "permission_mode": "default",
+      "tool_name": "apply_patch",
+      "tool_input": {
+        "command": "*** Begin Patch\n*** Update File: C:/game/notes/old-name.txt\n*** Move to: C:/game/notes/new-name.txt\n@@\n this file gets a new name\n*** End Patch"
+      },
+      "tool_use_id": "id:5d179584",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl",
+      "tool_response": "made-up output",
+      "tool_target_is_remote": false
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:b6dd8af1",
+      "cwd": "C:\\game",
+      "hook_event_name": "PreCompact",
+      "model": "gpt-6.1-sol",
+      "trigger": "manual",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl"
+    },
+    {
+      "session_id": "id:b6616aad",
+      "turn_id": "id:b6dd8af1",
+      "cwd": "C:\\game",
+      "hook_event_name": "PostCompact",
+      "model": "gpt-6.1-sol",
+      "trigger": "manual",
+      "transcript_path": "C:/home/.codex/sessions/made-up.jsonl"
+    }
+  ]
+}

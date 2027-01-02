@@ -1,0 +1,17 @@
+{
+  "screen": "title",
+  "screen_type": "menu",
+  "viewport": { "width": 720, "height": 1280 },
+  "palette": { "bronze": "#9d6232", "gold": "#ffdf7a", "cream": "#fff8e7", "ink": "#1c1b19" },
+  "typography": { "button": { "font": "Assets/Fonts/Baloo2.asset", "size": 40 }, "link": { "font": null, "size": 24 } },
+  "styles": { "pill_primary": { "type": "USS", "bg_color": "#9d6232", "corner_radius": 46, "border_color": "#ffdf7a", "border_width": 3, "font_color": "#fff8e7" } },
+  "elements": [
+    { "id": "bg", "node_type": "VisualElement", "sem_node": "image", "asset": "Assets/UI/PlayDreams/title/bg.png" },
+    { "id": "play", "node_type": "Button", "sem_node": "button", "text": "Play", "style": "pill_primary", "font_key": "button", "font_size": 64, "anchor": { "preset": "top_left", "offset_x": 210, "offset_y": 1086 }, "min_size": [300, 92] },
+    { "id": "footer", "node_type": "VisualElement", "sem_node": "hstack", "anchor": { "preset": "top_left", "offset_x": 60, "offset_y": 1200 }, "min_size": [600, 40], "children": [
+      { "id": "version", "node_type": "Label", "sem_node": "text", "text": "v1.0", "color_key": "ink", "font_key": "link", "h_align": "left" },
+      { "id": "sound", "node_type": "Toggle", "sem_node": "toggle", "text": "Sound" }
+    ] }
+  ],
+  "resolved_from": { "template": "title-screen", "instance": "title" }
+}

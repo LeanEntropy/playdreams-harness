@@ -1,0 +1,79 @@
+{
+  "id": "burn-component-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_component": "scripts/effects/burn_component.gd",
+    "script_parameters": "scripts/effects/burn_parameters.gd"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "BurnComponent",
+    "children": []
+  },
+  "tscn_snippet": null,
+  "gdscript": "# burn_parameters.gd - Data object for fire propagation\n# Carries information about a fire source so receiving\n# BurnComponents can decide whether to ignite.\n\nclass_name BurnParameters\nextends Resource\n\nvar source_pos: Vector2 = Vector2.ZERO  ## Where the fire is\nvar source_burn_time: float = 0.0  ## How long the source has been burning\nvar ignition_range: float = 0.0  ## Radius around source that can ignite targets\nvar force_immediate: bool = false  ## Skip burn-time requirement\nvar is_player_triggered: bool = false  ## True if the player started this fire\n\n\n# ============================================================\n# burn_component.gd - Attachable fire propagation component\n# ============================================================\n# Attach to any Node2D to make it burnable. When fire reaches\n# this object, it catches fire and periodically emits its own\n# fire to ignite neighbors. Objects already burning can be\n# destroyed (incinerated) by a second fire hit.\n#\n# Uses a global signal bus for fire propagation so burning\n# objects do not need direct references to each other.\n\n# class_name BurnComponent\n# extends Node2D\n#\n# signal ignited\n# signal incinerated\n#\n# ## How far this object's fire can reach neighbors\n# @export var ignition_range: float = 16.0\n# ## Whether fire starts immediately (no burn-time check)\n# @export var force_immediate: bool = false\n# ## How close fire must be to ignite this object\n# @export var catch_fire_range: float = 8.0\n# ## How long the fire source must have been burning to ignite this\n# @export var catch_burn_time: float = 0.0\n#\n# var is_burning: bool = false\n# var is_destroyed: bool = false\n# var burn_time: float = 0.0\n# var _time_since_tick: float = 0.0\n# var _is_player_triggered: bool = false\n#\n# const FIRE_TICK_INTERVAL: float = 0.2  ## Seconds between fire emissions\n# const INCINERATION_GRACE_TIME: float = 0.03  ## Prevents instant double-kill\n#\n#\n# func _ready() -> void:\n# \tSignalBus.fire_emitted.connect(_on_fire_emitted)\n#\n#\n# func _process(delta: float) -> void:\n# \tif not is_burning:\n# \t\treturn\n#\n# \tburn_time += delta\n# \t_time_since_tick += delta\n#\n# \tif _time_since_tick >= FIRE_TICK_INTERVAL:\n# \t\t_emit_fire()\n# \t\t_time_since_tick = 0.0\n#\n#\n# ## Emit fire parameters so nearby BurnComponents can check ignition\n# func _emit_fire() -> void:\n# \tvar params := BurnParameters.new()\n# \tparams.source_pos = global_position\n# \tparams.source_burn_time = burn_time\n# \tparams.ignition_range = ignition_range\n# \tparams.force_immediate = force_immediate\n# \tparams.is_player_triggered = false\n# \tSignalBus.fire_emitted.emit(params)\n#\n#\n# ## Receive fire from any source and decide whether to ignite\n# func _on_fire_emitted(params: BurnParameters) -> void:\n# \t# Distance check: source range + our catch range\n# \tvar distance := global_position.distance_to(params.source_pos)\n# \tif distance > params.ignition_range + catch_fire_range:\n# \t\treturn\n#\n# \t# Already burning? Second hit incinerates (destroys)\n# \tif is_burning and params.is_player_triggered and burn_time >= INCINERATION_GRACE_TIME:\n# \t\tis_destroyed = true\n# \t\tincinerated.emit()\n# \t\treturn\n#\n# \t# Check if the fire source has burned long enough to ignite us\n# \tif params.source_burn_time >= catch_burn_time or params.force_immediate:\n# \t\tif not is_burning:\n# \t\t\tis_burning = true\n# \t\t\t_is_player_triggered = params.is_player_triggered\n# \t\t\tignited.emit()\n#\n#\n# # ============================================================\n# # Player fireball integration:\n# # ============================================================\n# # func _throw_fireball(target_pos: Vector2) -> void:\n# # \tvar params := BurnParameters.new()\n# # \tparams.source_pos = target_pos\n# # \tparams.source_burn_time = 999.0  # Always ignites\n# # \tparams.ignition_range = 16.0\n# # \tparams.force_immediate = true\n# # \tparams.is_player_triggered = true\n# # \tSignalBus.fire_emitted.emit(params)\n#\n#\n# # ============================================================\n# # Fleeing behavior for enemies with BurnComponent:\n# # ============================================================\n# # func _process(delta: float) -> void:\n# # \tvar burn := $BurnComponent as BurnComponent\n# # \tif burn.is_burning:\n# # \t\t# Flee away from fire source\n# # \t\tvar flee_dir := sign(global_position.x - burn._last_source_pos.x)\n# # \t\tvelocity.x = flee_dir * flee_speed",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "fire_emitted",
+      "from": "SignalBus (autoload)",
+      "to": "All BurnComponent instances",
+      "method_signature": "func _on_fire_emitted(params: BurnParameters) -> void"
+    },
+    {
+      "signal": "ignited",
+      "from": "BurnComponent",
+      "to": "Parent object (visual effects, AI state change)",
+      "method_signature": "func _on_ignited() -> void"
+    },
+    {
+      "signal": "incinerated",
+      "from": "BurnComponent",
+      "to": "Parent object (destruction, scoring)",
+      "method_signature": "func _on_incinerated() -> void"
+    }
+  ],
+  "depends_on": ["signal-bus-architecture"],
+  "required_assets": [],
+  "asset_fallback": "Use GPUParticles2D with a default fire particle texture for burn visuals. Orange-yellow gradient, upward direction, short lifetime. No external assets needed.",
+  "common_mistakes": [
+    "Fire chain-reaction happens in one frame because fire_emitted is processed synchronously - add FIRE_TICK_INTERVAL delay (0.2s) so fire spreads gradually over multiple frames",
+    "Objects incinerate instantly when first touched because the grace time check is missing - compare burn_time >= INCINERATION_GRACE_TIME before allowing incineration. Objects must burn briefly before they can be destroyed.",
+    "Every burnable object catches fire regardless of distance because the range check uses only ignition_range - the check must add catch_fire_range: distance > ignition_range + catch_fire_range",
+    "Fire never stops spreading because BurnComponents keep emitting after the parent is destroyed - disconnect the signal or set a flag to skip _process when is_destroyed is true",
+    "Performance degrades with many burning objects because every fire_emitted signal checks every BurnComponent - this is O(N*M). For large scenes (100+ burnables), use Area2D overlap instead of global signals."
+  ],
+  "verification": {
+    "scene_checks": [
+      "BurnComponent is a child of the burnable object (enemy, box, platform)",
+      "SignalBus autoload has a fire_emitted(params: BurnParameters) signal",
+      "ignition_range and catch_fire_range are set to appropriate values for the scene scale"
+    ],
+    "behavior_checks": [
+      "Player fireball ignites the nearest BurnComponent on contact",
+      "Burning object emits fire every FIRE_TICK_INTERVAL seconds",
+      "Nearby objects catch fire when within range and burn_time threshold",
+      "Already-burning objects are incinerated (destroyed) by a second player-triggered fire",
+      "Objects that catch fire from chain reactions do NOT count as player-triggered"
+    ],
+    "integration_checks": [
+      "Enemies flee in the opposite direction when their BurnComponent ignites",
+      "Burning boxes ignite adjacent boxes creating chain reactions",
+      "Destroying enemies via incineration awards score points",
+      "Fire particles appear on ignited objects and disappear on destruction"
+    ]
+  },
+  "error_recovery": {
+    "Nothing catches fire": "Verify the SignalBus has fire_emitted signal. Check that BurnComponent._ready connects to it. Print the distance check result to see if objects are in range.",
+    "Everything incinerates immediately": "The INCINERATION_GRACE_TIME is too low or the burn_time check is missing. Increase grace time to 0.1 and verify the guard: if is_burning and burn_time >= GRACE_TIME.",
+    "Fire does not spread between objects": "Check that burning objects call _emit_fire with their own global_position as source_pos. Verify catch_fire_range on receiving objects is > 0. Print the distance between source and target."
+  },
+  "adaptation_guide": [
+    "Add fire types: Define FIRE and ICE variants. BurnParameters includes an element enum. Objects only ignite from matching or neutral elements. Ice freezes instead of burning, with freeze_time instead of burn_time.",
+    "Add burn damage over time: Instead of binary burning/not-burning, deal damage per tick. burn_damage_per_tick * FIRE_TICK_INTERVAL reduces the object's health. When health reaches 0, the object is destroyed. This allows tough objects to resist fire longer.",
+    "Add fire extinguishing: Add an extinguish() method that sets is_burning = false and resets burn_time. Water areas or fire extinguisher pickups call extinguish on overlapping BurnComponents. Extinguished objects can be re-ignited."
+  ]
+}

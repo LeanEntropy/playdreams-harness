@@ -1,0 +1,278 @@
+{
+  "$defs": {
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "name",
+        "via"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,23}$"
+        },
+        "name": {
+          "oneOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,48}$"
+            }
+          ]
+        },
+        "via": {
+          "enum": [
+            "studio-ui",
+            "mcp",
+            "chat",
+            "cli"
+          ]
+        },
+        "by": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+        },
+        "sessionId": {
+          "oneOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ev": {
+          "const": "filed"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^rq-[a-f0-9-]{36}$"
+        },
+        "actor": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "user",
+                    "jen",
+                    "astra"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "$ref": "#/$defs/actor"
+            }
+          ]
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "selection": {
+          "type": "string",
+          "pattern": "^sel-[a-f0-9-]{36}$"
+        },
+        "baseRev": {
+          "type": "string",
+          "pattern": "^r[a-z0-9-]+$"
+        },
+        "type": {
+          "enum": [
+            "detach-split",
+            "re-weight",
+            "extend-region",
+            "shrink-region",
+            "recolour",
+            "retexture",
+            "smooth",
+            "fix-clipping",
+            "other"
+          ]
+        },
+        "provider": {
+          "enum": [
+            "blender",
+            "jen",
+            "tripo",
+            "manual"
+          ]
+        }
+      },
+      "required": [
+        "ev",
+        "id",
+        "actor",
+        "at",
+        "note",
+        "selection",
+        "baseRev",
+        "type",
+        "provider"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ev": {
+          "const": "note"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^rq-[a-f0-9-]{36}$"
+        },
+        "actor": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "user",
+                    "jen",
+                    "astra"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "$ref": "#/$defs/actor"
+            }
+          ]
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        }
+      },
+      "required": [
+        "ev",
+        "id",
+        "actor",
+        "at",
+        "note"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ev": {
+          "const": "attempt"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^rq-[a-f0-9-]{36}$"
+        },
+        "actor": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "user",
+                    "jen",
+                    "astra"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "$ref": "#/$defs/actor"
+            }
+          ]
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "job": {
+          "type": "string",
+          "pattern": "^j-[a-f0-9]{32}$"
+        },
+        "repair": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "base",
+            "corrected",
+            "bits"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "pattern": "^rq-[a-f0-9-]{36}$"
+            },
+            "base": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "corrected": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "bits": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        }
+      },
+      "required": [
+        "ev",
+        "id",
+        "actor",
+        "at",
+        "note",
+        "job",
+        "repair"
+      ]
+    }
+  ]
+}

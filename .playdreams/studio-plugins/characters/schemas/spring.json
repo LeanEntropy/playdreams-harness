@@ -1,0 +1,20 @@
+{
+  "type":"object","additionalProperties":false,
+  "required":["joints","lengths","stiffness","damping","gravity"],
+  "properties":{
+    "joints":{"type":"array","minItems":3,"maxItems":5,"items":{"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_]{0,61}$"}},
+    "lengths":{"type":"array","minItems":3,"maxItems":5,"items":{"type":"number","minimum":0.001}},
+    "stiffness":{"type":"number","minimum":200,"maximum":2400},
+    "damping":{"type":"number","minimum":5,"maximum":80},
+    "strandRadius":{"type":"number","minimum":0},
+    "colliders":{"type":"array","minItems":1,"maxItems":32,"items":{
+      "type":"object","additionalProperties":false,"required":["bone","offset","radius"],
+      "properties":{
+        "bone":{"type":"string","minLength":1,"maxLength":128},
+        "offset":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":-1000,"maximum":1000}},
+        "radius":{"type":"number","minimum":0.000001}
+      }
+    }},
+    "gravity":{"type":"number","minimum":0,"maximum":10}
+  }
+}

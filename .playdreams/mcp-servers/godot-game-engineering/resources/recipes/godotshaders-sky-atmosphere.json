@@ -1,0 +1,161 @@
+{
+  "id": "godotshaders-sky-atmosphere",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/sky_setup.gd",
+    "shader": "shaders/sky.gdshader"
+  },
+  "scene_tree": {
+    "type": "WorldEnvironment",
+    "name": "WorldEnvironment",
+    "notes": "Sky shaders apply to Environment.sky via Sky resource with ShaderMaterial. For 2D games, use a ColorRect or TextureRect as sky background instead.",
+    "children": [
+      {
+        "type": "DirectionalLight3D",
+        "name": "Sun",
+        "notes": "Most sky shaders read DirectionalLight3D direction to position sun/moon. Required for dynamic sky."
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# sky_setup.gd\n# Sky and atmosphere shaders from GodotShaders.com\n# All shader_type sky — web compatible (no screen/depth texture usage).\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. Stylized sky with procedural sun and moon (157 votes) - MOST FEATURED\n#    SOURCE: https://godotshaders.com/shader/stylized-sky-with-procedural-sun-and-moon/\n#    Author: krzmig | License: MIT | Web: YES\n#    Demo: https://github.com/krzmig/stylized-sky-godot\n#    Sun, moon phases, clouds, stars. Dynamic via DirectionalLight3D.\n#    Key uniforms:\n#      sky_top_color, sky_horizon_color, sky_bottom_color\n#      sun_color, moon_color\n#      cloud_density, cloud_speed\n#      star_count, star_brightness\n#\n# 2. Stylized Sky Shader With Clouds (94 votes)\n#    SOURCE: https://godotshaders.com/shader/stylized-sky-shader-with-clouds/\n#    Author: axilirate | License: CC0 | Web: YES\n#    Noise-based clouds, voronoi stars, sun, moon.\n#\n# 3. Sky++ (73 votes) - MOST AMBITIOUS\n#    SOURCE: https://godotshaders.com/shader/sky-sorta/\n#    Author: Ansol | License: CC0 | Web: YES\n#    Demo: https://github.com/Ansol-dev/sky-plus-plus\n#    Atmospheric scattering, cubemap stars, raymarched moons,\n#    volumetric cumulus clouds, cirrus clouds, rainbow.\n#    Performance note: complex shader, may be heavy on low-end hardware.\n#\n# 4. Stylized Sky - GDQuest (70 votes)\n#    SOURCE: https://godotshaders.com/shader/stylized-sky/\n#    Author: Gotibo (GDQuest) | License: MIT | Web: YES\n#    Demo: https://github.com/gdquest-demos/godot-4-stylized-sky\n#    Stars, shooting stars, sun scatter, clouds, high clouds.\n#\n# 5. Starry sky (47 votes)\n#    SOURCE: https://godotshaders.com/shader/starry-sky/\n#    PREVIEW: http://godotshaders.com/wp-content/uploads/2021/01/stars_1-1.jpg\n#    Author: breadpack | License: MIT | Web: YES\n#    Voronoi-based stars with twinkling, multiple layers.\n#\n# 6. Sokpop Skybox (45 votes)\n#    SOURCE: https://godotshaders.com/shader/sokpop-skybox/\n#    Author: afk | License: CC0 | Web: YES\n#    Simple three-zone gradient skybox (top/horizon/bottom).\n#    Very lightweight — good for low-end targets.\n#\n# 7. Panoramic textured sky with clouds (40 votes)\n#    SOURCE: https://godotshaders.com/shader/panoramic-textured-sky-with-clouds/\n#    Author: Gyrth | License: CC0 | Web: YES\n#    Maps panoramic texture + procedural FBM clouds over it.\n#\n# 8. Simple Overcast (37 votes)\n#    SOURCE: https://godotshaders.com/shader/simple-overcast/\n#    Author: tentabrobpy | License: CC0 | Web: YES\n#    Scrolling overcast clouds with parallax. Based on Godot's default procedural sky.\n#\n# 9. Customizable Sky Shader (34 votes)\n#    SOURCE: https://godotshaders.com/shader/customizable-sky-shader/\n#    Author: binbun | License: CC0 | Web: YES\n#    Demo: https://binbun3d.itch.io/godot-skies\n#    Day/night cycle, sun via DirectionalLight3D, clouds, stars, day/sunset/night blending.\n#\n# 10. RayLeigh + Mie + Ozone scattering (22 votes) - PHYSICALLY ACCURATE\n#    SOURCE: https://godotshaders.com/shader/rayleigh-mie-ozone-based-atmospheric-scatter/\n#    Author: Ansol | License: CC0 | Web: YES (mobile: NO - performance)\n#    Port of Unity atmospheric scatter. 64-sample integration loop.\n#    Requires companion DirectionalLight3D with Kelvin color script.\n#\n# 11. Gradient skybox with dithering (10 votes)\n#    SOURCE: https://godotshaders.com/shader/rerun-gradient-skybox-with-dithering/\n#    Author: cullvox | License: CC0 | Web: YES\n#    Gradient sky with dithering to eliminate color banding artifacts.\n#\n# EXCLUDED (vote_count < 30 and not exceptional):\n# - Wite (4 votes), Simple Sky with Noise Clouds (4 votes)\n# - clouds (7 votes), Dark Cloudy Gooey Sky (8 votes)\n# - Sky Flat Ground Texture (8 votes), water sky (9 votes)\n# - Sky++ world-space (12 votes), Separate Sky Lighting (11 votes)\n# - Skybox from 6 textures (17 votes), Stationary star skybox (15 votes)\n# - Stylized SkyShader paddy-exe (22 votes), Procedural Sky Blended (21 votes)\n# - Quick sky (32 votes) - included as utility\n\nextends Node\n\n@export var world_environment: WorldEnvironment\n@export var sun_light: DirectionalLight3D\n\n\nfunc _ready() -> void:\n\tif not world_environment:\n\t\tworld_environment = get_tree().get_first_node_in_group(\"world_environment\")\n\n\n## Apply stylized sky with sun/moon/clouds/stars\nfunc apply_stylized_sky_full() -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/stylized-sky-with-procedural-sun-and-moon/\n\t# GDQuest version also excellent: https://godotshaders.com/shader/stylized-sky/\n\t_apply_sky_shader(\"res://shaders/sky_stylized_full.gdshader\", {\n\t\t\"sky_top_color\": Color(0.1, 0.2, 0.6),\n\t\t\"sky_horizon_color\": Color(0.5, 0.6, 0.9),\n\t\t\"sky_bottom_color\": Color(0.3, 0.4, 0.5),\n\t\t\"cloud_density\": 0.5,\n\t\t\"cloud_speed\": 0.02,\n\t})\n\n\n## Apply simple gradient skybox (most performant)\nfunc apply_sokpop_skybox(\n\ttop: Color = Color(0.1, 0.1, 0.4),\n\thorizon: Color = Color(0.4, 0.6, 0.9),\n\tbottom: Color = Color(0.6, 0.7, 0.8)\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/sokpop-skybox/\n\t_apply_sky_shader(\"res://shaders/sky_sokpop.gdshader\", {\n\t\t\"top_color\": top,\n\t\t\"horizon_color\": horizon,\n\t\t\"bottom_color\": bottom,\n\t})\n\n\n## Apply starry space sky (for sci-fi/space scenes)\nfunc apply_starry_sky(\n\tstar_density: float = 0.95,\n\tstar_brightness: float = 1.0,\n\ttwinkle_speed: float = 1.0\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/starry-sky/\n\t_apply_sky_shader(\"res://shaders/sky_stars.gdshader\", {\n\t\t\"density\": star_density,\n\t\t\"brightness\": star_brightness,\n\t\t\"twinkle_speed\": twinkle_speed,\n\t})\n\n\n## Apply overcast cloudy sky\nfunc apply_overcast_sky(\n\tcloud_color: Color = Color(0.7, 0.75, 0.8),\n\tcloud_speed: float = 0.01\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/simple-overcast/\n\t_apply_sky_shader(\"res://shaders/sky_overcast.gdshader\", {\n\t\t\"cloud_color\": cloud_color,\n\t\t\"cloud_speed\": cloud_speed,\n\t})\n\n\n## Apply physically-accurate atmospheric scatter (desktop only, heavy)\nfunc apply_atmospheric_scatter() -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/rayleigh-mie-ozone-based-atmospheric-scatter/\n\t# REQUIRES: companion script on DirectionalLight3D for Kelvin-based color adjustment\n\t# NOT RECOMMENDED for mobile (64-sample integration loop per pixel)\n\t_apply_sky_shader(\"res://shaders/sky_atmosphere_scatter.gdshader\", {})\n\n\n## Apply gradient sky with anti-banding dithering\nfunc apply_dithered_gradient_sky(\n\ttop: Color = Color(0.05, 0.05, 0.2),\n\tbottom: Color = Color(0.2, 0.4, 0.7)\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/rerun-gradient-skybox-with-dithering/\n\t_apply_sky_shader(\"res://shaders/sky_gradient_dither.gdshader\", {\n\t\t\"top_color\": top,\n\t\t\"bottom_color\": bottom,\n\t})\n\n\n## Animate sky colors for day/night cycle\nfunc animate_sky_to(target_top: Color, target_horizon: Color, duration: float = 10.0) -> void:\n\tif not world_environment or not world_environment.environment:\n\t\treturn\n\tvar sky := world_environment.environment.sky\n\tif not sky or not sky.sky_material is ShaderMaterial:\n\t\treturn\n\tvar mat := sky.sky_material as ShaderMaterial\n\tvar start_top := mat.get_shader_parameter(\"sky_top_color\") as Color\n\tvar start_horizon := mat.get_shader_parameter(\"sky_horizon_color\") as Color\n\tvar tween := create_tween()\n\ttween.tween_method(\n\t\tfunc(t: float):\n\t\t\tmat.set_shader_parameter(\"sky_top_color\", start_top.lerp(target_top, t))\n\t\t\tmat.set_shader_parameter(\"sky_horizon_color\", start_horizon.lerp(target_horizon, t)),\n\t\t0.0, 1.0, duration\n\t)\n\n\nfunc _apply_sky_shader(path: String, params: Dictionary) -> void:\n\tif not world_environment or not world_environment.environment:\n\t\tpush_error(\"SkySetup: No WorldEnvironment found\")\n\t\treturn\n\tvar sky := Sky.new()\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = load(path)\n\tfor key in params:\n\t\tmat.set_shader_parameter(key, params[key])\n\tsky.sky_material = mat\n\tworld_environment.environment.sky = sky\n\tworld_environment.environment.background_mode = Environment.BG_SKY",
+  "project_godot_config": {
+    "rendering/environment/defaults/default_environment": "res://default_env.tres"
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "WorldEnvironment node in scene with Environment resource",
+    "DirectionalLight3D named Sun for shaders that read sun direction",
+    "All shaders: fetch .gdshader source from URL listed in each comment",
+    "Panoramic textured sky: requires a panoramic sky texture (equirectangular HDR)"
+  ],
+  "asset_fallback": "All shaders except the panoramic sky are fully procedural. The Sokpop Skybox is the lightest fallback — just gradient colors, extremely fast and works on all hardware.",
+  "common_mistakes": [
+    "Setting background_mode to BG_COLOR instead of BG_SKY — the shader only renders if background_mode is Environment.BG_SKY.",
+    "Forgetting that shader_type sky shaders only work in Sky resources — they cannot be applied to a ColorRect. For 2D games use canvas_item shaders on a ColorRect instead.",
+    "Atmospheric scatter shader on mobile — the 64-sample integration loop makes this shader too expensive for mobile GPUs. Use Sokpop or Stylized Stylized Sky instead.",
+    "Sky++ on low-end hardware — it includes raymarched moons and volumetric clouds. Always test performance on your minimum target hardware before shipping.",
+    "Not providing DirectionalLight3D for dynamic sky shaders — shaders like the full stylized sky need LIGHT0_DIRECTION to position the sun. Without it the sun appears at a fixed position."
+  ],
+  "verification": {
+    "scene_checks": [
+      "WorldEnvironment node present with Environment resource",
+      "Environment.background_mode = BG_SKY",
+      "Environment.sky is a Sky resource with ShaderMaterial",
+      "DirectionalLight3D present in scene for dynamic sky shaders"
+    ],
+    "behavior_checks": [
+      "Sky renders correctly as 3D background",
+      "Day/night animate_sky_to() smoothly transitions sky colors",
+      "Stars visible at night sky settings",
+      "Cloud animation moves at configured speed"
+    ],
+    "integration_checks": [
+      "Sky visible in game camera viewport",
+      "Sky shader does not conflict with fog settings in Environment",
+      "Sun direction matches DirectionalLight3D rotation in dynamic sky shaders"
+    ]
+  },
+  "error_recovery": {
+    "Sky appears black": "Verify background_mode = BG_SKY and that the Sky resource has a valid ShaderMaterial. Also check for shader compile errors in Debugger > Errors.",
+    "Sun position is wrong": "Dynamic sky shaders read LIGHT0_DIRECTION which comes from the first DirectionalLight3D. Ensure DirectionalLight3D is enabled and not hidden. Rotate it to set sun position.",
+    "Sky visible through walls / Z-fighting": "Sky shaders render at infinite distance so this is rarely a z-fighting issue. More likely the camera near clip is too large. Check Camera3D.near < 0.1.",
+    "Atmospheric scatter has green tint at horizon": "The companion Kelvin color script on the DirectionalLight3D is required to properly tint the light temperature. Without it the Rayleigh scattering produces incorrect colors."
+  },
+  "adaptation_guide": [
+    "Day/night cycle: Animate DirectionalLight3D rotation over a real-time period. Call animate_sky_to() with day colors (blue/white) vs night colors (dark blue/purple). Simultaneously animate ambient_light_color and DirectionalLight3D energy.",
+    "Scene mood presets: Create sky configurations for Clear (stylized full), Overcast (simple overcast), Stormy (dark overcast + high cloud speed), Night (starry + dark colors). Switch between them with animate_sky_to().",
+    "Space level: Use apply_starry_sky() with high density (0.98) and black bottom color. Add a second layer of sparse bright stars with high brightness for nebula effect using the multi-layer variant.",
+    "Sunrise/sunset: In the customizable sky shader, the day/sunset/night blending uniforms create automatic sunrise effects when sun_angle crosses the horizon threshold.",
+    "Performance budget: Sokpop Skybox (~0.05ms) -> Stylized clouds (~0.3ms) -> Sky++ with volumetrics (~2ms+). Choose based on performance headroom after all other scene costs are accounted for."
+  ],
+  "tags": [
+    "4.x",
+    "Panorama",
+    "Stars",
+    "Sun",
+    "atmosphere",
+    "atmospheric scattering",
+    "atmospheric-scattering",
+    "cloud",
+    "cloud bed",
+    "clouds",
+    "dark",
+    "day",
+    "dithering",
+    "galaxy",
+    "godot4",
+    "gradient",
+    "ground",
+    "hdri",
+    "lighting",
+    "mie",
+    "moon",
+    "nebula",
+    "night",
+    "noise",
+    "overcast",
+    "particles",
+    "procedural",
+    "rayleigh",
+    "raymarching",
+    "realistic",
+    "seamless",
+    "shooting-stars",
+    "sky",
+    "skybox",
+    "sokpop",
+    "space",
+    "spatial",
+    "stilized",
+    "stylised",
+    "stylized",
+    "sun",
+    "texture",
+    "triplanar",
+    "volumetric",
+    "water",
+    "wind",
+    "world-space"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/cloud-bed-w-depth-coloring/",
+    "https://godotshaders.com/shader/galaxy-shader-2/",
+    "https://godotshaders.com/shader/stylized-galaxy-clouds/",
+    "https://godotshaders.com/shader/stylized-sky-with-procedural-sun-and-moon/",
+    "https://godotshaders.com/shader/stylized-sky-shader-with-clouds/",
+    "https://godotshaders.com/shader/sky-sorta/",
+    "https://godotshaders.com/shader/stylized-sky/",
+    "https://godotshaders.com/shader/starry-sky/",
+    "https://godotshaders.com/shader/sokpop-skybox/",
+    "https://godotshaders.com/shader/panoramic-textured-sky-with-clouds/",
+    "https://godotshaders.com/shader/simple-overcast/",
+    "https://godotshaders.com/shader/customizable-sky-shader/",
+    "https://godotshaders.com/shader/quick-sky/",
+    "https://godotshaders.com/shader/rayleigh-mie-ozone-based-atmospheric-scatter/",
+    "https://godotshaders.com/shader/stylized-skyshader/",
+    "https://godotshaders.com/shader/procedural-sky-blended-cover-wind-and-clouds/",
+    "https://godotshaders.com/shader/skybox-from-6-textures/",
+    "https://godotshaders.com/shader/stationary-star-skybox-3d/",
+    "https://godotshaders.com/shader/sky-but-world-space/",
+    "https://godotshaders.com/shader/separate-sky-lighting-hdri-or-other-from-overlay/",
+    "https://godotshaders.com/shader/rerun-gradient-skybox-with-dithering/",
+    "https://godotshaders.com/shader/water/",
+    "https://godotshaders.com/shader/dark-cloudy-gooey-sky/",
+    "https://godotshaders.com/shader/sky-flat-ground-texture/",
+    "https://godotshaders.com/shader/clouds/",
+    "https://godotshaders.com/shader/wite/",
+    "https://godotshaders.com/shader/simple-sky-with-noise-clouds/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2025/12/Screenshot-2025-12-09-181355.jpg",
+    "https://godotshaders.com/wp-content/uploads/2025/11/Screenshot-2025-11-23-galaxy.png",
+    "http://godotshaders.com/wp-content/uploads/2021/01/stars_1-1.jpg"
+  ]
+}

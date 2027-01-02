@@ -1,0 +1,91 @@
+{
+  "id": "character-customization",
+  "source": "manual",
+  "confidence": "verified",
+  "system": "character_customization",
+  "genre_id": "topdown_customization_2d",
+  "last_updated": "2026-06-10",
+  "file_paths": {
+    "global_script": "Scripts/Global.gd",
+    "player_script": "Scripts/Player.gd",
+    "creator_script": "Scripts/CharacterCreator.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Player",
+    "children": [
+      {
+        "type": "Node2D",
+        "name": "Skeleton",
+        "children": [
+          { "type": "Sprite2D", "name": "Body" },
+          { "type": "Sprite2D", "name": "Outfit" },
+          { "type": "Sprite2D", "name": "Hair" },
+          { "type": "Sprite2D", "name": "Accessory" },
+          { "type": "Label", "name": "NameLabel" }
+        ]
+      },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D" },
+      { "type": "AnimationPlayer", "name": "AnimationPlayer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# Global.gd - Autoload singleton for persistent customization state\nextends Node\n\n# Asset collections using preload for performance\nvar bodies_collection = {\n    \"01\": preload(\"res://Assets/body/body_01.png\")\n}\n\nvar hair_collection = {\n    \"none\": null,  # Option for bald/no hair\n    \"01\": preload(\"res://Assets/hair/hair_01.png\"),\n    \"02\": preload(\"res://Assets/hair/hair_02.png\"),\n}\n\nvar outfit_collection = {\n    \"01\": preload(\"res://Assets/outfit/outfit_01.png\"),\n    \"02\": preload(\"res://Assets/outfit/outfit_02.png\"),\n}\n\n# Color arrays for modulation\nvar body_color_options = [\n    Color(1, 1, 1),           # Default\n    Color(0.96, 0.80, 0.69),  # Light\n    Color(0.72, 0.54, 0.39),  # Medium\n    Color(0.45, 0.34, 0.27),  # Dark\n]\n\n# Selected state - persists across scenes\nvar selected_body = \"01\"\nvar selected_hair = \"none\"\nvar selected_outfit = \"01\"\nvar selected_body_color = Color(1, 1, 1)\nvar selected_hair_color = Color(1, 1, 1)\nvar selected_outfit_color = Color(1, 1, 1)\nvar player_name = \"Player\"\n\n\n# -------------------------------------------------------\n# Player.gd - load customization from Global on _ready\n# -------------------------------------------------------\n# func initialize_player():\n#     body.texture = Global.bodies_collection[Global.selected_body]\n#     body.hframes = 8\n#     body.vframes = 8\n#     body.modulate = Global.selected_body_color\n#\n#     if Global.selected_hair != \"none\":\n#         hair.texture = Global.hair_collection[Global.selected_hair]\n#         hair.hframes = 8\n#         hair.vframes = 8\n#         hair.modulate = Global.selected_hair_color\n#     else:\n#         hair.texture = null\n#\n#     name_label.text = Global.player_name\n\n\n# -------------------------------------------------------\n# CharacterCreator.gd - cycling selection pattern\n# -------------------------------------------------------\n# var body_keys = []\n# var body_index = 0\n#\n# func _ready():\n#     body_keys = Global.bodies_collection.keys()\n#\n# func _on_body_type_pressed():\n#     body_index = (body_index + 1) % body_keys.size()\n#     update_body()\n#\n# func update_body():\n#     var key = body_keys[body_index]\n#     body_sprite.texture = Global.bodies_collection[key]\n#     body_sprite.modulate = Global.body_color_options[body_color_index]\n#     Global.selected_body = key\n#     Global.selected_body_color = Global.body_color_options[body_color_index]\n#\n# func update_hair():\n#     var key = hair_keys[hair_index]\n#     if key == \"none\":\n#         hair_sprite.texture = null\n#     else:\n#         hair_sprite.texture = Global.hair_collection[key]\n#         hair_sprite.modulate = Global.hair_color_options[hair_color_index]\n#     Global.selected_hair = key\n\n\n# -------------------------------------------------------\n# Movement system — 4-directional with direction memory\n# -------------------------------------------------------\n# const SPEED = 200\n# var last_direction = Vector2.DOWN\n#\n# func _physics_process(_delta):\n#     var direction = Vector2.ZERO\n#     direction.x = Input.get_axis(\"ui_left\", \"ui_right\")\n#     direction.y = Input.get_axis(\"ui_up\", \"ui_down\")\n#\n#     if direction != Vector2.ZERO:\n#         last_direction = direction\n#\n#     velocity = direction.normalized() * SPEED\n#\n#     if direction != Vector2.ZERO:\n#         if abs(direction.x) > abs(direction.y):\n#             animation_player.play(\"walk_right\" if direction.x > 0 else \"walk_left\")\n#         else:\n#             animation_player.play(\"walk_down\" if direction.y > 0 else \"walk_up\")\n#     else:\n#         play_idle_animation()\n#\n#     move_and_slide()\n#\n# func play_idle_animation():\n#     if abs(last_direction.x) > abs(last_direction.y):\n#         animation_player.play(\"idle_right\" if last_direction.x > 0 else \"idle_left\")\n#     else:\n#         animation_player.play(\"idle_down\" if last_direction.y > 0 else \"idle_up\")\n\n\n# -------------------------------------------------------\n# Save/Load integration\n# -------------------------------------------------------\n# func get_customization_data() -> Dictionary:\n#     return {\n#         \"body\": Global.selected_body,\n#         \"hair\": Global.selected_hair,\n#         \"outfit\": Global.selected_outfit,\n#         \"body_color\": Global.selected_body_color.to_html(),\n#         \"hair_color\": Global.selected_hair_color.to_html(),\n#         \"outfit_color\": Global.selected_outfit_color.to_html(),\n#         \"name\": Global.player_name\n#     }\n#\n# func load_customization_data(data: Dictionary):\n#     Global.selected_body = data.get(\"body\", \"01\")\n#     Global.selected_hair = data.get(\"hair\", \"none\")\n#     # ... etc\n\n\n# -------------------------------------------------------\n# AnimationPlayer — 4 tracks, one per layer, lockstep\n# -------------------------------------------------------\n# tracks/0/path = NodePath(\"Skeleton/Body:frame\")\n# tracks/1/path = NodePath(\"Skeleton/Outfit:frame\")\n# tracks/2/path = NodePath(\"Skeleton/Hair:frame\")\n# tracks/3/path = NodePath(\"Skeleton/Accessory:frame\")\n#\n# # Keyframe format for walk_down (6 frames at 0.1s each)\n# tracks/0/keys = {\n#     \"times\": PackedFloat32Array(0, 0.1, 0.2, 0.3, 0.4, 0.5),\n#     \"transitions\": PackedFloat32Array(1, 1, 1, 1, 1, 1),\n#     \"update\": 1,  # Discrete update mode\n#     \"values\": [32, 33, 34, 35, 36, 37]\n# }",
+  "project_godot_config": {
+    "autoloads": {
+      "Global": "res://Scripts/Global.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "res://Assets/body/body_01.png (512x512, 8x8 grid, 64x64 per frame)",
+    "res://Assets/hair/hair_01.png (same dimensions)",
+    "res://Assets/outfit/outfit_01.png (same dimensions)"
+  ],
+  "asset_fallback": "Use solid-color Sprite2D placeholders per layer. All layers must share the same hframes=8, vframes=8 spec for animation lockstep to work.",
+  "common_mistakes": [
+    "Not storing selected state in an autoload: customization is lost when the scene changes. Always write back to Global.selected_* on every UI change.",
+    "Mismatched hframes/vframes across layers: all Sprite2D layers MUST share identical sprite sheet specs (8x8, 64x64px) or frames will desync during animation.",
+    "Forgetting null check for 'none' hair/accessory: always guard `if key == 'none': sprite.texture = null` before assigning hair/accessory textures.",
+    "Using additive combos instead of wrapping index: body_index = (body_index + 1) % body_keys.size() — without the modulo you get an out-of-bounds error.",
+    "Not using grayscale sprites for tintable layers: pure black won't tint. Design base sprites in desaturated/light tones so modulate works as expected.",
+    "Diagonal speed: normalize direction before multiplying by SPEED, or diagonal movement is 41% faster than cardinal."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Global.gd is registered as an autoload (Project → Project Settings → Autoloads)",
+      "Player scene has Skeleton/Body, Skeleton/Outfit, Skeleton/Hair, Skeleton/Accessory as Sprite2D children",
+      "All Sprite2D layers have hframes=8, vframes=8, centered=true",
+      "AnimationPlayer has 4 tracks, one NodePath per layer (:frame property, update mode 1)",
+      "CharacterCreator preview node has scale = Vector2(4, 4)"
+    ],
+    "behavior_checks": [
+      "Pressing body-type button cycles through all bodies, wraps to start",
+      "Setting hair to 'none' makes hair_sprite.texture null (no error)",
+      "Changing body color modulates body_sprite without affecting other layers",
+      "All layers animate in lockstep (no frame offset between body and outfit)",
+      "Customization persists after navigating away and returning to the play scene"
+    ],
+    "integration_checks": [
+      "Global.selected_* values match the displayed character on game start",
+      "get_customization_data() / load_customization_data() round-trips all fields correctly",
+      "idle_down animation plays on startup (last_direction = Vector2.DOWN default)",
+      "Walk animations switch on dominant axis (horizontal vs. vertical)"
+    ]
+  },
+  "error_recovery": {
+    "Character shows wrong frame on load": "Check that initialize_player() is called from _ready(), and that the AnimationPlayer is not auto-playing a default animation that overwrites the frame.",
+    "Hair/accessory is invisible but not null": "The texture was set correctly but modulate is Color(0,0,0,1) (pure black). Ensure body_color_options[0] is Color(1,1,1) (white = no tint).",
+    "Animation desync between layers": "Verify all four AnimationPlayer tracks have update mode 1 (discrete). Continuous mode interpolates frame indices and produces wrong frames.",
+    "Customization lost after scene change": "Global is not registered as an autoload. Register it in Project Settings → Autoloads with the name 'Global'.",
+    "Diagonal movement faster than cardinal": "Use direction.normalized() * SPEED. Without normalization, diagonal velocity magnitude is sqrt(2) * SPEED."
+  },
+  "adaptation_guide": [
+    "Adding a new asset (e.g., hairstyle): add an entry to the collection dict in Global.gd. The cycling UI picks it up automatically — no UI code changes needed.",
+    "Adding a new layer (e.g., facial features): (1) Add Sprite2D to Skeleton in player scene, (2) add collection + selected vars to Global, (3) add UI controls in CharacterCreator, (4) add an AnimationPlayer track for the new layer.",
+    "More skin tones: extend body_color_options array. The cycling index wraps automatically.",
+    "Outfit-specific accessories: store outfit→accessory mapping in Global and call update_accessory() whenever the outfit changes.",
+    "Sprite sheet layout: standard walk animation rows 5–8 (frame indices 32–37 down, 40–45 up, 48–53 right, 56–61 left). Idle frames are the first frame of each walk direction (32, 40, 48, 56)."
+  ]
+}

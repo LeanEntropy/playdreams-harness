@@ -1,0 +1,110 @@
+{
+  "id": "hearts-lives-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/hearts_system.gd",
+    "scene": "scenes/ui/hearts_hud.tscn"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "HeartsHUD",
+    "children": [
+      {
+        "type": "Control",
+        "name": "Root",
+        "properties": {
+          "anchors_preset": "PRESET_FULL_RECT",
+          "mouse_filter": "MOUSE_FILTER_IGNORE"
+        },
+        "children": [
+          {
+            "type": "VBoxContainer",
+            "name": "TopCenter",
+            "properties": {
+              "anchor_left": 0.5,
+              "offset_left": -100,
+              "offset_right": 100,
+              "offset_top": 12
+            },
+            "children": [
+              { "type": "Label", "name": "StatusLabel", "properties": { "text": "Level 1" } },
+              { "type": "Label", "name": "HeartsLabel", "properties": { "text": "heart heart heart" } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/hearts_system.gd\" id=\"1\"]\n\n[node name=\"HeartsHUD\" type=\"CanvasLayer\"]\nscript = ExtResource(\"1\")\n\n[node name=\"Root\" type=\"Control\" parent=\".\"]\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nmouse_filter = 2\n\n[node name=\"TopCenter\" type=\"VBoxContainer\" parent=\"Root\"]\nanchor_left = 0.5\noffset_left = -100\noffset_right = 100\noffset_top = 12\n\n[node name=\"StatusLabel\" type=\"Label\" parent=\"Root/TopCenter\"]\nhorizontal_alignment = 1\n\n[node name=\"HeartsLabel\" type=\"Label\" parent=\"Root/TopCenter\"]\nhorizontal_alignment = 1",
+  "gdscript": "# hearts_system.gd - Hearts/lives with display and game-over recovery dialog\n# Manages a finite number of hearts. When hearts reach 0, shows a game-over\n# dialog with continue (refill) and exit options.\nextends CanvasLayer\n\nsignal hearts_changed(current: int)\nsignal hearts_depleted\nsignal continue_requested\nsignal exit_requested\n\n@export var max_hearts: int = 3\n@export var heart_full_char: String = \"\\u2764\"  # Filled heart\n@export var heart_empty_char: String = \"\\u2661\"  # Empty heart\n@export var heart_color: Color = Color(\"#E53935\")\n@export var heart_font_size: int = 24\n\nvar hearts: int = 3\n\n@onready var _status_label: Label = $Root/TopCenter/StatusLabel\n@onready var _hearts_label: Label = $Root/TopCenter/HeartsLabel\n\nvar _game_over_overlay: ColorRect = null\n\n\nfunc _ready() -> void:\n\thearts = max_hearts\n\t_hearts_label.add_theme_font_size_override(\"font_size\", heart_font_size)\n\t_hearts_label.add_theme_color_override(\"font_color\", heart_color)\n\t_update_display()\n\n\nfunc set_hearts(count: int) -> void:\n\thearts = clampi(count, 0, max_hearts)\n\t_update_display()\n\thearts_changed.emit(hearts)\n\tif hearts <= 0:\n\t\thearts_depleted.emit()\n\n\nfunc lose_heart() -> void:\n\tset_hearts(hearts - 1)\n\n\nfunc refill_hearts() -> void:\n\tset_hearts(max_hearts)\n\n\nfunc set_status_text(text: String) -> void:\n\t_status_label.text = text\n\n\nfunc _update_display() -> void:\n\tvar full := clampi(hearts, 0, max_hearts)\n\tvar empty := max_hearts - full\n\t_hearts_label.text = heart_full_char.repeat(full) + heart_empty_char.repeat(empty)\n\n\n# =============================================================================\n# Game-over dialog\n# =============================================================================\n\nfunc show_game_over_dialog(title_text: String = \"Out of Hearts!\",\n\t\tcontinue_text: String = \"Continue\",\n\t\texit_text: String = \"Exit Level\") -> void:\n\tif _game_over_overlay:\n\t\treturn\n\n\t_game_over_overlay = ColorRect.new()\n\t_game_over_overlay.color = Color(0, 0, 0, 0.6)\n\t_game_over_overlay.anchors_preset = Control.PRESET_FULL_RECT\n\t_game_over_overlay.anchor_right = 1.0\n\t_game_over_overlay.anchor_bottom = 1.0\n\n\tvar center := CenterContainer.new()\n\tcenter.anchors_preset = Control.PRESET_FULL_RECT\n\tcenter.anchor_right = 1.0\n\tcenter.anchor_bottom = 1.0\n\t_game_over_overlay.add_child(center)\n\n\tvar vbox := VBoxContainer.new()\n\tvbox.add_theme_constant_override(\"separation\", 20)\n\tcenter.add_child(vbox)\n\n\tvar title := Label.new()\n\ttitle.text = title_text\n\ttitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n\ttitle.add_theme_font_size_override(\"font_size\", 36)\n\ttitle.add_theme_color_override(\"font_color\", Color.WHITE)\n\tvbox.add_child(title)\n\n\tvar continue_btn := Button.new()\n\tcontinue_btn.text = continue_text\n\tcontinue_btn.add_theme_font_size_override(\"font_size\", 22)\n\tcontinue_btn.pressed.connect(_on_continue_pressed)\n\tvbox.add_child(continue_btn)\n\n\tvar exit_btn := Button.new()\n\texit_btn.text = exit_text\n\texit_btn.add_theme_font_size_override(\"font_size\", 22)\n\texit_btn.flat = true\n\texit_btn.add_theme_color_override(\"font_color\", Color(0.8, 0.8, 0.8))\n\texit_btn.pressed.connect(_on_exit_pressed)\n\tvbox.add_child(exit_btn)\n\n\tvar canvas := CanvasLayer.new()\n\tcanvas.layer = 20\n\tcanvas.add_child(_game_over_overlay)\n\tadd_child(canvas)\n\n\nfunc dismiss_game_over() -> void:\n\tif _game_over_overlay:\n\t\tvar canvas := _game_over_overlay.get_parent()\n\t\tcanvas.queue_free()\n\t\t_game_over_overlay = null\n\n\nfunc _on_continue_pressed() -> void:\n\tdismiss_game_over()\n\trefill_hearts()\n\tcontinue_requested.emit()\n\n\nfunc _on_exit_pressed() -> void:\n\tdismiss_game_over()\n\texit_requested.emit()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "hearts_changed",
+      "from": "HeartsHUD",
+      "to": "GameBoard / GameManager",
+      "method_signature": "func _on_hearts_changed(current: int) -> void"
+    },
+    {
+      "signal": "hearts_depleted",
+      "from": "HeartsHUD",
+      "to": "Main scene controller",
+      "method_signature": "func _on_hearts_depleted() -> void"
+    },
+    {
+      "signal": "continue_requested",
+      "from": "HeartsHUD",
+      "to": "Main scene controller",
+      "method_signature": "func _on_continue_requested() -> void"
+    },
+    {
+      "signal": "exit_requested",
+      "from": "HeartsHUD",
+      "to": "Main scene controller",
+      "method_signature": "func _on_exit_requested() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Uses Unicode heart characters. Replace heart_full_char and heart_empty_char with TextureRect children for pixel-art heart sprites.",
+  "common_mistakes": [
+    "Calling lose_heart() multiple times for the same failed action - track whether an action already cost a heart to prevent double-counting",
+    "Game-over dialog appears behind game elements because CanvasLayer is not high enough - use layer 20 or higher",
+    "Hearts display shows negative values because set_hearts does not clamp - always clamp between 0 and max_hearts",
+    "Forgetting to connect hearts_depleted signal - the game continues playing after reaching 0 hearts with no feedback"
+  ],
+  "verification": {
+    "scene_checks": [
+      "HeartsHUD root is CanvasLayer",
+      "StatusLabel and HeartsLabel exist at Root/TopCenter path",
+      "Game-over dialog CanvasLayer uses layer >= 20 to appear above all game content"
+    ],
+    "behavior_checks": [
+      "lose_heart() decrements hearts and updates display",
+      "hearts_depleted signal fires when hearts reach 0",
+      "refill_hearts() restores to max_hearts and updates display",
+      "Game-over dialog shows continue and exit buttons",
+      "Continue button refills hearts and dismisses dialog"
+    ],
+    "integration_checks": [
+      "Main scene connects hearts_depleted to show_game_over_dialog()",
+      "Game board calls lose_heart() on failed moves",
+      "continue_requested signal resumes gameplay",
+      "exit_requested signal returns to menu or level select"
+    ]
+  },
+  "error_recovery": {
+    "Hearts display shows wrong count": "Ensure _update_display() is called after every hearts change. Check that max_hearts matches the expected total.",
+    "Game-over dialog does not appear": "Verify hearts_depleted signal is connected to show_game_over_dialog(). Check that _game_over_overlay is null before creating.",
+    "Multiple game-over dialogs stack": "The guard check 'if _game_over_overlay: return' prevents duplicates. Ensure dismiss_game_over() is called before re-showing."
+  },
+  "adaptation_guide": [
+    "Add heart animation: Tween _hearts_label scale up briefly when a heart is lost for visual emphasis. Use Tween.TRANS_ELASTIC for a bouncy effect.",
+    "Replace with texture hearts: Replace the Label with an HBoxContainer of TextureRect nodes. Toggle texture between full and empty heart sprites.",
+    "Add heart regeneration: Use a Timer to call set_hearts(hearts + 1) periodically. Disable the timer when hearts are at max.",
+    "Add heart pickup: Create a collectible that calls refill_hearts() or set_hearts(hearts + 1) when the player collects it."
+  ]
+}

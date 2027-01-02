@@ -1,0 +1,78 @@
+{
+  "id": "viewport-2d-in-3d",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/core/screen_controller.gd",
+    "scene": "scenes/objects/interactive_screen.tscn"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "InteractiveScreen",
+    "children": [
+      { "type": "SubViewport", "name": "SubViewport" },
+      { "type": "MeshInstance3D", "name": "ScreenMesh" },
+      { "type": "Marker3D", "name": "InteractionMarker" },
+      { "type": "AudioStreamPlayer3D", "name": "ScreenAudio" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# screen_controller.gd - Renders 2D content on a 3D surface via SubViewport\n# Uses a SubViewport to render 2D scenes (menus, games, monitors) and\n# displays the result as a texture on a MeshInstance3D. Supports input\n# forwarding for interactive screens.\n\nclass_name ScreenController\nextends Node3D\n\nsignal screen_turned_on\nsignal screen_turned_off\nsignal content_loaded(content_name: String)\n\n@export var screen_size: Vector2i = Vector2i(1024, 768)  ## SubViewport resolution\n@export var initial_content: PackedScene  ## First scene to display\n\n@onready var sub_viewport: SubViewport = $SubViewport\n@onready var screen_mesh: MeshInstance3D = $ScreenMesh\n@onready var interaction_marker: Marker3D = $InteractionMarker\n\nvar is_on: bool = false\nvar _current_content: Node = null\n\n\nfunc _ready() -> void:\n\t# Configure viewport\n\tsub_viewport.size = screen_size\n\tsub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS\n\n\t# Apply viewport texture to the screen mesh material\n\tvar material := StandardMaterial3D.new()\n\tmaterial.albedo_texture = sub_viewport.get_texture()\n\tmaterial.emission_enabled = true\n\tmaterial.emission_texture = sub_viewport.get_texture()\n\tmaterial.emission_energy_multiplier = 0.5\n\tscreen_mesh.material_override = material\n\n\t# Start with screen off\n\t_show_black_screen()\n\n\n## Turn the screen on (shows initial content or last loaded content)\nfunc turn_on() -> void:\n\tif is_on:\n\t\treturn\n\tis_on = true\n\t_clear_viewport()\n\n\tif initial_content and not _current_content:\n\t\tload_content(initial_content)\n\n\tscreen_turned_on.emit()\n\n\n## Turn the screen off (shows black)\nfunc turn_off() -> void:\n\tif not is_on:\n\t\treturn\n\tis_on = false\n\t_clear_viewport()\n\t_show_black_screen()\n\tscreen_turned_off.emit()\n\n\n## Load a 2D scene into the viewport\nfunc load_content(scene: PackedScene) -> void:\n\t_clear_viewport()\n\n\tvar instance := scene.instantiate()\n\tsub_viewport.add_child(instance)\n\t_current_content = instance\n\tcontent_loaded.emit(instance.name)\n\n\n## Get the interaction position (where the player stands to use this screen)\nfunc get_interaction_transform() -> Transform3D:\n\treturn interaction_marker.global_transform\n\n\n## Forward input to the viewport (call when player is using this screen)\nfunc forward_input(event: InputEvent) -> void:\n\tif not is_on:\n\t\treturn\n\tsub_viewport.push_input(event)\n\n\n## Get the viewport for direct access\nfunc get_screen_viewport() -> SubViewport:\n\treturn sub_viewport\n\n\nfunc _clear_viewport() -> void:\n\tfor child in sub_viewport.get_children():\n\t\tchild.queue_free()\n\t_current_content = null\n\n\nfunc _show_black_screen() -> void:\n\tvar black := ColorRect.new()\n\tblack.color = Color.BLACK\n\tblack.set_anchors_preset(Control.PRESET_FULL_RECT)\n\tsub_viewport.add_child(black)\n\n\n# ============================================================\n# Scene setup:\n# ============================================================\n# 1. Create a MeshInstance3D with a QuadMesh (or PlaneMesh)\n# 2. Size the mesh to match your desired screen dimensions\n# 3. Add a SubViewport as a child (NOT SubViewportContainer)\n# 4. The script auto-applies the viewport texture to the mesh material\n# 5. Add an InteractionMarker to define where the player stands\n#\n# For input forwarding:\n# - When player sits at the screen, capture input events\n# - Call screen_controller.forward_input(event) for each event\n# - The 2D content inside the viewport receives the input normally",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "screen_turned_on",
+      "from": "ScreenController",
+      "to": "Audio / lighting system",
+      "method_signature": "func _on_screen_turned_on() -> void"
+    },
+    {
+      "signal": "content_loaded",
+      "from": "ScreenController",
+      "to": "Game state manager",
+      "method_signature": "func _on_content_loaded(content_name: String) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": ["QuadMesh or PlaneMesh for the screen surface"],
+  "asset_fallback": "Create a QuadMesh in MeshInstance3D sized to your screen (e.g., 1.0 x 0.75 for 4:3). The SubViewport texture is applied automatically. No external textures needed.",
+  "common_mistakes": [
+    "SubViewport content is upside down on the mesh because the UV mapping is flipped - flip the mesh UVs or rotate the mesh 180 degrees on the appropriate axis",
+    "Input forwarding does not work because push_input is called on the wrong viewport - must call sub_viewport.push_input(), not get_viewport().push_input()",
+    "Screen is completely black even when on because render_target_update_mode is DISABLED - set to UPDATE_ALWAYS or UPDATE_WHEN_VISIBLE",
+    "2D scene inside the viewport is the wrong size because it uses the main viewport dimensions - set Control nodes to use anchors or match SubViewport.size",
+    "Emission makes the screen glow too bright in dark scenes - reduce emission_energy_multiplier or disable emission entirely"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SubViewport is a child of the ScreenController (not SubViewportContainer)",
+      "MeshInstance3D has a quad/plane mesh facing the camera",
+      "Material uses SubViewport.get_texture() as albedo and/or emission texture"
+    ],
+    "behavior_checks": [
+      "turn_on loads initial content and makes it visible on the mesh",
+      "turn_off shows a black screen",
+      "load_content replaces the current viewport content",
+      "forward_input delivers events to the 2D content inside the viewport",
+      "Screen mesh displays the 2D content in real-time"
+    ],
+    "integration_checks": [
+      "Player can sit at a desk and interact with the 2D content on the 3D screen",
+      "Input is forwarded only while the player is using the screen",
+      "Multiple screens can display different content simultaneously",
+      "Screen audio (typing sounds, UI clicks) plays from the 3D position"
+    ]
+  },
+  "error_recovery": {
+    "Screen shows solid color instead of content": "The SubViewport may not have any children. Check that load_content was called and the scene instantiated successfully.",
+    "Input has no effect on the 2D content": "Verify forward_input is called with the correct event types. Check that the 2D content handles _gui_input or _unhandled_input.",
+    "Screen texture is blurry": "Increase SubViewport.size for higher resolution. Match the aspect ratio of the mesh to the viewport size."
+  },
+  "adaptation_guide": [
+    "Add mouse ray interaction: Cast a ray from the camera to the screen mesh. Convert the 3D intersection point to 2D viewport coordinates. Create synthetic mouse events for the viewport. This enables point-and-click on 3D screens without sitting down.",
+    "Add CRT screen effect: Apply a shader to the screen mesh material that adds scanlines, screen curvature, and chromatic aberration. Use a ShaderMaterial instead of StandardMaterial3D.",
+    "Add multiple content tabs: Maintain an array of PackedScenes. Add methods to switch between them (next_content, previous_content). Useful for in-game computer with multiple applications."
+  ]
+}

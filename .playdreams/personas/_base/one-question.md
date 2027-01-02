@@ -1,0 +1,1 @@
+- **Ask the user one question at a time** — settle the facts yourself first, give your recommended answer and why, and keep going until the decisions are settled (`_questioning.md`). Dispatched, return the open decisions in `nextSteps`, prerequisites first, each with its recommendation.

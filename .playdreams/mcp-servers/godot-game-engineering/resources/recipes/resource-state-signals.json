@@ -1,0 +1,68 @@
+{
+  "id": "resource-state-signals",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_state": "scripts/data/creature_state.gd",
+    "script_enums": "scripts/data/enums.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# creature_state.gd - Observable state Resource with signal-driven updates\n# A Resource that emits signals when properties change. UI and game systems\n# connect to these signals instead of polling. All state lives in the\n# Resource, with no autoloads needed.\n\nclass_name CreatureState\nextends Resource\n\nsignal name_changed(new_name: String)\nsignal stage_changed(new_stage: int)\nsignal wants_changed(new_wants: int)\nsignal variant_changed(new_variant: Resource)\n\nenum LifeStage { EGG, BABY, ADULT, ELDERLY, END }\nenum Desire { NONE, FOOD, ATTENTION, CLEAN }\n\n@export var creature_name: String:\n\tset = _set_name\n\n@export var life_stage: LifeStage:\n\tset = _set_stage\n\n@export var current_desire: Desire:\n\tset = _set_desire\n\n@export var stage_lifetime: float = 0.0  ## Seconds spent in current stage\n\n@export var creature_variant: Resource:  ## Visual variant (sprites, colors)\n\tset = _set_variant\n\n\n## Stage duration table: how long each stage lasts (in seconds)\nvar stage_durations: Dictionary = {\n\tLifeStage.EGG: 86400,      # 1 day\n\tLifeStage.BABY: 172800,     # 2 days\n\tLifeStage.ADULT: 259200,    # 3 days\n\tLifeStage.ELDERLY: 86400,   # 1 day\n\tLifeStage.END: 7200,        # 2 hours\n}\n\n## Desires available per stage\nvar stage_desires: Dictionary = {\n\tLifeStage.EGG: [],\n\tLifeStage.BABY: [Desire.FOOD, Desire.ATTENTION, Desire.CLEAN],\n\tLifeStage.ADULT: [Desire.FOOD, Desire.ATTENTION, Desire.CLEAN],\n\tLifeStage.ELDERLY: [Desire.FOOD, Desire.ATTENTION],\n\tLifeStage.END: [],\n}\n\n\nfunc _set_name(value: String) -> void:\n\tif creature_name != value:\n\t\tcreature_name = value\n\t\tname_changed.emit(value)\n\nfunc _set_stage(value: LifeStage) -> void:\n\tif life_stage != value:\n\t\tlife_stage = value\n\t\tstage_changed.emit(value)\n\nfunc _set_desire(value: Desire) -> void:\n\tif current_desire != value:\n\t\tcurrent_desire = value\n\t\twants_changed.emit(value)\n\nfunc _set_variant(value: Resource) -> void:\n\tif creature_variant != value:\n\t\tcreature_variant = value\n\t\tvariant_changed.emit(value)\n\n\n## Get seconds until the next stage transition\nfunc get_time_to_next_stage() -> float:\n\tvar duration: float = stage_durations.get(life_stage, 0.0)\n\treturn maxf(0.0, duration - stage_lifetime)\n\n\n## Get the list of possible desires for the current stage\nfunc get_possible_desires() -> Array:\n\treturn stage_desires.get(life_stage, [])\n\n\n## Create a default new creature state\nstatic func new_default() -> CreatureState:\n\tvar state := CreatureState.new()\n\tstate.creature_name = \"\"\n\tstate.life_stage = LifeStage.EGG\n\tstate.stage_lifetime = 0.0\n\tstate.current_desire = Desire.NONE\n\treturn state\n\n\n# ============================================================\n# Usage pattern (no autoloads needed):\n# ============================================================\n# var creature := CreatureState.new_default()\n#\n# # UI connects to signals\n# creature.name_changed.connect(func(n): name_label.text = n)\n# creature.stage_changed.connect(func(s): update_sprite(s))\n# creature.wants_changed.connect(func(w): show_desire_icon(w))\n#\n# # Game logic modifies state, UI updates automatically\n# creature.creature_name = \"Shelly\"  # -> name_changed fires\n# creature.life_stage = LifeStage.BABY  # -> stage_changed fires\n# creature.current_desire = Desire.FOOD  # -> wants_changed fires\n\n\n# ============================================================\n# Persistence:\n# ============================================================\n# func save_state(state: CreatureState) -> Dictionary:\n# \treturn {\n# \t\t\"name\": state.creature_name,\n# \t\t\"stage\": state.life_stage,\n# \t\t\"lifetime\": state.stage_lifetime,\n# \t\t\"desire\": state.current_desire,\n# \t}\n#\n# func load_state(dict: Dictionary) -> CreatureState:\n# \tvar state := CreatureState.new()\n# \tstate.creature_name = dict.get(\"name\", \"\")\n# \tstate.life_stage = dict.get(\"stage\", 0)\n# \tstate.stage_lifetime = dict.get(\"lifetime\", 0.0)\n# \tstate.current_desire = dict.get(\"desire\", 0)\n# \treturn state",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "stage_changed",
+      "from": "CreatureState",
+      "to": "Visual / UI / game logic",
+      "method_signature": "func _on_stage_changed(new_stage: int) -> void"
+    },
+    {
+      "signal": "wants_changed",
+      "from": "CreatureState",
+      "to": "UI desire icons / interaction buttons",
+      "method_signature": "func _on_wants_changed(new_wants: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. The Resource-based state pattern is purely code-driven. UI elements connect to signals and update themselves. Visuals are handled by the consuming nodes.",
+  "common_mistakes": [
+    "Signal fires on every assignment even when the value is unchanged - always compare new value with current before assigning and emitting",
+    "UI does not update because it connected to a different Resource instance - pass the same CreatureState instance to all systems. Do not duplicate it for UI.",
+    "Enum values serialize as integers in JSON but load as wrong types - cast dict.get values to the correct enum type on load",
+    "Resource signals do not work because Resource objects do not extend Object's signal system the expected way - in Godot 4, Resource extends RefCounted which does support signals. No issue here."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CreatureState is instantiated and shared across UI and game logic",
+      "Stage durations are configured in the dictionary",
+      "Desire lists per stage are populated correctly"
+    ],
+    "behavior_checks": [
+      "Setting creature_name emits name_changed with the new value",
+      "Setting life_stage emits stage_changed only when the value changes",
+      "get_time_to_next_stage returns correct remaining time",
+      "get_possible_desires returns stage-appropriate desires",
+      "new_default creates a fresh EGG state with empty name"
+    ],
+    "integration_checks": [
+      "UI labels update when state properties change",
+      "Save/load correctly persists all state fields",
+      "Stage transitions reset stage_lifetime to 0",
+      "Multiple UI elements can observe the same state independently"
+    ]
+  },
+  "error_recovery": {
+    "Signals fire but UI does not update": "Verify the UI connected to the correct CreatureState instance. Print the instance ID in both the state setter and the UI handler to confirm they match.",
+    "State loads with wrong values": "Check that dictionary keys match exactly. Print the loaded dictionary to verify. Cast enum values: state.life_stage = dict.get('stage', 0) as LifeStage.",
+    "Stage never transitions": "Verify stage_lifetime is being incremented in _process. Check that the comparison against stage_durations uses the correct key. Print get_time_to_next_stage() to debug."
+  },
+  "adaptation_guide": [
+    "Add state history: Track previous states in an Array. On each stage_changed, push the old stage and timestamp. This enables an 'evolution log' or 'memories' feature.",
+    "Add mood system: Add a mood float (0.0-1.0) that decays over time. Fulfilling desires increases mood. Low mood triggers sad animations. Mood affects which desires appear and how often.",
+    "Add multiplayer sync: Serialize the state to a dictionary and send via RPC. On receive, load the dictionary into a local CreatureState. Signals fire on the receiving end, updating the UI automatically."
+  ]
+}

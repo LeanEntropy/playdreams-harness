@@ -1,0 +1,146 @@
+{
+  "id": "godotshaders-outlines-glow",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/outline_effects.gd",
+    "shader": "shaders/outline.gdshader"
+  },
+  "scene_tree": {
+    "type": "Sprite2D",
+    "name": "Character",
+    "notes": "Outline shaders apply as ShaderMaterial directly to Sprite2D, AnimatedSprite2D, or any CanvasItem."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# outline_effects.gd\n# Outline and glow shaders from GodotShaders.com\n# All canvas_item shaders applied to sprites or other CanvasItems.\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. 2D outline/inline (30,169 votes) - MOST POPULAR OUTLINE\n#    SOURCE: https://godotshaders.com/shader/2d-outline-inline/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Inline and outline variants. Configurable color, width, alpha.\n#    Key uniforms:\n#      width (float) - outline thickness in pixels\n#      color (vec4) - outline color\n#      pattern (int) - 0=diamond, 1=circle, 2=8-point\n#\n# 2. Various Canvas Outlines (14,149 votes)\n#    SOURCE: https://godotshaders.com/shader/various-canvas-outlines/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/Grabacin2024-10-19212504-ezgif.com-speed.gif\n#    Author: NahtreX | License: see page | Web: YES\n#    Collection: basic, blotchy aura, gradient, scrolling texture, all-in-one.\n#    Configurable thickness, color, animation speed.\n#    Key uniforms:\n#      outline_color (vec4)\n#      outline_width (float)\n#      anim_speed (float) - for animated variants\n#\n# 3. Highlight CanvasItem (14,210 votes)\n#    SOURCE: https://godotshaders.com/shader/highlight-canvasitem/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Sprite highlight/selection glow.\n#    Key uniforms:\n#      highlight_color (vec4)\n#      highlight_strength (float 0-1)\n#\n# 4. God rays (24,792 votes)\n#    SOURCE: https://godotshaders.com/shader/god-rays/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Volumetric light shaft effect. Apply to a ColorRect.\n#    Key uniforms:\n#      color (vec4) - ray color\n#      angle (float) - ray angle in radians\n#      position (vec2) - light source UV position\n#      spread (float) - ray spread/width\n#      cutoff (float) - minimum intensity cutoff\n#      falloff (float) - distance falloff strength\n#      edge_fade (float) - edge softening\n#      speed (float) - animation speed\n#      rays (float) - number of ray bands\n#\n# 5. Energy Beams (15,186 votes)\n#    SOURCE: https://godotshaders.com/shader/energy-beams/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/energybeams.jpg\n#    Author: pend00 | License: see page | Web: YES\n#    Versatile laser/energy beams. blend_add for glow. Progress param for on/off animation.\n#    Mobile: adjust Time Rollover Secs to 32.\n#    Godot 4: change hint_color to source_color in the shader.\n#    Key uniforms:\n#      progress (float 0-1) - beam on/off state\n#      color (vec4) - beam color\n#      width (float) - beam thickness\n#      speed (float) - animation speed\n#\n# 6. Efficient 2D Pixel Outlines (862 votes)\n#    SOURCE: https://godotshaders.com/shader/efficient-2d-pixel-outlines/\n#    Web: YES (canvas_item) | License: see page\n#    Efficient pixel-perfect outlines — lower cost than loop-based approaches.\n#\n# 7. 2D Cast Shadow (838 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-cast-shadow/\n#    Web: YES (canvas_item) | License: see page\n#    Cast shadow from sprites without Godot's Light2D system.\n#\n# 8. Dither Gradient Shader (14,248 votes)\n#    SOURCE: https://godotshaders.com/shader/dither-gradient-shader/\n#    Author: unknown | License: see page | Web: YES\n#    Dithered gradient transitions, useful for sprite fades and shadow blending.\n\nextends Node\n\n\n## Apply simple outline to a sprite\nfunc outline_sprite(sprite: CanvasItem, color: Color = Color.WHITE, width: float = 2.0) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/2d-outline-inline/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/outline_2d.gdshader\")\n\tmat.set_shader_parameter(\"color\", color)\n\tmat.set_shader_parameter(\"width\", width)\n\tsprite.material = mat\n\n\n## Apply animated canvas outline (scrolling/pulsing variants)\nfunc outline_animated(sprite: CanvasItem, color: Color = Color.YELLOW, width: float = 2.0, anim_speed: float = 1.0) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/various-canvas-outlines/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/outline_various.gdshader\")\n\tmat.set_shader_parameter(\"outline_color\", color)\n\tmat.set_shader_parameter(\"outline_width\", width)\n\tmat.set_shader_parameter(\"anim_speed\", anim_speed)\n\tsprite.material = mat\n\n\n## Highlight a sprite (selection, hover, item pickup indicator)\nfunc highlight_sprite(sprite: CanvasItem, color: Color = Color.YELLOW, strength: float = 1.0) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/highlight-canvasitem/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/highlight.gdshader\")\n\tmat.set_shader_parameter(\"highlight_color\", color)\n\tmat.set_shader_parameter(\"highlight_strength\", strength)\n\tsprite.material = mat\n\n\n## Remove any outline/highlight effect\nfunc remove_effect(sprite: CanvasItem) -> void:\n\tsprite.material = null\n\n\n## Apply god rays to a ColorRect (ambient lighting effect)\nfunc apply_god_rays(\n\trect: ColorRect,\n\tray_color: Color = Color(1.0, 0.9, 0.7, 1.0),\n\tangle: float = 0.2,\n\tposition: Vector2 = Vector2(0.5, 0.0)\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/god-rays/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/god_rays.gdshader\")\n\tmat.set_shader_parameter(\"color\", ray_color)\n\tmat.set_shader_parameter(\"angle\", angle)\n\tmat.set_shader_parameter(\"position\", position)\n\tmat.set_shader_parameter(\"spread\", 0.5)\n\tmat.set_shader_parameter(\"cutoff\", 0.1)\n\tmat.set_shader_parameter(\"falloff\", 0.2)\n\tmat.set_shader_parameter(\"edge_fade\", 0.15)\n\tmat.set_shader_parameter(\"speed\", 0.2)\n\tmat.set_shader_parameter(\"rays\", 6.0)\n\trect.material = mat\n\n\n## Animate energy beam on/off\nfunc fire_energy_beam(sprite: Sprite2D, duration: float = 0.5, color: Color = Color.CYAN) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/energy-beams/\n\t# Godot 4: ensure shader uses source_color not hint_color\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/energy_beams.gdshader\")\n\tmat.set_shader_parameter(\"color\", color)\n\tmat.set_shader_parameter(\"progress\", 0.0)\n\tsprite.material = mat\n\tvar tween := sprite.create_tween()\n\t# Beam fires on\n\ttween.tween_method(\n\t\tfunc(v: float): mat.set_shader_parameter(\"progress\", v),\n\t\t0.0, 1.0, duration * 0.3\n\t)\n\t# Hold\n\ttween.tween_interval(duration * 0.4)\n\t# Beam fires off\n\ttween.tween_method(\n\t\tfunc(v: float): mat.set_shader_parameter(\"progress\", v),\n\t\t1.0, 0.0, duration * 0.3\n\t)\n\ttween.tween_callback(func(): sprite.material = null)\n\n\n## Apply dither gradient fade to sprite (transparency without alpha)\nfunc apply_dither_gradient(sprite: CanvasItem, strength: float = 1.0) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/dither-gradient-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/dither_gradient.gdshader\")\n\tmat.set_shader_parameter(\"strength\", strength)\n\tsprite.material = mat",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "energy_beams shader: Godot 4 requires hint_color replaced with source_color in shader source",
+    "All shaders: fetch .gdshader source from URL listed in each comment"
+  ],
+  "asset_fallback": "All outline shaders are procedural — no textures required. The various canvas outlines with scrolling texture variant does accept an optional texture for decorative scrolling patterns, but defaults to solid color.",
+  "common_mistakes": [
+    "Energy beams shader uses hint_color in the original (Godot 3 syntax) — for Godot 4 replace hint_color with source_color in the shader source. Otherwise Godot 4 reports a shader compile error.",
+    "Outline shaders applied to many enemies simultaneously — loop-based outline shaders with 8+ samples per pixel are expensive. The 'Efficient 2D Pixel Outlines' shader is better for many sprites.",
+    "God rays applied to a Sprite2D instead of a ColorRect — god rays are a full-area effect. Use ColorRect with full anchors and MOUSE_FILTER_IGNORE.",
+    "Energy beams animation: Mobile users need Time Rollover Secs set to 32 in Project Settings > Rendering to prevent time wraparound visual glitches.",
+    "Not creating a fresh ShaderMaterial per sprite — sharing material instances means setting a parameter on one sprite changes all sprites using that material."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Sprite2D or CanvasItem has material set to ShaderMaterial",
+      "ShaderMaterial.shader points to correct .gdshader file",
+      "Each sprite has its own ShaderMaterial instance (not shared)"
+    ],
+    "behavior_checks": [
+      "Outline appears around sprite edges but not inside transparent areas",
+      "God rays produce visible light shafts on ColorRect",
+      "Energy beam animates from nothing to full intensity and back",
+      "Dither gradient creates ordered-noise transparency fade"
+    ],
+    "integration_checks": [
+      "Outline toggles cleanly on enemy hover/select without artifact",
+      "God rays blend correctly with scene lighting (use CanvasItem blend mode)",
+      "Energy beam fires correctly in all directions (check UV assumptions)"
+    ]
+  },
+  "error_recovery": {
+    "Outline appears as a solid square instead of edge outline": "The shader requires the sprite texture to have transparent areas (alpha=0) for the outline detection to work. Fully opaque sprites will show no outline.",
+    "Energy beams shader compile error in Godot 4": "Replace hint_color with source_color in the uniform declaration. This is a Godot 3->4 syntax change the original shader predates.",
+    "God rays not visible": "Check that the ColorRect covers the desired area and is above other nodes in draw order. Increase the rays uniform value and decrease cutoff for stronger effect.",
+    "Outline flickers on moving sprite": "The outline is sampled at fixed pixel offsets. For very small sprites or at non-integer scales, sub-pixel sampling causes flicker. Fix: round the sprite scale to integer values."
+  },
+  "adaptation_guide": [
+    "Enemy targeting indicator: Apply highlight_sprite in yellow when player targets an enemy, remove on deselect. This is a standard Zelda-like target lock indicator.",
+    "Interactable item glow: Use outline_animated with gentle pulse animation speed (0.5) on pickable items. Switch to solid color outline when player is in range.",
+    "God rays for scene ambiance: Place a semi-transparent ColorRect with god rays behind the foreground layer in side-scrollers. Animate angle slowly (0.001 radians/sec) for subtle breathing sunlight.",
+    "Energy beam as weapon: Attach a Sprite2D stretched along the beam direction to a gun node. fire_energy_beam() triggers the animated shader. Raycast happens independently — the shader is purely visual.",
+    "Dither gradient for fog of war: Apply dither gradient to sprites near the edge of the player's visible area instead of hard alpha cutoff. This gives a natural fade-into-darkness feel."
+  ],
+  "tags": [
+    "2d",
+    "3d",
+    "4.x",
+    "Canvas item",
+    "animated",
+    "billboard",
+    "blur",
+    "chromatic aberration",
+    "circle",
+    "colorful",
+    "dithering",
+    "fire",
+    "frosted glass",
+    "glow",
+    "godot4",
+    "hand drawn",
+    "hatching",
+    "highlight",
+    "ink",
+    "mobius",
+    "n64",
+    "outline",
+    "palette",
+    "pixel",
+    "pixel art",
+    "pixel perfect",
+    "post process",
+    "post-process",
+    "posterization",
+    "rainbow",
+    "rays",
+    "retro",
+    "rounded rect",
+    "screen",
+    "screen space",
+    "shadow",
+    "silhouette",
+    "sobel",
+    "spatial",
+    "sprite3d",
+    "stencil",
+    "stylized",
+    "ui",
+    "zelda"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/various-canvas-outlines/",
+    "https://godotshaders.com/shader/mobius-outline-hatching/",
+    "https://godotshaders.com/shader/efficient-2d-pixel-outlines/",
+    "https://godotshaders.com/shader/fake-stencil-silhouette-outline-object-based-but-without-depth-test/",
+    "https://godotshaders.com/shader/outline-posterization-color-palette-and-dithering/",
+    "https://godotshaders.com/shader/3d-pixel-art-outline-highlight-shader-adapted-for-in-editor-perspective/",
+    "https://godotshaders.com/shader/2d-glow-screen/",
+    "https://godotshaders.com/shader/2d-outline-inline/",
+    "https://godotshaders.com/shader/highlight-canvasitem/",
+    "https://godotshaders.com/shader/pixel-perfect-outlines-with-full-control/",
+    "https://godotshaders.com/shader/hand-drawn-depth-based-sobel-outline/",
+    "https://godotshaders.com/shader/sprite3d-outline-shader-with-twinkle-for-godot4support-billboard/",
+    "https://godotshaders.com/shader/n64-zelda-style-highlight-rays/",
+    "https://godotshaders.com/shader/colorful-sobel-outlines/",
+    "https://godotshaders.com/shader/animated-screen-outline/",
+    "https://godotshaders.com/shader/item-pulse-glow/",
+    "https://godotshaders.com/shader/gaussian-glow/",
+    "https://godotshaders.com/shader/frosted-glass-shader-rounded-rect-outline-shadow/",
+    "https://godotshaders.com/shader/2d-circular-outline-shader/",
+    "https://godotshaders.com/shader/glowy-outline-with-screen-space-chromatic-aberration/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2021/01/Grabacin2024-10-19212504-ezgif.com-speed.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/41.jpg",
+    "https://godotshaders.com/wp-content/uploads/2025/11/Screenshot_20251123_104923.png",
+    "https://godotshaders.com/wp-content/uploads/2026/01/image_01.jpg",
+    "https://godotshaders.com/wp-content/uploads/2026/03/Sprite3d-outline-shader-with-twinkle-for-Godot4.png",
+    "https://godotshaders.com/wp-content/uploads/2025/12/shader-1.png",
+    "https://godotshaders.com/wp-content/uploads/2025/12/Screenshot-2025-12-04.png",
+    "https://godotshaders.com/wp-content/uploads/2025/08/Screenshot-2025-08-23-101224.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Screenshot-2023-09-26-210752.png",
+    "https://godotshaders.com/wp-content/uploads/2025/12/PixPin_2025-12-24_10-28-52.png"
+  ]
+}

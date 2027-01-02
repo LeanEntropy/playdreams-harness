@@ -1,0 +1,803 @@
+{
+  "version": 1,
+  "generatedAt": "2026-06-25T19:57:04.168Z",
+  "templates": [
+    {
+      "id": "2d-character-creator-simple-movement",
+      "name": "2D Character Creator with Simple Movement",
+      "engine": "godot",
+      "dimension": "2d",
+      "version": "1.0.0",
+      "genreIds": [
+        "casual/life-simulation",
+        "casual/social/virtual-world",
+        "casual/customization/dress-up",
+        "casual/virtual-pet"
+      ],
+      "keywords": [
+        "character creator",
+        "character customization",
+        "avatar creator",
+        "avatar",
+        "dress up",
+        "dress-up",
+        "customization",
+        "virtual world",
+        "life simulation",
+        "life sim",
+        "social",
+        "2d movement",
+        "top down",
+        "top-down",
+        "sprite layers",
+        "layered sprites",
+        "wardrobe",
+        "outfit",
+        "clothing",
+        "hair",
+        "accessories",
+        "skin tone",
+        "color picker",
+        "fashion",
+        "makeover",
+        "create character",
+        "custom character",
+        "rpg character",
+        "paper doll"
+      ],
+      "features": [
+        "layered-sprite-system",
+        "character-customization-ui",
+        "color-modulation-tinting",
+        "global-state-management",
+        "four-directional-movement",
+        "synchronized-animations",
+        "cycling-selection-pattern",
+        "live-preview-updates"
+      ],
+      "summary": "2D character creation and customization with simple grid/area movement. Includes UI panels for customization options.",
+      "coreFiles": [
+        "Scripts/Global.gd",
+        "Scripts/Player.gd",
+        "Scripts/CharacterCreator.gd",
+        "Scripts/Body.gd",
+        "Scripts/Hair.gd",
+        "Scripts/Outfit.gd",
+        "Scripts/Accessory.gd",
+        "Scenes/CharacterCreator.tscn",
+        "Scenes/Player.tscn",
+        "Scenes/Main.tscn"
+      ],
+      "customizableAreas": [
+        {
+          "area": "customization-options",
+          "files": [
+            "Scripts/Global.gd",
+            "Assets/"
+          ],
+          "description": "Add new body types, hairstyles, outfits, and accessories",
+          "priority": "high"
+        },
+        {
+          "area": "color-palettes",
+          "files": [
+            "Scripts/Global.gd"
+          ],
+          "description": "Skin tones, hair colors, outfit/accessory color options",
+          "priority": "high"
+        },
+        {
+          "area": "character-creator-ui",
+          "files": [
+            "Scenes/CharacterCreator.tscn",
+            "Scripts/CharacterCreator.gd"
+          ],
+          "description": "UI layout, button arrangement, preview scaling",
+          "priority": "medium"
+        },
+        {
+          "area": "movement-system",
+          "files": [
+            "Scripts/Player.gd"
+          ],
+          "description": "Movement speed, animation timing, input handling",
+          "priority": "medium"
+        },
+        {
+          "area": "game-world",
+          "files": [
+            "Scenes/Main.tscn",
+            "Scripts/Main.gd"
+          ],
+          "description": "World layout, boundaries, camera zoom, environment",
+          "priority": "medium"
+        },
+        {
+          "area": "sprite-assets",
+          "files": [
+            "Assets/body/",
+            "Assets/hair/",
+            "Assets/outfit/",
+            "Assets/accessories/"
+          ],
+          "description": "Replace or add new sprite sheets (512x512, 8x8 grid)",
+          "priority": "low"
+        }
+      ],
+      "tarballKey": "templates/2d-character-creator-simple-movement.tar.gz",
+      "sha256": "e9b46ad3eec25c22c9a11db1891d05ab9dabad9a5479c5d21c66068b6d47dc81",
+      "sizeBytes": 154010
+    },
+    {
+      "id": "2d-flappy-bird-base",
+      "name": "2D Flappy Bird Base",
+      "engine": "godot",
+      "dimension": "2d",
+      "version": "1.0.0",
+      "genreIds": [
+        "casual/arcade/flappy",
+        "casual/arcade/endless-runner",
+        "casual/arcade",
+        "hyper-casual/tap-timing"
+      ],
+      "keywords": [
+        "flappy bird",
+        "flappy",
+        "tap to fly",
+        "tap to flap",
+        "bird game",
+        "flying bird",
+        "endless flyer",
+        "pipe obstacles",
+        "avoid obstacles",
+        "one-tap game",
+        "hyper casual",
+        "endless arcade",
+        "side scroller",
+        "scrolling obstacles",
+        "jump game",
+        "bouncing bird"
+      ],
+      "features": [
+        "tap-to-flap-controls",
+        "gravity-physics",
+        "scrolling-environment",
+        "pipe-obstacle-spawning",
+        "collision-detection",
+        "score-tracking",
+        "game-over-restart-flow",
+        "animated-sprite-rotation",
+        "sound-effects",
+        "mobile-portrait-orientation"
+      ],
+      "summary": "Classic Flappy Bird-style endless arcade game with tap-to-flap controls, scrolling pipe obstacles, gravity physics, score tracking, and mobile-friendly portrait orientation.",
+      "coreFiles": [
+        "code/bird.gd",
+        "code/main.gd",
+        "code/environment.gd"
+      ],
+      "customizableAreas": [
+        {
+          "area": "visual-style",
+          "files": [
+            "assets/bird/",
+            "assets/enviro/",
+            "assets/pipe/",
+            "assets/floor_chunk/"
+          ],
+          "description": "Bird sprites, background, pipe graphics, floor tiles",
+          "priority": "high"
+        },
+        {
+          "area": "game-rules",
+          "files": [
+            "code/bird.gd",
+            "code/environment.gd"
+          ],
+          "description": "Gravity, jump velocity, scroll speed, pipe spacing",
+          "priority": "high"
+        },
+        {
+          "area": "scoring-system",
+          "files": [
+            "code/main.gd"
+          ],
+          "description": "Point values, digit display, score popup effects",
+          "priority": "medium"
+        },
+        {
+          "area": "ui-layout",
+          "files": [
+            "code/main.tscn"
+          ],
+          "description": "Get ready screen, game over screen, score display",
+          "priority": "medium"
+        },
+        {
+          "area": "audio",
+          "files": [
+            "assets/bird/",
+            "assets/"
+          ],
+          "description": "Wing flap, point collection, death sounds",
+          "priority": "low"
+        }
+      ],
+      "tarballKey": "templates/2d-flappy-bird-base.tar.gz",
+      "sha256": "a6a428d54fd228e14d28bc9a62d8ff75bc9ed2243fd009a90d2d952f887da7f2",
+      "sizeBytes": 56288
+    },
+    {
+      "id": "arrow-puzzle",
+      "name": "Arrow Puzzle",
+      "engine": "godot",
+      "dimension": "2d",
+      "version": "1.0.0",
+      "genreIds": [
+        "casual/puzzle/arrow-puzzle",
+        "casual/puzzle/path-clearing",
+        "casual/puzzle"
+      ],
+      "keywords": [
+        "arrow puzzle",
+        "arrows",
+        "arrow game",
+        "tap to clear",
+        "path clearing",
+        "grid puzzle",
+        "slide puzzle",
+        "exit puzzle",
+        "unblock puzzle",
+        "logic puzzle",
+        "mobile puzzle",
+        "casual puzzle"
+      ],
+      "features": [
+        "grid-based-puzzle",
+        "tap-to-clear-mechanic",
+        "path-blocking-logic",
+        "procedural-level-generation",
+        "level-editor-tool",
+        "hearts-lives-system",
+        "difficulty-tiers",
+        "zoom-and-pan",
+        "theme-system",
+        "entrance-exit-animations",
+        "haptic-feedback",
+        "sound-manager",
+        "progress-persistence",
+        "non-rectangular-grid-shapes"
+      ],
+      "summary": "Grid-based arrow puzzle where players tap arrows to clear them when their exit path is unblocked. Features procedural level generation with Hamiltonian path algorithm, built-in level editor with shape masking, two visual themes (minimal/pastel), difficulty tiers, and mobile-optimized controls with zoom/pan.",
+      "coreFiles": [
+        "scripts/game_board.gd",
+        "scripts/arrow.gd",
+        "scripts/grid_system.gd",
+        "scripts/level_generator.gd",
+        "scripts/config.gd",
+        "scripts/game_manager.gd"
+      ],
+      "customizableAreas": [
+        {
+          "area": "visual-theme",
+          "files": [
+            "scripts/config.gd"
+          ],
+          "description": "Switch THEME constant between 'minimal' (black/white) and 'pastel' (colorful rounded). Add custom themes by extending THEMES dictionary.",
+          "priority": "high"
+        },
+        {
+          "area": "level-design",
+          "files": [
+            "data/levels.json",
+            "data/generator_rules.json"
+          ],
+          "description": "Pre-designed levels and procedural generation tier rules (grid sizes, arrow counts)",
+          "priority": "high"
+        },
+        {
+          "area": "game-rules",
+          "files": [
+            "scripts/config.gd"
+          ],
+          "description": "Hearts count, animation speeds, zoom limits, grid margins, difficulty curve",
+          "priority": "high"
+        },
+        {
+          "area": "arrow-geometry",
+          "files": [
+            "scripts/config.gd",
+            "scripts/arrow.gd"
+          ],
+          "description": "Arrow body width, head size, tail length, cell sizing ratios",
+          "priority": "medium"
+        },
+        {
+          "area": "level-editor",
+          "files": [
+            "scripts/generator_screen.gd"
+          ],
+          "description": "Built-in level editor with shape masking, play-testing, solution overlay",
+          "priority": "medium"
+        },
+        {
+          "area": "audio",
+          "files": [
+            "assets/audio/",
+            "scripts/audio_manager.gd"
+          ],
+          "description": "Sound effects for tap, exit, blocked, level clear, UI click",
+          "priority": "low"
+        }
+      ],
+      "tarballKey": "templates/arrow-puzzle.tar.gz",
+      "sha256": "6f6de2215926a651e6991f0432bdfb3f3aca70edbdd99ababd9d1b17926d1035",
+      "sizeBytes": 587057
+    },
+    {
+      "id": "bubble-shooter",
+      "name": "Bubble Shooter",
+      "engine": "godot",
+      "dimension": "2d",
+      "version": "1.0.0",
+      "genreIds": [
+        "casual/puzzle/bubble-shooter",
+        "casual/puzzle",
+        "casual/arcade"
+      ],
+      "keywords": [
+        "bubble",
+        "bubbles",
+        "pop",
+        "bubble pop",
+        "bubble shooter",
+        "puzzle bobble",
+        "bust-a-move",
+        "shoot bubbles",
+        "pop bubbles",
+        "match bubbles"
+      ],
+      "features": [
+        "hexagonal-grid-system",
+        "physics-aiming-with-trajectory",
+        "bubble-matching-algorithm",
+        "combo-scoring-system",
+        "falling-bubble-physics",
+        "timed-gameplay",
+        "row-progression"
+      ],
+      "summary": "Classic bubble shooter with hex grid, aiming trajectory, bubble matching, and physics-based movement.",
+      "coreFiles": [
+        "scripts/bubble_grid.gd",
+        "scripts/shooter.gd",
+        "scripts/bubble.gd",
+        "scripts/config.gd",
+        "scripts/game_state.gd",
+        "scripts/main.gd"
+      ],
+      "customizableAreas": [
+        {
+          "area": "visual-style",
+          "files": [
+            "assets/sprites/",
+            "scenes/ui/"
+          ],
+          "description": "Bubble sprites, UI theme, colors, backgrounds",
+          "priority": "high"
+        },
+        {
+          "area": "game-rules",
+          "files": [
+            "scripts/config.gd"
+          ],
+          "description": "Grid size, match count, timing, scoring constants",
+          "priority": "high"
+        },
+        {
+          "area": "scoring-system",
+          "files": [
+            "scripts/config.gd",
+            "scripts/game_state.gd"
+          ],
+          "description": "Point values, combo multipliers, time bonuses",
+          "priority": "medium"
+        },
+        {
+          "area": "ui-layout",
+          "files": [
+            "scenes/ui/",
+            "scripts/ui/"
+          ],
+          "description": "HUD, game over screen, leaderboard",
+          "priority": "medium"
+        },
+        {
+          "area": "audio",
+          "files": [
+            "assets/audio/"
+          ],
+          "description": "Sound effects for pops, launches, combos",
+          "priority": "low"
+        }
+      ],
+      "tarballKey": "templates/bubble-shooter.tar.gz",
+      "sha256": "15fb9e4b83ce823af52700187b28d0e7fd8841eb3a82252e54e4dabd268eb611",
+      "sizeBytes": 30033
+    },
+    {
+      "id": "mahjong-solitaire",
+      "name": "Mahjong Solitaire",
+      "engine": "godot",
+      "dimension": "2d",
+      "version": "1.0.0",
+      "genreIds": [
+        "casual/puzzle/mahjong-solitaire",
+        "casual/puzzle/tile-matching",
+        "casual/puzzle"
+      ],
+      "keywords": [
+        "mahjong",
+        "mahjong solitaire",
+        "shanghai",
+        "tile matching",
+        "pair matching",
+        "tile stacking",
+        "layered tiles",
+        "free tile",
+        "mahjong tiles",
+        "solitaire puzzle",
+        "matching pairs",
+        "board clearing",
+        "timed puzzle",
+        "classic mahjong"
+      ],
+      "features": [
+        "layered-tile-board",
+        "free-tile-detection",
+        "solvable-board-generation",
+        "tile-pair-matching",
+        "combo-scoring-system",
+        "timed-gameplay",
+        "multiple-level-layouts",
+        "hint-system",
+        "match-animations",
+        "pause-system",
+        "score-breakdown",
+        "config-driven-design"
+      ],
+      "summary": "Classic Mahjong Solitaire with layered tile boards, pair-matching mechanics, guaranteed-solvable board generation, combo scoring, timed gameplay, and multiple difficulty layouts.",
+      "coreFiles": [
+        "scripts/main.gd",
+        "scripts/board_manager.gd",
+        "scripts/board_logic.gd",
+        "scripts/tile_data.gd",
+        "scripts/enums.gd",
+        "scenes/main.tscn"
+      ],
+      "customizableAreas": [
+        {
+          "area": "visual-style",
+          "files": [
+            "scripts/enums.gd",
+            "scripts/background.gd",
+            "assets/sprites/tile_base.png"
+          ],
+          "description": "Background colors, tile appearance, selection glow color, UI color scheme",
+          "priority": "high"
+        },
+        {
+          "area": "level-layouts",
+          "files": [
+            "config/levels.json"
+          ],
+          "description": "Tile arrangement patterns with varying difficulty and layer depth",
+          "priority": "high"
+        },
+        {
+          "area": "scoring-system",
+          "files": [
+            "scripts/score_manager.gd",
+            "config/game_config.tres"
+          ],
+          "description": "Match points, combo multipliers, milestones, time bonuses",
+          "priority": "medium"
+        },
+        {
+          "area": "game-timing",
+          "files": [
+            "config/game_config.tres",
+            "scripts/enums.gd"
+          ],
+          "description": "Match time limit, combo decay speed, pause duration",
+          "priority": "medium"
+        },
+        {
+          "area": "animations",
+          "files": [
+            "scripts/animation_manager.gd",
+            "config/game_config.tres"
+          ],
+          "description": "Match animation timing, particle effects, score popups",
+          "priority": "low"
+        },
+        {
+          "area": "ui-screens",
+          "files": [
+            "scripts/hud.gd",
+            "scripts/pause_screen.gd",
+            "scripts/game_finish_screen.gd"
+          ],
+          "description": "HUD layout, pause overlay, score breakdown screen",
+          "priority": "low"
+        }
+      ],
+      "tarballKey": "templates/mahjong-solitaire.tar.gz",
+      "sha256": "1fce71b65279c29e37045580a7843822849ba66e1f9188a9c1e2b9884b070766",
+      "sizeBytes": 33397
+    },
+    {
+      "id": "match3-classic",
+      "name": "Match-3 Classic",
+      "engine": "godot",
+      "dimension": "2d",
+      "version": "1.0.0",
+      "genreIds": [
+        "casual/puzzle/match-3",
+        "casual/puzzle",
+        "casual"
+      ],
+      "keywords": [
+        "match-3",
+        "match3",
+        "match 3",
+        "match three",
+        "candy crush",
+        "bejeweled",
+        "tile matching",
+        "swap and match",
+        "gem matching"
+      ],
+      "features": [
+        "grid-based-matching",
+        "cascade-falling-system",
+        "special-gem-creation",
+        "combo-multipliers",
+        "move-based-gameplay",
+        "level-configuration",
+        "theme-system",
+        "booster-power-ups",
+        "sound-manager"
+      ],
+      "summary": "Classic match-3 puzzle game with grid-based tile swapping, cascading matches, and combo mechanics.",
+      "coreFiles": [
+        "scripts/board/GameBoard.gd",
+        "scripts/board/Gem.gd",
+        "scripts/board/SpecialCombinations.gd",
+        "scripts/autoload/GameManager.gd",
+        "scripts/autoload/ConfigManager.gd",
+        "scripts/config/GameConfig.gd",
+        "scripts/config/LevelConfig.gd",
+        "scripts/config/ThemeConfig.gd"
+      ],
+      "customizableAreas": [
+        {
+          "area": "visual-theme",
+          "files": [
+            "assets/gems/",
+            "assets/backgrounds/",
+            "assets/ui/",
+            "config/theme_*.tres"
+          ],
+          "description": "Gem sprites, backgrounds, UI elements, theme resources",
+          "priority": "high"
+        },
+        {
+          "area": "game-rules",
+          "files": [
+            "config/game_config.tres",
+            "scripts/config/GameConfig.gd"
+          ],
+          "description": "Grid size, min match, timing, scoring, boosters",
+          "priority": "high"
+        },
+        {
+          "area": "level-design",
+          "files": [
+            "config/levels/"
+          ],
+          "description": "Level configurations (moves, targets, grid layout)",
+          "priority": "high"
+        },
+        {
+          "area": "special-combinations",
+          "files": [
+            "scripts/board/SpecialCombinations.gd",
+            "scripts/board/Gem.gd"
+          ],
+          "description": "Special gem types and combination effects",
+          "priority": "medium"
+        },
+        {
+          "area": "ui-dialogs",
+          "files": [
+            "scripts/ui/",
+            "scenes/Main.tscn"
+          ],
+          "description": "Game dialogs, menus, HUD elements",
+          "priority": "medium"
+        },
+        {
+          "area": "audio",
+          "files": [
+            "assets/audio/",
+            "scripts/autoload/SoundManager.gd"
+          ],
+          "description": "Sound effects for matches, cascades, specials",
+          "priority": "low"
+        }
+      ],
+      "tarballKey": "templates/match3-classic.tar.gz",
+      "sha256": "9511bc5fab0d961a52ba2ca29eefa0db37f268444b56b8a809d4f9b13c10c764",
+      "sizeBytes": 5021977
+    },
+    {
+      "id": "tanks-3d",
+      "name": "3D Tank Game",
+      "engine": "godot",
+      "dimension": "3d",
+      "version": "1.0.0",
+      "genreIds": [
+        "mid-core/action/vehicle-combat",
+        "mid-core/simulation/vehicle",
+        "mid-core/action",
+        "action/shooter/tank",
+        "action/combat/tank",
+        "action/vehicle"
+      ],
+      "keywords": [
+        "tank game",
+        "3d tank",
+        "tank battle",
+        "tank combat",
+        "tank controls",
+        "military tank",
+        "tank turret",
+        "tank barrel",
+        "tank warfare",
+        "armored tank",
+        "tank simulator"
+      ],
+      "features": [
+        "tank-controller-with-turret-barrel",
+        "camera-rig-three-modes",
+        "config-driven-design",
+        "component-based-shooting",
+        "fbx-mesh-workflow",
+        "projectile-system"
+      ],
+      "summary": "3D tank combat game with realistic tank controls, turret/barrel mechanics, and 7 camera modes. Includes shooting system, projectile physics, and config-driven design.",
+      "coreFiles": [
+        "code/tank_controller.gd",
+        "code/game_config.gd",
+        "code/components/shooting_component.gd",
+        "code/components/camera_rig.gd",
+        "code/main.gd",
+        "game_config.cfg"
+      ],
+      "customizableAreas": [
+        {
+          "area": "tank-controls",
+          "files": [
+            "game_config.cfg",
+            "code/tank_controller.gd"
+          ],
+          "description": "Tank movement speed, turret rotation, barrel pitch, mouse sensitivity",
+          "priority": "high"
+        },
+        {
+          "area": "shooting-system",
+          "files": [
+            "game_config.cfg",
+            "code/components/shooting_component.gd"
+          ],
+          "description": "Fire rate, projectile speed, damage settings",
+          "priority": "high"
+        },
+        {
+          "area": "camera-modes",
+          "files": [
+            "game_config.cfg",
+            "code/components/camera_rig.gd"
+          ],
+          "description": "Chase, top-down, and free camera modes with configurable parameters",
+          "priority": "high"
+        },
+        {
+          "area": "visual-style",
+          "files": [
+            "assets/",
+            "assets/3d_models/tanks/",
+            "assets/UI/"
+          ],
+          "description": "Tank models, UI elements, crosshair",
+          "priority": "medium"
+        },
+        {
+          "area": "projectile-effects",
+          "files": [
+            "game_config.cfg",
+            "code/tank_projectile.gd",
+            "code/projectile_hit_effect.gd"
+          ],
+          "description": "Projectile appearance, hit effects, particle settings",
+          "priority": "low"
+        },
+        {
+          "area": "ui-settings",
+          "files": [
+            "game_config.cfg",
+            "code/UI/"
+          ],
+          "description": "Crosshair, title screen, pause menu",
+          "priority": "low"
+        }
+      ],
+      "tarballKey": "templates/tanks-3d.tar.gz",
+      "sha256": "8d951cbb874cc2a86fbc43521e64ea93b110e16adc88d9d6ed4e05c17bb43194",
+      "sizeBytes": 637444
+    },
+    {
+      "id": "unity-2d-base",
+      "name": "Unity 2D Base",
+      "engine": "unity",
+      "dimension": "2d",
+      "version": "0.1.0",
+      "genreIds": [
+        "casual/arcade",
+        "casual"
+      ],
+      "keywords": [
+        "unity",
+        "unity 2d",
+        "2d starter",
+        "starter",
+        "base project",
+        "simple movement",
+        "top down",
+        "platformer base"
+      ],
+      "features": [
+        "player-movement",
+        "input-axis-controls",
+        "single-scene-bootstrap",
+        "clean-project-settings"
+      ],
+      "summary": "Minimal Unity 6 2D starter: a bootstrap scene with a camera and a player, a simple axis-driven PlayerController, and clean project settings — the base to extend for a 2D Unity game.",
+      "coreFiles": [
+        "Assets/Scripts/PlayerController.cs",
+        "Assets/Scenes/Main.unity"
+      ],
+      "customizableAreas": [
+        {
+          "area": "gameplay",
+          "files": [
+            "Assets/Scripts/"
+          ],
+          "description": "Player logic, mechanics, and systems",
+          "priority": "high"
+        },
+        {
+          "area": "scenes",
+          "files": [
+            "Assets/Scenes/"
+          ],
+          "description": "Levels and scene composition",
+          "priority": "high"
+        }
+      ],
+      "tarballKey": "templates/unity-2d-base.tar.gz",
+      "sha256": "59de098723545ecc8f582f6f20197bc840d6d411c64e2b3390ff441e0bcc617d",
+      "sizeBytes": 2348
+    }
+  ]
+}

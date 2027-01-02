@@ -1,0 +1,13 @@
+{
+  "name": "Prefab to Figma Importer",
+  "id": "playdreams-prefab-to-figma",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"],
+    "reasoning": "Reads a local bundle.json via the file picker; never makes network requests."
+  }
+}

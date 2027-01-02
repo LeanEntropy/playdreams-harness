@@ -1,0 +1,92 @@
+{
+  "_note": "One realistic playtest round in the on-disk formats: a playtest session (web-playtest-publish.mjs buildPlaytestSession shape), replies.events rows (companion-serve POST /api/reply shape, incl. an amendment and a withdrawal), and a verify record (run-web-smoke smoke + capture + jen-verdict art sections). The test materialises it under a temp project root.",
+  "sessions": [
+    {
+      "id": "hopper-playtest",
+      "mode": "playtest",
+      "agent": "civi",
+      "title": "Playtest — hopper",
+      "question": "Play it, then answer a couple of quick questions.",
+      "context": ["Round 2: the double jump is new. Ignore the placeholder art."],
+      "play": { "src": ".playdreams/var/web/companion-builds/hopper/index.html", "caption": "hopper — try it" },
+      "questions": [
+        { "id": "impression", "q": "Overall impression?", "kind": "text" },
+        { "id": "moment", "q": "What moment stood out?", "kind": "text" },
+        { "id": "fun", "q": "How fun, 1-5?", "kind": "scale", "max": 5 },
+        { "id": "play-again", "q": "Would you play again? Why?", "kind": "choice", "options": ["yes", "no"] }
+      ],
+      "group": "hopper"
+    },
+    {
+      "id": "hud-7",
+      "mode": "visual-choice",
+      "agent": "jen",
+      "title": "Combat HUD",
+      "question": "Which direction reads better?",
+      "options": [{ "id": "a", "label": "Framed" }, { "id": "b", "label": "Integrated" }]
+    }
+  ],
+  "replies": [
+    { "ts": "2026-11-29T10:01:00.000Z", "id": "r1", "scope": "session:hopper-playtest", "ref": "impression", "verdict": "", "comment": "I was confused where to go after the first gap, no idea the wall was climbable" },
+    { "ts": "2026-11-29T10:02:00.000Z", "id": "r2", "scope": "session:hopper-playtest", "ref": "impression", "verdict": "", "comment": "Unclear what the blue orbs do" },
+    { "ts": "2026-11-29T10:03:00.000Z", "id": "r3", "scope": "session:hopper-playtest", "ref": "impression", "verdict": "", "comment": "Got stuck in the wall on level 2 and had to restart" },
+    { "ts": "2026-11-29T10:04:00.000Z", "id": "r4", "scope": "session:hopper-playtest", "ref": "moment", "verdict": "", "comment": "Oh! the double jump over the spikes — loved it, one more try every time" },
+    { "ts": "2026-11-29T10:05:00.000Z", "id": "r5", "scope": "session:hopper-playtest", "ref": "moment", "verdict": "", "comment": "The jump feels floaty" },
+    { "ts": "2026-11-29T10:06:00.000Z", "id": "r6", "scope": "session:hopper-playtest", "ref": "moment", "verdict": "", "comment": "jump is floaty and the landing is sluggish" },
+    { "ts": "2026-11-29T10:06:30.000Z", "id": "r6b", "scope": "session:hopper-playtest", "ref": "moment", "verdict": "", "comment": "jump felt floaty after I died 12 times on the spikes", "amends": "r6" },
+    { "ts": "2026-11-29T10:07:00.000Z", "id": "r7", "scope": "session:hopper-playtest", "ref": "fun", "verdict": "2", "comment": "" },
+    { "ts": "2026-11-29T10:08:00.000Z", "id": "r8", "scope": "session:hopper-playtest", "ref": "fun", "verdict": "4", "comment": "" },
+    { "ts": "2026-11-29T10:09:00.000Z", "id": "r9", "scope": "session:hopper-playtest", "ref": "play-again", "verdict": "no", "comment": "too repetitive after level 3" },
+    { "ts": "2026-11-29T10:10:00.000Z", "id": "r10", "scope": "session:hopper-playtest", "ref": "play-again", "verdict": "yes", "comment": "" },
+    { "ts": "2026-11-29T10:11:00.000Z", "id": "r11", "scope": "session:hopper-playtest", "ref": "impression", "verdict": "", "comment": "the menu font is ugly" },
+    { "ts": "2026-11-29T10:11:30.000Z", "id": "r11w", "scope": "session:hopper-playtest", "ref": "impression", "verdict": "withdrawn", "comment": "", "amends": "r11" },
+    { "ts": "2026-11-29T10:12:00.000Z", "id": "r12", "scope": "session:hopper-playtest", "ref": "ask", "verdict": "", "comment": "Is the music final?" },
+    { "ts": "2026-11-29T10:13:00.000Z", "id": "r13", "scope": "session:hud-7", "ref": "a", "verdict": "choose", "comment": "framed reads better" }
+  ],
+  "verify": {
+    "smoke": {
+      "ok": true,
+      "prototypeId": "hopper",
+      "framework": "phaser",
+      "url": "http://127.0.0.1:58837/",
+      "details": {
+        "desktop": {
+          "ok": true,
+          "progressed": true,
+          "frameBefore": 0,
+          "frameAfter": 120,
+          "perf": { "fps": 22, "sampledMs": 1006 },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "gameErrors": []
+        },
+        "mobile": {
+          "ok": false,
+          "hasGameTest": true,
+          "consoleErrors": ["TypeError: Cannot read properties of undefined (reading 'body') at Player.update"],
+          "pageErrors": [],
+          "gameErrors": []
+        },
+        "touch": { "skipped": true, "reason": "no mobile target declared (scope-state.targets) — pass --touch to force" },
+        "ownTests": null
+      },
+      "featureId": "double-jump",
+      "ranAt": "2026-11-29T09:50:00.000Z"
+    },
+    "capture": {
+      "pngPath": "C:\\game\\.playdreams\\var\\screenshots\\web\\hopper-2026-11-29.png",
+      "pixel": { "ok": true, "nonTransparent": 921600, "variance": 3648.7, "distinctBuckets": 33, "reason": "ok" },
+      "featureId": "double-jump",
+      "ranAt": "2026-11-29T09:51:00.000Z"
+    },
+    "art": {
+      "verdict": "rejected",
+      "scope": "scene",
+      "pngPath": "C:\\game\\.playdreams\\var\\screenshots\\web\\hopper-2026-11-29.png",
+      "featureId": "double-jump",
+      "reviewer": "jen",
+      "at": "2026-11-29T09:55:00.000Z"
+    },
+    "tests": { "ok": true, "exitCode": 0, "source": "npm test", "featureId": "double-jump" }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Character Identity Sheet",
+  "description": "One recurring character's identity baseline (.playdreams/var/jen/character-sheet-<name>.json, Jen single-writes it via jen-character-sheet.mjs). Every image is sha256-pinned; a view can only derive from the approved baseline, never from the last attempt. The baseline carries a rising revision; each view pins the parent baseline sha256 + revision, and a replaced baseline leaves its views as stale history. Ancestry fields are optional so a legacy sheet parses and is refused with a re-record message rather than a schema error.",
+  "type": "object",
+  "required": ["schemaVersion", "name", "status", "brief"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "minimum": 1, "maximum": 1 },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "status": { "type": "string", "enum": ["draft", "approved"] },
+    "brief": { "type": "string" },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "silhouette": { "type": "string" },
+        "palette": { "type": "array", "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } },
+        "mustKeep": { "type": "array", "items": { "type": "string" } },
+        "mayVary": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "consistencyRung": {
+      "type": "string",
+      "enum": ["baseline-delta", "reference-image", "style-reference", "control-map", "reference-video", "trained-model"]
+    },
+    "baseline": { "$ref": "#/definitions/baseline" },
+    "views": { "type": "array", "items": { "$ref": "#/definitions/view" } },
+    "rejected": { "type": "array", "items": { "$ref": "#/definitions/rejection" } }
+  },
+  "definitions": {
+    "baseline": {
+      "type": "object",
+      "required": ["path", "sha256", "approvedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "approvedAt": { "type": "string" },
+        "revision": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "view": {
+      "type": "object",
+      "required": ["name", "path", "sha256", "approvedAt", "derivedFrom"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "approvedAt": { "type": "string" },
+        "derivedFrom": { "type": "string", "enum": ["baseline"] },
+        "parentSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "parentRevision": { "type": "integer", "minimum": 1 },
+        "stale": { "type": "boolean" },
+        "supersededByRevision": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "rejection": {
+      "type": "object",
+      "required": ["path", "reason", "date"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "reason": { "type": "string" },
+        "date": { "type": "string" }
+      }
+    }
+  }
+}

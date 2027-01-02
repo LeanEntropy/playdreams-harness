@@ -1,0 +1,80 @@
+{
+  "id": "bfs-match-detection",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "match_detection",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/bubble_grid.gd",
+    "scene": "scenes/main.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "BubbleGrid",
+    "children": []
+  },
+  "tscn_snippet": "[node name=\"BubbleGrid\" type=\"Node2D\" parent=\".\"]\nposition = Vector2(0, 100)\nscript = ExtResource(\"2_grid\")",
+  "gdscript": "# BFS Match Detection - add these methods to BubbleGrid\n# Requires: hex-grid-bubble-shooter (grid, get_neighbors, is_valid_position)\n\nfunc process_bubble_placement(bubble: Bubble) -> void:\n\tvar cluster := find_cluster(bubble.grid_position.x, bubble.grid_position.y, true)\n\tif cluster.size() >= Config.MIN_MATCH_COUNT:\n\t\tvar pop_positions: Array[Vector2] = []\n\t\tvar drop_positions: Array[Vector2] = []\n\t\tfor pos in cluster:\n\t\t\tvar b: Bubble = grid[pos.y][pos.x]\n\t\t\tif b:\n\t\t\t\tpop_positions.append(b.global_position)\n\t\t\t\tgrid[pos.y][pos.x] = null\n\t\t\t\tb.pop()\n\t\tvar floating := find_floating_clusters()\n\t\tfor pos in floating:\n\t\t\tvar b: Bubble = grid[pos.y][pos.x]\n\t\t\tif b:\n\t\t\t\tdrop_positions.append(b.global_position)\n\t\t\t\tgrid[pos.y][pos.x] = null\n\t\t\t\tb.start_falling()\n\t\tbubbles_popped.emit(cluster.size(), floating.size(), pop_positions, drop_positions)\n\t\tupdate_active_colors()\n\t\tif is_board_empty():\n\t\t\tboard_cleared.emit()\n\telse:\n\t\tbubble_landed.emit()\n\tcheck_danger_line()\n\nfunc find_cluster(start_col: int, start_row: int, match_color: bool) -> Array[Vector2i]:\n\tvar cluster: Array[Vector2i] = []\n\tvar processed: Dictionary = {}\n\tvar queue: Array[Vector2i] = [Vector2i(start_col, start_row)]\n\tvar target_color: int = -1\n\tif match_color and is_valid_position(start_col, start_row) and grid[start_row][start_col] != null:\n\t\ttarget_color = grid[start_row][start_col].bubble_color\n\twhile not queue.is_empty():\n\t\tvar pos := queue.pop_front()\n\t\tvar key := \"%d,%d\" % [pos.x, pos.y]\n\t\tif processed.has(key):\n\t\t\tcontinue\n\t\tprocessed[key] = true\n\t\tif not is_valid_position(pos.x, pos.y) or grid[pos.y][pos.x] == null:\n\t\t\tcontinue\n\t\tif match_color and grid[pos.y][pos.x].bubble_color != target_color:\n\t\t\tcontinue\n\t\tcluster.append(pos)\n\t\tfor n in get_neighbors(pos.x, pos.y):\n\t\t\tif not processed.has(\"%d,%d\" % [n.x, n.y]):\n\t\t\t\tqueue.append(n)\n\treturn cluster\n\nfunc find_floating_clusters() -> Array[Vector2i]:\n\tvar floating: Array[Vector2i] = []\n\tvar processed: Dictionary = {}\n\tfor row in range(Config.GRID_ROWS):\n\t\tfor col in range(get_row_columns(row)):\n\t\t\tif grid[row][col] == null:\n\t\t\t\tcontinue\n\t\t\tvar key := \"%d,%d\" % [col, row]\n\t\t\tif processed.has(key):\n\t\t\t\tcontinue\n\t\t\tvar cluster := find_cluster(col, row, false)\n\t\t\tfor pos in cluster:\n\t\t\t\tprocessed[\"%d,%d\" % [pos.x, pos.y]] = true\n\t\t\tvar anchored := cluster.any(func(pos: Vector2i) -> bool: return pos.y == 0)\n\t\t\tif not anchored:\n\t\t\t\tfloating.append_array(cluster)\n\treturn floating",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "bubbles_popped",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_bubbles_popped(count: int, dropped: int, pop_positions: Array[Vector2], drop_positions: Array[Vector2]) -> void"
+    },
+    {
+      "signal": "bubble_landed",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_bubble_landed() -> void"
+    },
+    {
+      "signal": "board_cleared",
+      "from": "BubbleGrid",
+      "to": "Main",
+      "method_signature": "func _on_board_cleared() -> void"
+    }
+  ],
+  "depends_on": [
+    "hex-grid-bubble-shooter",
+    "bubble-entity"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Pure algorithmic logic operating on the grid data structure.",
+  "common_mistakes": [
+    "Not running find_floating_clusters() after every pop: orphaned bubbles remain suspended in mid-air with no connection to row 0.",
+    "Using pop_back() instead of pop_front() for BFS queue: pop_back turns BFS into DFS, which still works for cluster finding but changes traversal order and may affect animation sequencing.",
+    "Forgetting to set grid[pos.y][pos.x] = null before calling pop() or start_falling(): the bubble reference remains in the grid array, causing ghost collisions.",
+    "Checking cluster.size() > MIN_MATCH_COUNT instead of >= MIN_MATCH_COUNT: requires 4 bubbles to match instead of 3."
+  ],
+  "verification": {
+    "scene_checks": [
+      "BubbleGrid script contains find_cluster and find_floating_clusters methods",
+      "process_bubble_placement is called after place_bubble in the game loop"
+    ],
+    "behavior_checks": [
+      "find_cluster with match_color=true returns only same-colored connected bubbles",
+      "find_cluster with match_color=false returns all connected bubbles regardless of color",
+      "find_floating_clusters returns empty array when all bubbles connect to row 0",
+      "Clusters of exactly MIN_MATCH_COUNT (3) trigger a pop"
+    ],
+    "integration_checks": [
+      "bubbles_popped signal includes correct pop and drop position arrays",
+      "board_cleared signal fires when last bubble is popped",
+      "check_danger_line runs after every placement (match or no match)"
+    ]
+  },
+  "error_recovery": {
+    "Bubbles pop but floating clusters remain": "Verify find_floating_clusters() is called after popping. Check that the anchored test uses pos.y == 0 (top row), not pos.y == 1.",
+    "Cluster detection finds too many/too few bubbles": "Verify get_neighbors returns correct hex neighbors for even/odd rows. Print the cluster array to debug.",
+    "Performance drops with many bubbles": "BFS processes each cell once via the processed dictionary. If slow, check that the dictionary key format is consistent (\"%d,%d\" % [col, row]).",
+    "board_cleared never fires": "Ensure is_board_empty() checks all rows and columns. Verify it runs after floating cluster removal, not before."
+  },
+  "adaptation_guide": [
+    "Change minimum match count by modifying Config.MIN_MATCH_COUNT. Values of 4-5 increase difficulty significantly.",
+    "Add chain reaction scoring by calling process_bubble_placement recursively when dropped bubbles land on matching clusters.",
+    "Implement color-blind mode by adding shape overlays (star, diamond, circle) to each bubble color in the Bubble scene."
+  ]
+}

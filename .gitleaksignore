@@ -1,0 +1,3 @@
+# gitleaks fingerprints of reviewed false positives (file:rule:line). Each needs a reason line above it.
+# piece-hierarchy-3d.json: generic-api-key hit a Godot node class name in prose, not a secret.
+.playdreams/mcp-servers/godot-game-engineering/resources/recipes/piece-hierarchy-3d.json:generic-api-key:47

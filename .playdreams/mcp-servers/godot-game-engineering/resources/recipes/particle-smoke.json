@@ -1,0 +1,84 @@
+{
+  "id": "particle-smoke",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/smoke_emitter.gd",
+    "scene": "scenes/effects/smoke.tscn"
+  },
+  "scene_tree": {
+    "type": "CPUParticles2D",
+    "name": "CampfireSmoke",
+    "properties": {
+      "amount": 15,
+      "lifetime": 3.0,
+      "preprocess": 1.5,
+      "randomness": 0.4,
+      "emission_shape": 1,
+      "emission_sphere_radius": 8.0,
+      "direction": {"x": 0, "y": -1},
+      "spread": 25.0,
+      "gravity": {"x": 0, "y": -40},
+      "initial_velocity_min": 15.0,
+      "initial_velocity_max": 30.0,
+      "scale_amount_min": 4.0,
+      "scale_amount_max": 8.0,
+      "scale_amount_curve": "grows from 0.3 to 1.0 at t=0.4 then holds at 0.8",
+      "color_ramp": "dark grey(0.3,a=0.5) -> medium grey(0.5,a=0.3) -> light grey(0.6,a=0)"
+    },
+    "note": "For poison_cloud variant use separate node with green color_ramp (see gdscript). For ash_particles variant use amount=20, lifetime=3.0, angular_velocity -90 to 90."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# smoke_emitter.gd\n# Covers: campfire_smoke, ash_particles, poison_cloud, steam variants\n# All variants use CPUParticles2D - fully web-safe.\n#\n# WEB FIX: CPUParticles2D works on web without any fix.\n# If you switch to GPUParticles2D and particles are invisible on web export:\n#   var mat = CanvasItemMaterial.new()\n#   mat.particles_animation = false\n#   particles.material = mat\n\nextends Node2D\n\n# ============================================================\n# Option A: Using the VFX manager singleton (recommended)\n# Requires: addons/vfx_library plugin installed as autoload EnvVFX\n# ============================================================\nfunc spawn_via_manager_examples() -> void:\n\t# Campfire smoke - attaches to a parent node (e.g., fireplace)\n\t# EnvVFX.create_campfire_smoke(parent_node, Vector2(0, -20))\n\t#\n\t# Ash particles over an area (e.g., 60x20 px burned area)\n\t# EnvVFX.create_ash_particles(parent_node, Vector2(60, 20))\n\t#\n\t# Poison cloud sized to hazard zone\n\t# EnvVFX.create_poison_cloud(global_position, 1.0, get_parent())\n\t#   size param scales: amount, sphere_radius, velocity, scale\n\t#\n\t# Steam vent (one-shot burst, then auto-stops)\n\t# EnvVFX.create_steam(parent_node, Vector2(0, 0))\n\tpass\n\n\n# ============================================================\n# Option B: Programmatic creation (no addon required)\n# Creates smoke using exact parameters from the VFX library TSCN files.\n# ============================================================\n\nenum SmokeVariant { CAMPFIRE, ASH, POISON, STEAM }\n\nfunc create_smoke(variant: SmokeVariant, pos: Vector2, parent: Node = null) -> CPUParticles2D:\n\tvar p := CPUParticles2D.new()\n\n\t# --- Shared base setup ---\n\tp.direction = Vector2(0, -1)\n\tp.gravity = Vector2(0, -40)\n\tp.initial_velocity_min = 15.0\n\tp.initial_velocity_max = 30.0\n\n\t# Scale curve: starts small, peaks at t=0.4, holds\n\tvar scale_curve := Curve.new()\n\tscale_curve.add_point(Vector2(0.0, 0.3))\n\tscale_curve.add_point(Vector2(0.4, 1.0))\n\tscale_curve.add_point(Vector2(1.0, 0.8))\n\tp.scale_amount_curve = scale_curve\n\n\tmatch variant:\n\t\tSmokeVariant.CAMPFIRE:\n\t\t\t# campfire_smoke.tscn: grey rising column\n\t\t\tp.amount = 15\n\t\t\tp.lifetime = 3.0\n\t\t\tp.preprocess = 1.5\n\t\t\tp.randomness = 0.4\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 8.0\n\t\t\tp.spread = 25.0\n\t\t\tp.scale_amount_min = 4.0\n\t\t\tp.scale_amount_max = 8.0\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.set_color(0, Color(0.3, 0.3, 0.3, 0.5))\n\t\t\tgrad.add_point(0.5, Color(0.5, 0.5, 0.5, 0.3))\n\t\t\tgrad.add_point(1.0, Color(0.6, 0.6, 0.6, 0.0))\n\t\t\tp.color_ramp = grad\n\n\t\tSmokeVariant.ASH:\n\t\t\t# ash_particles.tscn: floating grey ash with tumble\n\t\t\tp.amount = 20\n\t\t\tp.lifetime = 3.0\n\t\t\tp.preprocess = 1.5\n\t\t\tp.randomness = 0.5\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 1.0\n\t\t\tp.spread = 30.0\n\t\t\tp.gravity = Vector2(0, -20)  # lighter, drifts more slowly\n\t\t\tp.initial_velocity_min = 15.0\n\t\t\tp.initial_velocity_max = 30.0\n\t\t\tp.angular_velocity_min = -90.0\n\t\t\tp.angular_velocity_max = 90.0\n\t\t\tp.scale_amount_min = 2.0\n\t\t\tp.scale_amount_max = 4.0\n\t\t\t# ash scale curve: 0.5 -> 1.0 -> 0\n\t\t\tvar ash_scale := Curve.new()\n\t\t\tash_scale.add_point(Vector2(0.0, 0.5))\n\t\t\tash_scale.add_point(Vector2(0.5, 1.0))\n\t\t\tash_scale.add_point(Vector2(1.0, 0.0))\n\t\t\tp.scale_amount_curve = ash_scale\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.set_color(0, Color(0.4, 0.4, 0.4, 0.6))\n\t\t\tgrad.add_point(0.5, Color(0.5, 0.5, 0.5, 0.4))\n\t\t\tgrad.add_point(1.0, Color(0.6, 0.6, 0.6, 0.0))\n\t\t\tp.color_ramp = grad\n\n\t\tSmokeVariant.POISON:\n\t\t\t# poison_cloud.tscn: green semi-transparent hazard puffs\n\t\t\tp.amount = 25\n\t\t\tp.lifetime = 2.0\n\t\t\tp.randomness = 0.4\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 15.0\n\t\t\tp.spread = 0.0  # direction only, no spread set in original\n\t\t\tp.gravity = Vector2(0, -10)  # very slow rise\n\t\t\tp.initial_velocity_min = 10.0\n\t\t\tp.initial_velocity_max = 30.0\n\t\t\tp.scale_amount_min = 3.0\n\t\t\tp.scale_amount_max = 6.0\n\t\t\t# poison scale curve: 0.3 -> 1.0 -> 0.7 (persistent puffy)\n\t\t\tvar poison_scale := Curve.new()\n\t\t\tpoison_scale.add_point(Vector2(0.0, 0.3))\n\t\t\tpoison_scale.add_point(Vector2(0.4, 1.0))\n\t\t\tpoison_scale.add_point(Vector2(1.0, 0.7))\n\t\t\tp.scale_amount_curve = poison_scale\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.set_color(0, Color(0.2, 0.8, 0.2, 0.6))\n\t\t\tgrad.add_point(0.4, Color(0.3, 0.9, 0.3, 0.4))\n\t\t\tgrad.add_point(1.0, Color(0.4, 1.0, 0.4, 0.0))\n\t\t\tp.color_ramp = grad\n\n\t\tSmokeVariant.STEAM:\n\t\t\t# steam.tscn: one-shot burst, white puffs rising\n\t\t\tp.amount = 20\n\t\t\tp.lifetime = 2.0\n\t\t\tp.one_shot = true\n\t\t\tp.explosiveness = 0.8\n\t\t\tp.randomness = 0.3\n\t\t\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\t\t\tp.emission_sphere_radius = 8.0\n\t\t\tp.spread = 30.0\n\t\t\tp.gravity = Vector2(0, -50)\n\t\t\tp.initial_velocity_min = 20.0\n\t\t\tp.initial_velocity_max = 40.0\n\t\t\tp.scale_amount_min = 3.0\n\t\t\tp.scale_amount_max = 6.0\n\t\t\t# steam scale curve: 0.2 -> 1.0 -> 0\n\t\t\tvar steam_scale := Curve.new()\n\t\t\tsteam_scale.add_point(Vector2(0.0, 0.2))\n\t\t\tsteam_scale.add_point(Vector2(0.5, 1.0))\n\t\t\tsteam_scale.add_point(Vector2(1.0, 0.0))\n\t\t\tp.scale_amount_curve = steam_scale\n\t\t\tvar grad := Gradient.new()\n\t\t\tgrad.set_color(0, Color(0.8, 0.8, 0.8, 0.6))\n\t\t\tgrad.add_point(0.7, Color(0.9, 0.9, 0.9, 0.4))\n\t\t\tgrad.add_point(1.0, Color(1.0, 1.0, 1.0, 0.0))\n\t\t\tp.color_ramp = grad\n\n\t# Add to scene\n\tvar target_parent := parent if parent != null else get_parent()\n\ttarget_parent.add_child(p)\n\tp.global_position = pos\n\n\t# Auto-free one-shot effects after they finish\n\tif p.one_shot:\n\t\tget_tree().create_timer(p.lifetime + 0.5).timeout.connect(p.queue_free)\n\n\treturn p\n\n\n# ============================================================\n# Color variant trick: modulate for recoloring\n# ============================================================\nfunc create_colored_smoke(base_color: Color, pos: Vector2) -> CPUParticles2D:\n\t# Start from campfire smoke base, then tint with modulate\n\t# This lets you get: black smoke, red smoke, yellow smoke, etc.\n\tvar p := create_smoke(SmokeVariant.CAMPFIRE, pos)\n\t# modulate tints the entire particle system\n\tp.modulate = base_color\n\treturn p\n\n\n# ============================================================\n# Usage examples\n# ============================================================\nfunc _ready() -> void:\n\t# Campfire smoke at a fire position\n\tcreate_smoke(SmokeVariant.CAMPFIRE, Vector2(100, 200))\n\n\t# Ash floating over a burned area - use emission_rect_extents to spread over area\n\tvar ash := create_smoke(SmokeVariant.ASH, Vector2(200, 300))\n\tash.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE\n\tash.emission_rect_extents = Vector2(30, 10)  # 60x20 px area\n\n\t# Poison cloud attached to a hazard zone\n\tcreate_smoke(SmokeVariant.POISON, Vector2(300, 400))\n\n\t# Steam vent burst (one-shot)\n\tvar steam := create_smoke(SmokeVariant.STEAM, Vector2(400, 500))\n\tsteam.restart()  # Ensure clean start for one_shot effects\n\n\t# Black smoke: use modulate trick\n\tcreate_colored_smoke(Color(0.1, 0.1, 0.1, 1.0), Vector2(500, 200))\n\n\t# Toxic green smoke: override color_ramp or use poison variant directly\n\tcreate_smoke(SmokeVariant.POISON, Vector2(600, 200))",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "smoke_01.png through smoke_10.png from kenney_particle_pack (optional: for sprite-based smoke instead of procedural)",
+    "kenney_particle_pack available at: https://kenney.nl/assets/particle-pack"
+  ],
+  "asset_fallback": "CPUParticles2D with no texture produces acceptable procedural smoke using color_ramp gradient alone. The square particle shape at large scale_amount values reads convincingly as puffy smoke. No texture assignment needed for the campfire_smoke, ash_particles, poison_cloud, and steam variants from the VFX library - they all use texture=null.",
+  "common_mistakes": [
+    "Smoke appears as tiny dots instead of puffy clouds: scale_amount_min/max must be set high (4-8 for campfire). Default scale is 1.0 which is only 1 pixel in screen space.",
+    "Smoke disappears instantly: preprocess must be set (1.5s for campfire) so particles are already mid-lifecycle when the effect starts. Without preprocess the system starts empty.",
+    "Steam one-shot effect does not replay: After emitting once, one_shot effects stop. Call restart() to replay. Using EnvVFX.create_steam() handles this automatically.",
+    "Poison cloud looks too sparse: emission_sphere_radius should match the hazard zone size. For a 100px wide hazard, use emission_sphere_radius=50 and increase amount to 40+.",
+    "Color variants look wrong when using modulate: modulate multiplies the existing color_ramp. For bright green poison starting from grey smoke, the result will be dark green. Use the POISON variant directly instead.",
+    "Particles drift sideways unexpectedly: gravity Vector2(0, -40) means upward float. Do not accidentally set positive y gravity which would sink smoke downward."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CPUParticles2D node exists in scene tree with emitting=true for continuous variants",
+      "scale_amount_min is at least 4.0 for smoke to appear puffy (not dots)",
+      "color_ramp gradient ends at alpha=0 so particles fade out smoothly",
+      "preprocess is set to at least half the lifetime so effect starts populated"
+    ],
+    "behavior_checks": [
+      "Campfire smoke rises upward in a column with slight spread",
+      "Ash particles tumble with angular_velocity and drift upward slowly",
+      "Poison cloud maintains visible density (scale_amount_curve holds at 0.7 at end)",
+      "Steam bursts once then stops emitting (one_shot=true)"
+    ],
+    "integration_checks": [
+      "Continuous smoke effects (campfire, ash, poison) persist until the node is freed",
+      "Steam one-shot auto-frees after lifetime+0.5s",
+      "Multiple smoke emitters at different positions do not interfere",
+      "Smoke effect is visible against both light and dark backgrounds"
+    ]
+  },
+  "error_recovery": {
+    "Particles not visible": "Check scale_amount_min/max are large values (4-8). Check color_ramp first keyframe has alpha > 0. Check emitting=true for continuous effects.",
+    "Smoke sinks downward instead of rising": "gravity must be negative y (upward). Set gravity=Vector2(0,-40) for campfire. Positive y gravity makes particles fall.",
+    "One-shot steam does not trigger": "Call restart() after setting emitting=true. For one_shot effects, Godot requires restart() to begin the emission cycle. Using EnvVFX.create_steam() calls restart() automatically.",
+    "Ash particles all move in same direction instead of tumbling": "Set angular_velocity_min=-90.0 and angular_velocity_max=90.0. Without angular velocity the square particles slide uniformly."
+  },
+  "adaptation_guide": [
+    "Colored smoke: Use the modulate property on the CPUParticles2D node to tint any smoke variant. Black smoke: modulate=Color(0.15,0.1,0.1,1). Orange fire smoke: modulate=Color(1,0.5,0.2,1). This avoids rebuilding the gradient.",
+    "Black smoke from explosion: Start with campfire params but increase amount to 30, increase scale to 6-12, shorten lifetime to 2.0, add a slight spread of 40 degrees. Modulate to dark grey.",
+    "Toxic green smoke hazard zone: Use POISON variant, set emission_shape=EMISSION_SHAPE_RECTANGLE, set emission_rect_extents to half your hazard zone size. Increase amount proportionally to zone area.",
+    "Indoor steam vent: Use STEAM variant, reduce spread to 15 degrees for a tighter column, increase explosiveness to 1.0 for a sharper burst. Add to a timer to repeat every 3-5 seconds.",
+    "Chimney smoke with wind: After creating CAMPFIRE variant, add a slight x component to direction: direction=Vector2(0.2,-1) and increase spread to 35. Adjust direction.x based on wind strength."
+  ]
+}

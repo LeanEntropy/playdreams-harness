@@ -1,0 +1,29 @@
+{
+  "name": "threejs-vite-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PlayDreams web-lane prototype seed: three.js + Vite + TypeScript, deterministic test harness.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "playwright test",
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
+    "format": "biome check --write ."
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.4",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.1.0",
+    "@types/pngjs": "^6.0.5",
+    "@types/three": "^0.187.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5"
+  }
+}

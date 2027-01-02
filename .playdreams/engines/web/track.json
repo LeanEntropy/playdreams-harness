@@ -1,0 +1,36 @@
+{
+  "note": "The WEB TRACK: a light setup without gates. Read by scripts/lib/engine-track.mjs at install, update, engine switch and when the skills are made. Godot and Unity ship no track.json. The checks a web project runs are in hooks/lib/codex-checks.mjs.",
+  "seeds": {
+    ".playdreams/commands/civi.md": "commands/civi.md",
+    ".playdreams/commands/jen.md": "commands/jen.md",
+    ".playdreams/commands/new-game.md": "commands/new-game.md"
+  },
+  "commands": [
+    "civi.md",
+    "jen.md",
+    "new-game.md",
+    "promote.md",
+    "save-context.md",
+    "save-context-with-prompt.md",
+    "update-playdreams-harness.md",
+    "eject-harness.md",
+    "playdreams-keys.md",
+    "art-studio.md"
+  ],
+  "skills": [
+    "brainstorm",
+    "web-smoke",
+    "web-capture",
+    "web-validate",
+    "web-release",
+    "web-ui-generation",
+    "studio-extension",
+    "world-taste",
+    "world-taste-threejs",
+    "claude-review"
+  ],
+  "agents": [
+    "civi",
+    "jen"
+  ]
+}

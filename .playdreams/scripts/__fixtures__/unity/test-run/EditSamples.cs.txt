@@ -1,0 +1,31 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+namespace Game.Tests {
+  public class EditSamples {
+    [Test] public void Passes() { Assert.AreEqual(0, Streak.After(new[] { 0 })); }
+    [Test] public void FailsAssert() { Assert.AreEqual(2, Streak.After(new[] { 1, 0, 1 }), "a <grace> & \"day\""); }
+    [Test] public void Throws() { Streak.Boom(); }
+    [Test, Ignore("later")] public void Ignored() { Assert.Fail(); }
+    [Test] public void IgnoredInside() { Assert.Ignore("inside"); }
+    [Test] public void Inconclusive() { Assert.Inconclusive("dunno"); }
+    [TestCase(1, "a,b", 0)] [TestCase(2, "x\"y", 7)] public void Cases(int a, string b, int want) { Assert.AreEqual(want, Streak.After(new[] { a })); }
+    [TestCase(3, ExpectedResult = 0)] public int Expected(int a) { return Streak.After(new[] { a }); }
+    [Test] public void LogsError() { Debug.LogError("bad log"); }
+    [Test] public void MissingLog() { LogAssert.Expect(LogType.Error, "never"); }
+    [UnityTest] public IEnumerator FramePasses() { yield return null; Assert.IsTrue(true); }
+    [UnityTest] public IEnumerator FrameFailsAssert() { yield return null; Assert.That(Streak.After(null), Is.EqualTo(5)); }
+    [UnityTest] public IEnumerator FrameThrows() { yield return null; Streak.Boom(); }
+    [Test] public void UnityAssert() { UnityEngine.Assertions.Assert.AreEqual(1, 2); }
+    public class Nested { [Test] public void InNested() { Assert.Pass(); } }
+  }
+  public class EditSamplesSetUp {
+    [SetUp] public void Up() { Assert.Fail("in setup"); }
+    [Test] public void AfterSetUp() { Assert.IsTrue(true); }
+  }
+  public class EditSamplesOneTime {
+    [OneTimeSetUp] public void Up() { throw new System.Exception("one time"); }
+    [Test] public void AfterOneTime() { Assert.IsTrue(true); }
+  }
+}

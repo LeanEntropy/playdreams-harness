@@ -1,0 +1,90 @@
+{
+  "version": 2,
+  "currencies": [
+    { "id": "chips", "kind": "soft", "start": 2000 },
+    { "id": "gems", "kind": "hard", "start": 50 }
+  ],
+  "faucets": [
+    { "id": "spin-win", "currency": "chips", "amount": 300, "per": "level_complete" },
+    { "id": "daily-chips", "currency": "chips", "amount": 400, "per": "day" },
+    { "id": "session-bonus", "currency": "chips", "amount": 100, "per": "session_start" },
+    {
+      "id": "rewarded-chips",
+      "currency": "chips",
+      "amount": 300,
+      "per": "session_start",
+      "capPerDay": 2,
+      "rewardedAd": true,
+      "adoption": {
+        "f2p": { "value": 0.5, "source": "genre-guide", "note": "social casino rewarded adoption" },
+        "minnow": { "value": 0.4, "source": "genre-guide" },
+        "dolphin": { "value": 0.3, "source": "genre-guide" },
+        "whale": { "value": 0.15, "source": "genre-guide" }
+      }
+    }
+  ],
+  "drains": [
+    { "id": "spin-cost", "currency": "chips", "amount": 100, "per": "level_attempt", "optional": false },
+    { "id": "side-bet", "currency": "chips", "amount": 200, "per": "level_attempt", "probability": 0.06, "optional": true },
+    { "id": "gem-spin", "currency": "gems", "amount": 50, "per": "level_attempt", "probability": 0.1, "optional": true }
+  ],
+  "progression": {
+    "unit": "level",
+    "tiers": [
+      { "upTo": 100000, "winRate": { "value": 0.32, "source": "genre-guide", "note": "slots guide: hit rate 25-35%; spin-win sized for RTP ~96%" }, "minutesPerAttempt": { "value": 0.5, "source": "assumption" } }
+    ]
+  },
+  "segments": [
+    {
+      "id": "f2p",
+      "share": { "value": 0.95, "source": "genre-guide", "note": "casino skews heavier-spending than casual" },
+      "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+      "minutesPerSession": { "value": 10, "source": "genre-guide" },
+      "iap": null
+    },
+    {
+      "id": "minnow",
+      "share": { "value": 0.02, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+      "minutesPerSession": { "value": 10, "source": "genre-guide" },
+      "iap": { "packId": "starter", "propensityPerDay": { "value": 0.03, "source": "genre-guide" } }
+    },
+    {
+      "id": "dolphin",
+      "share": { "value": 0.02, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 4, "source": "genre-guide" },
+      "minutesPerSession": { "value": 12, "source": "genre-guide" },
+      "iap": { "packId": "value", "propensityPerDay": { "value": 0.03, "source": "genre-guide" } }
+    },
+    {
+      "id": "whale",
+      "share": { "value": 0.01, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 5, "source": "genre-guide" },
+      "minutesPerSession": { "value": 15, "source": "genre-guide" },
+      "iap": { "packId": "mega", "propensityPerDay": { "value": 0.05, "source": "genre-guide" } }
+    }
+  ],
+  "monetization": {
+    "iapCatalog": [
+      { "id": "starter", "usd": 2.99, "grants": [{ "currency": "gems", "amount": 300 }] },
+      { "id": "value", "usd": 9.99, "grants": [{ "currency": "gems", "amount": 1200 }] },
+      { "id": "mega", "usd": 49.99, "grants": [{ "currency": "gems", "amount": 7000 }] }
+    ],
+    "ads": {
+      "interstitialPerSession": 0,
+      "ecpmUsd": { "value": 12, "source": "genre-guide", "note": "casino runs light on interstitials" },
+      "rewardedEcpmUsd": { "value": 25, "source": "genre-guide" }
+    }
+  },
+  "churn": {
+    "baseline": {
+      "d1": { "value": 0.35, "source": "genre-guide" },
+      "d7": { "value": 0.15, "source": "genre-guide" },
+      "d30": { "value": 0.08, "source": "genre-guide" }
+    },
+    "grindWallMinutes": 600
+  },
+  "thresholds": { "starvedDays": 2, "inflationMultiple": 40 },
+  "rtp": 0.9,
+  "horizonDays": 30
+}

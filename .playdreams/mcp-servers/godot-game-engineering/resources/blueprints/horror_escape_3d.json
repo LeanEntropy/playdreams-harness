@@ -1,0 +1,106 @@
+{
+  "genre_id": "horror_escape_3d",
+  "game_design_genre_id": "mid-core/horror/escape-room-horror",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "player-state-manager",
+      "role": "First-person CharacterBody3D with walk, sprint, interact states and mouse-look camera"
+    },
+    {
+      "id": "signal-bus-architecture",
+      "role": "Eventbus autoload connecting room changes, item pickups, monster events, and puzzle completions"
+    }
+  ],
+  "collision_layers": {
+    "world": 1,
+    "player": 2,
+    "interactables": 3,
+    "monster": 4,
+    "triggers": 5
+  },
+  "input_actions": {
+    "forward": { "keyboard": "W", "description": "Walk forward" },
+    "back": { "keyboard": "S", "description": "Walk backward" },
+    "left": { "keyboard": "A", "description": "Strafe left" },
+    "right": { "keyboard": "D", "description": "Strafe right" },
+    "interact": { "keyboard": "E", "description": "Interact with objects, pick up items, use switches" },
+    "pause": { "keyboard": "Escape", "description": "Pause menu" }
+  },
+  "physics": {
+    "gravity": 9.8,
+    "move_speed": 3.0,
+    "sprint_speed": 5.0,
+    "notes": "3D first-person horror. Low movement speed for tension. Mouse look with captured cursor. Interactable objects detected via raycast from camera center."
+  },
+  "autoloads": {
+    "Eventbus": {
+      "path": "*res://autoloads/eventbus.gd",
+      "purpose": "Global signals: item_picked_up, room_entered, monster_state_changed, puzzle_solved, game_won"
+    },
+    "Sceneloader": {
+      "path": "*res://autoloads/sceneloader.gd",
+      "purpose": "Scene transitions with fade-to-black between rooms/areas"
+    },
+    "Settingsmanager": {
+      "path": "*res://autoloads/settingsmanager.gd",
+      "purpose": "Audio volumes, mouse sensitivity, graphics quality settings"
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "player-state-manager"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "canvas_items",
+    "renderer": "forward_plus"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main_menu.tscn",
+    "main_scene_script": "extends Control\n\n@onready var play_button: Button = %PlayButton\n@onready var settings_button: Button = %SettingsButton\n@onready var quit_button: Button = %QuitButton\n\nfunc _ready() -> void:\n\tInput.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)\n\tplay_button.pressed.connect(_on_play)\n\tsettings_button.pressed.connect(_on_settings)\n\tquit_button.pressed.connect(_on_quit)\n\nfunc _on_play() -> void:\n\tSceneloader.load_scene(\"res://scenes/rooms/living_room.tscn\")\n\nfunc _on_settings() -> void:\n\t%SettingsPanel.visible = !%SettingsPanel.visible\n\nfunc _on_quit() -> void:\n\tget_tree().quit()",
+    "scene_hierarchy": {
+      "MainMenu (Control)": [
+        "Background (TextureRect, dark atmospheric)",
+        "VBoxContainer -> Title, PlayButton, SettingsButton, QuitButton",
+        "SettingsPanel (Control) -> SensitivitySlider, VolumeSliders"
+      ],
+      "Room (Node3D)": [
+        "Environment (WorldEnvironment) - dark, low ambient",
+        "DirectionalLight3D (dim) or OmniLight3D (point sources)",
+        "RoomGeometry (Node3D) -> Walls, Floor, Ceiling, Furniture",
+        "Interactables (Node3D) -> Interactable objects with highlight",
+        "MonsterSpawns (Node3D) -> positions where monster can appear",
+        "DoorTriggers (Node3D) -> Area3D zones that trigger room transitions",
+        "Player (CharacterBody3D) -> Camera3D, InteractRaycast, CollisionShape3D",
+        "Ambience (AudioStreamPlayer3D) - room-specific ambient sounds"
+      ],
+      "Monster (CharacterBody3D)": [
+        "MeshInstance3D (monster model)",
+        "AnimationPlayer (peek, retreat, chase, jumpscare)",
+        "NavigationAgent3D (pathfinding to player)",
+        "DetectionArea (Area3D) - player awareness zone",
+        "SpotlightInspector (SpotLight3D) - monster looks for player",
+        "States: IDLE, PEEK (appears partially), RETREAT, PATROL, CHASE"
+      ],
+      "Interactable (StaticBody3D)": [
+        "MeshInstance3D (object visual)",
+        "CollisionShape3D (raycast target)",
+        "HighlightMaterial (ShaderMaterial) - outline on hover",
+        "Script: interact() -> gives item, triggers event, or provides clue"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Monster pathfinding through walls - ensure NavigationRegion3D is properly baked",
+    "Interact raycast hitting player collider - exclude player from interact raycast mask",
+    "Too much ambient light ruins horror atmosphere - use only point lights and shadows",
+    "Jump scares without audio - always pair visual scares with audio stingers",
+    "Mouse sensitivity not matching settings - apply Settingsmanager.sensitivity in _input mouse motion"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

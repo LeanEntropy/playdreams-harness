@@ -1,0 +1,338 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Economy Model",
+  "description": "Declared game-economy model (.playdreams/var/state/economy-model.json — sibling to game-pillars.json, Civi single-writes it). Currencies, faucets, drains, progression tiers, player segments, and ad/IAP config feed the deterministic solvency simulator (solvency-sim.mjs). Faucets/drains subscribe to genre-agnostic EVENTS (day | session_start | minute_active | level_attempt | level_complete | level_fail | tier_advance) — never a game's nouns. Benchmark-class fields (cadence, shares, winRates, adoption, propensity, eCPMs, churn baseline) accept a bare number OR {value, source, note} with source ∈ direct | genre-guide | assumption; a bare number defaults to 'assumption' and the validator warns (provenance is the epistemology layer). The JSON is canonical; docs/economy/csv/ is a regenerated projection.",
+  "type": "object",
+  "required": ["version", "currencies", "faucets", "drains", "segments", "horizonDays"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1, "description": "Model schema version. economy-validate hard-errors on a mismatch with the harness's expected version." },
+    "currencies": { "type": "array", "items": { "$ref": "#/definitions/currency" } },
+    "faucets": { "type": "array", "items": { "$ref": "#/definitions/faucet" } },
+    "drains": { "type": "array", "items": { "$ref": "#/definitions/drain" } },
+    "progression": {
+      "type": "object",
+      "required": ["tiers"],
+      "additionalProperties": false,
+      "properties": {
+        "unit": { "type": "string", "description": "What a progression step is called (level, floor, chapter, ...). Display only." },
+        "levelModel": {
+          "enum": ["moves", "time", "objective", "endless"],
+          "description": "Level structure (v3 monetization layer): moves-limited | time-limited | objective/collect | endless. THE gate for the near-win continue-offer machinery — absent = undeclared = every moves-specific mechanic (a drain's continueOffer rider, the sim's continue step) is OFF, no warning spam. Never guessed from genre; the genre-map may only DEFAULT it where the genre definitionally implies it (match-3 is moves-limited)."
+        },
+        "tiers": { "type": "array", "items": { "$ref": "#/definitions/tier" } }
+      }
+    },
+    "segments": { "type": "array", "items": { "$ref": "#/definitions/segment" } },
+    "monetization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "enum": ["ads-first", "iap-first", "hybrid"],
+          "description": "The GDD monetization channel fork (v3 monetization layer): declared per project. Read only by the genre-aware channel audit (report layer); the day loop ignores it. Absent = undeclared (the audit reports classification only)."
+        },
+        "ltvBasis": {
+          "enum": ["gross", "netOfStore", "contributionMargin"],
+          "description": "How this model's segment LTV is expressed (v3 growth layer): gross = pre-store-cut (the storefront's ~30% is still in the number) | netOfStore = already after the store cut | contributionMargin = already after the store cut AND variable costs. Read READ-ONLY by growth-review.mjs, which applies the growth model's netRevenueShare haircut ONLY to 'gross' — an already-net basis is passed through, because a second haircut would double-discount by the store cut. OPTIONAL: absent (or outside this enum) = the growth UA verdict degrades to 'unmeasured', never a wrong measured verdict."
+        },
+        "iapCatalog": { "type": "array", "items": { "$ref": "#/definitions/pack" } },
+        "ads": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "interstitialPerSession": { "type": "number", "minimum": 0 },
+            "ecpmUsd": { "$ref": "#/definitions/benchmark" },
+            "rewardedEcpmUsd": { "$ref": "#/definitions/benchmark" }
+          }
+        }
+      }
+    },
+    "churn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "type": "object",
+          "required": ["d1", "d7", "d30"],
+          "additionalProperties": false,
+          "description": "Declared retention curve: the fraction of a cohort still active at D1/D7/D30 (classic genre benchmarks, e.g. 0.45/0.20/0.08). Interpolated to piecewise-exponential daily survival. Output is always labeled 'assumption-modeled retention' — never a forecast.",
+          "properties": {
+            "d1": { "$ref": "#/definitions/benchmark" },
+            "d7": { "$ref": "#/definitions/benchmark" },
+            "d30": { "$ref": "#/definitions/benchmark" }
+          }
+        },
+        "grindWallMinutes": { "type": "number", "minimum": 1, "description": "Advisory knob: expected active minutes to the next tier above this fires 'grind-wall'. Genre-tunable (see _economy-design.md)." },
+        "frictionSurvival": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Per-day survival multipliers applied on friction days (editable defaults: grind-wall day x0.97, starved day x0.90).",
+          "properties": {
+            "grindWall": { "type": "number", "minimum": 0, "maximum": 1 },
+            "starved": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Advisory verdict knobs — per-project / per-genre tunable, never doctrine.",
+      "properties": {
+        "starvedDays": { "type": "integer", "minimum": 1, "description": "Consecutive zero-blocked days before 'starved' fires (default 2)." },
+        "inflationMultiple": { "type": "number", "minimum": 1, "description": "End balance >= this multiple of the largest drain price (and still trending up) fires 'inflationary' (default 20)." }
+      }
+    },
+    "sensitivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One-at-a-time low/base/high band fractions for the sensitivity report (defaults: sessions ±0.20, winRate ±0.15, propensity ±0.30).",
+      "properties": {
+        "sessionsPerDay": { "type": "number", "minimum": 0, "maximum": 1 },
+        "winRate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "propensityPerDay": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "horizonDays": { "type": "integer", "minimum": 1, "description": "Simulation horizon (default 30; D1/D7/D30 need >= 30)." },
+    "rtp": { "type": "number", "minimum": 0, "maximum": 1, "description": "Advisory casino knob (default 0.90): return-to-player fraction for the default-bet tuning read (spinsFromFreeBalance = newUserBalance / defaultBet / rtp). Report-layer only — the day loop ignores it; presence opts the model into the bet-tuning read." },
+    "gacha": { "type": "array", "description": "Gacha/loot draws (v2, learning 4): priced pulls over weighted outcome tables. Day loop EV-collapses each; pullsToTarget / premium-value reads are report-layer.", "items": { "$ref": "#/definitions/gacha" } },
+    "invariants": { "type": "array", "description": "Held design ratios (v2, learning 5): cross-field constraints checked statically at validate time. Advisory — a drift is reported, never fatal.", "items": { "$ref": "#/definitions/invariant" } },
+    "meta": { "$ref": "#/definitions/meta" }
+  },
+  "definitions": {
+    "benchmarkObject": {
+      "type": "object",
+      "required": ["value", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number" },
+        "source": { "enum": ["direct", "genre-guide", "assumption"] },
+        "note": { "type": "string" }
+      }
+    },
+    "benchmark": {
+      "description": "A benchmark-class number: bare number (treated as source 'assumption' — the validator warns) or an explicit provenance-labeled value.",
+      "oneOf": [{ "type": "number" }, { "$ref": "#/definitions/benchmarkObject" }]
+    },
+    "tierSchedule": {
+      "description": "A progression-tier schedule (v2, learning 1): one benchmark per tier, the last entry extending to every higher tier. Legal only on the amount-class fields that vary by rank (faucet.amount/capPerDay, drain.amount, currency.max, pack/drain grant amounts). Each entry is itself a benchmark so provenance rides per tier.",
+      "type": "object",
+      "required": ["byTier"],
+      "additionalProperties": false,
+      "properties": {
+        "byTier": { "type": "array", "items": { "$ref": "#/definitions/benchmark" } }
+      }
+    },
+    "benchmarkOrSchedule": {
+      "description": "A benchmark-class number that MAY also be a tierSchedule — used on amount-class fields that legally step per progression tier.",
+      "oneOf": [
+        { "type": "number" },
+        { "$ref": "#/definitions/benchmarkObject" },
+        { "$ref": "#/definitions/tierSchedule" }
+      ]
+    },
+    "grant": {
+      "description": "A currency grant: an IAP pack payout OR a conversion drain's yield (v2, learning 8). amount may be a tier schedule.",
+      "type": "object",
+      "required": ["currency", "amount"],
+      "additionalProperties": false,
+      "properties": {
+        "currency": { "type": "string" },
+        "amount": { "$ref": "#/definitions/benchmarkOrSchedule" }
+      }
+    },
+    "event": {
+      "enum": ["day", "session_start", "minute_active", "level_attempt", "level_complete", "level_fail", "tier_advance"],
+      "description": "The genre-agnostic event algebra faucets/drains subscribe to. Energy = a currency with a day/session_start regen faucet; gacha = a drain plus probabilistic faucet; idle accrual coarsely via day."
+    },
+    "currency": {
+      "type": "object",
+      "required": ["id", "kind", "start"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["soft", "hard"] },
+        "start": { "type": "number", "minimum": 0 },
+        "max": {
+          "description": "Wallet cap (v2, learning 3) — the soft-paywall ceiling; a benchmark or a per-tier schedule (caps that step up per rank). Absent = uncapped.",
+          "$ref": "#/definitions/benchmarkOrSchedule"
+        }
+      }
+    },
+    "faucet": {
+      "type": "object",
+      "required": ["id", "currency", "amount", "per"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "currency": { "type": "string" },
+        "amount": { "$ref": "#/definitions/benchmarkOrSchedule" },
+        "per": { "$ref": "#/definitions/event" },
+        "probability": { "type": "number", "minimum": 0, "maximum": 1 },
+        "capPerDay": {
+          "description": "Max subscribed events counted per day (e.g. rewarded-ad cap). A benchmark or a per-tier schedule.",
+          "$ref": "#/definitions/benchmarkOrSchedule"
+        },
+        "sourceCategory": { "enum": ["bonus", "meta", "event", "level", "purchase"], "description": "Faucet source bucket (v2, learning 2b) for the economy-concentration read ('core loop is X% of your economy'). Report-layer only; the day loop ignores it." },
+        "rewardedAd": { "type": "boolean", "description": "True when the faucet is a rewarded-ad placement — its (adoption- and cap-weighted) events count as rewarded impressions for ad revenue." },
+        "adoption": {
+          "type": "object",
+          "description": "Per-segment adoption fraction (segment id -> benchmark). Missing segment = 1.0.",
+          "additionalProperties": { "$ref": "#/definitions/benchmark" }
+        }
+      }
+    },
+    "drain": {
+      "type": "object",
+      "required": ["id", "currency", "amount", "per"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "currency": { "type": "string" },
+        "amount": { "$ref": "#/definitions/benchmarkOrSchedule" },
+        "per": { "$ref": "#/definitions/event" },
+        "probability": { "type": "number", "minimum": 0, "maximum": 1 },
+        "optional": { "type": "boolean", "description": "Optional drain: paid partially (as far as the wallet covers it, an EV fraction) when unaffordable, and recorded as a spend-pressure point. Non-optional (default): blocks progression when unaffordable — progression gates are non-optional drains on tier_advance." },
+        "limitsEvent": { "type": "boolean", "description": "v2, learning 3: this drain GATES the event it subscribes to (an energy cost caps attempts to wallet/cost). A cap/limiter knob; the day loop consumes it once schedule support lands." },
+        "onFail": { "type": "boolean", "description": "v2, learning 3: the drain fires on a FAILED attempt (the lives fail-burn — attempts x (1 - winRate)), not a completion." },
+        "grants": { "type": "array", "description": "v2, learning 8: currencies credited when the drain is paid (pro rata to the share paid) — crafting/conversion edges (a drain that yields). Same shape as an IAP pack grant.", "items": { "$ref": "#/definitions/grant" } },
+        "continueOffer": { "$ref": "#/definitions/continueOffer" }
+      }
+    },
+    "continueOffer": {
+      "description": "Near-win continue-offer rider (v3 monetization layer): a drain carrying it is the 'more moves at the fail' offer. Consumed exclusively by the sim's continue step, and ONLY when progression.levelModel === \"moves\". The drain's own fields carry the rest — probability = acceptRate (share of near-win fails that take the offer), amount/currency = the currency branch's price, optional: true (an offer is never mandatory), per: \"level_fail\".",
+      "type": "object",
+      "required": ["winAfterContinue"],
+      "additionalProperties": false,
+      "properties": {
+        "winAfterContinue": { "description": "Benchmark share 0..1 (a sim input): fraction of accepted continues that convert the fail into a completion. More granted moves -> tune higher.", "$ref": "#/definitions/benchmark" },
+        "adShare": { "description": "Benchmark share 0..1, default 0 (a sim input): of accepted offers, the fraction resolved via a rewarded ad instead of currency (the bridge branch). >0 needs monetization.ads.rewardedEcpmUsd to earn.", "$ref": "#/definitions/benchmark" },
+        "movesForCurrency": { "type": "integer", "minimum": 1, "description": "Design/display metadata ONLY (not a sim input): moves granted for the currency price ('5 for 9 gems'). Influences the model solely through winAfterContinue; rides along so CSV/Companion surfaces show the designed offer." },
+        "movesForAd": { "type": "integer", "minimum": 1, "description": "Design/display metadata ONLY (not a sim input): moves granted for a rewarded ad ('3 for an ad')." }
+      }
+    },
+    "tier": {
+      "type": "object",
+      "required": ["upTo", "winRate", "minutesPerAttempt"],
+      "additionalProperties": false,
+      "properties": {
+        "upTo": { "type": "number", "minimum": 1, "description": "The tier covers progression positions up to (and including) this value. Crossing it fires tier_advance." },
+        "winRate": { "$ref": "#/definitions/benchmark" },
+        "minutesPerAttempt": { "$ref": "#/definitions/benchmark" },
+        "nearWinRate": {
+          "description": "Benchmark share 0..1 (v3 monetization layer): the fraction of this tier's FAILS that land at the near-win moment (out of moves 3–5 short of the objective, where the continue offer shows). The designed near-win wall, placed per tier (onboarding tiers 0, spike tiers 0.3–0.6). Absent = 0 (no continue offers on that tier). Consumed only when progression.levelModel === \"moves\".",
+          "$ref": "#/definitions/benchmark"
+        }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "required": ["id", "share", "sessionsPerDay", "minutesPerSession", "iap"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "share": { "$ref": "#/definitions/benchmark" },
+        "sessionsPerDay": { "$ref": "#/definitions/benchmark" },
+        "minutesPerSession": { "$ref": "#/definitions/benchmark" },
+        "iap": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["packId", "propensityPerDay"],
+              "additionalProperties": false,
+              "properties": {
+                "packId": { "type": "string" },
+                "propensityPerDay": { "$ref": "#/definitions/benchmark" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pack": {
+      "type": "object",
+      "required": ["id", "usd", "grants"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "usd": { "type": "number", "minimum": 0 },
+        "oneTime": { "type": "boolean", "description": "Bought AT MOST ONCE per payer (a content unlock / premium full-game key). The sim draws the purchase day from the conversion curve the segment's propensityPerDay implies (daily hazard p: cumulative conversion 1-(1-p)^d), so cumulative spend never exceeds usd and grants credit at most once. A oneTime pack with empty grants is a pure content unlock (no currency) — the channel audit reads it as a real IAP spine." },
+        "grants": { "type": "array", "items": { "$ref": "#/definitions/grant" } }
+      }
+    },
+    "gachaOutcome": {
+      "type": "object",
+      "required": ["tier", "weight"],
+      "additionalProperties": false,
+      "properties": {
+        "tier": { "type": ["string", "number"], "description": "Outcome tier — a string label (T1/epic/...) OR a numeric ordinal (1..N; SuperMechs' position-indexed rarity vector, better for 'top-tier' math). NOT a progression tier — the rarity bucket the pull lands in." },
+        "weight": { "type": "number", "minimum": 0 },
+        "grants": { "type": "array", "items": { "$ref": "#/definitions/grant" } }
+      }
+    },
+    "gacha": {
+      "description": "A gacha/loot draw (v2, learning 4): a priced pull over a weighted outcome table. The day loop EV-collapses it (a drain + an EV faucet); pullsToTarget / premium-value multiples are report-layer.",
+      "type": "object",
+      "required": ["id", "price", "outcomes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "price": {
+          "type": "object",
+          "required": ["currency", "amount"],
+          "additionalProperties": false,
+          "properties": {
+            "currency": { "type": "string" },
+            "amount": { "$ref": "#/definitions/benchmarkOrSchedule" }
+          }
+        },
+        "pullsPerUse": { "type": "integer", "minimum": 1 },
+        "slots": { "type": "integer", "minimum": 1 },
+        "outcomes": { "type": "array", "items": { "$ref": "#/definitions/gachaOutcome" } },
+        "tablesByTier": {
+          "type": "array",
+          "description": "Rank-gated outcome tables (SuperMechs shape): index = progression tier, last extends; overrides `outcomes` at that tier.",
+          "items": { "type": "array", "items": { "$ref": "#/definitions/gachaOutcome" } }
+        },
+        "pity": {
+          "type": "object",
+          "required": ["pullsToGuarantee", "tier"],
+          "additionalProperties": false,
+          "properties": {
+            "pullsToGuarantee": { "type": "integer", "minimum": 1 },
+            "tier": { "type": ["string", "number"], "description": "The guaranteed tier — matches one of the block's outcome tiers by value (string label or numeric ordinal)." }
+          }
+        }
+      }
+    },
+    "invariant": {
+      "description": "A held design ratio (v2, learning 5): `a`/`b` are benchmarkEntries field paths; the validator resolves both, computes actual = a/b, and reports 'drifted' when it strays beyond tolerancePct of `ratio`. Advisory (a drift is a warning, an unresolved path is an error).",
+      "type": "object",
+      "required": ["id", "a", "b", "ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "a": { "type": "string" },
+        "b": { "type": "string" },
+        "ratio": { "type": "number" },
+        "tolerancePct": { "type": "number", "minimum": 0, "description": "Allowed relative drift of a/b from ratio, in percent (default 10)." },
+        "note": { "type": "string" }
+      }
+    },
+    "meta": {
+      "description": "Composer bookkeeping (v2): which archetype + features composed this model. The sim IGNORES it; economy-compose's add-feature reads it to know what is already present.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "archetype": { "type": "string" },
+        "genreId": { "type": "string" },
+        "features": { "type": "array", "items": { "type": "string" } },
+        "kbVersion": { "type": "integer", "minimum": 1 },
+        "composedAt": { "type": "string" },
+        "generatedFrom": { "type": "string", "description": "Set to 'economy-kb' on a preset regenerated by economy-kb-build.mjs (the compose is its source of truth); absent on a hand-authored or user-composed model." }
+      }
+    }
+  }
+}

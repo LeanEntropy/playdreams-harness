@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "_what": "THE FROZEN GOOD SPAN REGISTRY — every window the good measurement corpus cites, and the one `_footage-reading.md` §8 item 9 named as missing: `level-860-clear = f_03622..f_06965`, the window four separate passes each re-derived because it had no id.",
+  "spans": [
+    {
+      "id": "level-860-clear",
+      "clip": "clip-01",
+      "extraction": "clip-01@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-01__native29p6__f_03622.png",
+      "toFrame": "clip-01__native29p6__f_06965.png",
+      "what": "level 860 from the first ball leaving the cannon to the board reading cleared",
+      "boundaries": {
+        "start": "first ball leaves the muzzle; the ball counter steps 22 -> 21",
+        "end": "the last destructible settles and the level-complete banner appears"
+      }
+    },
+    {
+      "id": "level-855-clear",
+      "clip": "clip-01",
+      "extraction": "clip-01@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-01__native29p6__f_00300.png",
+      "toFrame": "clip-01__native29p6__f_01480.png",
+      "what": "level 855 from the settled opening stack to an empty board",
+      "boundaries": {
+        "start": "the stack has settled and the ball counter reads its start value",
+        "end": "no destructible remains anywhere in the play volume"
+      }
+    },
+    {
+      "id": "level-859-clear",
+      "clip": "clip-01",
+      "extraction": "clip-01@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-01__native29p6__f_04900.png",
+      "toFrame": "clip-01__native29p6__f_05400.png",
+      "what": "the observed segment of level 859 — it does NOT begin at a level start",
+      "boundaries": {
+        "start": "the clip cuts in mid-level with the plank course already partly gone",
+        "end": "the level-complete banner appears"
+      }
+    },
+    {
+      "id": "tower-rotation-sweep",
+      "clip": "clip-06",
+      "extraction": "clip-06@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-06__native29p6__f_01200.png",
+      "toFrame": "clip-06__native29p6__f_02400.png",
+      "what": "one full rotation of the tower platform past the static camera — the strongest depth cue in the corpus, since the camera is static and the objects are not",
+      "boundaries": {
+        "start": "the platform begins to turn from its rest orientation",
+        "end": "the platform completes one revolution and the same face returns to camera"
+      }
+    }
+  ]
+}

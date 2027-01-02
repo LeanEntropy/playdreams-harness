@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3 uid="uid://cpkofferbutton"]
+
+[ext_resource type="PackedScene" uid="uid://cpkthemedicon0" path="res://ui/popup_kit/components/themed_icon.tscn" id="1_icon"]
+[ext_resource type="Script" path="res://ui/popup_kit/components/offer_button.gd" id="2_offer"]
+
+[node name="OfferButton" type="Button"]
+custom_minimum_size = Vector2(0, 99)
+theme_type_variation = &"PopupOffer"
+script = ExtResource("2_offer")
+
+[node name="Icon" parent="." instance=ExtResource("1_icon")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 30.0
+offset_top = -31.0
+offset_right = 92.0
+offset_bottom = 31.0
+grow_vertical = 2

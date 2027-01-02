@@ -1,0 +1,74 @@
+{
+  "id": "dynamic-music-stems",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/audio/dynamic_music_manager.gd",
+    "scene": "scenes/audio/dynamic_music_manager.tscn"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "DynamicMusicManager",
+    "children": [
+      { "type": "AudioStreamPlayer", "name": "IntroPlayer" },
+      { "type": "AudioStreamPlayer", "name": "SyncedPlayer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# dynamic_music_manager.gd - Layered music with synchronized stems\n# Uses AudioStreamSynchronized to play multiple audio stems in sync.\n# Each stem (bass, drums, melody, etc.) can be faded in/out independently\n# based on game state (calm, combat, boss). Intro plays once, then\n# the synced layers loop indefinitely.\n# Register as an Autoload.\n\nextends Node\n\n@onready var intro_player: AudioStreamPlayer = $IntroPlayer\n@onready var synced_player: AudioStreamPlayer = $SyncedPlayer\n\nvar _playing: bool = false\nvar _stem_names: Dictionary = {}  ## { stem_name: layer_index }\n\n\n## Configure stem names and their layer indices in the synchronized stream\n## Call once during setup. Example: {\"bass\": 0, \"drums\": 1, \"melody\": 2}\nfunc configure_stems(stems: Dictionary) -> void:\n\t_stem_names = stems\n\n\n## Start music playback (intro then loop)\nfunc start_music() -> void:\n\tif _playing:\n\t\treturn\n\t_playing = true\n\tintro_player.play()\n\n\n## Stop all music\nfunc stop_music() -> void:\n\t_playing = false\n\tintro_player.stop()\n\tsynced_player.stop()\n\n\n## Set a stem's volume (0.0 = silent, 1.0 = full volume)\nfunc set_stem_volume(stem_name: String, volume: float) -> void:\n\tif not _playing:\n\t\tstart_music()\n\n\tif not _stem_names.has(stem_name):\n\t\tpush_warning(\"Unknown stem: \" + stem_name)\n\t\treturn\n\n\tvar layer: int = _stem_names[stem_name]\n\tvar target_db := linear_to_db(clampf(volume, 0.001, 1.0))\n\tvar stream: AudioStreamSynchronized = synced_player.stream\n\tstream.set_sync_stream_volume(layer, target_db)\n\n\n## Fade a stem in or out over a duration\nfunc fade_stem(stem_name: String, target_volume: float, duration: float = 0.5) -> void:\n\tif not _stem_names.has(stem_name):\n\t\treturn\n\n\tvar layer: int = _stem_names[stem_name]\n\tvar stream: AudioStreamSynchronized = synced_player.stream\n\tvar current_db: float = stream.get_sync_stream_volume(layer)\n\tvar current_linear := db_to_linear(current_db)\n\tvar target_linear := clampf(target_volume, 0.001, 1.0)\n\n\tvar tween := create_tween()\n\ttween.tween_method(\n\t\tfunc(val: float): stream.set_sync_stream_volume(layer, linear_to_db(val)),\n\t\tcurrent_linear, target_linear, duration\n\t)\n\n\n## Set a music mood by fading stems to target volumes\n## Example: set_mood({\"bass\": 1.0, \"drums\": 0.8, \"melody\": 0.0})\nfunc set_mood(stem_volumes: Dictionary, fade_duration: float = 1.0) -> void:\n\tfor stem_name in stem_volumes:\n\t\tfade_stem(stem_name, stem_volumes[stem_name], fade_duration)\n\n\n## Called when the intro finishes playing\nfunc _on_intro_player_finished() -> void:\n\tif _playing:\n\t\tsynced_player.play()\n\n\n# ============================================================\n# Setup:\n# ============================================================\n# 1. Create an AudioStreamSynchronized resource in the editor\n# 2. Add stems as synchronized streams (bass, drums, melody, etc.)\n# 3. Assign the synchronized stream to SyncedPlayer.stream\n# 4. Assign the intro audio to IntroPlayer.stream\n# 5. Connect IntroPlayer.finished to _on_intro_player_finished\n#\n# Usage:\n# DynamicMusicManager.configure_stems({\"bass\": 0, \"drums\": 1, \"melody\": 2})\n# DynamicMusicManager.start_music()\n#\n# # When entering combat:\n# DynamicMusicManager.set_mood({\"bass\": 1.0, \"drums\": 1.0, \"melody\": 0.5})\n#\n# # When returning to calm:\n# DynamicMusicManager.set_mood({\"bass\": 0.5, \"drums\": 0.0, \"melody\": 1.0})",
+  "project_godot_config": {
+    "autoloads": {
+      "DynamicMusicManager": "res://scenes/audio/dynamic_music_manager.tscn"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "finished",
+      "from": "IntroPlayer",
+      "to": "DynamicMusicManager._on_intro_player_finished()",
+      "method_signature": "func _on_intro_player_finished() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Requires an AudioStreamSynchronized resource with multiple audio stems. Each stem should be the same length and BPM. For testing, use separate instrument tracks exported from a DAW. All stems must start at the same point in the song.",
+  "common_mistakes": [
+    "Stems go out of sync because they are different lengths - all stems in the AudioStreamSynchronized must be exactly the same duration",
+    "Volume is 0 on start because linear_to_db(0.0) returns -INF - clamp the minimum volume to 0.001 before converting to dB",
+    "Intro finishes but loop does not start because the finished signal is not connected - connect IntroPlayer.finished to _on_intro_player_finished in the editor or code",
+    "set_stem_volume has no effect because the stream is not AudioStreamSynchronized - verify the synced_player.stream type in the editor",
+    "Music restarts from the beginning when changing moods because a new play() is called - only call play() once; use set_sync_stream_volume to change stems without restarting"
+  ],
+  "verification": {
+    "scene_checks": [
+      "DynamicMusicManager scene has IntroPlayer and SyncedPlayer children",
+      "SyncedPlayer.stream is an AudioStreamSynchronized with stems configured",
+      "IntroPlayer.finished signal is connected to _on_intro_player_finished"
+    ],
+    "behavior_checks": [
+      "start_music plays the intro first",
+      "After intro finishes, synced player starts automatically",
+      "set_stem_volume changes individual stem volumes without restarting",
+      "fade_stem smoothly transitions volume over the duration",
+      "set_mood adjusts multiple stems simultaneously"
+    ],
+    "integration_checks": [
+      "Combat encounter fades in drums and bass stems",
+      "Calm exploration fades out drums and brings in melody",
+      "Boss fight brings all stems to full volume",
+      "Room transitions call set_mood to match the room's atmosphere"
+    ]
+  },
+  "error_recovery": {
+    "No music plays": "Check that start_music() is called. Verify IntroPlayer.stream is assigned. Check the Music audio bus is not muted.",
+    "Stems are out of sync": "All stem audio files must be the same exact length. Re-export stems from the DAW with identical start/end points.",
+    "Volume changes are abrupt": "Use fade_stem() or set_mood() with a duration instead of set_stem_volume() which changes instantly."
+  },
+  "adaptation_guide": [
+    "Add stinger support: Play a one-shot audio (fanfare, danger cue) over the stems. Create a separate AudioStreamPlayer for stingers that does not interfere with the synchronized stems.",
+    "Add scene-based presets: Create a Resource class MusicMood with stem_volumes Dictionary. Each room/level references a MusicMood resource. The room manager calls set_mood on enter.",
+    "Add beat callback: Calculate beat timing from BPM. Emit a signal on each beat using a Timer with wait_time = 60.0 / bpm. Game elements can sync animations to the beat."
+  ]
+}

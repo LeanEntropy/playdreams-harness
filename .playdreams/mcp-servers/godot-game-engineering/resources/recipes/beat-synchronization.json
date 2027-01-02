@@ -1,0 +1,81 @@
+{
+  "id": "beat-synchronization",
+  "source": "BeepSaber",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_beat_sync": "scripts/audio/beat_sync_manager.gd",
+    "script_beat_object": "scripts/audio/beat_object.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "BeatSyncManager",
+    "children": [
+      { "type": "AudioStreamPlayer", "name": "SongPlayer" },
+      { "type": "Timer", "name": "BeatTimer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# beat_sync_manager.gd - Audio-driven gameplay timing system\n# Parses a beatmap (JSON/Dictionary) with beat timestamps, then spawns gameplay\n# objects synchronized to the music playback position.\n# Uses AudioStreamPlayer.get_playback_position() as the authoritative clock.\n# BPM is used to convert beat numbers into seconds.\n\nclass_name BeatSyncManager\nextends Node\n\nsignal beat_hit(beat_index: int, beat_time: float)\nsignal song_finished\n\n@export var bpm: float = 120.0\n@export var spawn_ahead_beats: float = 4.0  ## How many beats ahead to spawn objects\n@export var track_speed: float = 4.0  ## Units per second objects travel toward the player\n\n@onready var song_player: AudioStreamPlayer = $SongPlayer\n\nvar _beat_stack: Array[Dictionary] = []  ## [{beat, type, lane, ...}] sorted descending\nvar _active_objects: Array[Node] = []\nvar _playing: bool = false\nvar _audio_synced: bool = false\n\n\nfunc load_beatmap(song_stream: AudioStream, beat_data: Array[Dictionary]) -> void:\n\tsong_player.stream = song_stream\n\t_beat_stack = beat_data.duplicate()\n\t# Sort descending by beat so we can pop from the back\n\t_beat_stack.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:\n\t\treturn a.get(\"beat\", 0.0) > b.get(\"beat\", 0.0)\n\t)\n\n\nfunc start_song() -> void:\n\t_audio_synced = false\n\t_playing = true\n\tsong_player.play(0.0)\n\n\nfunc stop_song() -> void:\n\t_playing = false\n\tsong_player.stop()\n\tfor obj in _active_objects:\n\t\tobj.queue_free()\n\t_active_objects.clear()\n\n\n## Convert beat number to time in seconds.\nfunc beat_to_seconds(beat: float) -> float:\n\treturn (beat / bpm) * 60.0\n\n\n## Convert time in seconds to beat number.\nfunc seconds_to_beat(seconds: float) -> float:\n\treturn (seconds / 60.0) * bpm\n\n\nfunc _physics_process(_delta: float) -> void:\n\tif not _playing or not song_player.playing:\n\t\tif _playing and not song_player.playing:\n\t\t\t_playing = false\n\t\t\tsong_finished.emit()\n\t\treturn\n\n\tvar playback_time := song_player.get_playback_position()\n\n\t# Guard against AudioStreamPlayer not resetting position immediately after play()\n\tif not _audio_synced:\n\t\tif playback_time > 0.1:\n\t\t\treturn\n\t\t_audio_synced = true\n\n\tvar current_beat := seconds_to_beat(playback_time)\n\tvar spawn_threshold := current_beat + spawn_ahead_beats\n\n\t# Spawn objects whose beat is within the spawn-ahead window\n\twhile not _beat_stack.is_empty():\n\t\tvar next_entry := _beat_stack.back() as Dictionary\n\t\tvar entry_beat: float = next_entry.get(\"beat\", 0.0)\n\t\tif entry_beat > spawn_threshold:\n\t\t\tbreak\n\t\t_beat_stack.pop_back()\n\t\tvar obj := _spawn_beat_object(next_entry, playback_time)\n\t\tif obj:\n\t\t\t_active_objects.append(obj)\n\n\t# Move active objects and check if they passed the hit zone\n\tfor i in range(_active_objects.size() - 1, -1, -1):\n\t\tvar obj := _active_objects[i]\n\t\tif not is_instance_valid(obj):\n\t\t\t_active_objects.remove_at(i)\n\t\t\tcontinue\n\t\tif obj is BeatObject and obj.is_past_hit_zone():\n\t\t\tobj.miss()\n\t\t\t_active_objects.remove_at(i)\n\n\n## Override this to create the actual beat object scene.\nfunc _spawn_beat_object(entry: Dictionary, current_time: float) -> Node:\n\t# Calculate spawn position based on time difference\n\tvar beat_time := beat_to_seconds(entry.get(\"beat\", 0.0))\n\tvar time_until_hit := beat_time - current_time\n\tvar spawn_distance := time_until_hit * track_speed\n\n\tvar obj := BeatObject.new()\n\tobj.beat_time = beat_time\n\tobj.speed = track_speed\n\tadd_child(obj)\n\tobj.position.z = -spawn_distance\n\treturn obj\n\n\n# ============================================================\n# beat_object.gd - Base class for objects that move along the beat track\n# ============================================================\n# class_name BeatObject\n# extends Node3D\n#\n# signal hit(accuracy: float)\n# signal missed\n#\n# var beat_time: float = 0.0\n# var speed: float = 4.0\n# var _hit_zone_z: float = 0.0  ## Z position of the player/hit zone\n#\n#\n# func _physics_process(delta: float) -> void:\n# \tposition.z += speed * delta\n#\n#\n# ## Returns how close this object is to the hit zone in seconds.\n# func get_timing_offset(current_playback_time: float) -> float:\n# \treturn beat_time - current_playback_time\n#\n#\n# ## Check if the object has passed the hit zone.\n# func is_past_hit_zone() -> bool:\n# \treturn position.z > _hit_zone_z + 1.0\n#\n#\n# ## Called when the player hits this object. accuracy is 0.0-1.0.\n# func register_hit(accuracy: float) -> void:\n# \thit.emit(accuracy)\n# \tqueue_free()\n#\n#\n# ## Called when the object passes without being hit.\n# func miss() -> void:\n# \tmissed.emit()\n# \tqueue_free()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "beat_hit",
+      "from": "BeatSyncManager",
+      "to": "Score system",
+      "method_signature": "func _on_beat_hit(beat_index: int, beat_time: float) -> void"
+    },
+    {
+      "signal": "hit",
+      "from": "BeatObject",
+      "to": "BeatSyncManager / Score",
+      "method_signature": "func _on_beat_object_hit(accuracy: float) -> void"
+    },
+    {
+      "signal": "missed",
+      "from": "BeatObject",
+      "to": "Score system / Combo tracker",
+      "method_signature": "func _on_beat_object_missed() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Requires an audio file (.ogg or .mp3) and a beatmap definition (JSON array of {beat, type, lane} entries). For testing, create a simple beatmap with 4-beat intervals and any short audio clip.",
+  "common_mistakes": [
+    "Using Engine time (delta accumulation) instead of AudioStreamPlayer.get_playback_position() - audio playback drifts from engine time due to buffering and resampling",
+    "Not handling the AudioStreamPlayer position reset delay after play(0.0) - the position does not reset to 0 immediately, causing a burst of spawns from the previous position",
+    "BPM mismatch between beatmap and audio causes objects to arrive early or late - verify BPM exactly matches the audio file using a metronome or DAW",
+    "Spawning all objects at once instead of using a spawn-ahead window - causes lag spikes and makes the track unreadable",
+    "Not sorting the beat stack in descending order - pop_back will not yield the earliest beat first"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BeatSyncManager has an AudioStreamPlayer child",
+      "Song stream is assigned before calling start_song()",
+      "Beatmap data is loaded with correct beat/type/lane keys"
+    ],
+    "behavior_checks": [
+      "Objects spawn ahead of the player at the correct distance",
+      "Objects arrive at the hit zone exactly on the beat",
+      "Timing accuracy is consistent across different BPM values",
+      "song_finished signal fires when the audio ends",
+      "Stopping mid-song clears all active objects"
+    ],
+    "integration_checks": [
+      "Score system connects to hit/missed signals on BeatObjects",
+      "Combo tracker resets on missed signals",
+      "Visual effects trigger on beat_hit for background pulsing"
+    ]
+  },
+  "error_recovery": {
+    "Objects arrive at the wrong time": "Check BPM value matches the audio exactly. Print beat_to_seconds() for the first few beats and compare to the audio waveform.",
+    "Burst of objects spawned at song start": "The audio synced guard (_audio_synced) may not be working. Increase the threshold or add a one-frame delay before processing.",
+    "Audio stutters during heavy gameplay": "Move beatmap processing to a separate thread or reduce the number of active objects. Use object pooling instead of instantiate/queue_free."
+  },
+  "adaptation_guide": [
+    "Add beat-reactive backgrounds: Emit a signal on every beat boundary (every 60.0/bpm seconds). Connect visual elements to pulse, flash, or animate on each beat.",
+    "Add timing windows: Define Perfect/Good/Miss thresholds in seconds (e.g., 0.05, 0.1, 0.2). Compare get_timing_offset() against these to determine hit quality.",
+    "Add 2D rhythm lane support: Replace Node3D with Node2D. Objects scroll vertically with position.y instead of position.z. Works for Guitar Hero-style or DDR-style layouts."
+  ]
+}

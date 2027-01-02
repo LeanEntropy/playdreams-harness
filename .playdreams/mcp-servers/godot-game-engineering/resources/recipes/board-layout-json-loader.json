@@ -1,0 +1,56 @@
+{
+  "id": "board-layout-json-loader",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "board_layout",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-03-13",
+  "file_paths": {
+    "script": "scripts/board/BoardLayout.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends RefCounted\nclass_name BoardLayout\n## Loads and manages mahjong board layouts from JSON files.\n## Each layout defines tile positions as (col, row, layer) grid coordinates.\n\nconst LAYOUTS_PATH := \"res://data/layouts/\"\n\n## A single tile slot on the board\nclass TileSlot:\n\tvar col: int = 0\n\tvar row: int = 0\n\tvar layer: int = 0\n\t\n\tfunc _init(c: int = 0, r: int = 0, l: int = 0) -> void:\n\t\tcol = c\n\t\trow = r\n\t\tlayer = l\n\t\n\tfunc get_key() -> String:\n\t\treturn \"%d_%d_%d\" % [col, row, layer]\n\nvar layout_name: String = \"\"\nvar slots: Array[TileSlot] = []\nvar width: int = 0\nvar height: int = 0\nvar layers: int = 0\n\n## Map of \"col_row_layer\" -> slot index for fast lookups\nvar _slot_map: Dictionary = {}\n\n# =============================================================================\n# LOADING\n# =============================================================================\n\nstatic func load_layout(name: String) -> BoardLayout:\n\t\"\"\"Load a layout by name from the layouts directory.\"\"\"\n\tvar path := LAYOUTS_PATH + name + \".json\"\n\tif not FileAccess.file_exists(path):\n\t\tpush_error(\"BoardLayout: Layout file not found: %s\" % path)\n\t\treturn null\n\t\n\tvar file := FileAccess.open(path, FileAccess.READ)\n\tif file == null:\n\t\tpush_error(\"BoardLayout: Failed to open: %s\" % path)\n\t\treturn null\n\t\n\tvar json_text := file.get_as_text()\n\tfile.close()\n\t\n\tvar json := JSON.new()\n\tvar err := json.parse(json_text)\n\tif err != OK:\n\t\tpush_error(\"BoardLayout: JSON parse error in %s: %s\" % [path, json.get_error_message()])\n\t\treturn null\n\t\n\tvar data: Dictionary = json.data\n\treturn _parse_layout_data(name, data)\n\nstatic func get_available_layouts() -> Array[String]:\n\t\"\"\"List all available layout names.\"\"\"\n\tvar layouts: Array[String] = []\n\tvar dir := DirAccess.open(LAYOUTS_PATH)\n\tif dir == null:\n\t\tpush_warning(\"BoardLayout: Layouts directory not found: %s\" % LAYOUTS_PATH)\n\t\treturn layouts\n\tdir.list_dir_begin()\n\tvar file_name := dir.get_next()\n\twhile file_name != \"\":\n\t\tif file_name.ends_with(\".json\"):\n\t\t\tlayouts.append(file_name.get_basename())\n\t\tfile_name = dir.get_next()\n\tdir.list_dir_end()\n\tlayouts.sort()\n\treturn layouts\n\nstatic func _parse_layout_data(name: String, data: Dictionary) -> BoardLayout:\n\tvar layout := BoardLayout.new()\n\tlayout.layout_name = name\n\tlayout.width = data.get(\"width\", 0)\n\tlayout.height = data.get(\"height\", 0)\n\tlayout.layers = data.get(\"layers\", 1)\n\t\n\tvar slot_arrays: Array = data.get(\"slots\", [])\n\tfor slot_data in slot_arrays:\n\t\tif slot_data is Array and slot_data.size() >= 3:\n\t\t\tvar slot := TileSlot.new(int(slot_data[0]), int(slot_data[1]), int(slot_data[2]))\n\t\t\tlayout.slots.append(slot)\n\t\t\tlayout._slot_map[slot.get_key()] = layout.slots.size() - 1\n\t\telif slot_data is Dictionary:\n\t\t\tvar slot := TileSlot.new(\n\t\t\t\tint(slot_data.get(\"col\", 0)),\n\t\t\t\tint(slot_data.get(\"row\", 0)),\n\t\t\t\tint(slot_data.get(\"layer\", 0))\n\t\t\t)\n\t\t\tlayout.slots.append(slot)\n\t\t\tlayout._slot_map[slot.get_key()] = layout.slots.size() - 1\n\t\n\tif layout.slots.size() % 2 != 0:\n\t\tpush_warning(\"BoardLayout: '%s' has %d slots (odd number). Mahjong requires even tile count.\" % [name, layout.slots.size()])\n\t\n\treturn layout\n\n# =============================================================================\n# QUERIES\n# =============================================================================\n\nfunc get_slot_count() -> int:\n\treturn slots.size()\n\nfunc has_slot_at(col: int, row: int, layer: int) -> bool:\n\treturn _slot_map.has(\"%d_%d_%d\" % [col, row, layer])\n\nfunc get_slots_on_layer(target_layer: int) -> Array[TileSlot]:\n\tvar result: Array[TileSlot] = []\n\tfor slot in slots:\n\t\tif slot.layer == target_layer:\n\t\t\tresult.append(slot)\n\treturn result\n\nfunc is_tile_blocked(col: int, row: int, layer: int) -> bool:\n\t\"\"\"Check if a tile at this position is covered by any tile on a higher layer.\n\tA tile is blocked if any slot on layer+1 overlaps its 2x1 footprint.\"\"\"\n\tfor dc in range(-1, 2):\n\t\tfor dr in range(-1, 2):\n\t\t\tif has_slot_at(col + dc, row + dr, layer + 1):\n\t\t\t\treturn true\n\treturn false\n\nfunc is_tile_free(col: int, row: int, layer: int) -> bool:\n\t\"\"\"A tile is free if it is not blocked from above AND\n\thas at least one open side (left or right).\"\"\"\n\tif is_tile_blocked(col, row, layer):\n\t\treturn false\n\tvar left_open := not has_slot_at(col - 2, row, layer)\n\tvar right_open := not has_slot_at(col + 2, row, layer)\n\treturn left_open or right_open\n\n# =============================================================================\n# CLASSIC LAYOUT GENERATOR (FALLBACK)\n# =============================================================================\n\nstatic func generate_classic() -> BoardLayout:\n\t\"\"\"Generate the classic turtle/pyramid layout as fallback.\"\"\"\n\tvar layout := BoardLayout.new()\n\tlayout.layout_name = \"classic\"\n\tlayout.width = 30\n\tlayout.height = 16\n\tlayout.layers = 5\n\t\n\t# Layer 0: 12x8 base rectangle (96 slots)\n\tfor row_val in range(8):\n\t\tfor col_val in range(12):\n\t\t\tvar slot := TileSlot.new(col_val * 2, row_val * 2, 0)\n\t\t\tlayout.slots.append(slot)\n\t\t\tlayout._slot_map[slot.get_key()] = layout.slots.size() - 1\n\t\n\t# Layer 1: 10x6 (60 slots) - offset by 1,1\n\tfor row_val in range(6):\n\t\tfor col_val in range(10):\n\t\t\tvar slot := TileSlot.new(col_val * 2 + 1, row_val * 2 + 1, 1)\n\t\t\tlayout.slots.append(slot)\n\t\t\tlayout._slot_map[slot.get_key()] = layout.slots.size() - 1\n\t\n\t# Trim to exactly 144 slots\n\twhile layout.slots.size() > 144:\n\t\tvar removed := layout.slots.pop_back()\n\t\tlayout._slot_map.erase(removed.get_key())\n\twhile layout.slots.size() < 144:\n\t\t# Add remaining tiles to layer 2 center\n\t\tvar idx := layout.slots.size() - 96 - 60\n\t\tvar slot := TileSlot.new(idx * 2 + 4, 4, 2)\n\t\tlayout.slots.append(slot)\n\t\tlayout._slot_map[slot.get_key()] = layout.slots.size() - 1\n\t\n\treturn layout",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [
+    "tile-data-mahjong"
+  ],
+  "required_assets": [
+    "data/layouts/classic.json"
+  ],
+  "asset_fallback": "If no JSON layout files exist, generate_classic() produces a fallback layout programmatically. The game is fully playable without any JSON files on disk.",
+  "common_mistakes": [
+    "Creating layouts with an odd number of tile slots - mahjong requires exactly even tile counts since tiles are removed in pairs",
+    "Not validating that the slot count matches the tile set size (144 for standard) - mismatched counts cause leftover tiles or empty slots",
+    "Using FileAccess in web exports without checking platform - FileAccess works for res:// paths but not user:// on web without adjustments",
+    "Forgetting to close FileAccess after reading - while GDScript garbage collects, explicit close prevents file lock issues"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BoardLayout.gd exists at scripts/board/BoardLayout.gd with class_name BoardLayout"
+    ],
+    "behavior_checks": [
+      "load_layout('classic') returns a layout with exactly 144 slots",
+      "get_available_layouts() lists all .json files in the layouts directory",
+      "is_tile_free() returns false when a tile is covered from above",
+      "is_tile_free() returns false when both left and right neighbors exist on the same layer",
+      "generate_classic() produces a valid 144-slot fallback layout"
+    ],
+    "integration_checks": [
+      "GameManager calls BoardLayout.load_layout() with the layout name from GameConfig",
+      "Tile placement uses slot.col, slot.row, slot.layer to compute world position",
+      "Free tile checking is used by input handler to determine clickable tiles"
+    ]
+  },
+  "error_recovery": {
+    "Layout file not found": "BoardLayout.load_layout() returns null on missing files. The caller should fall back to generate_classic() when null is returned.",
+    "JSON parse error": "Check that the JSON file is valid. Common issues: trailing commas, unquoted keys, or BOM characters. Use a JSON validator before deploying.",
+    "Slots array is empty after loading": "Verify the JSON structure has a 'slots' key containing an array of [col, row, layer] arrays or {col, row, layer} objects."
+  },
+  "adaptation_guide": [
+    "Add a visual layout editor by creating a tool script that lets designers click to place/remove slots on a grid, then exports to JSON via BoardLayout format.",
+    "Support half-tile offsets for more complex layouts by using float coordinates in TileSlot and multiplying by 0.5 * tile_width when converting to world position.",
+    "Add layout validation by checking that every tile has at least one potential match partner (same suit+rank or bonus suit) and that no tiles are permanently trapped."
+  ]
+}

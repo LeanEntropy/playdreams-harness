@@ -1,0 +1,35 @@
+{
+  "schema": "playdreams.popup-skin.spec.v1",
+  "note": "STARTER skin stub shipped with the Popup Kit (bl-004). Copy this folder to res://ui/skins/<id>/, edit the values below, then generate the .tres: `node .playdreams/scripts/emit-popup-skin.mjs --skin <id>`. This is PALETTE-ONLY (no `textures`) so it renders via the procedural StyleBoxFlat fallback tier on day 0 — a game upgrades slot-by-slot to nine-slice PNGs later by filling `textures`. Colours: #rrggbb / #rrggbbaa / #rrggbb@<alpha> (hand-tuned alpha) / $token (docs/ui/tokens.json). Slot geometry (borderW / radius) defaults from popup-skin.contract.json; override per slot only when your art needs it. NOT registered anywhere — a live skin must be added to res://ui/skins/skins.json.",
+  "id": "_template",
+  "title": "Starter (Template)",
+  "uid": "uid://dp0puptemplateskin",
+  "fonts": {},
+  "icons": {},
+  "palette": {
+    "scrim_color": "#000000@0.55",
+    "title_color": "#1c2733",
+    "title_outline_color": "#ffffff",
+    "body_text_color": "#243140",
+    "subtext_color": "#5a6b7b",
+    "button_text_color": "#ffffff",
+    "button_text_outline_color": "#00000080",
+    "icon_tint": "#243140",
+    "glyph_tint": "#ffffff",
+    "owned_color": "#2f9e57"
+  },
+  "textures": {},
+  "slots": {
+    "popup_frame": { "surface": "#f4f6f8", "border": "#1c2733", "borderW": [4, 4, 4, 4], "radius": [28, 28, 28, 28] },
+    "header_bar": { "surface": "#3f5a73", "border": "#1c2733", "borderW": [0, 0, 0, 4], "radius": [24, 24, 0, 0] },
+    "footer_bar": { "surface": "#33485c", "borderW": [0, 0, 0, 0], "radius": [0, 0, 24, 24] },
+    "close_disc": { "surface": "#e35d5d", "border": "#1c2733", "borderW": [4, 4, 4, 4], "radius": [27, 27, 27, 27] },
+    "nav_disc": { "surface": "#5a7590", "border": "#1c2733", "borderW": [4, 4, 4, 4], "radius": [23, 23, 23, 23] },
+    "primary_pill": { "surface": "#3f9e6a", "border": "#1c2733", "borderW": [5, 5, 5, 5], "radius": [50, 50, 50, 50] },
+    "card_bg": { "surface": "#e7ecf1", "border": "#1c2733", "borderW": [3, 3, 3, 3], "radius": [20, 20, 20, 20] },
+    "row_bg": { "surface": "#d5dde5", "borderW": [0, 0, 0, 0], "radius": [18, 18, 18, 18] },
+    "toggle_track_on": { "surface": "#3f9e6a", "border": "#1c2733", "borderW": [4, 4, 4, 4], "radius": [20, 20, 20, 20] },
+    "toggle_track_off": { "surface": "#aab6c1", "border": "#1c2733", "borderW": [2, 2, 2, 2], "radius": [20, 20, 20, 20] },
+    "toggle_knob": { "surface": "#ffffff", "border": "#00000040", "borderW": [2, 2, 2, 2], "radius": [16, 16, 16, 16] }
+  }
+}

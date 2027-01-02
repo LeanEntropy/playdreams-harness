@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "doc": "EXAMPLE ONLY (one hybrid-GPU laptop project). Copy to your project as tiers.json and replace names, regexes and budgets with your own hardware. Each tier: the Chrome flags that select the adapter, the regex the game's own UNMASKED_RENDERER must match, and budget overrides on top of thresholds.json.",
+  "tiers": {
+    "low": {
+      "label": "integrated GPU (Chrome's default adapter on a hybrid laptop)",
+      "flags": [],
+      "expect": "intel",
+      "budgets": { "rafP99Ms": 50 }
+    },
+    "medium": {
+      "label": "discrete NVIDIA, forced high-performance (the reference tier)",
+      "flags": ["--force_high_performance_gpu"],
+      "expect": "nvidia",
+      "budgets": { "rafP99Ms": 33.3, "over50Count": 0, "gpuP95Ms": 22, "drawsMax": 200, "trisMax": 800000 },
+      "coldBudgets": { "rafP99Ms": 50 }
+    },
+    "high": {
+      "label": "desktop-class discrete GPU",
+      "flags": ["--force_high_performance_gpu"],
+      "expect": "nvidia.*rtx",
+      "budgets": { "rafP99Ms": 16.7, "over50Count": 0 }
+    }
+  }
+}

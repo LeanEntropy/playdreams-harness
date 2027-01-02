@@ -1,0 +1,67 @@
+{
+  "id": "infinite-scrolling-loop-component",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/level/loop_component.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# loop_component.gd - Clones parent node to left and right for seamless looping\n# Attach as a child of any Node2D that needs to appear on both sides of the\n# level boundary. The LoopComponent creates two scriptless clones at offsets\n# equal to the level width, then syncs transforms and visual state each frame.\n#\n# Requires an InfiniteScrollingLevel ancestor in the scene tree.\n\nclass_name LoopComponent\nextends Node\n\nsignal initialized\n\n@onready var obj: Node2D = get_parent()\n\nvar level: InfiniteScrollingLevel\nvar left_instance: Node2D\nvar right_instance: Node2D\nvar instances: Array[Node2D]\nvar _prev_transform: Transform2D\n\n\nfunc _ready() -> void:\n\t# Walk up the tree to find the InfiniteScrollingLevel\n\tvar lookup: Node = get_parent()\n\twhile level == null:\n\t\tif lookup is InfiniteScrollingLevel:\n\t\t\tlevel = lookup\n\t\telse:\n\t\t\tlookup = lookup.get_parent()\n\n\t_prev_transform = obj.global_transform\n\t_create_clones.call_deferred()\n\n\nfunc _create_clones() -> void:\n\t# Duplicate without scripts (flags = 0) to avoid double logic\n\tleft_instance = obj.duplicate(0)\n\tright_instance = obj.duplicate(0)\n\tleft_instance.name = \"LeftClone_\" + obj.name\n\tright_instance.name = \"RightClone_\" + obj.name\n\tinstances = [left_instance, right_instance]\n\n\t# Position clones at level-width offsets\n\tleft_instance.position.x -= level.level_width\n\tright_instance.position.x += level.level_width\n\n\tfor instance in instances:\n\t\tlevel.add_child(instance)\n\t\t# Disable physics interpolation since we sync transforms manually\n\t\tinstance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF\n\t\t_connect_visual_signals(instance)\n\n\tinitialized.emit()\n\n\nfunc _process(_delta: float) -> void:\n\t# Only sync when the original moved\n\tif not obj.global_transform.is_equal_approx(_prev_transform):\n\t\tvar offsets := [-1, 1]\n\t\tfor i in instances.size():\n\t\t\tinstances[i].global_position = obj.global_position + Vector2(level.level_width * offsets[i], 0)\n\t\t\tinstances[i].global_rotation = obj.global_rotation\n\t\t\tinstances[i].global_scale = obj.global_scale\n\t\t_prev_transform = obj.global_transform\n\n\nfunc _connect_visual_signals(instance: Node2D) -> void:\n\tvar originals: Array[Node] = [obj] + Array(obj.find_children(\"*\"))\n\tvar clones: Array[Node] = [instance] + Array(instance.find_children(\"*\", \"\", true, false))\n\n\tfor i in originals.size():\n\t\tvar orig := originals[i]\n\t\tvar clone := clones[i]\n\t\tif orig is Node2D and clone is Node2D:\n\t\t\torig.visibility_changed.connect(func(): clone.visible = orig.visible)\n\t\tif orig is AnimatedSprite2D and clone is AnimatedSprite2D:\n\t\t\t(orig as AnimatedSprite2D).animation_changed.connect(\n\t\t\t\tfunc(): (clone as AnimatedSprite2D).play((orig as AnimatedSprite2D).animation)\n\t\t\t)\n\n\n# ============================================================\n# infinite_scrolling_level.gd - Level that teleports the player at boundaries\n# ============================================================\n# class_name InfiniteScrollingLevel\n# extends Node2D\n#\n# signal player_looped(forward: bool)\n#\n# @export var player: CharacterBody2D\n# @onready var tile_map: TileMapLayer = $TileMapLayer\n#\n# var level_width: float\n# var _prev_tilemap: TileMapLayer\n# var _next_tilemap: TileMapLayer\n#\n# func _ready() -> void:\n#     var rect := tile_map.get_used_rect()\n#     var scaled_tile_size: float = tile_map.tile_set.tile_size.x * tile_map.scale.x\n#     level_width = rect.size.x * scaled_tile_size\n#\n#     # Create two clones of the tilemap for seamless wrapping\n#     _prev_tilemap = tile_map.duplicate()\n#     add_child(_prev_tilemap)\n#     _prev_tilemap.position.x -= level_width\n#\n#     _next_tilemap = tile_map.duplicate()\n#     add_child(_next_tilemap)\n#     _next_tilemap.position.x += level_width\n#\n# func _process(_delta: float) -> void:\n#     # Teleport player when crossing boundaries\n#     if player.position.x > _next_tilemap.position.x:\n#         player.position.x -= level_width\n#         player_looped.emit(true)\n#     elif player.position.x < _prev_tilemap.position.x + level_width:\n#         player.position.x += level_width\n#         player_looped.emit(false)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "player_looped",
+      "from": "InfiniteScrollingLevel",
+      "to": "Game (difficulty scaling)",
+      "method_signature": "func _on_player_looped(forward: bool) -> void"
+    },
+    {
+      "signal": "initialized",
+      "from": "LoopComponent",
+      "to": "Parent node (optional setup)",
+      "method_signature": "func _on_loop_initialized() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Design a level using a TileMapLayer. The level loops horizontally so the left and right edges should connect seamlessly. Avoid placing unique landmarks that would look odd when duplicated.",
+  "common_mistakes": [
+    "Clones have scripts running causing double logic (enemies attack twice, etc.) - use duplicate(0) to strip all scripts from clones",
+    "Objects pop visually at the seam because clone positions are off by one pixel - use the exact same level_width for both LoopComponent offsets and tilemap offsets",
+    "Player teleports to wrong position because level_width does not account for tilemap scale - multiply tile count by (tile_size * scale)",
+    "AnimatedSprite2D on clones does not play animations because animation_changed signal was not connected - connect it in _connect_visual_signals",
+    "LoopComponent crashes because InfiniteScrollingLevel is not an ancestor - the while loop walks up the tree; ensure the level is a parent/grandparent"
+  ],
+  "verification": {
+    "scene_checks": [
+      "LoopComponent is a child of each Node2D that needs cloning (enemies, platforms, collectibles)",
+      "InfiniteScrollingLevel is an ancestor of all LoopComponent nodes",
+      "TileMapLayer is a direct child of InfiniteScrollingLevel"
+    ],
+    "behavior_checks": [
+      "Objects appear on both sides of the level boundary seamlessly",
+      "Player teleports when crossing the boundary without visual glitch",
+      "Cloned objects mirror the original's position, rotation, scale, and visibility",
+      "Animated sprites on clones play the same animation as the original"
+    ],
+    "integration_checks": [
+      "player_looped signal fires when the player crosses a boundary",
+      "Game systems (score, difficulty) respond to the loop signal",
+      "All dynamic objects (enemies, collectibles, platforms) have LoopComponent children"
+    ]
+  },
+  "error_recovery": {
+    "Objects appear but are offset": "Check that level_width in InfiniteScrollingLevel matches the tilemap width * tile_size * scale exactly.",
+    "Player stutters at boundaries": "The teleport changes position.x by exactly level_width. Ensure this matches the clone offset. Physics interpolation on the player may cause a 1-frame stutter - consider disabling it briefly.",
+    "Clones do not appear": "Ensure _create_clones is called deferred. Check that the InfiniteScrollingLevel node exists in the tree above the LoopComponent."
+  },
+  "adaptation_guide": [
+    "Add vertical looping: Extend the system to also clone above and below. Add level_height alongside level_width and create 4 clones (or 8 for full 3x3 grid).",
+    "Add per-clone property overrides: Pass a Dictionary of property overrides to each clone (e.g., different color tint for visual variety).",
+    "Add collectible respawn on loop: Connect player_looped to reset collected items. When the player enters a new loop iteration, re-enable collected items in the previous section."
+  ]
+}

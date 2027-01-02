@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams UI Instance",
+  "description": "A concrete screen = a template + slot fills + overrides, in docs/ui/instances/<screen>.instance.json. Engine-agnostic. Compiled by ui-resolve into a Godot ui-spec. v1 override semantics: deep-merge by element id + slot fills; no delete/reorder.",
+  "type": "object",
+  "required": ["screen", "extends"],
+  "properties": {
+    "screen": { "type": "string", "description": "Screen id (snake_case)." },
+    "extends": { "type": "string", "description": "Template id to instantiate." },
+    "slots": {
+      "type": "object",
+      "description": "slot name -> partial element fill (text/asset/children/...). Sugar for overriding a slotted element.",
+      "additionalProperties": { "type": "object" }
+    },
+    "overrides": {
+      "type": "object",
+      "description": "element id -> partial element props, deep-merged onto the template element. >3 overridden elements or a structural (children) change triggers ui-resolve's needs-variant warning.",
+      "additionalProperties": { "type": "object" }
+    },
+    "assets_needed": { "type": "array", "description": "Screen-specific assets (passed through to the resolved ui-spec)." }
+  },
+  "additionalProperties": false
+}

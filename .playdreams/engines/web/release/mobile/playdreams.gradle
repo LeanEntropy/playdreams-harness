@@ -1,0 +1,107 @@
+// PlayDreams release rules for this Android project. app/build.gradle applies this file in its last
+// line. It works the same for the harness, Android Studio and Gradle run by hand:
+//   - a release is signed with your upload key, or not built at all;
+//   - it gets a version code that only rises;
+//   - the finished .aab or .apk is checked. What is wrong is a warning, and a store upload refuses it. Only
+//     an app with a password or key inside stops the build and is set aside, until you allow it.
+// Do not edit it: your own settings belong in build.gradle.
+def ours = new groovy.json.JsonSlurper().parse(new File(rootDir, '../../release.json'))
+
+// The key reaches Gradle through the environment only: never a file here, never a command line.
+def key = ['PATH', 'USER', 'PASSWORD'].collectEntries {
+    [it, System.getenv("GODOT_ANDROID_KEYSTORE_RELEASE_$it")]
+}
+def missing = key.findAll { !it.value }.keySet().collect { "GODOT_ANDROID_KEYSTORE_RELEASE_$it" }
+
+// Minutes since 1970, plus the offset saved in release.json, and above the newest release. The harness
+// passes the number it chose.
+def versionCodeNow = (System.getenv('PLAYDREAMS_VERSION_CODE')
+    ?: Math.max((ours.mobile?.versionCodeOffset ?: 0) + System.currentTimeMillis().intdiv(60000L),
+        (ours.mobile?.versionCodeLast ?: 0) + 1L)) as Integer
+
+android {
+    defaultConfig {
+        versionName ours.version as String
+        targetSdkVersion rootProject.ext.targetSdkVersion
+    }
+    signingConfigs {
+        playdreams {
+            if (!missing) {
+                storeFile file(key.PATH)
+                storePassword key.PASSWORD
+                keyAlias key.USER
+                keyPassword key.PASSWORD
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.playdreams }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('release')) { variant ->
+        variant.outputs.each { it.versionCode.set(versionCodeNow) }
+    }
+}
+
+tasks.register('playdreamsSigningGuard') {
+    doLast {
+        if (missing) throw new GradleException("a release needs your upload key. Not set: ${missing.join(', ')}")
+    }
+}
+tasks.matching { it.name ==~ /pre.*ReleaseBuild/ }.configureEach { dependsOn 'playdreamsSigningGuard' }
+
+// The harness that checks the finished file: the one that started this build, else the one this
+// project lies in.
+def verifier = {
+    def named = System.getenv('PLAYDREAMS_HARNESS')
+    def dirs = named ? [new File(named)] : []
+    if (!named) for (def d = rootDir; d != null; d = d.parentFile) dirs << d
+    dirs.collect { new File(it, '.playdreams/scripts/capacitor-verify.mjs') }.find { it.exists() }
+}
+
+// Reads one app with the harness's checks. They print what they find, and stop only for a password or key.
+def checkApp = { File app ->
+    def said = ''
+    def problem = null
+    try {
+        def script = verifier()
+        if (!script) throw new IOException('capacitor-verify.mjs was not found')
+        def command = [System.getenv('PLAYDREAMS_NODE') ?: 'node', script.path, '--file', app.path, '--project', rootDir.parent]
+        def check = new ProcessBuilder(command).redirectErrorStream(true).start()
+        check.outputStream.close()
+        said = check.inputStream.getText('UTF-8').trim()
+        println said
+        if (check.waitFor() != 0) problem = 'the check broke down, see above'
+    } catch (IOException e) {
+        problem = e.message
+    }
+    // The check moves an app with a password or key inside to a folder of its own.
+    if (!app.exists()) throw new GradleException("${app.name} was set aside:\n${said}")
+    if (problem) println "WARNING: ${app.name} was not checked: ${problem}"
+}
+
+// This one makes a set of apps from the bundle. The set can't be read here, so the bundle is.
+tasks.matching { it.name ==~ /makeApkFromBundleFor.*Release/ }.configureEach { task ->
+    doFirst {
+        println 'WARNING: release apps from a bundle are not checked here. To test the finished file, install it with local-launch-smoke.mjs'
+        task.inputs.files.files.findAll { it.name.endsWith('.aab') && it.exists() }.each(checkApp)
+    }
+}
+
+// Every task that writes a finished release file. Whatever put bytes into it, the file itself is read.
+tasks.matching { it.name ==~ /package.*Release(UniversalApk)?|sign.*ReleaseBundle/ }.configureEach { task ->
+    doLast {
+        // The universal APK comes out of a set of apps that Gradle leaves in its working folder, unchecked.
+        def work = new File(layout.buildDirectory.get().asFile, "intermediates/incremental/${task.name}")
+        (work.listFiles() ?: []).findAll { it.name.endsWith('.apks') }.each {
+            if (!it.delete()) println "WARNING: ${it} was not checked. Do not share it"
+        }
+        def made = task.outputs.files.files
+            .collectMany { it.directory ? (it.listFiles() as List) : [it] }
+            .findAll { it.name ==~ /.*\.(apk|aab)/ && it.exists() }
+        if (!made) println "WARNING: ${task.name} made no app that could be checked"
+        made.each(checkApp)
+    }
+}

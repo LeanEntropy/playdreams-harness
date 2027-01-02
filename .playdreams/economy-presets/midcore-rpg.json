@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "currencies": [
+    { "id": "gold", "kind": "soft", "start": 1000 },
+    { "id": "crystals", "kind": "hard", "start": 100 }
+  ],
+  "faucets": [
+    { "id": "quest-reward", "currency": "gold", "amount": 80, "per": "level_complete" },
+    { "id": "daily-login", "currency": "gold", "amount": 150, "per": "day" },
+    { "id": "idle-chest", "currency": "gold", "amount": 100, "per": "session_start" },
+    {
+      "id": "rewarded-crystals",
+      "currency": "crystals",
+      "amount": 10,
+      "per": "session_start",
+      "capPerDay": 2,
+      "rewardedAd": true,
+      "adoption": {
+        "f2p": { "value": 0.5, "source": "genre-guide", "note": "mid-core rewarded adoption" },
+        "minnow": { "value": 0.4, "source": "genre-guide" },
+        "dolphin": { "value": 0.25, "source": "genre-guide" },
+        "whale": { "value": 0.1, "source": "genre-guide" }
+      }
+    }
+  ],
+  "drains": [
+    { "id": "gear-upgrade", "currency": "gold", "amount": 120, "per": "level_attempt", "probability": 0.4, "optional": true },
+    { "id": "potion", "currency": "gold", "amount": 60, "per": "level_fail", "probability": 0.5, "optional": true },
+    { "id": "premium-summon", "currency": "crystals", "amount": 60, "per": "session_start", "probability": 0.5, "optional": true },
+    { "id": "gate", "currency": "gold", "amount": 800, "per": "tier_advance", "optional": false }
+  ],
+  "progression": {
+    "unit": "chapter",
+    "tiers": [
+      { "upTo": 20, "winRate": { "value": 0.75, "source": "genre-guide", "note": "mid-core onboarding band" }, "minutesPerAttempt": { "value": 5, "source": "assumption" } },
+      { "upTo": 50, "winRate": { "value": 0.6, "source": "genre-guide" }, "minutesPerAttempt": { "value": 6, "source": "assumption" } },
+      { "upTo": 10000, "winRate": { "value": 0.5, "source": "genre-guide" }, "minutesPerAttempt": { "value": 7, "source": "assumption" } }
+    ]
+  },
+  "segments": [
+    {
+      "id": "f2p",
+      "share": { "value": 0.94, "source": "genre-guide", "note": "mid-core converts better than casual" },
+      "sessionsPerDay": { "value": 2, "source": "genre-guide" },
+      "minutesPerSession": { "value": 15, "source": "genre-guide" },
+      "iap": null
+    },
+    {
+      "id": "minnow",
+      "share": { "value": 0.04, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+      "minutesPerSession": { "value": 15, "source": "genre-guide" },
+      "iap": { "packId": "starter", "propensityPerDay": { "value": 0.02, "source": "genre-guide" } }
+    },
+    {
+      "id": "dolphin",
+      "share": { "value": 0.015, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+      "minutesPerSession": { "value": 20, "source": "genre-guide" },
+      "iap": { "packId": "starter", "propensityPerDay": { "value": 0.05, "source": "genre-guide" } }
+    },
+    {
+      "id": "whale",
+      "share": { "value": 0.005, "source": "genre-guide" },
+      "sessionsPerDay": { "value": 4, "source": "genre-guide" },
+      "minutesPerSession": { "value": 25, "source": "genre-guide" },
+      "iap": { "packId": "value", "propensityPerDay": { "value": 0.05, "source": "genre-guide" } }
+    }
+  ],
+  "monetization": {
+    "iapCatalog": [
+      { "id": "starter", "usd": 4.99, "grants": [{ "currency": "crystals", "amount": 500 }] },
+      { "id": "value", "usd": 19.99, "grants": [{ "currency": "crystals", "amount": 2200 }] },
+      { "id": "mega", "usd": 99.99, "grants": [{ "currency": "crystals", "amount": 12000 }] }
+    ],
+    "ads": {
+      "interstitialPerSession": 0.5,
+      "ecpmUsd": { "value": 12, "source": "genre-guide", "note": "mid-core: light interstitials" },
+      "rewardedEcpmUsd": { "value": 20, "source": "genre-guide" }
+    }
+  },
+  "churn": {
+    "baseline": {
+      "d1": { "value": 0.38, "source": "genre-guide" },
+      "d7": { "value": 0.22, "source": "genre-guide" },
+      "d30": { "value": 0.12, "source": "genre-guide" }
+    },
+    "grindWallMinutes": 450
+  },
+  "thresholds": { "starvedDays": 2, "inflationMultiple": 25 },
+  "horizonDays": 30
+}

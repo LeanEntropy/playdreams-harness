@@ -1,0 +1,112 @@
+{
+  "genre_id": "arcade_full_metagame",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "progressive-difficulty-scaling",
+      "role": "Score-threshold difficulty curves controlling obstacle density, speed, and gap size"
+    },
+    {
+      "id": "currency-system-signals",
+      "role": "Signal-based currency system with earn/spend events, persistent balance across sessions"
+    },
+    {
+      "id": "shop-ui-categories",
+      "role": "Shop screen with category tabs (cosmetics, upgrades, consumables) and affordability checks"
+    },
+    {
+      "id": "upgrade-tree-multi-level",
+      "role": "Multi-level upgrades with array-based pricing, stat modifiers, and max-level caps"
+    },
+    {
+      "id": "collectible-magnet-system",
+      "role": "In-game collectibles with magnet pull (push-then-attract physics) and auto-collect radius"
+    },
+    {
+      "id": "object-pooling-pattern",
+      "role": "Object pool for frequently spawned entities (obstacles, collectibles, particles) to reduce GC"
+    }
+  ],
+  "collision_layers": {
+    "player": 1,
+    "ally": 2,
+    "enemy": 5
+  },
+  "input_actions": {
+    "confirm": { "keyboard": "Space", "gamepad": "A/Cross", "description": "Flap / jump / confirm selection" },
+    "left_click": { "mouse": "Left Click", "description": "Tap to flap (mobile/mouse input)" },
+    "reset": { "keyboard": "Escape", "description": "Return to menu / reset run" }
+  },
+  "physics": {
+    "gravity": 800.0,
+    "flap_velocity": -280.0,
+    "scroll_speed": 120.0,
+    "notes": "2D side-scroll arcade. Player uses gravity + flap impulse. Obstacles scroll left. Difficulty increases via score thresholds controlling gap_size and scroll_speed."
+  },
+  "autoloads": {
+    "GM": {
+      "path": "*res://common/global/gm/GM.tscn",
+      "purpose": "Game Manager singleton: currency, save/load, highscores, run state, skin selection"
+    },
+    "GameUpgrades": {
+      "path": "*res://common/global/GameUpgrades.gd",
+      "purpose": "Upgrade definitions, current levels, stat multiplier calculations"
+    }
+  },
+  "build_order": [
+    "currency-system-signals",
+    "upgrade-tree-multi-level",
+    "shop-ui-categories",
+    "object-pooling-pattern",
+    "progressive-difficulty-scaling",
+    "collectible-magnet-system"
+  ],
+  "display": {
+    "viewport_width": 640,
+    "viewport_height": 360,
+    "window_width_override": 1280,
+    "window_height_override": 720,
+    "stretch_mode": "canvas_items",
+    "texture_filter": "nearest",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://game/main.tscn",
+    "main_scene_script": "extends Node\n\n@onready var menu_scene: PackedScene = preload(\"res://game/scenes/main_menu.tscn\")\n@onready var game_scene: PackedScene = preload(\"res://game/scenes/gameplay.tscn\")\n@onready var shop_scene: PackedScene = preload(\"res://game/scenes/shop.tscn\")\n@onready var current: Node = null\n\nfunc _ready() -> void:\n\tGM.load_data()\n\t_show_menu()\n\nfunc _show_menu() -> void:\n\t_swap_scene(menu_scene)\n\nfunc _show_gameplay() -> void:\n\t_swap_scene(game_scene)\n\nfunc _show_shop() -> void:\n\t_swap_scene(shop_scene)\n\nfunc _swap_scene(scene: PackedScene) -> void:\n\tif current and is_instance_valid(current):\n\t\tcurrent.queue_free()\n\t\tawait current.tree_exited\n\tcurrent = scene.instantiate()\n\tadd_child(current)\n\tif current.has_signal(\"play_pressed\"):\n\t\tcurrent.play_pressed.connect(_show_gameplay)\n\tif current.has_signal(\"shop_pressed\"):\n\t\tcurrent.shop_pressed.connect(_show_shop)\n\tif current.has_signal(\"menu_pressed\"):\n\t\tcurrent.menu_pressed.connect(_show_menu)\n\tif current.has_signal(\"run_ended\"):\n\t\tcurrent.run_ended.connect(_on_run_ended)\n\nfunc _on_run_ended(score: int, currency_earned: int) -> void:\n\tGM.add_currency(currency_earned)\n\tGM.update_highscore(score)\n\tGM.save_data()\n\t_show_menu()",
+    "scene_hierarchy": {
+      "Main (Node)": [
+        "Current scene (swapped): MainMenu, Gameplay, or Shop"
+      ],
+      "MainMenu (Control)": [
+        "Background (TextureRect)",
+        "Title (Label)",
+        "PlayButton, ShopButton, HighscoreLabel, CurrencyLabel"
+      ],
+      "Gameplay (Node2D)": [
+        "Background (ParallaxBackground) -> ParallaxLayer",
+        "Player (CharacterBody2D) -> AnimatedSprite2D, CollisionShape2D, MagnetArea (Area2D)",
+        "ObstaclePool (Node2D) - recycled obstacle pairs",
+        "CollectiblePool (Node2D) - recycled currency pickups",
+        "ScoreLabel (CanvasLayer -> Label)",
+        "DifficultyManager (Node) - adjusts params based on score thresholds"
+      ],
+      "Shop (Control)": [
+        "CategoryTabs (TabContainer) -> UpgradesTab, CosmeticsTab, ConsumablesTab",
+        "CurrencyDisplay (HBoxContainer -> Icon, Label)",
+        "BuyButton (Button)"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not saving currency after purchase - player loses spent money on restart",
+    "Applying upgrade multipliers to base value instead of current value - stacking is wrong",
+    "Object pool returning freed instances - check is_instance_valid() before recycling",
+    "Magnet system pulling collectibles through walls - use raycast before applying force",
+    "Difficulty scaling too fast - test with score thresholds at 10, 25, 50, 100"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "pause-menu",
+    "web-save-load"
+  ]
+}

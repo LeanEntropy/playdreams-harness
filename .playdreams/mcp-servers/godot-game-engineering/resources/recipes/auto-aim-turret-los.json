@@ -1,0 +1,77 @@
+{
+  "id": "auto-aim-turret-los",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/weapons/auto_aim_turret.gd",
+    "scene": "scenes/weapons/auto_aim_turret.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "AutoAimTurret",
+    "children": [
+      { "type": "Sprite2D", "name": "BarrelSprite" },
+      { "type": "Marker2D", "name": "Muzzle" },
+      { "type": "Timer", "name": "ReloadTimer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# auto_aim_turret.gd - Turret that automatically targets the nearest enemy\n# with line-of-sight checking. Rotates toward target and fires projectiles.\n# Uses predictive aiming for moving targets.\n\nclass_name AutoAimTurret\nextends Node2D\n\nsignal fired(projectile: Node2D)\n\n@export var aim_range: float = 500.0\n@export var rotation_speed: float = 3.0  ## Radians per second\n@export var reload_time: float = 1.0\n@export var projectile_scene: PackedScene\n@export var projectile_speed: float = 400.0\n@export var damage: int = 1\n\n@onready var muzzle: Marker2D = $Muzzle\n@onready var reload_timer: Timer = $ReloadTimer\n\nvar _target: Node2D = null\nvar _can_fire: bool = true\n\n\nfunc _ready() -> void:\n\treload_timer.wait_time = reload_time\n\treload_timer.one_shot = true\n\treload_timer.timeout.connect(_on_reload_complete)\n\n\nfunc _physics_process(delta: float) -> void:\n\t# Validate current target\n\tif _target and not _is_valid_target(_target):\n\t\t_target = null\n\n\t# Acquire new target if needed\n\tif not _target:\n\t\t_target = _find_best_target()\n\t\tif not _target:\n\t\t\treturn\n\n\t# Rotate toward target with predictive aiming\n\tvar target_dir := _get_predicted_aim_direction()\n\tvar target_angle := target_dir.angle()\n\trotation = rotate_toward(rotation, target_angle, rotation_speed * delta)\n\n\t# Fire if aimed and ready\n\tvar angle_diff := abs(angle_difference(rotation, target_angle))\n\tif angle_diff < 0.1 and _can_fire:\n\t\t_fire()\n\n\nfunc _find_best_target() -> Node2D:\n\tvar enemies := get_tree().get_nodes_in_group(\"enemies\")\n\tvar best: Node2D = null\n\tvar best_dist := aim_range\n\n\tfor enemy in enemies:\n\t\tvar dist := global_position.distance_to(enemy.global_position)\n\t\tif dist < best_dist and _has_line_of_sight(enemy.global_position):\n\t\t\tbest = enemy\n\t\t\tbest_dist = dist\n\n\treturn best\n\n\nfunc _is_valid_target(target: Node2D) -> bool:\n\tif not is_instance_valid(target):\n\t\treturn false\n\tif global_position.distance_to(target.global_position) > aim_range:\n\t\treturn false\n\tif not _has_line_of_sight(target.global_position):\n\t\treturn false\n\treturn true\n\n\nfunc _has_line_of_sight(target_pos: Vector2) -> bool:\n\tvar space := get_world_2d().direct_space_state\n\tvar query := PhysicsRayQueryParameters2D.create(global_position, target_pos)\n\tquery.collision_mask = 1  ## Environment layer\n\tquery.exclude = [self]\n\tvar result := space.intersect_ray(query)\n\treturn result.is_empty()  ## No wall between turret and target\n\n\n## Predict where the target will be when the projectile arrives\nfunc _get_predicted_aim_direction() -> Vector2:\n\tif not _target:\n\t\treturn Vector2.RIGHT.rotated(rotation)\n\n\tvar to_target := _target.global_position - global_position\n\tvar dist := to_target.length()\n\n\t# Time for projectile to reach current target position\n\tvar travel_time := dist / projectile_speed\n\n\t# Predict future position (if target has velocity)\n\tvar target_velocity := Vector2.ZERO\n\tif _target is CharacterBody2D:\n\t\ttarget_velocity = (_target as CharacterBody2D).velocity\n\telif _target is RigidBody2D:\n\t\ttarget_velocity = (_target as RigidBody2D).linear_velocity\n\n\tvar predicted_pos := _target.global_position + target_velocity * travel_time * randf_range(0.3, 1.2)\n\treturn global_position.direction_to(predicted_pos)\n\n\nfunc _fire() -> void:\n\tif not projectile_scene:\n\t\treturn\n\n\tvar projectile := projectile_scene.instantiate() as Node2D\n\tget_tree().current_scene.add_child(projectile)\n\tprojectile.global_position = muzzle.global_position\n\tprojectile.rotation = rotation\n\n\t# Set projectile velocity if it has the property\n\tif projectile.has_method(\"launch\"):\n\t\tprojectile.launch(Vector2.RIGHT.rotated(rotation) * projectile_speed, damage)\n\n\t_can_fire = false\n\treload_timer.start()\n\tfired.emit(projectile)\n\n\nfunc _on_reload_complete() -> void:\n\t_can_fire = true",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_1": "Environment (for LOS checks)",
+      "layer_2": "Enemies"
+    },
+    "groups": ["enemies"]
+  },
+  "signal_connections": [
+    {
+      "signal": "fired",
+      "from": "AutoAimTurret",
+      "to": "SFX / Visual Effects",
+      "method_signature": "func _on_turret_fired(projectile: Node2D) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Use a small rectangle for the barrel sprite. The Muzzle Marker2D should be at the end of the barrel. Projectiles can be small circles or lines.",
+  "common_mistakes": [
+    "Line-of-sight check hits the turret itself - add the turret to the exclude list in the ray query",
+    "Turret aims at dead enemies because is_instance_valid is not checked - always validate target before accessing",
+    "Predictive aiming overshoots because travel_time assumes instant projectile - add a randomness factor (0.3-1.2) to prevent perfect aim",
+    "Turret spins wildly because rotation_speed is too high - use rotate_toward with a reasonable speed (2-5 rad/s)",
+    "Projectile spawns inside walls because muzzle is at the turret center - place the Muzzle Marker2D at the barrel tip"
+  ],
+  "verification": {
+    "scene_checks": [
+      "AutoAimTurret has Muzzle Marker2D at barrel tip",
+      "ReloadTimer exists with one_shot = true",
+      "Projectile scene is assigned",
+      "Enemies are in the 'enemies' group"
+    ],
+    "behavior_checks": [
+      "Turret rotates toward nearest enemy in range",
+      "Turret does not fire through walls (LOS check)",
+      "Turret fires at the configured reload rate",
+      "Turret switches targets when current target dies or leaves range",
+      "Predictive aim leads moving targets"
+    ],
+    "integration_checks": [
+      "Projectile deals damage on collision with enemies",
+      "Turret power consumption scales with power_supply_ratio if using power system",
+      "Turret can be placed by the build system"
+    ]
+  },
+  "error_recovery": {
+    "Turret never fires": "Check that enemies are in the 'enemies' group. Verify aim_range is large enough. Check LOS collision_mask matches the environment layer.",
+    "Turret fires through walls": "LOS check collision_mask must include the wall/environment layer. Verify walls have StaticBody2D colliders.",
+    "Projectile does not move": "Ensure the projectile scene has a launch() method or a velocity property. Check that projectile_speed is > 0."
+  },
+  "adaptation_guide": [
+    "Add burst fire: Instead of single shots, fire 3 projectiles with 0.1s delay between each, then reload for a longer duration.",
+    "Add turret cone of fire: Limit rotation to a max_angle arc. The turret only fires at targets within its arc, not behind it.",
+    "Add power scaling: Multiply reload_time by (2.0 - power_supply_ratio) so underpowered turrets reload slower."
+  ]
+}

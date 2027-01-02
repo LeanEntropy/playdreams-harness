@@ -1,0 +1,120 @@
+{
+  "id": "scene-transition-2d",
+  "source": "PlayDreams template: 2d-character-creator-simple-movement",
+  "confidence": "verified",
+  "system": "scene_transition",
+  "genre_id": "topdown_customization_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/main.gd",
+    "scene": "scenes/main.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "Main",
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "Background",
+        "properties": {
+          "size": "Vector2(1280, 720)"
+        }
+      },
+      {
+        "type": "CharacterBody2D (instance)",
+        "name": "Player",
+        "properties": {
+          "position": "Vector2(640, 360)"
+        },
+        "children": [
+          {
+            "type": "Camera2D",
+            "name": "Camera2D",
+            "properties": {
+              "zoom": "Vector2(2, 2)"
+            }
+          }
+        ]
+      },
+      {
+        "type": "StaticBody2D",
+        "name": "Walls",
+        "children": [
+          { "type": "CollisionShape2D", "name": "TopWall" },
+          { "type": "CollisionShape2D", "name": "BottomWall" },
+          { "type": "CollisionShape2D", "name": "LeftWall" },
+          { "type": "CollisionShape2D", "name": "RightWall" }
+        ]
+      },
+      {
+        "type": "CanvasLayer",
+        "name": "UI",
+        "children": [
+          { "type": "Label", "name": "Instructions" },
+          { "type": "Button", "name": "BackButton" }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"PackedScene\" path=\"res://scenes/player.tscn\" id=\"1_player\"]\n[ext_resource type=\"Script\" path=\"res://scripts/main.gd\" id=\"2_main\"]\n\n[sub_resource type=\"RectangleShape2D\" id=\"RectangleShape2D_wall\"]\nsize = Vector2(1280, 20)\n\n[node name=\"Main\" type=\"Node2D\"]\nscript = ExtResource(\"2_main\")\n\n[node name=\"Background\" type=\"ColorRect\" parent=\".\"]\noffset_right = 1280.0\noffset_bottom = 720.0\ncolor = Color(0.2, 0.35, 0.2, 1)\n\n[node name=\"Player\" parent=\".\" instance=ExtResource(\"1_player\")]\nposition = Vector2(640, 360)\n\n[node name=\"Camera2D\" type=\"Camera2D\" parent=\"Player\"]\nzoom = Vector2(2, 2)\n\n[node name=\"Walls\" type=\"StaticBody2D\" parent=\".\"]\n\n[node name=\"TopWall\" type=\"CollisionShape2D\" parent=\"Walls\"]\nposition = Vector2(640, -10)\nshape = SubResource(\"RectangleShape2D_wall\")\n\n[node name=\"BottomWall\" type=\"CollisionShape2D\" parent=\"Walls\"]\nposition = Vector2(640, 730)\nshape = SubResource(\"RectangleShape2D_wall\")\n\n[node name=\"LeftWall\" type=\"CollisionShape2D\" parent=\"Walls\"]\nposition = Vector2(-10, 360)\nrotation = 1.5708\nshape = SubResource(\"RectangleShape2D_wall\")\n\n[node name=\"RightWall\" type=\"CollisionShape2D\" parent=\"Walls\"]\nposition = Vector2(1290, 360)\nrotation = 1.5708\nshape = SubResource(\"RectangleShape2D_wall\")\n\n[node name=\"UI\" type=\"CanvasLayer\" parent=\".\"]\n\n[node name=\"Instructions\" type=\"Label\" parent=\"UI\"]\noffset_left = 20.0\noffset_top = 20.0\noffset_right = 300.0\noffset_bottom = 60.0\ntext = \"Use WASD or Arrow Keys to move\"\n\n[node name=\"BackButton\" type=\"Button\" parent=\"UI\"]\noffset_left = 20.0\noffset_top = 660.0\noffset_right = 170.0\noffset_bottom = 700.0\ntext = \"Back to Creator\"\n\n[connection signal=\"pressed\" from=\"UI/BackButton\" to=\".\" method=\"_on_back_button_pressed\"]",
+  "gdscript": "extends Node2D\n\n\nfunc _on_back_button_pressed() -> void:\n\tget_tree().change_scene_to_file(\"res://scenes/character_creator.tscn\")",
+  "project_godot_config": {
+    "application": {
+      "run/main_scene": "res://scenes/character_creator.tscn"
+    },
+    "display": {
+      "window/size/viewport_width": 1280,
+      "window/size/viewport_height": 720,
+      "window/stretch/mode": "canvas_items"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "pressed",
+      "from": "UI/BackButton",
+      "to": "Main",
+      "method_signature": "func _on_back_button_pressed() -> void"
+    }
+  ],
+  "depends_on": [
+    "player-4dir-movement",
+    "character-creator-ui"
+  ],
+  "required_assets": [],
+  "asset_fallback": "Background color is set via ColorRect. No external assets required for the scene structure. Wall collision uses reused RectangleShape2D sub-resources.",
+  "common_mistakes": [
+    "Using change_scene_to_file with wrong path - scene paths are case-sensitive and must use res:// prefix",
+    "Forgetting to add Camera2D to the Player - without it the view stays at origin while player walks away",
+    "Wall CollisionShape2D not rotated for vertical walls - horizontal RectangleShape2D needs rotation = 1.5708 (PI/2) for left/right walls"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Main scene has Player instance with Camera2D child",
+      "Walls StaticBody2D has 4 CollisionShape2D children covering all edges",
+      "BackButton has 'pressed' signal connected to _on_back_button_pressed",
+      "UI is on a CanvasLayer so it does not scroll with Camera2D"
+    ],
+    "behavior_checks": [
+      "Player spawns at center of the scene",
+      "Camera follows player movement",
+      "Walls prevent player from leaving the play area",
+      "Back button transitions to character creator scene"
+    ],
+    "integration_checks": [
+      "Player instance reads from Global autoload in its _ready()",
+      "Scene transition preserves Global state (autoload persists)",
+      "Character creator's confirm button transitions to this scene"
+    ]
+  },
+  "error_recovery": {
+    "Player walks through walls": "Ensure Walls is a StaticBody2D (not just Node2D) and Player is a CharacterBody2D using move_and_slide(). Both must be on compatible collision layers.",
+    "Camera does not follow player": "Camera2D must be a direct child of the Player node. Verify it is not set to 'current = false' and no other Camera2D overrides it.",
+    "Back button not visible": "UI must be on a CanvasLayer so it renders above the game world and is not affected by Camera2D zoom/position.",
+    "Scene change crashes": "Verify the target scene path exists. Use print(ResourceLoader.exists('res://scenes/character_creator.tscn')) to debug."
+  },
+  "adaptation_guide": [
+    "Add a transition effect: Create an AnimationPlayer that fades a ColorRect overlay from transparent to black before change_scene_to_file(), then fade from black on _ready() of the next scene.",
+    "Replace walls with a TileMap: Remove the StaticBody2D walls and use a TileMapLayer with collision-enabled tiles for more complex level layouts.",
+    "Add multiple game scenes: Instead of a single Main scene, create a SceneManager autoload that tracks current_scene and provides change_scene() with transition effects."
+  ]
+}

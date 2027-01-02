@@ -1,0 +1,127 @@
+{
+  "id": "godotshaders-ui-effects",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/ui/shader_ui_effects.gd",
+    "shader": "shaders/progress_bar.gdshader"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "HUD",
+    "children": [
+      {
+        "type": "TextureRect",
+        "name": "HealthBarRect",
+        "notes": "For progress bar shaders. SCREEN_TEXTURE-based bars go on ColorRect."
+      },
+      {
+        "type": "ColorRect",
+        "name": "CircularBarRect",
+        "notes": "For procedural circular bars — no texture needed."
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# shader_ui_effects.gd\n# UI and progress bar shaders from GodotShaders.com\n# All canvas_item shaders — web compatible.\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. Dynamic Progress Bar with Waves and Particles (5,191 votes)\n#    SOURCE: https://godotshaders.com/shader/dynamic-progress-bar-with-waves-and-particles/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/godot.gif\n#    Author: StealthixDev | License: MIT | Web: YES\n#    Colors, gradient, wave animation, particle system.\n#    Key uniforms:\n#      fill_amount (float 0-1)\n#      bar_color (vec4)\n#      wave_speed (float)\n#      wave_amplitude (float)\n#      particle_amount (float)\n#\n# 2. Sprite progress bar (647 votes)\n#    SOURCE: https://godotshaders.com/shader/sprite-progress-bar/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/ezgif.com-gif-maker-3.gif\n#    Author: swagboard | License: CC0 | Web: YES\n#    Convert any sprite to a progress bar with color overlay.\n#    Godot 4: use source_color hint. Godot 3 and 4 versions available.\n#    Key uniforms:\n#      fill_amount (float 0-1)\n#      fill_color (vec4) - overlay color on filled portion\n#\n# 3. Circular Life Bar (530 votes)\n#    SOURCE: https://godotshaders.com/shader/circular-life-bar/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/Capture-1.png\n#    Author: Skeptes | License: CC0 | Web: YES\n#    Circular health ring. Segments, start angle, radius/width, antialiasing.\n#    Godot 4.x: replace hint_color with source_color.\n#    Key uniforms:\n#      percentage (float 0-1)\n#      ring_color (vec4)\n#      background_color (vec4)\n#      radius (float)\n#      width (float)\n#      start_angle (float) - radians\n#      segments (int) - 0=no segments, N=divided ring\n#\n# 4. Simple Health Bar (220 votes)\n#    SOURCE: https://godotshaders.com/shader/simple-health-bar/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/Screenshot-2022-07-20-053351.png\n#    Author: koalafr | License: CC0 | Web: YES\n#    Minimal single-color bar. Sprites, GUI, 3D objects. Godot 4 compatible.\n#    Key uniforms:\n#      fill_amount (float 0-1)\n#      bar_color (vec4)\n#\n# 5. Radial Progress Shader (314 votes)\n#    SOURCE: https://godotshaders.com/shader/radial-progress-shader/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/Screen-Shot-2021-08-06-at-4.02.26-AM.jpg\n#    Author: wdylanbibb | License: see page | Web: YES\n#    Circular ratio display. Fill ratio, rotation, angle, reflection, offset.\n#    Based on Demindiro's Health Circle.\n#    Key uniforms:\n#      ratio (float 0-1)\n#      rotation (float) - radians\n#      span_angle (float) - arc size in radians (TAU = full circle)\n#\n# 6. Procedural Circular Progress Bar (260 votes)\n#    SOURCE: https://godotshaders.com/shader/procedural-circular-progress-bar/\n#    Web: YES (canvas_item, GLES3/4.x)\n#\n# 7. Color vignette (3,119 votes)\n#    SOURCE: https://godotshaders.com/shader/color-vignetting/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/colorVignette.gif\n#    Author: randomDam | License: CC0 | Web: YES\n#    Adjustable color and alpha vignette for fullscreen overlay.\n#    Godot 4.1+: source_color hint + hint_screen_texture.\n#    Key uniforms:\n#      vignette_color (vec4)\n#      vignette_alpha (float 0-1)\n#      vignette_intensity (float)\n\nextends Node\n\n\n## Apply dynamic waving progress bar to a TextureRect or Sprite2D\nfunc apply_wave_health_bar(\n\tnode: CanvasItem,\n\tinitial_fill: float = 1.0,\n\tbar_color: Color = Color(0.2, 0.8, 0.3)\n) -> ShaderMaterial:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/dynamic-progress-bar-with-waves-and-particles/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/health_bar_wave.gdshader\")\n\tmat.set_shader_parameter(\"fill_amount\", initial_fill)\n\tmat.set_shader_parameter(\"bar_color\", bar_color)\n\tmat.set_shader_parameter(\"wave_speed\", 2.0)\n\tmat.set_shader_parameter(\"wave_amplitude\", 0.05)\n\tmat.set_shader_parameter(\"particle_amount\", 0.3)\n\tnode.material = mat\n\treturn mat\n\n\n## Apply sprite-based progress bar (any sprite becomes a fill bar)\nfunc apply_sprite_bar(\n\tsprite: CanvasItem,\n\tinitial_fill: float = 1.0,\n\tfill_color: Color = Color.GREEN\n) -> ShaderMaterial:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/sprite-progress-bar/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/sprite_progress_bar.gdshader\")\n\tmat.set_shader_parameter(\"fill_amount\", initial_fill)\n\tmat.set_shader_parameter(\"fill_color\", fill_color)\n\tsprite.material = mat\n\treturn mat\n\n\n## Apply circular health ring\nfunc apply_circular_bar(\n\trect: ColorRect,\n\tinitial_fill: float = 1.0,\n\tring_color: Color = Color.RED,\n\twidth: float = 0.1,\n\tsegments: int = 0\n) -> ShaderMaterial:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/circular-life-bar/\n\t# Godot 4: ensure shader uses source_color not hint_color\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/circular_life_bar.gdshader\")\n\tmat.set_shader_parameter(\"percentage\", initial_fill)\n\tmat.set_shader_parameter(\"ring_color\", ring_color)\n\tmat.set_shader_parameter(\"background_color\", Color(0.2, 0.2, 0.2, 0.5))\n\tmat.set_shader_parameter(\"radius\", 0.45)\n\tmat.set_shader_parameter(\"width\", width)\n\tmat.set_shader_parameter(\"start_angle\", -PI * 0.5)  ## Start at top (12 o'clock)\n\tmat.set_shader_parameter(\"segments\", segments)\n\trect.material = mat\n\treturn mat\n\n\n## Apply simple minimal health bar\nfunc apply_simple_bar(\n\tnode: CanvasItem,\n\tinitial_fill: float = 1.0,\n\tbar_color: Color = Color.GREEN\n) -> ShaderMaterial:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/simple-health-bar/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/simple_health_bar.gdshader\")\n\tmat.set_shader_parameter(\"fill_amount\", initial_fill)\n\tmat.set_shader_parameter(\"bar_color\", bar_color)\n\tnode.material = mat\n\treturn mat\n\n\n## Update bar fill with smooth animation\nfunc animate_bar_fill(mat: ShaderMaterial, target: float, duration: float = 0.3) -> void:\n\tvar current := mat.get_shader_parameter(\"fill_amount\") as float\n\tif current == null:\n\t\tcurrent = mat.get_shader_parameter(\"percentage\") as float\n\tvar tween := create_tween()\n\ttween.tween_method(\n\t\tfunc(v: float):\n\t\t\t# Try both parameter names used by different shaders\n\t\t\tmat.set_shader_parameter(\"fill_amount\", v)\n\t\t\tmat.set_shader_parameter(\"percentage\", v)\n\t\t\tmat.set_shader_parameter(\"ratio\", v),\n\t\tcurrent, target, duration\n\t).set_trans(Tween.TRANS_QUAD)\n\n\n## Get color for health level (red at low health, green at full)\nstatic func health_color(fill: float) -> Color:\n\tif fill > 0.5:\n\t\treturn Color.GREEN.lerp(Color.YELLOW, (1.0 - fill) * 2.0)\n\telse:\n\t\treturn Color.YELLOW.lerp(Color.RED, (0.5 - fill) * 2.0)\n\n\n## Apply full-screen vignette overlay\nfunc apply_vignette(\n\trect: ColorRect,\n\tcolor: Color = Color.BLACK,\n\tintensity: float = 0.5\n) -> ShaderMaterial:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/color-vignetting/\n\t# Godot 4.1+: shader uses source_color and hint_screen_texture\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/color_vignette.gdshader\")\n\tmat.set_shader_parameter(\"vignette_color\", color)\n\tmat.set_shader_parameter(\"vignette_intensity\", intensity)\n\trect.material = mat\n\trect.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\treturn mat",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "All shaders: fetch .gdshader source from URL listed in each comment",
+    "Circular Life Bar: Godot 4.x requires replacing hint_color with source_color in shader source"
+  ],
+  "asset_fallback": "All progress bar shaders are procedural — no external textures needed. The sprite progress bar can work on any CanvasItem including a plain white Sprite2D. The wave bar works on a TextureRect with a solid color texture.",
+  "common_mistakes": [
+    "Circular Life Bar uses hint_color (Godot 3 syntax) — in Godot 4 replace with source_color. The shader will compile but colors will be wrong without this fix.",
+    "Sharing ShaderMaterial between multiple health bars — if enemy A and B share one material, setting fill_amount for A changes B's bar too. Use ShaderMaterial.new() per health bar instance.",
+    "Not animating fill_amount changes — instantly jumping from 1.0 to 0.5 on damage looks bad. Always tween the change over 0.2-0.5 seconds.",
+    "Vignette ColorRect not set to MOUSE_FILTER_IGNORE — the overlay blocks all game input.",
+    "Sprite progress bar on a transparent sprite — the fill_color overlays the sprite's existing pixels. A fully transparent sprite shows no bar. Provide a visible sprite texture or use a ColorRect instead."
+  ],
+  "verification": {
+    "scene_checks": [
+      "TextureRect or ColorRect for bar is sized and positioned correctly in HUD",
+      "ShaderMaterial applied with fill_amount/percentage initial value",
+      "Vignette ColorRect mouse_filter = IGNORE"
+    ],
+    "behavior_checks": [
+      "Bar fills/empties correctly as fill_amount changes from 0 to 1",
+      "Wave animation is visible on Dynamic Progress Bar",
+      "Circular bar starts at top (12 o'clock position) by default",
+      "Health color transitions green -> yellow -> red as health decreases"
+    ],
+    "integration_checks": [
+      "Health system signals correctly trigger animate_bar_fill() calls",
+      "Multiple enemies each have separate ShaderMaterial instances",
+      "Vignette does not interfere with player input or UI button clicks"
+    ]
+  },
+  "error_recovery": {
+    "Bar shows wrong direction": "Progress bar shaders use UV coordinates. If the bar fills right-to-left instead of left-to-right, set flip_h = true on the TextureRect, or add a direction uniform if the shader supports it.",
+    "Circular bar shows color at wrong position": "The start_angle is in radians. -PI * 0.5 starts at 12 o'clock. 0.0 starts at 3 o'clock. Adjust start_angle to position the bar correctly for your UI layout.",
+    "Wave animation too intense": "Reduce wave_amplitude (try 0.02) or wave_speed (try 1.0). At high values the bar edge becomes unreadable.",
+    "Circular Life Bar hint_color error": "This is a Godot 3 shader. Find the uniform vec4 declarations with hint_color and replace with source_color. Example: uniform vec4 ring_color : source_color = vec4(1,0,0,1);"
+  },
+  "adaptation_guide": [
+    "Boss health bar: Use Dynamic Progress Bar with high wave_amplitude during low health phases to convey urgency. Switch bar_color from green to red at 25% health using health_color() helper.",
+    "Segmented bar for lives/charges: Use Circular Life Bar with segments = number_of_charges. Each segment represents one charge. Set percentage = remaining_charges / max_charges.",
+    "Cooldown indicator: Apply Radial Progress Shader to an ability icon. Animate ratio from 0 to 1 over the cooldown duration. span_angle = TAU for a full circle countdown.",
+    "Experience bar: Use the Dynamic Progress Bar with calm wave settings (speed=0.5, amplitude=0.02) and level-up particles (particle_amount = 1.0) when the bar fills completely.",
+    "Low health vignette: Apply vignette with Color.RED and animate intensity from 0 to 0.7 as health drops below 25%. This gives players a strong visual cue without covering critical UI."
+  ],
+  "tags": [
+    "2d",
+    "bar",
+    "blur",
+    "chromatic aberration",
+    "circle",
+    "dark",
+    "frosted glass",
+    "glow",
+    "gradient",
+    "gui",
+    "health",
+    "outline",
+    "overlay",
+    "particles",
+    "progress",
+    "progress bar",
+    "radial",
+    "rounded rect",
+    "screen space",
+    "shadow",
+    "sprite",
+    "stamina",
+    "ui",
+    "waves"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/dynamic-progress-bar-with-waves-and-particles/",
+    "https://godotshaders.com/shader/sprite-progress-bar/",
+    "https://godotshaders.com/shader/circular-life-bar/",
+    "https://godotshaders.com/shader/darkened-blur/",
+    "https://godotshaders.com/shader/simple-health-bar/",
+    "https://godotshaders.com/shader/radial-progress-shader/",
+    "https://godotshaders.com/shader/procedural-circular-progress-bar/",
+    "https://godotshaders.com/shader/item-pulse-glow/",
+    "https://godotshaders.com/shader/frosted-glass-shader-rounded-rect-outline-shadow/",
+    "https://godotshaders.com/shader/2d-circular-outline-shader/",
+    "https://godotshaders.com/shader/radial-smooth-radial-gradient/",
+    "https://godotshaders.com/shader/glowy-outline-with-screen-space-chromatic-aberration/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2021/01/godot.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/ezgif.com-gif-maker-3.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Capture-1.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/shader_gif.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Screenshot-2022-07-20-053351.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Screen-Shot-2021-08-06-at-4.02.26-AM.jpg",
+    "https://godotshaders.com/wp-content/uploads/2025/08/Screenshot-2025-08-23-101224.png",
+    "https://godotshaders.com/wp-content/uploads/2025/12/PixPin_2025-12-24_10-28-52.png"
+  ]
+}

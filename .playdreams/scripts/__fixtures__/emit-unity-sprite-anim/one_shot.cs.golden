@@ -1,0 +1,45 @@
+// Runtime one-shot frame animation — the Unity analog of sprite_death.gd.
+// Looping playback needs NO
+// script in Unity (an AnimatorController with loopTime does it); this covers the one
+// thing the Animator has no native answer for: play once at a world position, then free.
+using UnityEngine;
+
+namespace PlayDreams
+{
+    [RequireComponent(typeof(SpriteRenderer))]
+    [RequireComponent(typeof(Animator))]
+    public sealed class SpriteOneShot : MonoBehaviour
+    {
+        [SerializeField] bool holdLast;
+
+        /// Spawn a one-shot at a world position. Parent it to the SCENE/room, never to
+        /// the dying entity — that entity is about to be destroyed and would take the
+        /// animation with it. offsetY feet-anchors a centred sheet (see
+        /// jen-frames-register.mjs feetAnchorOffsetY) so the corpse neither floats nor sinks.
+        public static SpriteOneShot Play(Transform parent, Vector3 at,
+            RuntimeAnimatorController controller, float clipLength, float scale = 1f,
+            int sortingOrder = 45, bool flip = false, float offsetY = 0f, bool holdLast = false)
+        {
+            var go = new GameObject("SpriteOneShot");
+            go.transform.SetParent(parent, false);
+            go.transform.position = at + new Vector3(0f, offsetY, 0f);
+            go.transform.localScale = Vector3.one * scale;
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.flipX = flip;
+            sr.sortingOrder = sortingOrder;
+            var animator = go.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            var one = go.AddComponent<SpriteOneShot>();
+            one.holdLast = holdLast;
+            if (!holdLast) Destroy(go, clipLength);
+            else one.Invoke(nameof(Freeze), clipLength);
+            return one;
+        }
+
+        void Freeze()
+        {
+            var animator = GetComponent<Animator>();
+            if (animator != null) animator.speed = 0f;
+        }
+    }
+}

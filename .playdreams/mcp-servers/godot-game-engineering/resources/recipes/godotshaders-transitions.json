@@ -1,0 +1,110 @@
+{
+  "id": "godotshaders-transitions",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/scene_transitions.gd",
+    "shader": "shaders/transitions.gdshader"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "TransitionLayer",
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "TransitionRect",
+        "properties": {
+          "anchors_preset": 15,
+          "mouse_filter": 2
+        }
+      }
+    ],
+    "notes": "Set CanvasLayer.layer = 100 so transitions render above everything including UI."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# scene_transitions.gd\n# Scene transition shaders from GodotShaders.com\n# All canvas_item shaders — web compatible.\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. Universal Transition Shader (6,195 votes)\n#    SOURCE: https://godotshaders.com/shader/universal-transition-shader/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2025/07/cover.png\n#    Author: Cashew OldDew | License: see page | Web: YES\n#    One shader covering: directional wipes, clock wipes, iris reveals,\n#    dissolves, fades, slides, and combinations.\n#    Key uniforms:\n#      progress (float 0-1) - animation progress\n#      type (int) - transition type enum\n#      direction (vec2) - wipe direction\n#\n# 2. Diamond-based Screen Transition (9,205 votes)\n#    SOURCE: https://godotshaders.com/shader/diamond-based-screen-transition/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/diamond-transition-1.png\n#    Author: mackatap | License: see page | Web: YES\n#    Diamond grid reveal. Use cubic ease-out tweening for polish.\n#    Godot 4 port: use shader_parameter instead of shader_param\n#    Key uniforms:\n#      progress (float 0-1)\n#      diamond_size (float) - size of diamond tiles\n#\n# 3. Teleport effect (24,203 votes)\n#    SOURCE: https://godotshaders.com/shader/teleport-effect/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Apply to a sprite to make it dissolve/reassemble like teleportation.\n#    Key uniforms:\n#      progress (float 0-1) - 0=fully visible, 1=fully teleported\n#      color (vec4) - teleport beam color\n#\n# 4. 2D dissolve with burn edge (2,165 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-dissolve-with-burn-edge/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/Screenshot-2024-03-12-204853.jpg\n#    Author: mreliptik | License: CC0 | Web: YES\n#    Configurable dissolve_value, burn_size, burn_color, NoiseTexture2D\n#    Key uniforms:\n#      dissolve_value (float 0-1)\n#      burn_size (float) - width of the burning edge\n#      burn_color (vec4) - glow color at burn edge\n#      noise_texture (sampler2D) - controls dissolve pattern\n#\n# 5. 2D Burn/dissolve from point (4,143 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-burn-dissolve-from-point-v-1-0/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2025/05/burn_from_point.gif\n#    Author: enekoassets | License: CC0 | Web: YES\n#    Radial dissolve emanating from a specific point on the sprite.\n#    Key uniforms:\n#      radius (float 0-2) - animate from 0 to 2 to dissolve\n#      origin (vec2) - UV position of dissolve origin\n#      noise_texture (sampler2D)\n#\n# 6. Simple 2D dissolve (495 votes)\n#    SOURCE: https://godotshaders.com/shader/simple-2d-dissolve/\n#    Web: YES | License: see page\n#    Clean minimal dissolve — good default when you just need basic dissolve.\n#\n# 7. Screentone scene transition (269 votes)\n#    SOURCE: https://godotshaders.com/shader/screentone-scene-transition/\n#    Web: YES | License: see page\n#    Halftone dot pattern reveal — manga/comic aesthetic.\n#\n# 8. Glitch Transition (330 votes)\n#    SOURCE: https://godotshaders.com/shader/glitch-transition/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/aaa-1.jpg\n#    Author: arlez80 | License: MIT | Web: YES\n#    Digital glitch with color-separated distortion. Uses 'fade' param 0.0-1.0.\n\nextends Node\n\n@onready var transition_rect: ColorRect = $TransitionRect\nvar _tween: Tween\n\n\n## Transition out (hide current scene), then call callback, then transition in\nfunc transition(shader_name: String, duration: float, callback: Callable) -> void:\n\t_apply_shader(shader_name)\n\tif _tween:\n\t\t_tween.kill()\n\t_tween = create_tween()\n\t# Transition OUT (0 -> 1)\n\t_tween.tween_method(\n\t\t_set_progress, 0.0, 1.0, duration * 0.5\n\t).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)\n\t_tween.tween_callback(callback)\n\t# Transition IN (1 -> 0)\n\t_tween.tween_method(\n\t\t_set_progress, 1.0, 0.0, duration * 0.5\n\t).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)\n\t_tween.tween_callback(func(): transition_rect.material = null)\n\n\nfunc _set_progress(value: float) -> void:\n\tif transition_rect.material is ShaderMaterial:\n\t\tvar mat := transition_rect.material as ShaderMaterial\n\t\tmat.set_shader_parameter(\"progress\", value)\n\n\nfunc _apply_shader(shader_name: String) -> void:\n\tvar mat := ShaderMaterial.new()\n\tmatch shader_name:\n\t\t\"universal\":\n\t\t\t# FETCH FROM: https://godotshaders.com/shader/universal-transition-shader/\n\t\t\tmat.shader = preload(\"res://shaders/transition_universal.gdshader\")\n\t\t\"diamond\":\n\t\t\t# FETCH FROM: https://godotshaders.com/shader/diamond-based-screen-transition/\n\t\t\tmat.shader = preload(\"res://shaders/transition_diamond.gdshader\")\n\t\t\tmat.set_shader_parameter(\"diamond_size\", 0.05)\n\t\t\"glitch\":\n\t\t\t# FETCH FROM: https://godotshaders.com/shader/glitch-transition/\n\t\t\tmat.shader = preload(\"res://shaders/transition_glitch.gdshader\")\n\t\t\"screentone\":\n\t\t\t# FETCH FROM: https://godotshaders.com/shader/screentone-scene-transition/\n\t\t\tmat.shader = preload(\"res://shaders/transition_screentone.gdshader\")\n\t\t_:\n\t\t\t# FETCH FROM: https://godotshaders.com/shader/simple-2d-dissolve/\n\t\t\tmat.shader = preload(\"res://shaders/transition_dissolve.gdshader\")\n\tmat.set_shader_parameter(\"progress\", 0.0)\n\ttransition_rect.material = mat\n\n\n## Apply teleport effect directly to a sprite (not a full-screen transition)\nfunc teleport_sprite(sprite: Sprite2D, duration: float = 0.4, color: Color = Color(0.3, 0.8, 1.0)) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/teleport-effect/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/teleport.gdshader\")\n\tmat.set_shader_parameter(\"progress\", 0.0)\n\tmat.set_shader_parameter(\"color\", color)\n\tsprite.material = mat\n\tvar tween := sprite.create_tween()\n\ttween.tween_method(\n\t\tfunc(v: float): mat.set_shader_parameter(\"progress\", v),\n\t\t0.0, 1.0, duration\n\t)\n\ttween.tween_callback(func(): sprite.material = null)\n\n\n## Burn-dissolve a sprite from death/destruction\nfunc burn_dissolve_sprite(sprite: Sprite2D, duration: float = 0.8, burn_color: Color = Color(1.0, 0.4, 0.0)) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/2d-dissolve-with-burn-edge/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/dissolve_burn.gdshader\")\n\tmat.set_shader_parameter(\"dissolve_value\", 0.0)\n\tmat.set_shader_parameter(\"burn_color\", burn_color)\n\tmat.set_shader_parameter(\"burn_size\", 0.05)\n\t# IMPORTANT: provide a NoiseTexture2D for organic dissolve pattern\n\t# mat.set_shader_parameter(\"noise_texture\", preload(\"res://noise.png\"))\n\tsprite.material = mat\n\tvar tween := sprite.create_tween()\n\ttween.tween_method(\n\t\tfunc(v: float): mat.set_shader_parameter(\"dissolve_value\", v),\n\t\t0.0, 1.0, duration\n\t)\n\ttween.tween_callback(sprite.queue_free)\n\n\n## Radial dissolve from a hit point (e.g., where a bullet struck)\nfunc dissolve_from_point(sprite: Sprite2D, origin_uv: Vector2, duration: float = 0.6) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/2d-burn-dissolve-from-point-v-1-0/\n\t# Create separate material instance per sprite (do not share)\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/dissolve_from_point.gdshader\")\n\tmat.set_shader_parameter(\"radius\", 0.0)\n\tmat.set_shader_parameter(\"origin\", origin_uv)\n\tsprite.material = mat\n\tvar tween := sprite.create_tween()\n\ttween.tween_method(\n\t\tfunc(v: float): mat.set_shader_parameter(\"radius\", v),\n\t\t0.0, 2.0, duration\n\t)\n\ttween.tween_callback(sprite.queue_free)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "dissolve_burn.gdshader: NoiseTexture2D recommended for organic dissolve (any noise PNG)",
+    "dissolve_from_point.gdshader: NoiseTexture2D for non-uniform dissolve patterns",
+    "All shaders: fetch .gdshader source from URL listed in each comment"
+  ],
+  "asset_fallback": "All dissolve shaders have hint_default_white fallback for the noise texture. Without noise the dissolve is a hard left-to-right wipe instead of organic. Any tileable noise PNG works. The Universal Transition and Diamond shaders are fully procedural with no texture requirements.",
+  "common_mistakes": [
+    "Not using cubic ease-out on diamond transition — the progress parameter advances linearly but the visual looks best with Tween.TRANS_CUBIC + EASE_IN_OUT. Raw linear progress looks mechanical.",
+    "Sharing ShaderMaterial between sprites for dissolve_from_point — each sprite needs its own material instance or they all dissolve simultaneously from the same point.",
+    "Teleport effect applied to AnimatedSprite2D instead of Sprite2D — it works on any CanvasItem but the UV mapping assumes a single Texture2D frame. Test with your specific node type.",
+    "Transition layer not above UI — set CanvasLayer.layer >= 100 otherwise dialogs and inventory UI render on top of the transition overlay and pop in/out visibly.",
+    "Forgetting to call tween_callback to remove the shader — after dissolve completes, always clean up: sprite.material = null or queue_free depending on whether the object should persist."
+  ],
+  "verification": {
+    "scene_checks": [
+      "TransitionLayer is a CanvasLayer with layer >= 100",
+      "TransitionRect is full-rect with mouse_filter IGNORE",
+      "Shader files fetched and placed in res://shaders/"
+    ],
+    "behavior_checks": [
+      "Full-screen transition: progress 0->1 covers screen, callback fires, then 1->0 reveals new scene",
+      "Diamond transition: cubic easing makes tiles pop smoothly rather than linearly",
+      "Teleport: sprite dissolves with colored light beam then removes material",
+      "Burn dissolve: organic fire edge (with noise texture) or hard wipe (without)"
+    ],
+    "integration_checks": [
+      "Scene changes happen correctly inside the transition callback (at progress=1)",
+      "Multiple rapid transitions don't stack overlays (kill previous tween first)",
+      "Dissolve from point creates separate material per instance — changing one doesn't affect others"
+    ]
+  },
+  "error_recovery": {
+    "Diamond transition looks pixelated/blocky": "Godot 4 requires shader_parameter syntax. Ensure the shader uses shader_parameter instead of shader_param (Godot 3 syntax). Grab Godot 4 port from comments on the shader page.",
+    "Transition never completes / tween gets stuck": "Verify the progress parameter name matches exactly what the shader declares as uniform. Print the shader source to check the uniform name — some ports rename it 'fade' or 'amount'.",
+    "Sprite still visible after dissolve_out": "The tween callback queue_free relies on the node being alive. If the parent scene changes before the callback fires, add a safety check: if is_instance_valid(sprite): sprite.queue_free().",
+    "Universal transition type not changing": "The type uniform is an integer enum. Check the shader source for the enum values. Pass an int, not a float: mat.set_shader_parameter('type', 2) not 2.0."
+  },
+  "adaptation_guide": [
+    "Scene change wrapper: Create an autoload TransitionManager that wraps get_tree().change_scene_to_file() inside the transition callback. All scene changes route through it for consistent transitions.",
+    "Per-scene transition types: Store a Dictionary mapping scene paths to transition types. Horror scenes use glitch, outdoor areas use universal wipe, dungeons use screentone.",
+    "Enemy death variation: Randomly choose between burn_dissolve (fire damage), standard dissolve (physical), and teleport (boss teleporting away) to add visual variety to deaths.",
+    "Game Over screen: Use burn_dissolve_from_point with origin at player position for a dramatic 'burning from the hit location' death effect.",
+    "Loading screen: Trigger diamond transition at start of level load, show loading progress on a CanvasLayer behind the transition, then reverse transition when load completes."
+  ],
+  "tags": [
+    "2d",
+    "all-purpose",
+    "blend",
+    "burn",
+    "clock",
+    "dissolve",
+    "fade",
+    "glitch",
+    "godot4",
+    "iris",
+    "screentone",
+    "stagger",
+    "transition",
+    "wipe"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/universal-transition-shader/",
+    "https://godotshaders.com/shader/diamond-based-screen-transition/",
+    "https://godotshaders.com/shader/2d-burn-dissolve-from-point-v-1-0/",
+    "https://godotshaders.com/shader/2d-dissolve-with-burn-edge/",
+    "https://godotshaders.com/shader/dissolve-godot-4-x/",
+    "https://godotshaders.com/shader/simple-2d-dissolve/",
+    "https://godotshaders.com/shader/glitch-transition/",
+    "https://godotshaders.com/shader/screentone-scene-transition/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2025/07/cover.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/diamond-transition-1.png",
+    "https://godotshaders.com/wp-content/uploads/2025/05/burn_from_point.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Screenshot-2024-03-12-204853.jpg",
+    "https://godotshaders.com/wp-content/uploads/2021/01/aaa-1.jpg"
+  ]
+}

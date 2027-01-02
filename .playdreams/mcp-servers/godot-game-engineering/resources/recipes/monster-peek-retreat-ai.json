@@ -1,0 +1,83 @@
+{
+  "id": "monster-peek-retreat-ai",
+  "source": "BewareTheLivingRoom (MIT, https://github.com/100-Devs-1-Game/BewareTheLivingRoom)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/ai/monster_peek.gd"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "Monster",
+    "children": [
+      { "type": "MeshInstance3D", "name": "MonsterModel" },
+      { "type": "SpotLight3D", "name": "SearchLight" },
+      { "type": "AudioStreamPlayer3D", "name": "Audio" },
+      { "type": "AnimationPlayer", "name": "AnimationPlayer" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# monster_peek.gd - Horror monster peek/retreat AI\n# Monster hides above/behind a surface. On a random timer, it\n# peeks down, searches with a spotlight, then retreats.\n# If the player is caught out of a safe zone, instant death.\n# The peek cycle creates tension through unpredictable timing.\n\nclass_name MonsterPeek\nextends Node3D\n\nsignal monster_appearing\nsignal monster_retreated\nsignal player_caught\n\n@export_group(\"Timing\")\n@export var min_interval: float = 40.0  ## Min seconds between peeks\n@export var max_interval: float = 130.0  ## Max seconds between peeks\n@export var warning_time: float = 7.0  ## Seconds of warning before peek\n@export var peek_duration: float = 1.0  ## Seconds to descend into view\n\n@export_group(\"Peek\")\n@export var peek_distance: float = 2.0  ## How far the monster descends\n@export var look_targets: Array[Node3D] = []  ## Points to search with spotlight\n@export var look_duration: float = 1.0  ## Seconds per look target\n@export var pause_between_looks: float = 1.0\n\n@export_group(\"References\")\n@export var search_light: SpotLight3D\n@export var audio_player: AudioStreamPlayer3D\n\nvar original_position: Vector3\nvar is_searching: bool = false\nvar _has_killed: bool = false\n\n## Called externally to check if player is safe\nvar is_player_safe: Callable  ## func() -> bool\n\n\nfunc _ready() -> void:\n\toriginal_position = global_position\n\tif search_light:\n\t\tsearch_light.visible = false\n\t_schedule_next_peek()\n\n\n## Schedule the next peek on a random timer\nfunc _schedule_next_peek() -> void:\n\tvar wait: float = randf_range(min_interval, max_interval)\n\tawait get_tree().create_timer(wait).timeout\n\n\t# Warning phase\n\tmonster_appearing.emit()\n\tawait get_tree().create_timer(warning_time).timeout\n\n\t# Peek sequence\n\tawait _peek_down()\n\tawait _search_area()\n\tawait _retreat()\n\n\n## Descend into view\nfunc _peek_down() -> void:\n\t# Check for instant death if player is in a dangerous area\n\tif is_player_safe.is_valid() and not is_player_safe.call():\n\t\t_kill_player()\n\t\treturn\n\n\tvar target_pos := original_position - Vector3(0, peek_distance, 0)\n\tvar tween := create_tween()\n\ttween.tween_property(self, \"global_position\", target_pos, peek_duration)\n\ttween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)\n\tawait tween.finished\n\n\tis_searching = true\n\n\n## Move spotlight across search targets\nfunc _search_area() -> void:\n\tif _has_killed or look_targets.is_empty() or not search_light:\n\t\treturn\n\n\tsearch_light.visible = true\n\n\tfor target in look_targets:\n\t\t# Smoothly rotate spotlight to each target\n\t\tvar start_rot := search_light.global_rotation\n\t\tsearch_light.look_at(target.global_position, Vector3.UP)\n\t\tvar end_rot := search_light.global_rotation\n\t\tsearch_light.global_rotation = start_rot\n\n\t\tvar tween := create_tween()\n\t\ttween.tween_property(search_light, \"global_rotation\", end_rot, look_duration * 0.5)\n\t\ttween.set_trans(Tween.TRANS_SINE)\n\t\tawait tween.finished\n\n\t\t# Small random inspection movements\n\t\tfor _i in range(3):\n\t\t\tvar offset := Vector3(randf_range(-0.2, 0.2), randf_range(-0.1, 0.1), randf_range(-0.2, 0.2))\n\t\t\tvar inspect_pos := target.global_position + offset\n\t\t\tvar inspect_tween := create_tween()\n\t\t\tsearch_light.look_at(inspect_pos, Vector3.UP)\n\t\t\tawait inspect_tween.finished\n\n\t\tawait get_tree().create_timer(pause_between_looks).timeout\n\n\t\t# Check player safety during search\n\t\tif is_player_safe.is_valid() and not is_player_safe.call():\n\t\t\t_kill_player()\n\t\t\treturn\n\n\n## Ascend back to hiding position\nfunc _retreat() -> void:\n\tsearch_light.visible = false\n\tis_searching = false\n\n\tvar tween := create_tween()\n\ttween.tween_property(self, \"global_position\", original_position, peek_duration)\n\ttween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)\n\tawait tween.finished\n\n\tif not _has_killed:\n\t\tmonster_retreated.emit()\n\t\t_schedule_next_peek()\n\n\nfunc _kill_player() -> void:\n\tif _has_killed:\n\t\treturn\n\t_has_killed = true\n\tis_searching = false\n\tplayer_caught.emit()\n\n\n# ============================================================\n# Game integration:\n# ============================================================\n# var monster := $Monster as MonsterPeek\n# monster.is_player_safe = func() -> bool:\n# \treturn player_is_in_bed or player_is_hidden\n#\n# monster.monster_appearing.connect(func():\n# \tflicker_lights()\n# \tplay_warning_sound()\n# )\n#\n# monster.player_caught.connect(func():\n# \tshow_jumpscare()\n# \tgame_over()\n# )",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "monster_appearing",
+      "from": "MonsterPeek",
+      "to": "Light flicker / warning system",
+      "method_signature": "func _on_monster_appearing() -> void"
+    },
+    {
+      "signal": "monster_retreated",
+      "from": "MonsterPeek",
+      "to": "Light restore / relief audio",
+      "method_signature": "func _on_monster_retreated() -> void"
+    },
+    {
+      "signal": "player_caught",
+      "from": "MonsterPeek",
+      "to": "Jumpscare / game over system",
+      "method_signature": "func _on_player_caught() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": ["Monster 3D model or sprite", "SpotLight3D for search effect"],
+  "asset_fallback": "Use a simple dark CSGBox3D or MeshInstance3D for the monster shape. The SpotLight3D provides the search beam. Sound effects can be generated procedurally or use placeholder audio files.",
+  "common_mistakes": [
+    "Monster peeks at predictable intervals because min_interval equals max_interval - use a wide range (40-130 seconds) for unpredictability. Horror relies on not knowing when the threat appears.",
+    "Player is killed while hiding because is_player_safe always returns false - verify the callable is set correctly. Print is_player_safe.call() during a peek to debug.",
+    "Monster gets stuck mid-peek because a tween is interrupted - always await tween.finished. Add safety timeouts for long tweens.",
+    "Spotlight snaps instead of smoothly rotating because look_at is called without tweening - save start rotation, call look_at, save end rotation, reset to start, then tween to end",
+    "Multiple death triggers fire because _has_killed is not checked - always guard _kill_player with if _has_killed: return"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Monster starts above/behind the visible area (hidden from player)",
+      "SpotLight3D is a child with appropriate range and angle",
+      "look_targets array has Marker3D nodes at search positions"
+    ],
+    "behavior_checks": [
+      "Monster waits a random interval before peeking",
+      "Warning signal fires before the monster becomes visible",
+      "Monster descends smoothly into view",
+      "Spotlight searches each target with small random movements",
+      "Monster retreats smoothly back to hiding position"
+    ],
+    "integration_checks": [
+      "Lights flicker during monster_appearing phase",
+      "Player must be in a safe zone (bed, hiding spot) during search",
+      "Getting caught triggers jumpscare and game over",
+      "Monster does not appear during cutscenes or paused states"
+    ]
+  },
+  "error_recovery": {
+    "Monster never appears": "Check that _schedule_next_peek is called in _ready. Verify min_interval is not extremely large. Print the wait time to confirm the timer is running.",
+    "Spotlight does not move": "Verify look_targets array is populated with valid Node3D references. Check that search_light is assigned. Print target.global_position to debug.",
+    "Monster appears too frequently": "Increase min_interval and max_interval. The monster should feel rare and threatening, not routine. Test with 60-180 second ranges."
+  },
+  "adaptation_guide": [
+    "Add escalating aggression: Track how many times the monster has peeked. Each peek, reduce min_interval slightly and add more look_targets. The monster becomes more thorough and frequent as the game progresses.",
+    "Add audio cues: Play distinct sounds at each phase (distant rumble for appearing, creaking for peek, breathing during search). Audio cues let the player react even without seeing the monster directly.",
+    "Add multiple hiding spots: Define several safe zones with Area3D triggers. Different peeks may search different areas, making some hiding spots unsafe during certain peeks. The player must learn which spots are safe when."
+  ]
+}

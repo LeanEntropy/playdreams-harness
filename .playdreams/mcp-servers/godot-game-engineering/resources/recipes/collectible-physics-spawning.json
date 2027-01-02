@@ -1,0 +1,80 @@
+{
+  "id": "collectible-physics-spawning",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_spawner": "scripts/collectibles/collectible_spawner.gd",
+    "script_collectible": "scripts/collectibles/collectible.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Collectible",
+    "children": [
+      { "type": "AnimatedSprite2D", "name": "AnimatedSprite2D" },
+      { "type": "CollisionShape2D", "name": "CollisionShape2D" },
+      { "type": "Area2D", "name": "PickupArea" },
+      { "type": "ShapeCast2D", "name": "ShapeCastAnything" },
+      { "type": "ShapeCast2D", "name": "ShapeCastGeometry" },
+      { "type": "ShapeCast2D", "name": "ShapeCastObjectRange" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# collectible_spawner.gd - Spawns collectibles at valid positions on a timer\n# Picks random grid positions, validates placement via ShapeCast2D checks,\n# then drops the collectible onto the nearest platform below.\n# Supports normal timed spawns and rapid bonus burst spawns.\n\nclass_name CollectibleSpawner\nextends Node2D\n\nsignal collectible_spawned(collectible: CharacterBody2D)\n\n@export var collectible_scene: PackedScene  ## The collectible to spawn\n\n@export_group(\"Arena\")\n@export var arena_min: Vector2 = Vector2.ZERO  ## Top-left spawn bounds\n@export var arena_max: Vector2 = Vector2(320, 180)  ## Bottom-right spawn bounds\n@export var grid_step: int = 8  ## Grid cell size for candidate positions\n@export var grid_offset: int = 4  ## Offset to center within grid cells\n\n@export_group(\"Timing\")\n@export var min_spawn_interval: float = 4.0  ## Min seconds between spawns\n@export var max_spawn_interval: float = 8.0  ## Max seconds between spawns\n@export var max_spawn_tries: int = 32  ## Attempts before giving up\n@export var max_drop_distance: int = 64  ## Max pixels to drop onto platform\n\n@export_group(\"Bonus\")\n@export var bonus_count: int = 20  ## How many to spawn in a burst\n@export var bonus_interval: float = 0.05  ## Delay between bonus spawns\n\nvar _time_to_next_spawn: float = 0.0\nvar _stop_spawning: bool = false\nvar _is_bonus_mode: bool = false\nvar _bonus_spawns_done: int = 0\nvar _total_spawned: int = 0\n\n\nfunc _ready() -> void:\n\t_set_next_spawn_time()\n\n\nfunc _process(delta: float) -> void:\n\tif _stop_spawning:\n\t\treturn\n\n\t_time_to_next_spawn -= delta\n\tif _time_to_next_spawn <= 0.0:\n\t\t_try_spawn()\n\t\t_set_next_spawn_time()\n\n\t\tif _is_bonus_mode:\n\t\t\t_bonus_spawns_done += 1\n\t\t\tif _bonus_spawns_done >= bonus_count:\n\t\t\t\t_stop_spawning = true\n\n\n## Start a rapid burst of bonus spawns\nfunc start_bonus_mode() -> void:\n\t_is_bonus_mode = true\n\t_bonus_spawns_done = 0\n\t_time_to_next_spawn = 0.0\n\t_stop_spawning = false\n\n\n## Stop all spawning (e.g., during level transitions)\nfunc stop() -> void:\n\t_stop_spawning = true\n\n\nfunc _set_next_spawn_time() -> void:\n\tif _is_bonus_mode:\n\t\t_time_to_next_spawn = bonus_interval\n\telse:\n\t\t_time_to_next_spawn = randf_range(min_spawn_interval, max_spawn_interval)\n\n\nfunc _try_spawn() -> void:\n\tvar instance: CharacterBody2D = collectible_scene.instantiate()\n\tadd_child(instance)\n\n\tvar found := _find_valid_position(instance)\n\tif found:\n\t\t_activate_collectible(instance)\n\t\t_total_spawned += 1\n\t\tcollectible_spawned.emit(instance)\n\telse:\n\t\tinstance.queue_free()\n\n\n## Try random grid positions, drop each onto the nearest platform below.\n## Returns true if a valid position was found.\nfunc _find_valid_position(instance: CharacterBody2D) -> bool:\n\tvar steps_x: int = int((arena_max.x - arena_min.x) / grid_step)\n\tvar steps_y: int = int((arena_max.y - arena_min.y) / grid_step)\n\n\tfor _attempt in max_spawn_tries:\n\t\tvar gx: int = randi() % steps_x\n\t\tvar gy: int = randi() % steps_y\n\t\tvar pos := Vector2(\n\t\t\tarena_min.x + gx * grid_step + grid_offset,\n\t\t\tarena_min.y + gy * grid_step + grid_offset\n\t\t)\n\n\t\tinstance.global_position = pos\n\n\t\t# Skip if position is inside geometry or another object\n\t\tif _is_overlapping_anything(instance):\n\t\t\tcontinue\n\n\t\t# Drop downward to find platform surface\n\t\tvar start_y := pos.y\n\t\tvar found_ground := false\n\t\tfor y_offset in max_drop_distance:\n\t\t\tinstance.global_position = Vector2(pos.x, start_y + y_offset)\n\t\t\tif _is_touching_ground(instance):\n\t\t\t\tinstance.global_position.y -= 1  # Back up one pixel\n\t\t\t\tif _is_on_stable_ground(instance):\n\t\t\t\t\tfound_ground = true\n\t\t\t\tbreak\n\n\t\tif found_ground and not _is_too_close_to_other(instance):\n\t\t\treturn true\n\n\treturn false\n\n\nfunc _activate_collectible(instance: CharacterBody2D) -> void:\n\tinstance.visible = true\n\t# Give a small upward pop on spawn\n\tinstance.velocity.y = -50.0\n\n\n## Override these in subclass or configure ShapeCast2D nodes\nfunc _is_overlapping_anything(_instance: CharacterBody2D) -> bool:\n\t# Use ShapeCast2D force_shapecast_update + is_colliding\n\treturn false\n\nfunc _is_touching_ground(_instance: CharacterBody2D) -> bool:\n\treturn false\n\nfunc _is_on_stable_ground(_instance: CharacterBody2D) -> bool:\n\treturn true\n\nfunc _is_too_close_to_other(_instance: CharacterBody2D) -> bool:\n\treturn false\n\n\n# ============================================================\n# Collectible base class with physics, lifetime, and pickup\n# ============================================================\n# class_name Collectible\n# extends CharacterBody2D\n#\n# signal collected(value: int)\n#\n# @export var score_value: int = 100\n# @export var lifetime: float = 9.0\n# @export var blink_time: float = 1.25  ## Blink before despawning\n# @export var blink_speed: float = 20.0\n# @export var gravity_modifier: float = 0.6\n#\n# var _is_active: bool = false\n# var _time_remaining: float = 0.0\n#\n# func activate() -> void:\n# \t_is_active = true\n# \tvisible = true\n# \t_time_remaining = lifetime\n#\n# func _process(delta: float) -> void:\n# \tif not _is_active:\n# \t\treturn\n# \t_time_remaining -= delta\n# \t# Blink warning before despawn\n# \tif _time_remaining < blink_time:\n# \t\tvisible = int(_time_remaining * blink_speed) % 2 == 0\n# \tif _time_remaining <= 0.0:\n# \t\tqueue_free()\n#\n# func _physics_process(delta: float) -> void:\n# \tif not _is_active:\n# \t\treturn\n# \tvelocity += get_gravity() * gravity_modifier * delta\n# \tvelocity.x = 0.0  # Lock horizontal position\n# \tmove_and_slide()\n#\n# func _on_pickup_area_body_entered(body: Node2D) -> void:\n# \tif not _is_active:\n# \t\treturn\n# \tcollected.emit(score_value)\n# \tqueue_free()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "collectible_spawned",
+      "from": "CollectibleSpawner",
+      "to": "Game manager / tracking",
+      "method_signature": "func _on_collectible_spawned(collectible: CharacterBody2D) -> void"
+    },
+    {
+      "signal": "collected",
+      "from": "Collectible",
+      "to": "Score system / HUD",
+      "method_signature": "func _on_collected(value: int) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Use AnimatedSprite2D with simple colored shapes (circles, squares) as placeholder collectibles. Each type gets a different color. No external art needed.",
+  "common_mistakes": [
+    "Collectibles spawn inside walls because the overlap check is skipped or ShapeCast2D is not force-updated - always call force_shapecast_update() before checking is_colliding()",
+    "Collectibles float in mid-air because the drop-to-platform loop stops too early - increase max_drop_distance. Print y_offset to verify the ground is within range.",
+    "Collectibles pile up in one spot because the proximity check is missing or uses the wrong collision layer - ensure ShapeCastObjectRange detects existing collectibles on their physics layer",
+    "Bonus mode never stops because _bonus_spawns_done is not incremented - increment the counter each time _try_spawn completes during bonus mode",
+    "Collectibles despawn immediately because lifetime is set to 0 or the timer is never initialized - call activate() to set _time_remaining = lifetime after the collectible is placed"
+  ],
+  "verification": {
+    "scene_checks": [
+      "CollectibleSpawner is in the scene tree and has collectible_scene assigned",
+      "Collectible scene has ShapeCast2D nodes for overlap, ground, and proximity detection",
+      "Arena bounds match the playable area dimensions"
+    ],
+    "behavior_checks": [
+      "Collectibles spawn on valid platforms within the arena bounds",
+      "Collectibles do not spawn inside walls or overlapping other objects",
+      "Collectibles fall with reduced gravity and lock horizontal position",
+      "Collectibles blink before despawning and disappear after lifetime expires",
+      "Picking up a collectible emits the collected signal with the correct value"
+    ],
+    "integration_checks": [
+      "Score system receives collected signal and updates the display",
+      "Bonus mode spawns a rapid burst of collectibles then stops",
+      "Level transitions call spawner.stop() to prevent spawning during transitions",
+      "Pickup effects (bling particles, SFX) play when the player touches a collectible"
+    ]
+  },
+  "error_recovery": {
+    "No collectibles ever appear": "Verify collectible_scene is assigned. Check that arena bounds are reasonable and grid_step produces enough candidate positions. Print the spawn attempt count to see if _find_valid_position is failing.",
+    "Collectibles spawn in walls": "Check that ShapeCastAnything detects static body geometry. Verify collision layers match. Print _is_overlapping_anything results for each candidate position.",
+    "Too many collectibles on screen causes lag": "Limit active collectibles with a max_active count. Track spawned instances and skip spawning when the limit is reached. Reduce lifetime to despawn faster."
+  },
+  "adaptation_guide": [
+    "Add collectible types: Use a type enum (COIN, GEM, CLOCK). Each type has different score_value and SpriteFrames. The spawner picks types based on weighted probability or a fixed pattern (every Nth spawn is a rare type).",
+    "Add spawn animation: Instead of instantly appearing, tween the collectible's scale from 0 to 1 over 0.2 seconds. Add a small particle burst on spawn to draw the player's eye.",
+    "Add magnetism: When the player is within a magnet radius, tween the collectible toward the player. Use move_toward in _physics_process instead of gravity when the player is close enough."
+  ]
+}

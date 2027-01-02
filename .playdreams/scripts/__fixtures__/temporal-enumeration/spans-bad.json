@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "_what": "THE FROZEN BAD SPAN REGISTRY. Every entry is a way a named window fails to be one — including the two shapes the harness already ships elsewhere: `footage-spans.mjs`'s `span-04`, which restarts at span-01 for every clip and is therefore ambiguous across them (gap-log G11), and a one-frame 'span', which is the bare-frame citation the registry exists to replace arriving as the cure.",
+  "spans": [
+    {
+      "_defect": "THE COLLIDING SPELLING. `span-04` is what the intake segmenter emits, per clip, restarting at span-01 every time — so the id names a different window in every analysis file. A registry id has to be sayable in a sentence and unique across the corpus.",
+      "id": "span-04",
+      "clip": "clip-01",
+      "extraction": "clip-01@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-01__native29p6__f_03622.png",
+      "toFrame": "clip-01__native29p6__f_06965.png",
+      "what": "level 860 teardown",
+      "boundaries": { "start": "first ball leaves the muzzle", "end": "level-complete banner" }
+    },
+    {
+      "_defect": "NO CLIP. Frame indices are not comparable across clips, so f_03622..f_06965 with no clip is a range of integers rather than a stretch of footage.",
+      "id": "level-859-clear",
+      "extraction": "clip-01@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-01__native29p6__f_04900.png",
+      "toFrame": "clip-01__native29p6__f_05400.png",
+      "what": "level 859 from first ball to cleared board",
+      "boundaries": { "start": "first ball leaves the muzzle", "end": "level-complete banner" }
+    },
+    {
+      "_defect": "A FRAME WITH A NAME. Both bounds resolve to one image, so this entry gives an id to exactly the citation shape the registry exists to replace.",
+      "id": "level-857-open",
+      "clip": "clip-01",
+      "extraction": "clip-01@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-01__native29p6__f_02100.png",
+      "toFrame": "clip-01__native29p6__f_02100.png",
+      "what": "level 857 opening",
+      "boundaries": { "start": "board settles", "end": "board settles" }
+    },
+    {
+      "_defect": "fps AS A STRING. Present is not usable — the same lesson `citationProblems` learned the expensive way. Every duration this span implies is recomputed from the rate, so a quoted one does not weaken those numbers, it removes them.",
+      "id": "level-858-clear",
+      "clip": "clip-02",
+      "extraction": "clip-02@native/29.629fps/720x1558",
+      "fps": "29.629",
+      "fromFrame": "clip-02__native29p6__f_00840.png",
+      "toFrame": "clip-02__native29p6__f_02900.png",
+      "what": "level 858 from first ball to cleared board",
+      "boundaries": { "start": "first ball leaves the muzzle", "end": "level-complete banner" }
+    },
+    {
+      "_defect": "NO OBSERVABLE BOUNDARIES. 'f_03000 to f_04000' is two numbers: nobody can re-locate that window in other footage, nobody can dispute it, and a window nobody can dispute is a window nobody checked. Same rule `eventEdges` already applies to a duration.",
+      "id": "level-856-clear",
+      "clip": "clip-03",
+      "extraction": "clip-03@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-03__native29p6__f_03000.png",
+      "toFrame": "clip-03__native29p6__f_04000.png",
+      "what": "level 856 teardown"
+    },
+    {
+      "_defect": "TWO NAMES FOR ONE WINDOW — the re-derivation problem arriving as two registry entries. This covers exactly the same clip and frames as `tower-rotation-sweep` below, so the next agent cites whichever it found first and the two halves of the work never meet.",
+      "id": "tower-sweep",
+      "clip": "clip-06",
+      "extraction": "clip-06@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-06__native29p6__f_01200.png",
+      "toFrame": "clip-06__native29p6__f_02400.png",
+      "what": "the rotating platform's full sweep",
+      "boundaries": { "start": "platform begins to turn", "end": "platform completes one revolution" }
+    },
+    {
+      "id": "tower-rotation-sweep",
+      "clip": "clip-06",
+      "extraction": "clip-06@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-06__native29p6__f_01200.png",
+      "toFrame": "clip-06__native29p6__f_02400.png",
+      "what": "one full rotation of the tower platform past the static camera",
+      "boundaries": { "start": "platform begins to turn", "end": "platform completes one revolution" }
+    },
+    {
+      "_defect": "A DUPLICATE ID. An id that resolves to two windows is worse than no id: every citation of it is ambiguous while reading as exact.",
+      "id": "tower-rotation-sweep",
+      "clip": "clip-06",
+      "extraction": "clip-06@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-06__native29p6__f_03000.png",
+      "toFrame": "clip-06__native29p6__f_04200.png",
+      "what": "the second rotation",
+      "boundaries": { "start": "platform begins its second turn", "end": "platform completes it" }
+    },
+    {
+      "_defect": "AN UNRESOLVABLE BOUND. The whole value of a registry entry is that its bounds RESOLVE; `frame_02100` is one underscore away from the extractor's own naming and reads as a citation while pointing at nothing this file can parse.",
+      "id": "level-855-clear",
+      "clip": "clip-01",
+      "extraction": "clip-01@native/29.629fps/720x1558",
+      "fps": 29.629,
+      "fromFrame": "clip-01__native29p6__frame_00300.png",
+      "toFrame": "clip-01__native29p6__f_01480.png",
+      "what": "level 855 from first ball to cleared board",
+      "boundaries": { "start": "first ball leaves the muzzle", "end": "board is visibly empty" }
+    }
+  ]
+}

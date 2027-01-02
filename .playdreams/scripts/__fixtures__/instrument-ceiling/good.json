@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 2,
+  "_what": "THE FROZEN GOOD CORPUS for the instrument-ceiling rule. Each record is a bad.json record corrected — by declaring the bound the instrument actually supports, or by re-deriving the value with an instrument whose reach exceeds the answer — plus the cases that prove the rule is NARROW: a count below its ceiling owes no hedge, an honestly unbounded instrument is one line, and a measurement that is not a tally is not touched at all. The corrected records keep their numbers: nothing here is edited into passing.",
+  "measurements": [
+    {
+      "_why": "M-860 CORRECTED, AND THE NUMBER IS UNCHANGED. Same census, same 64, same instrument — what changes is that the record now says what the reading is: a floor. That is the entire remedy where the value cannot be re-derived, and it costs the confident reading rather than the measurement.",
+      "id": "M-870",
+      "what": "front-face cells accounted for in the lattice census",
+      "value": 64,
+      "kind": "count",
+      "bound": "lower",
+      "instrument": {
+        "of": "the 8x8 front-face lattice census",
+        "maximum": 64,
+        "why": "the lattice has 64 cells and the census classifies one value per cell"
+      },
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native30__f_03622.png",
+        "extraction": "clip-01@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-870.png"
+    },
+    {
+      "_why": "M-861 CORRECTED THE OTHER WAY — re-derived rather than hedged. The detector was re-run over a search window wider than any gap the screen can hold, so the same 240 px is now a reading the instrument could have exceeded and did not. This is the remedy to prefer whenever the footage still allows it.",
+      "id": "M-871",
+      "what": "gap between the HUD band and the board's top edge",
+      "value": 240,
+      "unit": "px",
+      "kind": "layout",
+      "aspect": "20:9",
+      "resolution": "1080x2400",
+      "instrument": {
+        "of": "the vertical gap detector, re-run over a search window spanning the full board area",
+        "maximum": 1400,
+        "why": "the search window is 1400 px tall, taller than any gap this screen can hold"
+      },
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native30__f_00412.png",
+        "extraction": "clip-01@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-871.png"
+    },
+    {
+      "_why": "M-863 CORRECTED. The honest answer for most counts: the instrument has no ceiling, so the record says so in one line and says what could have raised the reading. This is what keeps the declaration from being a tax — an unbounded instrument is a sentence, not a re-derivation.",
+      "id": "M-872",
+      "what": "tiles remaining on the board",
+      "value": 42,
+      "kind": "count",
+      "instrument": {
+        "of": "frame-by-frame enumeration of tiles across the board region",
+        "maximum": "unbounded",
+        "why": "no ceiling: the board region could have shown more tiles than it did, and the count is not capped by the method"
+      },
+      "citation": {
+        "clip": "clip-02",
+        "frame": "clip-02__native30__f_00901.png",
+        "extraction": "clip-02@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-872.png"
+    },
+    {
+      "_why": "THE RULE IS NOT 'EVERY COUNT IS A LOWER BOUND'. This census ran on the same bounded instrument and came back well below its ceiling, which is exactly the reading a bounded instrument CAN establish — so no hedge is owed and none is demanded.",
+      "id": "M-873",
+      "what": "occupied cells in the lattice census",
+      "value": 12,
+      "kind": "count",
+      "instrument": {
+        "of": "the 8x8 front-face lattice census",
+        "maximum": 64,
+        "why": "the lattice has 64 cells and the census classifies one value per cell"
+      },
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native30__f_07220.png",
+        "extraction": "clip-01@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-873.png"
+    },
+    {
+      "_why": "THE NARROWNESS, AS A RECORD. A duration is not a tally: nothing about it is an enumeration, and demanding a ceiling here is the wall of false obligations that gets a rule switched off. It declares no instrument and is untouched.",
+      "id": "M-874",
+      "what": "tile flight duration",
+      "value": 0.56,
+      "unit": "s",
+      "kind": "timing",
+      "sourceRegion": { "x": 0, "y": 1600, "w": 720, "h": 200, "of": "tile flight path, board to tray" },
+      "eventEdges": { "start": "tile leaves its board cell", "end": "tile settles in the tray slot" },
+      "citation": {
+        "clip": "clip-02",
+        "frame": "clip-02__native30__f_00450.png",
+        "extraction": "clip-02@native/30fps/720x1558",
+        "fps": 30
+      },
+      "evidenceImage": "evidence/M-874.png"
+    }
+  ]
+}

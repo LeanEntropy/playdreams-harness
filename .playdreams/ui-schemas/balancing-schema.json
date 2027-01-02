@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Balancing Sheet",
+  "description": "The row shape of docs/balancing.csv — the COMMITTED source of truth for a game's tuned parameter VALUES. The GDD (and docs/features/*.md) holds the SYSTEMS: the parameters a mechanic exposes and how they relate; this sheet holds the numbers those parameters are set to right now. Base columns system,parameter,value,unit,type,notes keyed by system+parameter (min/max/source/feature optional). Numbers are dot-decimal only, the same discipline the economy CSV surface enforces (economy-cell-codec.mjs). The system=economy rows are a one-time SEED: once economy-model.json exists it owns the economy numbers and those rows retire to a pointer (see _economy-design.md). This schema mirrors economy-model-schema.json's style but describes CSV rows, not a JSON document — balancing-validate.mjs parses the CSV into { rows } and checks it against this.",
+  "type": "object",
+  "required": ["rows"],
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "type": "array",
+      "description": "One object per data row of docs/balancing.csv, header mapped to fields.",
+      "items": { "$ref": "#/definitions/row" }
+    }
+  },
+  "definitions": {
+    "row": {
+      "type": "object",
+      "required": ["system", "parameter", "value", "unit", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string",
+          "description": "The subsystem the parameter belongs to: movement | combat | progression | spawning | economy | ui | audio | … — a game's own systems, not a fixed enum."
+        },
+        "parameter": {
+          "type": "string",
+          "description": "The stable parameter id, e.g. player_jump_height, enemy_grunt_hp, level_05_move_budget. Unique within its system (system+parameter is the row key)."
+        },
+        "value": {
+          "type": "string",
+          "description": "The tuned value as written in the cell. Numbers are dot-decimal ('0.55', not '0,55'); bool is y/n. The declared `type` says how to read it."
+        },
+        "unit": {
+          "type": "string",
+          "description": "The unit the value is measured in: tiles | seconds | frames | hp | coins | count | percent | '' (unitless). Free text, not an enum — a documentation aid, never numerically interpreted."
+        },
+        "type": {
+          "enum": ["int", "float", "bool", "enum", "string"],
+          "description": "How `value` (and min/max) are typed: int|float are dot-decimal numbers (int must be whole); bool is y/n; enum|string are free text."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional rationale or relationship reference (e.g. \"must exceed enemy_dash_range\"). The base header carries the column even when a row's cell is empty."
+        },
+        "min": {
+          "type": "string",
+          "description": "Optional lower bound of the valid range (typed like `value`)."
+        },
+        "max": {
+          "type": "string",
+          "description": "Optional upper bound of the valid range (typed like `value`)."
+        },
+        "source": {
+          "enum": ["design", "genre-guide", "assumption", "observed"],
+          "description": "Optional provenance, mirroring the economy model's discipline: design (a deliberate choice) | genre-guide (from a guide) | assumption (guessed) | observed (measured, e.g. from reference footage — carry the measurement id in notes)."
+        },
+        "feature": {
+          "type": "string",
+          "description": "Optional: the docs/features/*.md file this parameter belongs to."
+        }
+      }
+    }
+  }
+}

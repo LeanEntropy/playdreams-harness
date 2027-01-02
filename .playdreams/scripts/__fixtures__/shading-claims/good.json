@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 2,
+  "_what": "THE GOOD CORPUS. Each of these is the corrected form of a record in bad.json and every one MUST validate clean. It is the other half of the demonstration: a check that only ever fires is indistinguishable from a check that always fires, and the honest single-frame record below is the one that proves this field refuses inadequate EVIDENCE rather than refusing shading claims.",
+  "measurements": [
+    {
+      "_good": "S1 corrected — THE HONEST SINGLE-FRAME SHADING RECORD, and it is legitimate. One frame settles that the geometry is lit: the two faces of one object differ by 1.84x, which is not something an unlit render produces. What one frame cannot settle is whether that came from a light or from a texture, so `dynamics` is `undetermined` — the true answer, not a hedge — and nothing forces `behavioural`. This is the record that answers the load-bearing `shading-model` capability row off the REQUIRED core-loop clip.",
+      "id": "M-930",
+      "what": "stack piece front face vs top face luminance ratio",
+      "value": 1.84,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04253.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 900,
+        "y": 1700,
+        "w": 270,
+        "h": 280,
+        "of": "the stack piece front and top faces"
+      },
+      "shading": {
+        "protocol": "face-ratio-v1",
+        "subject": "the stack piece front face against its own top face",
+        "levels": [
+          { "of": "lit-face", "value": 182 },
+          { "of": "shadowed-face", "value": 99 }
+        ],
+        "ratio": 1.838,
+        "dynamics": "undetermined",
+        "provenance": "recomputed"
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/stack_faces.png"
+    },
+    {
+      "_good": "The motion evidence. A shading-dynamics claim's premise is that the subject MOVED, and this is the record that carries it — same clip, same frames, adequately sampled in its own right.",
+      "id": "M-931",
+      "what": "stack piece tumble cadence — one full end-over-end rotation",
+      "value": 1400,
+      "unit": "ms",
+      "kind": "timing",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04300.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 860,
+        "y": 1660,
+        "w": 360,
+        "h": 400,
+        "of": "the tumbling stack piece"
+      },
+      "eventEdges": {
+        "start": "the piece's top face becomes fully visible",
+        "end": "the piece's top face becomes fully visible again"
+      },
+      "behavioural": {
+        "claim": "the stack piece tumbles end over end on a ~1400 ms period while it falls",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "the piece's own top-face reappearance, counted over clip-04 f_04300..f_04468",
+        "sampleFrames": [
+          "clip-04__native59p8__f_04300.png",
+          "clip-04__native59p8__f_04306.png",
+          "clip-04__native59p8__f_04312.png",
+          "clip-04__native59p8__f_04318.png",
+          "clip-04__native59p8__f_04324.png",
+          "clip-04__native59p8__f_04330.png",
+          "clip-04__native59p8__f_04336.png",
+          "clip-04__native59p8__f_04342.png",
+          "clip-04__native59p8__f_04348.png",
+          "clip-04__native59p8__f_04354.png",
+          "clip-04__native59p8__f_04360.png",
+          "clip-04__native59p8__f_04366.png",
+          "clip-04__native59p8__f_04372.png",
+          "clip-04__native59p8__f_04378.png",
+          "clip-04__native59p8__f_04384.png",
+          "clip-04__native59p8__f_04390.png",
+          "clip-04__native59p8__f_04396.png",
+          "clip-04__native59p8__f_04402.png",
+          "clip-04__native59p8__f_04408.png",
+          "clip-04__native59p8__f_04414.png",
+          "clip-04__native59p8__f_04420.png",
+          "clip-04__native59p8__f_04426.png",
+          "clip-04__native59p8__f_04432.png",
+          "clip-04__native59p8__f_04438.png",
+          "clip-04__native59p8__f_04444.png",
+          "clip-04__native59p8__f_04450.png",
+          "clip-04__native59p8__f_04456.png",
+          "clip-04__native59p8__f_04462.png",
+          "clip-04__native59p8__f_04468.png"
+        ],
+        "spanMs": 2807.0,
+        "intervalMs": 100.25
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/tumble_cadence.png"
+    },
+    {
+      "_good": "S2 and S3 corrected — the real-time contact-occlusion claim, properly evidenced. 29 samples across 2807 ms cover two full 1400 ms tumble cycles with no gap wider than the 120 ms state being distinguished, and `motionFrom` cites a motion record over the SAME frames of the SAME clip. That last part is the machine-checkable half of 'the dip tracks the geometry'.",
+      "id": "M-932",
+      "what": "contact shadow dip under a settling stack piece",
+      "value": 0.62,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04300.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 880,
+        "y": 1940,
+        "w": 300,
+        "h": 120,
+        "of": "the sand directly under the settling stack piece"
+      },
+      "shading": {
+        "protocol": "contact-occlusion-v1",
+        "subject": "the sand under the settling stack piece against clean sand beside it",
+        "levels": [
+          { "of": "unoccluded-ground", "value": 196 },
+          { "of": "contact-dip", "value": 121 }
+        ],
+        "ratio": 1.62,
+        "dynamics": "real-time",
+        "motionFrom": "M-931",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the contact darkening moves with the piece as it settles rather than being painted on the sand",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-931",
+        "sampleFrames": [
+          "clip-04__native59p8__f_04300.png",
+          "clip-04__native59p8__f_04306.png",
+          "clip-04__native59p8__f_04312.png",
+          "clip-04__native59p8__f_04318.png",
+          "clip-04__native59p8__f_04324.png",
+          "clip-04__native59p8__f_04330.png",
+          "clip-04__native59p8__f_04336.png",
+          "clip-04__native59p8__f_04342.png",
+          "clip-04__native59p8__f_04348.png",
+          "clip-04__native59p8__f_04354.png",
+          "clip-04__native59p8__f_04360.png",
+          "clip-04__native59p8__f_04366.png",
+          "clip-04__native59p8__f_04372.png",
+          "clip-04__native59p8__f_04378.png",
+          "clip-04__native59p8__f_04384.png",
+          "clip-04__native59p8__f_04390.png",
+          "clip-04__native59p8__f_04396.png",
+          "clip-04__native59p8__f_04402.png",
+          "clip-04__native59p8__f_04408.png",
+          "clip-04__native59p8__f_04414.png",
+          "clip-04__native59p8__f_04420.png",
+          "clip-04__native59p8__f_04426.png",
+          "clip-04__native59p8__f_04432.png",
+          "clip-04__native59p8__f_04438.png",
+          "clip-04__native59p8__f_04444.png",
+          "clip-04__native59p8__f_04450.png",
+          "clip-04__native59p8__f_04456.png",
+          "clip-04__native59p8__f_04462.png",
+          "clip-04__native59p8__f_04468.png"
+        ],
+        "spanMs": 2807.0,
+        "intervalMs": 100.25
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/contact_dip.png"
+    },
+    {
+      "_good": "S6 corrected, and the NEGATIVE finding is a first-class result. Same subject, same window, adequate sampling — and the conclusion is `baked`: the highlight sits at a fixed place on the face while the face turns, which is a texture, not a light. `baked` costs exactly as much evidence as `real-time`, which is the point: the cheap answer must not be the unevidenced one.",
+      "id": "M-933",
+      "what": "specular peak on a tumbling stack piece against its diffuse base",
+      "value": 2.4,
+      "unit": "ratio",
+      "kind": "colour",
+      "resolution": "1170x2532",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_04300.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "sourceRegion": {
+        "x": 900,
+        "y": 1700,
+        "w": 270,
+        "h": 280,
+        "of": "the stack piece specular highlight and the face under it"
+      },
+      "shading": {
+        "protocol": "specular-sweep-v1",
+        "subject": "the stack piece specular highlight against the diffuse face carrying it",
+        "levels": [
+          { "of": "specular-peak", "value": 240 },
+          { "of": "diffuse-base", "value": 100 }
+        ],
+        "ratio": 2.4,
+        "dynamics": "baked",
+        "motionFrom": "M-931",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the highlight holds a fixed position on the face while the face turns — it is painted on, not computed",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 120,
+        "cycleTimescaleMs": 1400,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-931",
+        "sampleFrames": [
+          "clip-04__native59p8__f_04300.png",
+          "clip-04__native59p8__f_04306.png",
+          "clip-04__native59p8__f_04312.png",
+          "clip-04__native59p8__f_04318.png",
+          "clip-04__native59p8__f_04324.png",
+          "clip-04__native59p8__f_04330.png",
+          "clip-04__native59p8__f_04336.png",
+          "clip-04__native59p8__f_04342.png",
+          "clip-04__native59p8__f_04348.png",
+          "clip-04__native59p8__f_04354.png",
+          "clip-04__native59p8__f_04360.png",
+          "clip-04__native59p8__f_04366.png",
+          "clip-04__native59p8__f_04372.png",
+          "clip-04__native59p8__f_04378.png",
+          "clip-04__native59p8__f_04384.png",
+          "clip-04__native59p8__f_04390.png",
+          "clip-04__native59p8__f_04396.png",
+          "clip-04__native59p8__f_04402.png",
+          "clip-04__native59p8__f_04408.png",
+          "clip-04__native59p8__f_04414.png",
+          "clip-04__native59p8__f_04420.png",
+          "clip-04__native59p8__f_04426.png",
+          "clip-04__native59p8__f_04432.png",
+          "clip-04__native59p8__f_04438.png",
+          "clip-04__native59p8__f_04444.png",
+          "clip-04__native59p8__f_04450.png",
+          "clip-04__native59p8__f_04456.png",
+          "clip-04__native59p8__f_04462.png",
+          "clip-04__native59p8__f_04468.png"
+        ],
+        "spanMs": 2807.0,
+        "intervalMs": 100.25
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/spec_sweep.png"
+    }
+  ]
+}

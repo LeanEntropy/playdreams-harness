@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams Art Direction",
+  "description": "Jen's single-writer visual-direction artifact at .playdreams/var/jen/art-direction.json (the CANONICAL path — paths.mjs ART_DIRECTION; docs/art-direction.json is a doc-only misstatement with zero code consumers). Derived from the REAL art-direction files in the fleet (five field projects), NOT from the single sprite-centric prose example in _art-direction.md — which matched exactly one of them. Consequently the required core is `palette` alone (the only key present in 6/6 real files) and the root is additionalProperties:true: a 3D or conversion-fidelity direction must not be forced to carry tileSize. Everything else here is an OPTIONAL, SHAPE-ONLY contract: when a key IS present it must have the right type, so a misspelling or a wrong-typed value fails loudly, while an unrecognised key is a project's business. PIXEL-LEVEL adherence checks (palette adherence, clipping %, variance floor, readable-at-64px) are deliberately NOT here — without named regions or masks they confuse palette with lighting/tonemapping/AA and are diagnostics, not a contract.",
+  "type": "object",
+  "required": ["palette"],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional pointer at this schema. Not interpreted by the validator."
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "PREFERRED version field. Absent = 1 (the default/migration policy in art-direction-validate.mjs)."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "LEGACY alias for schemaVersion, in use in one real project family. Accepted; if BOTH are present they must agree."
+    },
+    "project": { "type": "string", "description": "Game/project name this direction belongs to." },
+    "author": { "type": "string", "description": "Who authored it — 'jen' in every real file." },
+    "status": {
+      "type": "string",
+      "description": "Free-text lifecycle note (e.g. 'gate-a-direction', 'director-approved...'). NOT the Gate-A stamp — the ledger owns that."
+    },
+    "note": { "type": "string" },
+    "sourceNote": { "type": "string" },
+    "updatedAt": { "type": "string" },
+    "lastUpdated": { "type": "string" },
+    "establishedAt": { "type": "string" },
+    "northStar": { "type": "string" },
+    "styleStatement": { "type": "string" },
+    "artStyle": {
+      "type": "string",
+      "description": "Broad style family (pixel | vector | stylized | low-poly in the prose example). NOT enum-constrained: only one real file carries it and a closed enum here would reject a legitimate new style."
+    },
+    "visualVibe": { "type": "string" },
+    "juice": { "type": "string" },
+    "palette": {
+      "type": "object",
+      "description": "THE required core. Shape is deliberately unconstrained: real files use flat name->hex (most projects), grouped name->{hex, role, tintShader} (one project), and mix in scalars (alpha) and prose ('discipline'). The one enforced rule is semantic, not structural, and lives in the validator: ANY string under `palette` that starts with '#' must be a valid 3/4/6/8-digit hex."
+    },
+    "paletteConflicts": { "type": "array", "items": { "type": "string" } },
+    "mood": { "type": "array", "items": { "type": "string" } },
+    "antiExamples": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Styles to AVOID."
+    },
+    "doNotList": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Same intent as antiExamples, the name one real project uses."
+    },
+    "openDecisions": { "type": "array", "items": { "type": "string" } },
+    "screensApproved": { "type": "array", "items": { "type": "string" } },
+    "screensInReview": { "type": "array", "items": { "type": "string" } },
+    "typography": {
+      "type": "object",
+      "properties": {
+        "approved": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Approved font FAMILIES (e.g. \"Baloo2\"). Every font an emitted theme references must belong to one (art-direction-validate.mjs --theme, I293). Declared → non-empty."
+        }
+      }
+    },
+    "constraints": { "type": "object" },
+    "designIntent": { "type": "object" },
+    "assetMapping": {
+      "type": ["object", "array"],
+      "description": "Per-asset or per-category production routing. BOTH forms are real and supported: an ARRAY of {asset, method, note} (a real project) and an OBJECT of category -> entries (another real project, and the prose example). The validator additionally enum-checks `source` on any category object that declares one. A category produced by the offline procedural surface bake (jen-bake-surfaces.mjs) declares `method`: `\"procedural-bake\"` — a per-category production METHOD, orthogonal to `source`, so a project can bake its ground and generate its characters."
+    },
+    "resolution": { "$ref": "#/definitions/resolution" },
+    "viewport": { "$ref": "#/definitions/viewport" },
+    "sources": { "$ref": "#/definitions/sources" }
+  },
+  "definitions": {
+    "resolution": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Sprite/tile scale metrics. Every field optional — a 3D direction carries none of them.",
+      "properties": {
+        "playerSize": { "$ref": "#/definitions/pixelPair" },
+        "tileSize": { "$ref": "#/definitions/pixelPair" },
+        "pixelsPerUnit": { "type": "number", "minimum": 1 },
+        "screenTilesWide": { "type": "number", "minimum": 1 },
+        "viewport_width": { "type": "integer", "minimum": 1 },
+        "viewport_height": { "type": "integer", "minimum": 1 },
+        "orientation": { "type": "string", "enum": ["portrait", "landscape"] }
+      }
+    },
+    "pixelPair": {
+      "type": "array",
+      "description": "[width, height] in pixels.",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Reference resolution + scaler intent (a real Unity project's shape).",
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "orientation": { "type": "string", "enum": ["portrait", "landscape"] },
+        "matchMode": { "type": "string" },
+        "matchValue": { "type": "number", "minimum": 0, "maximum": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Where the art comes from. `assetSource` is the ONE closed enum in this schema — it mirrors the three sanctioned art sources of the Art Source Selection doctrine, and an off-enum value is a hard error.",
+      "properties": {
+        "assetSource": {
+          "type": "string",
+          "enum": ["asset-bank", "web", "genai"],
+          "description": "The global art source the user chose."
+        },
+        "referenceImages": { "type": "string" },
+        "starterPacks": { "type": "array", "items": { "type": "string" } },
+        "userVibeChoice": { "type": "string" },
+        "web": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "sourcePages": { "type": "array" },
+            "license": { "type": "string" },
+            "attribution": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

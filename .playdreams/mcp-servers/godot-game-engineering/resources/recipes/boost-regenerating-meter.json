@@ -1,0 +1,68 @@
+{
+  "id": "boost-regenerating-meter",
+  "source": "KYRO (MIT, https://github.com/100-Devs-1-Game/KYRO)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/boost_system.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# boost_system.gd - Regenerating boost/stamina meter\n# A consumable resource that drains while active and regenerates\n# when not in use. Supports configurable drain/regen rates,\n# a cooldown delay before regeneration starts, and a speed modifier.\n\nclass_name BoostSystem\nextends Node\n\nsignal boost_changed(current: float, maximum: float)\nsignal boost_activated\nsignal boost_deactivated\nsignal boost_depleted\n\n@export var boost_max: float = 100.0\n@export var drain_rate: float = 30.0  ## Units per second while boosting\n@export var regen_rate: float = 15.0  ## Units per second while not boosting\n@export var regen_delay: float = 0.5  ## Seconds after stopping before regen starts\n@export var speed_modifier: float = 1.5  ## Speed multiplier while boosting\n@export var min_activate_threshold: float = 10.0  ## Minimum boost to start (prevents flicker)\n\nvar boost_current: float\nvar is_boosting: bool = false\nvar _regen_cooldown: float = 0.0\n\n\nfunc _ready() -> void:\n\tboost_current = boost_max\n\tboost_changed.emit(boost_current, boost_max)\n\n\nfunc _process(delta: float) -> void:\n\tif is_boosting:\n\t\t_drain(delta)\n\telse:\n\t\t_regenerate(delta)\n\n\n## Start boosting. Returns false if not enough boost available.\nfunc activate() -> bool:\n\tif boost_current < min_activate_threshold:\n\t\treturn false\n\tif is_boosting:\n\t\treturn true\n\n\tis_boosting = true\n\t_regen_cooldown = 0.0\n\tboost_activated.emit()\n\treturn true\n\n\n## Stop boosting\nfunc deactivate() -> void:\n\tif not is_boosting:\n\t\treturn\n\tis_boosting = false\n\t_regen_cooldown = regen_delay\n\tboost_deactivated.emit()\n\n\n## Get the current speed modifier (1.0 when not boosting)\nfunc get_speed_modifier() -> float:\n\treturn speed_modifier if is_boosting else 1.0\n\n\n## Get boost as a 0.0-1.0 ratio (for UI progress bars)\nfunc get_boost_ratio() -> float:\n\treturn boost_current / boost_max if boost_max > 0.0 else 0.0\n\n\n## Add boost energy (from pickups)\nfunc add_boost(amount: float) -> void:\n\tboost_current = minf(boost_current + amount, boost_max)\n\tboost_changed.emit(boost_current, boost_max)\n\n\nfunc _drain(delta: float) -> void:\n\tboost_current -= drain_rate * delta\n\tboost_changed.emit(boost_current, boost_max)\n\n\tif boost_current <= 0.0:\n\t\tboost_current = 0.0\n\t\tis_boosting = false\n\t\t_regen_cooldown = regen_delay\n\t\tboost_depleted.emit()\n\t\tboost_deactivated.emit()\n\n\nfunc _regenerate(delta: float) -> void:\n\tif boost_current >= boost_max:\n\t\treturn\n\n\t# Wait for cooldown before regenerating\n\tif _regen_cooldown > 0.0:\n\t\t_regen_cooldown -= delta\n\t\treturn\n\n\tboost_current = minf(boost_current + regen_rate * delta, boost_max)\n\tboost_changed.emit(boost_current, boost_max)\n\n\n# ============================================================\n# Player integration:\n# ============================================================\n# @onready var boost := $BoostSystem\n#\n# func _physics_process(delta: float) -> void:\n# \tvar speed := base_speed * boost.get_speed_modifier()\n# \t# Use speed for movement calculations\n#\n# func _unhandled_input(event: InputEvent) -> void:\n# \tif event.is_action_pressed(\"boost\"):\n# \t\tboost.activate()\n# \telif event.is_action_released(\"boost\"):\n# \t\tboost.deactivate()\n\n\n# ============================================================\n# HUD integration:\n# ============================================================\n# boost_system.boost_changed.connect(func(current, maximum):\n# \tboost_bar.value = current\n# \tboost_bar.max_value = maximum\n# )\n#\n# boost_system.boost_depleted.connect(func():\n# \t# Flash the boost bar red briefly\n# \tvar tween = create_tween()\n# \ttween.tween_property(boost_bar, \"modulate\", Color.RED, 0.1)\n# \ttween.tween_property(boost_bar, \"modulate\", Color.WHITE, 0.3)\n# )",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "boost_changed",
+      "from": "BoostSystem",
+      "to": "HUD boost bar",
+      "method_signature": "func _on_boost_changed(current: float, maximum: float) -> void"
+    },
+    {
+      "signal": "boost_depleted",
+      "from": "BoostSystem",
+      "to": "Player / VFX",
+      "method_signature": "func _on_boost_depleted() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. The boost system is purely code-driven. For HUD display, use a ProgressBar or TextureProgressBar node. The speed modifier is a float multiplied into your movement calculations.",
+  "common_mistakes": [
+    "Boost flickers on/off near zero because there is no minimum threshold - add a min_activate_threshold (e.g., 10) that prevents activation below that level. Deactivation still happens at 0.",
+    "Regeneration starts immediately after boosting because there is no delay - add a regen_delay cooldown that counts down before regeneration begins",
+    "Boost bar shows incorrect values because boost_changed is not emitted on every modification - emit the signal after every change to boost_current, including drain, regen, and add_boost",
+    "Speed modifier persists after boost runs out because deactivation is not called on depletion - the _drain function must call deactivate logic when boost reaches 0",
+    "Boost regens during active use because the regen check does not verify is_boosting - _regenerate should only run when is_boosting is false"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BoostSystem is a child node of the player (or accessible via reference)",
+      "Export variables are configured for intended game feel",
+      "HUD is connected to boost_changed signal"
+    ],
+    "behavior_checks": [
+      "Activating boost drains boost_current at drain_rate per second",
+      "Deactivating boost stops drain and starts regen_delay countdown",
+      "Regeneration starts after regen_delay seconds",
+      "Boost cannot activate when below min_activate_threshold",
+      "get_speed_modifier returns speed_modifier while boosting, 1.0 otherwise"
+    ],
+    "integration_checks": [
+      "Player moves faster while boost is active",
+      "HUD progress bar reflects current boost level in real-time",
+      "Boost depleted signal triggers feedback (screen flash, sound)",
+      "Boost pickups add energy via add_boost method"
+    ]
+  },
+  "error_recovery": {
+    "Boost never regenerates": "Check that _regen_cooldown reaches 0. Print _regen_cooldown in _process to verify it decrements. Ensure regen_delay is not extremely large.",
+    "Speed modifier has no effect": "Verify the player multiplies base_speed by get_speed_modifier(). The system does not modify velocity directly - it provides a multiplier for the caller to use.",
+    "Boost drains too fast or too slow": "drain_rate is in units per second. At drain_rate=30 with boost_max=100, boost lasts ~3.3 seconds. Adjust drain_rate relative to boost_max for desired duration."
+  },
+  "adaptation_guide": [
+    "Add boost levels: Instead of a simple on/off, allow holding boost to charge through levels (1x, 1.5x, 2x). Each level drains faster but gives more speed. Release to settle at the current level. Tap to instantly max boost for a burst.",
+    "Add overheat mechanic: When boost depletes completely, enter an overheat state where boost cannot be used for a penalty duration (3-5 seconds). This punishes running boost to zero and encourages conservation.",
+    "Add visual effects: While boosting, apply a speed lines shader to the camera, increase FOV slightly (tween from 70 to 80), and add a motion blur post-process. Deactivate effects smoothly on boost end."
+  ]
+}

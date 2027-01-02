@@ -1,0 +1,55 @@
+{
+  "id": "weighted-loot-table",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_item": "scripts/loot/loot_item.gd",
+    "script_table": "scripts/loot/loot_table.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# loot_item.gd - A single entry in a weighted loot table\n# Each item has a weight that determines how likely it is to be selected.\n# Higher weight = more common. Weight of 0 = never selected.\n\nclass_name LootItem\nextends Resource\n\n@export var id: String = \"\"\n@export var display_name: String = \"\"\n@export_multiline var description: String = \"\"\n@export var scene: PackedScene  ## The item scene to instantiate\n@export_range(0.0, 1.0) var weight: float = 0.5  ## Selection probability weight\n@export var cost: int = 0  ## Optional cost for shop integration\n\n\n# ============================================================\n# loot_table.gd - Weighted random selection from a pool of items\n# ============================================================\n# Uses cumulative weight distribution for O(n) selection.\n# Items with higher weight are proportionally more likely to be chosen.\n# Example: weights [0.5, 0.3, 0.2] = 50%, 30%, 20% chance.\n\n# class_name LootTable\n# extends Resource\n#\n# @export var items: Array[LootItem] = []\n#\n# var _weighted_cache: Array[Array] = []  ## [[item, cumulative_weight], ...]\n# var _cache_dirty: bool = true\n#\n#\n# ## Rebuild the cumulative weight cache\n# func _build_cache() -> void:\n# \t_weighted_cache.clear()\n# \tvar total_weight: float = 0.0\n# \tfor item in items:\n# \t\tif item.weight <= 0.0:\n# \t\t\tcontinue\n# \t\ttotal_weight += item.weight\n# \t\t_weighted_cache.append([item, total_weight])\n# \t_cache_dirty = false\n#\n#\n# ## Pick a single random item using weighted distribution\n# func pick_random() -> LootItem:\n# \tif items.is_empty():\n# \t\treturn null\n# \tif _cache_dirty:\n# \t\t_build_cache()\n# \tif _weighted_cache.is_empty():\n# \t\treturn null\n#\n# \tvar total: float = _weighted_cache.back()[1]\n# \tvar roll: float = randf_range(0.0, total)\n#\n# \tfor entry in _weighted_cache:\n# \t\tif entry[1] >= roll:\n# \t\t\treturn entry[0] as LootItem\n#\n# \treturn _weighted_cache.back()[0] as LootItem\n#\n#\n# ## Pick multiple random items (with replacement)\n# func pick_multiple(count: int) -> Array[LootItem]:\n# \tvar results: Array[LootItem] = []\n# \tfor i in count:\n# \t\tvar picked := pick_random()\n# \t\tif picked:\n# \t\t\tresults.append(picked)\n# \treturn results\n#\n#\n# ## Pick multiple unique items (without replacement)\n# func pick_unique(count: int) -> Array[LootItem]:\n# \tvar results: Array[LootItem] = []\n# \tvar remaining := items.duplicate()\n# \tcount = mini(count, remaining.size())\n#\n# \tfor i in count:\n# \t\tvar temp_table := LootTable.new()\n# \t\ttemp_table.items = remaining\n# \t\tvar picked := temp_table.pick_random()\n# \t\tif picked:\n# \t\t\tresults.append(picked)\n# \t\t\tremaining.erase(picked)\n# \treturn results\n#\n#\n# ## Add an item and invalidate cache\n# func add_item(item: LootItem) -> void:\n# \titems.append(item)\n# \t_cache_dirty = true\n#\n#\n# ## Remove an item and invalidate cache\n# func remove_item(item: LootItem) -> void:\n# \titems.erase(item)\n# \t_cache_dirty = true\n#\n#\n# ## Get the probability of a specific item being selected (0.0 to 1.0)\n# func get_probability(item: LootItem) -> float:\n# \tvar total_weight: float = 0.0\n# \tfor i in items:\n# \t\ttotal_weight += i.weight\n# \tif total_weight == 0.0:\n# \t\treturn 0.0\n# \treturn item.weight / total_weight",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. LootItem resources are created in the Godot editor's Inspector. Each resource file stores the item's weight, name, and optional PackedScene reference.",
+  "common_mistakes": [
+    "All items have weight 0 causing pick_random to return null - ensure at least one item has weight > 0",
+    "Cumulative weight cache is stale after adding/removing items - set _cache_dirty = true whenever items array changes",
+    "Using randf() instead of randf_range(0, total) skips items when total weight is not 1.0 - always roll against the actual total weight",
+    "pick_unique with count > items.size() loops forever - clamp count to items.size() before looping",
+    "Weights are normalized to sum to 1.0 in the editor but the system works with any positive values - document whether weights are relative or absolute"
+  ],
+  "verification": {
+    "scene_checks": [
+      "LootItem resources exist with weight > 0",
+      "LootTable resource has items array populated"
+    ],
+    "behavior_checks": [
+      "pick_random returns items proportional to their weights over many calls",
+      "pick_random returns null when table is empty",
+      "pick_unique never returns the same item twice",
+      "pick_multiple can return duplicates",
+      "get_probability returns correct percentage for each item"
+    ],
+    "integration_checks": [
+      "Shop displays items selected from a LootTable",
+      "Enemy drops use pick_random for loot selection",
+      "Reward screens use pick_unique for guaranteed variety",
+      "Difficulty scaling adjusts item weights dynamically"
+    ]
+  },
+  "error_recovery": {
+    "pick_random always returns the same item": "Check that other items have weight > 0. Print all weights to verify they are not zero or near-zero.",
+    "Rare items never appear": "Increase the rare item's weight or decrease common item weights. Over 100 rolls, a 5% item may not appear - increase sample size for testing.",
+    "Performance is slow with many items": "The cumulative weight approach is O(n). For tables with 1000+ items, consider binary search on the cumulative array instead of linear scan."
+  },
+  "adaptation_guide": [
+    "Add rarity tiers: Add an enum (COMMON, UNCOMMON, RARE, EPIC, LEGENDARY) to LootItem. Filter by rarity before picking, or set weights per tier (e.g., COMMON=0.5, LEGENDARY=0.02).",
+    "Add pity system: Track consecutive picks without a rare item. After N picks, temporarily boost rare weights or guarantee a rare drop on the next pick.",
+    "Add dynamic weighting: Adjust weights based on game state. For example, reduce weight of items the player already owns, or increase weights for items that counter the current enemy."
+  ]
+}

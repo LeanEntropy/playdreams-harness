@@ -1,0 +1,57 @@
+{
+  "id": "special-gems-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "special_combinations",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/board/SpecialCombinations.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends RefCounted\nclass_name SpecialCombinations\n## Handles special gem combination effects\n\nenum ComboType {\n\tNONE, STRIPED_STRIPED, WRAPPED_WRAPPED, COLORBOMB_COLORBOMB,\n\tSTRIPED_WRAPPED, COLORBOMB_STRIPED, COLORBOMB_WRAPPED, COLORBOMB_REGULAR\n}\n\nconst COMBO_SCORES := [0, 200, 300, 1000, 500, 400, 600, 100]\n\nstatic func detect_combination(gem1: Gem, gem2: Gem) -> ComboType:\n\tif not ConfigManager.are_special_combinations_enabled() or gem1 == null or gem2 == null:\n\t\treturn ComboType.NONE\n\tvar s1 := gem1.special_type\n\tvar s2 := gem2.special_type\n\tif s1 == Enums.SpecialType.NONE and s2 == Enums.SpecialType.NONE:\n\t\treturn ComboType.NONE\n\tvar combo_checks := [\n\t\t[_both_colorbomb(s1, s2), \"colorbomb_colorbomb\", ComboType.COLORBOMB_COLORBOMB],\n\t\t[_is_combo(s1, s2, Enums.SpecialType.COLOR_BOMB, _is_striped), \"colorbomb_striped\", ComboType.COLORBOMB_STRIPED],\n\t\t[_is_combo(s1, s2, Enums.SpecialType.COLOR_BOMB, func(s): return s == Enums.SpecialType.WRAPPED), \"colorbomb_wrapped\", ComboType.COLORBOMB_WRAPPED],\n\t\t[_is_combo(s1, s2, Enums.SpecialType.COLOR_BOMB, func(s): return s == Enums.SpecialType.NONE), \"colorbomb_regular\", ComboType.COLORBOMB_REGULAR],\n\t\t[_is_striped(s1) and _is_striped(s2), \"striped_striped\", ComboType.STRIPED_STRIPED],\n\t\t[s1 == Enums.SpecialType.WRAPPED and s2 == Enums.SpecialType.WRAPPED, \"wrapped_wrapped\", ComboType.WRAPPED_WRAPPED],\n\t\t[(_is_striped(s1) and s2 == Enums.SpecialType.WRAPPED) or (_is_striped(s2) and s1 == Enums.SpecialType.WRAPPED), \"striped_wrapped\", ComboType.STRIPED_WRAPPED],\n\t]\n\tfor check in combo_checks:\n\t\tif check[0] and ConfigManager.is_combo_enabled(check[1]):\n\t\t\treturn check[2]\n\treturn ComboType.NONE\n\nstatic func get_combination_targets(combo_type: ComboType, pos1: Vector2i, pos2: Vector2i, gem1: Gem, gem2: Gem) -> Dictionary:\n\tvar result := {\"targets\": [] as Array[Vector2i], \"transform_to\": Enums.SpecialType.NONE, \"transform_color\": Enums.GemColor.NONE, \"clear_all\": false}\n\tvar center := pos2\n\tmatch combo_type:\n\t\tComboType.STRIPED_STRIPED:\n\t\t\tresult[\"targets\"] = _get_cross_targets(center)\n\t\tComboType.WRAPPED_WRAPPED:\n\t\t\tresult[\"targets\"] = _get_area_targets(center, 2)\n\t\tComboType.COLORBOMB_COLORBOMB:\n\t\t\tresult[\"clear_all\"] = true\n\t\t\tresult[\"targets\"] = _get_all_board_targets()\n\t\tComboType.STRIPED_WRAPPED:\n\t\t\tresult[\"targets\"] = _get_three_lines_targets(center)\n\t\tComboType.COLORBOMB_STRIPED, ComboType.COLORBOMB_WRAPPED, ComboType.COLORBOMB_REGULAR:\n\t\t\tvar target_color := gem2.gem_color if gem1.special_type == Enums.SpecialType.COLOR_BOMB else gem1.gem_color\n\t\t\tresult[\"transform_color\"] = target_color\n\t\t\tresult[\"targets\"] = GameManager.get_color_bomb_targets(target_color)\n\t\t\tif combo_type == ComboType.COLORBOMB_STRIPED:\n\t\t\t\tresult[\"transform_to\"] = Enums.SpecialType.STRIPED_H\n\t\t\telif combo_type == ComboType.COLORBOMB_WRAPPED:\n\t\t\t\tresult[\"transform_to\"] = Enums.SpecialType.WRAPPED\n\treturn result\n\nstatic func get_combo_score_bonus(combo_type: ComboType) -> int:\n\treturn COMBO_SCORES[combo_type]\n\nstatic func _is_striped(special: Enums.SpecialType) -> bool:\n\treturn special == Enums.SpecialType.STRIPED_H or special == Enums.SpecialType.STRIPED_V\n\nstatic func _both_colorbomb(s1: Enums.SpecialType, s2: Enums.SpecialType) -> bool:\n\treturn s1 == Enums.SpecialType.COLOR_BOMB and s2 == Enums.SpecialType.COLOR_BOMB\n\nstatic func _is_combo(s1: Enums.SpecialType, s2: Enums.SpecialType, target: Enums.SpecialType, check: Callable) -> bool:\n\treturn (s1 == target and check.call(s2)) or (s2 == target and check.call(s1))\n\nstatic func _get_cross_targets(center: Vector2i) -> Array[Vector2i]:\n\tvar targets: Array[Vector2i] = []\n\tfor x in range(GameManager.grid_width):\n\t\ttargets.append(Vector2i(x, center.y))\n\tfor y in range(GameManager.grid_height):\n\t\tif y != center.y:\n\t\t\ttargets.append(Vector2i(center.x, y))\n\treturn targets\n\nstatic func _get_area_targets(center: Vector2i, radius: int) -> Array[Vector2i]:\n\tvar targets: Array[Vector2i] = []\n\tfor dx in range(-radius, radius + 1):\n\t\tfor dy in range(-radius, radius + 1):\n\t\t\tvar pos := Vector2i(center.x + dx, center.y + dy)\n\t\t\tif pos.x >= 0 and pos.x < GameManager.grid_width and pos.y >= 0 and pos.y < GameManager.grid_height:\n\t\t\t\ttargets.append(pos)\n\treturn targets\n\nstatic func _get_three_lines_targets(center: Vector2i) -> Array[Vector2i]:\n\tvar targets: Array[Vector2i] = []\n\tfor offset in range(-1, 2):\n\t\tvar row: int = center.y + offset\n\t\tvar col: int = center.x + offset\n\t\tif row >= 0 and row < GameManager.grid_height:\n\t\t\tfor x in range(GameManager.grid_width):\n\t\t\t\tvar pos := Vector2i(x, row)\n\t\t\t\tif pos not in targets:\n\t\t\t\t\ttargets.append(pos)\n\t\tif col >= 0 and col < GameManager.grid_width:\n\t\t\tfor y in range(GameManager.grid_height):\n\t\t\t\tvar pos := Vector2i(col, y)\n\t\t\t\tif pos not in targets:\n\t\t\t\t\ttargets.append(pos)\n\treturn targets\n\nstatic func _get_all_board_targets() -> Array[Vector2i]:\n\tvar targets: Array[Vector2i] = []\n\tfor x in range(GameManager.grid_width):\n\t\tfor y in range(GameManager.grid_height):\n\t\t\ttargets.append(Vector2i(x, y))\n\treturn targets",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [
+    "enums-shared-match3",
+    "gem-entity-match3",
+    "game-manager-match3",
+    "config-system-match3"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. This is a pure logic script with static utility methods.",
+  "common_mistakes": [
+    "Not checking combo priority order - color bomb + color bomb must be checked before color bomb + any other special type",
+    "Forgetting to handle the case where gem1 is the color bomb vs gem2 is the color bomb when determining target_color",
+    "Using pos1 instead of pos2 as center for target calculations - by convention the second swap position is the center",
+    "Not filtering out-of-bounds positions in area/cross target calculations when center is near board edges"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SpecialCombinations.gd exists at scripts/board/SpecialCombinations.gd with class_name SpecialCombinations"
+    ],
+    "behavior_checks": [
+      "STRIPED+STRIPED clears entire row and column (cross pattern)",
+      "WRAPPED+WRAPPED clears 5x5 area around center",
+      "COLOR_BOMB+COLOR_BOMB clears entire board",
+      "COLOR_BOMB+STRIPED transforms all gems of matching color to striped then activates them",
+      "STRIPED+WRAPPED clears 3 rows and 3 columns centered on swap position"
+    ],
+    "integration_checks": [
+      "detect_combination() returns NONE when special_combinations are disabled in config",
+      "ConfigManager.is_combo_enabled() allows individual combo types to be toggled",
+      "COMBO_SCORES array indices match ComboType enum values"
+    ]
+  },
+  "error_recovery": {
+    "Special combination not triggering": "Check ConfigManager.are_special_combinations_enabled() returns true. Verify is_combo_enabled for the specific combo type. Confirm both gems have the expected special_type values.",
+    "Color bomb clears wrong color": "The target_color is taken from the non-color-bomb gem. If both are color bombs, it clears everything. Check gem1 vs gem2 special_type to determine which provides the color.",
+    "Crash on _get_area_targets near edge": "The function already bounds-checks with grid_width/grid_height. If crash persists, verify GameManager.grid_width/grid_height are initialized before combinations are attempted."
+  },
+  "adaptation_guide": [
+    "Add new special types (e.g., Lightning gem) by extending ComboType enum, adding detection logic to combo_checks array, and implementing a new _get_*_targets() static method.",
+    "Adjust combo power by changing target patterns - e.g., make WRAPPED+WRAPPED clear a 3x3 instead of 5x5 by changing radius parameter from 2 to 1.",
+    "Add visual combo previews by calling get_combination_targets() when a special gem is selected (before swap) and highlighting the target cells."
+  ]
+}

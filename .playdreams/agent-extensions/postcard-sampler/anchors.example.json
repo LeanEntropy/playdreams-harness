@@ -1,0 +1,5 @@
+[
+  { "image": "calibration/good-1.png", "expected": 8.5, "label": "known good (user-approved postcard)" },
+  { "image": "calibration/bad-stipple.png", "expected": 3, "label": "known bad: white stippled far band" },
+  { "image": "calibration/bad-flat.png", "expected": 2.5, "label": "known bad: bare flat ground" }
+]

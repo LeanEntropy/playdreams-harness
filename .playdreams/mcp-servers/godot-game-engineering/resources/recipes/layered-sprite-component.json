@@ -1,0 +1,97 @@
+{
+  "id": "layered-sprite-component",
+  "source": "PlayDreams template: 2d-character-creator-simple-movement",
+  "confidence": "verified",
+  "system": "layered_sprite",
+  "genre_id": "topdown_customization_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/sprite_layer.gd",
+    "scene": "scenes/sprite_layer.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "SpriteLayer",
+    "children": [
+      {
+        "type": "Sprite2D",
+        "name": "Sprite2D",
+        "properties": {
+          "hframes": 8,
+          "vframes": 8,
+          "frame": 0
+        }
+      },
+      {
+        "type": "HBoxContainer",
+        "name": "Buttons",
+        "children": [
+          {
+            "type": "Button",
+            "name": "CollectionButton"
+          },
+          {
+            "type": "Button",
+            "name": "ColorButton"
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/sprite_layer.gd\" id=\"1_layer\"]\n[ext_resource type=\"Texture2D\" path=\"res://assets/body/char_body.png\" id=\"2_tex\"]\n\n[node name=\"SpriteLayer\" type=\"Node2D\"]\nscript = ExtResource(\"1_layer\")\n\n[node name=\"Sprite2D\" type=\"Sprite2D\" parent=\".\"]\ntexture = ExtResource(\"2_tex\")\nhframes = 8\nvframes = 8\nframe = 0\n\n[node name=\"Buttons\" type=\"HBoxContainer\" parent=\".\"]\noffset_left = -60.0\noffset_top = 100.0\noffset_right = 60.0\noffset_bottom = 140.0\n\n[node name=\"CollectionButton\" type=\"Button\" parent=\"Buttons\"]\ncustom_minimum_size = Vector2(55, 0)\nlayout_mode = 2\ntext = \"Style\"\n\n[node name=\"ColorButton\" type=\"Button\" parent=\"Buttons\"]\ncustom_minimum_size = Vector2(55, 0)\nlayout_mode = 2\ntext = \"Color\"\n\n[connection signal=\"pressed\" from=\"Buttons/CollectionButton\" to=\".\" method=\"_on_collection_button_pressed\"]\n[connection signal=\"pressed\" from=\"Buttons/ColorButton\" to=\".\" method=\"_on_color_button_pressed\"]",
+  "gdscript": "extends Node2D\n\n## Reusable sprite layer component for customizable characters.\n## Each instance manages one cosmetic layer (body, hair, outfit, accessory).\n## Configure via @export vars to set which Global collection/palette to use.\n\n@export var collection_key: String = \"body\"\n@export var palette_key: String = \"body\"\n\n@onready var sprite: Sprite2D = $Sprite2D\n\nvar sprite_keys: Array = []\nvar current_index: int = 0\nvar current_color_index: int = 0\n\n\nfunc _ready() -> void:\n\tset_sprite_keys()\n\tupdate_sprite()\n\n\nfunc set_sprite_keys() -> void:\n\tsprite_keys = Global.collections[collection_key].keys()\n\n\nfunc update_sprite() -> void:\n\tvar current_key: String = sprite_keys[current_index]\n\tvar texture: Texture2D = Global.collections[collection_key][current_key]\n\n\tif texture == null:\n\t\tsprite.texture = null\n\telse:\n\t\tsprite.texture = texture\n\t\tsprite.hframes = 8\n\t\tsprite.vframes = 8\n\t\tsprite.frame = 0\n\t\tvar palette: Array = Global.get_palette(palette_key)\n\t\tsprite.modulate = palette[current_color_index]\n\n\tGlobal.selected[collection_key] = current_key\n\tvar palette: Array = Global.get_palette(palette_key)\n\tGlobal.selected_colors[collection_key] = palette[current_color_index]\n\n\nfunc _on_collection_button_pressed() -> void:\n\tcurrent_index = (current_index + 1) % sprite_keys.size()\n\tupdate_sprite()\n\n\nfunc _on_color_button_pressed() -> void:\n\tvar palette: Array = Global.get_palette(palette_key)\n\tcurrent_color_index = (current_color_index + 1) % palette.size()\n\tupdate_sprite()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "pressed",
+      "from": "Buttons/CollectionButton",
+      "to": "SpriteLayer",
+      "method_signature": "func _on_collection_button_pressed() -> void"
+    },
+    {
+      "signal": "pressed",
+      "from": "Buttons/ColorButton",
+      "to": "SpriteLayer",
+      "method_signature": "func _on_color_button_pressed() -> void"
+    }
+  ],
+  "depends_on": [
+    "global-state-autoload"
+  ],
+  "required_assets": [],
+  "asset_fallback": "This component loads textures from Global.collections based on the collection_key export. Ensure the matching collection exists in Global.gd with at least one entry.",
+  "common_mistakes": [
+    "Forgetting to set collection_key and palette_key exports in the inspector for each instance - defaults to 'body' which may not be intended for Hair/Outfit/Accessory layers",
+    "Not handling null texture for 'none' selections - causes visual artifacts. Always check if texture is null before setting hframes/vframes",
+    "All sprite layers must use matching hframes/vframes (8x8) or animations will be out of sync across layers"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SpriteLayer scene has Sprite2D with hframes=8, vframes=8",
+      "CollectionButton and ColorButton have 'pressed' signals connected",
+      "collection_key and palette_key @export vars are visible in inspector"
+    ],
+    "behavior_checks": [
+      "CollectionButton cycles through sprite options via modulo index",
+      "ColorButton cycles through color palette via modulo index",
+      "Selecting 'none' key sets texture to null (layer hidden)",
+      "Global.selected is updated on each button press"
+    ],
+    "integration_checks": [
+      "Component reads from Global.collections[collection_key]",
+      "Component writes to Global.selected[collection_key] and Global.selected_colors[collection_key]",
+      "Multiple instances can coexist with different collection_key values"
+    ]
+  },
+  "error_recovery": {
+    "Sprite shows wrong layer": "Check that collection_key export is set correctly for this instance. 'body', 'hair', 'outfit', 'accessory' must match Global.collections keys.",
+    "Color does not change": "Verify palette_key matches a key in Global.color_palettes. Body uses 'body', hair uses 'hair', outfit/accessory use 'general' by default.",
+    "Button presses do nothing": "Ensure [connection] signal entries exist in the .tscn file or connect signals in code during _ready().",
+    "Sprite frame is wrong": "hframes and vframes must match the spritesheet grid (8x8). If using a different spritesheet layout, update both the scene and the animation frame values."
+  },
+  "adaptation_guide": [
+    "Adapt for Hair, Outfit, Accessory layers: Create instances of this scene and set collection_key='hair', palette_key='hair' (or 'general' for outfit/accessory) via the inspector. Each instance automatically manages its own collection cycling.",
+    "Replace buttons with OptionButton dropdowns: Change CollectionButton to OptionButton, populate items from sprite_keys in _ready(), connect 'item_selected' signal. Provides all options at once instead of cycling.",
+    "Add preview animation: In update_sprite(), start a short AnimationPlayer or Tween that plays a walk cycle preview. This helps players see how the sprite looks in motion."
+  ]
+}

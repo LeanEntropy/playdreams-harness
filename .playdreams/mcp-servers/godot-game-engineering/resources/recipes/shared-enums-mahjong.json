@@ -1,0 +1,47 @@
+{
+  "id": "shared-enums-mahjong",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "shared_enums",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-03-13",
+  "file_paths": {
+    "script": "scripts/Enums.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends Node\nclass_name Enums\n## Global enums and constants for Mahjong Solitaire\n\nenum TileSuit { BAMBOO, CHARACTER, DOT, WIND, DRAGON, FLOWER, SEASON }\nenum TileState { FACE_DOWN, FACE_UP, MATCHED, REMOVED }\nenum GameState { MENU, PLAYING, PAUSED, WON, LOST }\nenum HintState { NONE, AVAILABLE, SHOWING }\n\nconst SUIT_COUNT := 7\nconst TILES_PER_SUIT := 4\nconst MAX_TILE_LAYERS := 5\nconst MATCH_HIGHLIGHT_TIME := 0.3\nconst TILE_FLIP_DURATION := 0.2\nconst TILE_REMOVE_DURATION := 0.4\nconst HINT_PULSE_DURATION := 0.8\n\nconst SCORE_PER_MATCH := 100\nconst TIME_BONUS_MULTIPLIER := 1.5\nconst COMBO_BONUS := 50\nconst HINT_PENALTY := 25\n\nconst BASE_TILE_WIDTH := 64\nconst BASE_TILE_HEIGHT := 80\nconst TILE_DEPTH_OFFSET := 4\n\nstatic func suit_to_string(suit: TileSuit) -> String:\n\treturn [\"Bamboo\", \"Character\", \"Dot\", \"Wind\", \"Dragon\", \"Flower\", \"Season\"][suit]\n\nstatic func is_bonus_suit(suit: TileSuit) -> bool:\n\treturn suit == TileSuit.FLOWER or suit == TileSuit.SEASON",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. This is a pure data script defining enums and constants.",
+  "common_mistakes": [
+    "Forgetting that FLOWER and SEASON suits only have unique tiles (not 4 copies), requiring special matching rules",
+    "Using TileSuit ordinal as array index without accounting for gaps if suits are filtered",
+    "Not distinguishing between tile suit and tile rank when checking for valid matches",
+    "Adding new enum values at non-end positions which breaks existing saved data or hardcoded index references"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Enums.gd exists at scripts/Enums.gd with class_name Enums"
+    ],
+    "behavior_checks": [
+      "suit_to_string returns valid strings for all TileSuit values",
+      "is_bonus_suit returns true only for FLOWER and SEASON"
+    ],
+    "integration_checks": [
+      "All scripts referencing Enums.TileSuit, Enums.TileState, etc. resolve correctly",
+      "Constants like SCORE_PER_MATCH are accessible from any script via Enums.SCORE_PER_MATCH"
+    ]
+  },
+  "error_recovery": {
+    "Enums class not found": "Ensure file has class_name Enums and is saved at the correct path. Godot auto-registers class_name globally.",
+    "Tile matching ignores bonus suits": "FLOWER and SEASON tiles match any tile of the same suit, not just identical rank. Implement special case in matching logic."
+  },
+  "adaptation_guide": [
+    "Add new tile suits by extending the TileSuit enum. Update suit_to_string array and all suit lookup tables (textures, colors).",
+    "Tune scoring by adjusting SCORE_PER_MATCH, COMBO_BONUS, or HINT_PENALTY. Increase TIME_BONUS_MULTIPLIER for more time-pressure reward.",
+    "Adjust tile dimensions with BASE_TILE_WIDTH, BASE_TILE_HEIGHT, and TILE_DEPTH_OFFSET for different visual styles or screen sizes."
+  ]
+}

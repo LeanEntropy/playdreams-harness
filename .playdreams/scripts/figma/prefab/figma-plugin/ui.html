@@ -1,0 +1,56 @@
+<!-- Prefab to Figma Importer — plugin UI. Picks a local bundle.json (produced by
+     prefab-to-figma.mjs) and hands its parsed contents to code.js. No network. -->
+<style>
+  body { font: 12px/1.5 -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 14px; color: #222; }
+  h3 { margin: 0 0 6px; font-size: 13px; }
+  p { margin: 0 0 12px; color: #666; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input[type=file] { font-size: 12px; }
+  button { padding: 7px 14px; border: 0; border-radius: 6px; background: #0d99ff; color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { background: #bcd; cursor: default; }
+  #log { margin-top: 12px; padding: 8px; background: #f4f5f7; border-radius: 6px; max-height: 160px; overflow: auto; white-space: pre-wrap; color: #333; }
+  .muted { color: #999; }
+</style>
+<h3>Prefab to Figma Importer</h3>
+<p>Pick the <code>bundle.json</code> emitted by <code>prefab-to-figma.mjs</code>, then Build. Each component becomes a Figma component with an image background layer + editable text layers.</p>
+<div class="row">
+  <input id="file" type="file" accept="application/json,.json" />
+  <button id="build" disabled>Build</button>
+</div>
+<div id="log" class="muted">No bundle loaded.</div>
+<script>
+  let bundle = null;
+  const $ = (id) => document.getElementById(id);
+  const log = (m) => { $("log").classList.remove("muted"); $("log").textContent = m; };
+
+  $("file").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        bundle = JSON.parse(reader.result);
+        const frames = (bundle.plan && bundle.plan.frames) ? bundle.plan.frames.length : 0;
+        const imgs = bundle.images ? Object.keys(bundle.images).length : 0;
+        log(`Loaded: ${frames} frames, ${imgs} background images. Ready to build.`);
+        $("build").disabled = frames === 0;
+      } catch (err) { log("Failed to parse bundle.json: " + err.message); bundle = null; $("build").disabled = true; }
+    };
+    reader.readAsText(f);
+  });
+
+  $("build").addEventListener("click", () => {
+    if (!bundle) return;
+    $("build").disabled = true;
+    log("Building… (this can take a moment for large sets)");
+    parent.postMessage({ pluginMessage: { type: "build", bundle } }, "*");
+  });
+
+  window.onmessage = (e) => {
+    const msg = e.data.pluginMessage;
+    if (!msg) return;
+    if (msg.type === "progress") log(msg.text);
+    if (msg.type === "done") { log(msg.text); $("build").disabled = false; }
+    if (msg.type === "error") { log("Error: " + msg.text); $("build").disabled = false; }
+  };
+</script>

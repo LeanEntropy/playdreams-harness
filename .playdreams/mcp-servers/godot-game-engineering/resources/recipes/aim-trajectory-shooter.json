@@ -1,0 +1,113 @@
+{
+  "id": "aim-trajectory-shooter",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "aim_trajectory",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/shooter.gd",
+    "scene": "scenes/shooter.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "Shooter",
+    "children": [
+      {
+        "type": "Sprite2D",
+        "name": "LauncherBg",
+        "properties": {
+          "modulate": "Color(0.7, 0.5, 0.8, 0.6)",
+          "scale": "Vector2(1.5, 1.5)"
+        }
+      },
+      {
+        "type": "Line2D",
+        "name": "AimLine",
+        "properties": {
+          "width": 3.0,
+          "default_color": "Color(1, 1, 1, 0.5)"
+        }
+      },
+      {
+        "type": "Node2D",
+        "name": "BubbleContainer"
+      },
+      {
+        "type": "Marker2D",
+        "name": "CurrentBubblePos",
+        "properties": {
+          "position": "Vector2(0, -20)"
+        }
+      },
+      {
+        "type": "Marker2D",
+        "name": "NextBubblePos",
+        "properties": {
+          "position": "Vector2(50, 20)"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene load_steps=3 format=3 uid=\"uid://shooter001\"]\n\n[ext_resource type=\"Script\" path=\"res://scripts/shooter.gd\" id=\"1_shooter\"]\n[ext_resource type=\"Texture2D\" uid=\"uid://launcherbg\" path=\"res://assets/sprites/ui/launcher_bg.png\" id=\"2_launcher\"]\n\n[node name=\"Shooter\" type=\"Node2D\"]\nscript = ExtResource(\"1_shooter\")\n\n[node name=\"LauncherBg\" type=\"Sprite2D\" parent=\".\"]\nmodulate = Color(0.7, 0.5, 0.8, 0.6)\nscale = Vector2(1.5, 1.5)\ntexture = ExtResource(\"2_launcher\")\n\n[node name=\"AimLine\" type=\"Line2D\" parent=\".\"]\nwidth = 3.0\ndefault_color = Color(1, 1, 1, 0.5)\n\n[node name=\"BubbleContainer\" type=\"Node2D\" parent=\".\"]\n\n[node name=\"CurrentBubblePos\" type=\"Marker2D\" parent=\".\"]\nposition = Vector2(0, -20)\n\n[node name=\"NextBubblePos\" type=\"Marker2D\" parent=\".\"]\nposition = Vector2(50, 20)",
+  "gdscript": "extends Node2D\nclass_name Shooter\n\nsignal shot_fired(bubble: Bubble, angle: float)\n\nconst TRAJECTORY_STEP: float = 5.0\nconst MAX_TRAJECTORY_LENGTH: float = 2000.0\n\nvar left_wall: float\nvar right_wall: float\nvar ceiling_y: float\n\nvar current_bubble: Bubble = null\nvar next_bubble: Bubble = null\nvar bubble_scene: PackedScene\nvar is_aiming: bool = false\nvar current_angle: float = PI / 2\nvar can_shoot: bool = true\nvar grid: BubbleGrid\n\n@onready var aim_line: Line2D = $AimLine\n@onready var current_bubble_pos: Marker2D = $CurrentBubblePos\n@onready var next_bubble_pos: Marker2D = $NextBubblePos\n@onready var bubble_container: Node2D = $BubbleContainer\n\nfunc _ready() -> void:\n\tbubble_scene = preload(\"res://scenes/bubble.tscn\")\n\taim_line.visible = false\n\nfunc setup(bubble_grid: BubbleGrid, _screen_width: float = 720.0) -> void:\n\tgrid = bubble_grid\n\tleft_wall = Config.LEFT_WALL\n\tright_wall = Config.RIGHT_WALL\n\tceiling_y = grid.global_position.y\n\tgrid.active_colors_changed.connect(_on_active_colors_changed)\n\tprepare_bubbles()\n\nfunc _on_active_colors_changed(colors: Array[Bubble.BubbleColor]) -> void:\n\tif current_bubble != null and current_bubble.bubble_color not in colors:\n\t\tcurrent_bubble.set_bubble_color(Bubble.get_random_color_from_set(colors))\n\tif next_bubble != null and next_bubble.bubble_color not in colors:\n\t\tnext_bubble.set_bubble_color(Bubble.get_random_color_from_set(colors))\n\nfunc prepare_bubbles() -> void:\n\tif current_bubble == null:\n\t\tspawn_current_bubble()\n\tif next_bubble == null:\n\t\tspawn_next_bubble()\n\nfunc spawn_current_bubble() -> void:\n\tvar colors := grid.get_active_colors() if grid else [] as Array[Bubble.BubbleColor]\n\tcurrent_bubble = bubble_scene.instantiate() as Bubble\n\tbubble_container.add_child(current_bubble)\n\tcurrent_bubble.position = current_bubble_pos.position\n\tcurrent_bubble.set_bubble_color(Bubble.get_random_color_from_set(colors) if not colors.is_empty() else Bubble.get_random_color())\n\nfunc spawn_next_bubble() -> void:\n\tvar colors := grid.get_active_colors() if grid else [] as Array[Bubble.BubbleColor]\n\tnext_bubble = bubble_scene.instantiate() as Bubble\n\tbubble_container.add_child(next_bubble)\n\tnext_bubble.position = next_bubble_pos.position\n\tnext_bubble.scale = Vector2(Config.NEXT_BUBBLE_SCALE, Config.NEXT_BUBBLE_SCALE)\n\tnext_bubble.set_bubble_color(Bubble.get_random_color_from_set(colors) if not colors.is_empty() else Bubble.get_random_color())\n\nfunc _process(_delta: float) -> void:\n\tif is_aiming and can_shoot:\n\t\tupdate_aim()\n\nfunc _input(event: InputEvent) -> void:\n\tif not can_shoot:\n\t\treturn\n\tif event.is_action_pressed(\"ui_left\") or event.is_action_pressed(\"ui_right\"):\n\t\tswap_bubbles()\n\t\treturn\n\tif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:\n\t\tif event.pressed:\n\t\t\tvar local_pos := to_local(event.global_position)\n\t\t\tif local_pos.length() < Config.LAUNCHER_RADIUS and local_pos.y > -30:\n\t\t\t\tswap_bubbles()\n\t\t\telse:\n\t\t\t\tstart_aiming()\n\t\telif is_aiming:\n\t\t\tshoot()\n\telif event is InputEventMouseMotion and is_aiming:\n\t\tupdate_aim()\n\tif event.is_action_pressed(\"ui_accept\") and not is_aiming:\n\t\tstart_aiming()\n\telif event.is_action_released(\"ui_accept\") and is_aiming:\n\t\tshoot()\n\nfunc swap_bubbles() -> void:\n\tif current_bubble == null or next_bubble == null:\n\t\treturn\n\tvar temp := current_bubble\n\tcurrent_bubble = next_bubble\n\tnext_bubble = temp\n\tvar tween := create_tween()\n\ttween.set_parallel(true)\n\ttween.tween_property(current_bubble, \"position\", current_bubble_pos.position, Config.BUBBLE_SWAP_DURATION).set_ease(Tween.EASE_OUT)\n\ttween.tween_property(current_bubble, \"scale\", Vector2.ONE, Config.BUBBLE_SWAP_DURATION)\n\ttween.tween_property(next_bubble, \"position\", next_bubble_pos.position, Config.BUBBLE_SWAP_DURATION).set_ease(Tween.EASE_OUT)\n\ttween.tween_property(next_bubble, \"scale\", Vector2(Config.NEXT_BUBBLE_SCALE, Config.NEXT_BUBBLE_SCALE), Config.BUBBLE_SWAP_DURATION)\n\nfunc start_aiming() -> void:\n\tis_aiming = true\n\taim_line.visible = true\n\tupdate_aim()\n\nfunc update_aim() -> void:\n\tvar mouse_pos := get_global_mouse_position()\n\tvar shooter_pos := current_bubble_pos.global_position\n\tvar direction := mouse_pos - shooter_pos\n\tvar min_rad := deg_to_rad(Config.MIN_AIM_ANGLE)\n\tvar max_rad := deg_to_rad(Config.MAX_AIM_ANGLE)\n\tcurrent_angle = clampf(atan2(-direction.y, direction.x), min_rad, max_rad)\n\tvar trajectory := calculate_trajectory(shooter_pos, current_angle)\n\taim_line.clear_points()\n\tfor point in trajectory:\n\t\taim_line.add_point(to_local(point))\n\nfunc calculate_trajectory(start_pos: Vector2, angle: float) -> Array[Vector2]:\n\tvar points: Array[Vector2] = [start_pos]\n\tvar current_pos := start_pos\n\tvar current_angle := angle\n\tvar total_distance: float = 0.0\n\twhile total_distance < MAX_TRAJECTORY_LENGTH:\n\t\tvar direction := Vector2(cos(current_angle), -sin(current_angle))\n\t\tvar next_pos := current_pos + direction * TRAJECTORY_STEP\n\t\ttotal_distance += TRAJECTORY_STEP\n\t\tif next_pos.x <= left_wall:\n\t\t\tvar t := (left_wall - current_pos.x) / direction.x\n\t\t\tnext_pos = current_pos + direction * t\n\t\t\tnext_pos.x = left_wall\n\t\t\tpoints.append(next_pos)\n\t\t\tcurrent_angle = PI - current_angle\n\t\t\tcurrent_pos = next_pos\n\t\t\tcontinue\n\t\telif next_pos.x >= right_wall:\n\t\t\tvar t := (right_wall - current_pos.x) / direction.x\n\t\t\tnext_pos = current_pos + direction * t\n\t\t\tnext_pos.x = right_wall\n\t\t\tpoints.append(next_pos)\n\t\t\tcurrent_angle = PI - current_angle\n\t\t\tcurrent_pos = next_pos\n\t\t\tcontinue\n\t\tif next_pos.y <= ceiling_y + Config.BUBBLE_RADIUS:\n\t\t\tvar t := (ceiling_y + Config.BUBBLE_RADIUS - current_pos.y) / direction.y\n\t\t\tif t > 0:\n\t\t\t\tnext_pos = current_pos + direction * t\n\t\t\tnext_pos.y = ceiling_y + Config.BUBBLE_RADIUS\n\t\t\tpoints.append(next_pos)\n\t\t\tbreak\n\t\tvar local_pos := grid.to_local(next_pos)\n\t\tif grid.check_collision(local_pos).x >= 0:\n\t\t\tpoints.append(next_pos)\n\t\t\tbreak\n\t\tcurrent_pos = next_pos\n\tif points.size() == 1:\n\t\tpoints.append(start_pos + Vector2(cos(angle), -sin(angle)) * 100)\n\treturn points\n\nfunc shoot() -> void:\n\tif current_bubble == null or not can_shoot:\n\t\treturn\n\tis_aiming = false\n\taim_line.visible = false\n\tvar bubble := current_bubble\n\tcurrent_bubble = null\n\tvar global_pos := bubble.global_position\n\tbubble_container.remove_child(bubble)\n\tget_parent().add_child(bubble)\n\tbubble.global_position = global_pos\n\tbubble.shoot(current_angle)\n\tshot_fired.emit(bubble, current_angle)\n\tadvance_bubbles()\n\nfunc advance_bubbles() -> void:\n\tif next_bubble != null:\n\t\tcurrent_bubble = next_bubble\n\t\tnext_bubble = null\n\t\tvar tween := current_bubble.create_tween()\n\t\ttween.tween_property(current_bubble, \"position\", current_bubble_pos.position, Config.BUBBLE_ADVANCE_DURATION)\n\t\ttween.tween_property(current_bubble, \"scale\", Vector2.ONE, Config.BUBBLE_ADVANCE_DURATION * 0.67)\n\tspawn_next_bubble()\n\nfunc set_can_shoot(value: bool) -> void:\n\tcan_shoot = value\n\tif not can_shoot:\n\t\tis_aiming = false\n\t\taim_line.visible = false\n\nfunc reset() -> void:\n\tif current_bubble:\n\t\tcurrent_bubble.queue_free()\n\t\tcurrent_bubble = null\n\tif next_bubble:\n\t\tnext_bubble.queue_free()\n\t\tnext_bubble = null\n\tprepare_bubbles()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "shot_fired",
+      "from": "Shooter",
+      "to": "Main",
+      "method_signature": "func _on_shot_fired(bubble: Bubble, angle: float) -> void"
+    },
+    {
+      "signal": "active_colors_changed",
+      "from": "BubbleGrid",
+      "to": "Shooter",
+      "method_signature": "func _on_active_colors_changed(colors: Array[Bubble.BubbleColor]) -> void"
+    }
+  ],
+  "depends_on": [
+    "bubble-entity",
+    "hex-grid-bubble-shooter",
+    "game-config-bubble"
+  ],
+  "required_assets": [
+    "assets/sprites/ui/launcher_bg.png"
+  ],
+  "asset_fallback": "Use a 128x128 circle PNG for the launcher background. The sprite is tinted via modulate, so a white/light base works best.",
+  "common_mistakes": [
+    "Trajectory not accounting for wall bounces: the calculate_trajectory function must check left_wall and right_wall and reflect the angle with PI - current_angle at each bounce point.",
+    "Bubble position jumps when reparented from BubbleContainer to Main: must save global_position before remove_child, then restore after add_child to the new parent.",
+    "Aim angle not clamped: without clamping between MIN_AIM_ANGLE and MAX_AIM_ANGLE, the player can shoot straight down or backwards.",
+    "Next bubble color not synced with active grid colors: when active_colors_changed fires, both current and next bubbles must be checked and recolored if their color is no longer on the board."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Shooter scene has Line2D child named AimLine",
+      "BubbleContainer Node2D exists for holding current/next bubbles",
+      "CurrentBubblePos and NextBubblePos Marker2D nodes exist"
+    ],
+    "behavior_checks": [
+      "Trajectory line shows wall bounces as direction changes",
+      "Bubble fires at clamped angle between MIN_AIM_ANGLE and MAX_AIM_ANGLE",
+      "Swap bubbles animates current and next positions smoothly",
+      "Aim line disappears after shooting"
+    ],
+    "integration_checks": [
+      "shot_fired signal includes the bubble instance and angle",
+      "Shooter.setup() connects to BubbleGrid.active_colors_changed",
+      "set_can_shoot(false) prevents all input during bubble flight"
+    ]
+  },
+  "error_recovery": {
+    "Trajectory line does not show bounces": "Verify left_wall and right_wall are set from Config in setup(). Check that the wall reflection adds a point to the trajectory array before changing angle.",
+    "Bubble flies through walls": "Wall collision in main.gd _physics_process must check bubble.global_position against Config.LEFT_WALL and Config.RIGHT_WALL and call reflect_horizontal().",
+    "Cannot aim - line not visible": "Check that can_shoot is true and is_aiming is set by start_aiming(). Verify aim_line.visible is set to true.",
+    "Next bubble does not advance after shot": "Verify advance_bubbles() is called at the end of shoot(). Check that spawn_next_bubble() runs after promoting next to current."
+  },
+  "adaptation_guide": [
+    "Add dotted trajectory line by modifying the Line2D to use a dash texture or by placing small circles at intervals along the trajectory points.",
+    "Add touch controls by replacing InputEventMouseButton handling with InputEventScreenTouch and InputEventScreenDrag for mobile support.",
+    "Add power shot mechanic by scaling shoot speed based on hold duration - track time between start_aiming and shoot calls."
+  ]
+}

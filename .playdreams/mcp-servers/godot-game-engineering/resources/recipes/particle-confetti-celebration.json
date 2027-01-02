@@ -1,0 +1,153 @@
+{
+  "id": "particle-confetti-celebration",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/confetti_celebration.gd",
+    "scene": "scenes/effects/confetti_celebration.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "ConfettiCelebration",
+    "children": [
+      {
+        "type": "CPUParticles2D",
+        "name": "ConfettiRed",
+        "properties": {
+          "amount": 40,
+          "lifetime": 3,
+          "one_shot": true,
+          "explosiveness": 0.8,
+          "blend_mode": "MIX",
+          "gravity": "Vector2(0, 200)",
+          "spread": 180
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "ConfettiBlue",
+        "properties": {
+          "amount": 40,
+          "lifetime": 3,
+          "one_shot": true,
+          "explosiveness": 0.8
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "ConfettiGold",
+        "properties": {
+          "amount": 40,
+          "lifetime": 3,
+          "one_shot": true,
+          "explosiveness": 0.8
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "ConfettiGreen",
+        "properties": {
+          "amount": 40,
+          "lifetime": 3,
+          "one_shot": true,
+          "explosiveness": 0.8
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "CoinStarBurst",
+        "properties": {
+          "amount": 20,
+          "lifetime": 1,
+          "one_shot": true,
+          "explosiveness": 1,
+          "blend_mode": "ADD"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "VictorySparkle",
+        "properties": {
+          "amount": 30,
+          "lifetime": 2,
+          "continuous": true,
+          "blend_mode": "ADD"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# confetti_celebration.gd\n# Multi-color confetti burst, coin/star collect burst, and victory sparkle effects.\n# Created from scratch using Godot 4.6 CPUParticles2D.\n# All effects are web-safe (CPUParticles2D only, no GPUParticles2D).\n#\n# USAGE:\n#   var confetti = ConfettiCelebration.new()\n#   add_child(confetti)\n#   confetti.burst(get_viewport_rect().get_center())  # Level complete burst\n#\n#   # Or call static spawn functions:\n#   ConfettiCelebration.spawn_burst(get_tree().current_scene, screen_center)\n#   ConfettiCelebration.spawn_coin_collect(get_tree().current_scene, coin_pos)\n#   ConfettiCelebration.spawn_victory_sparkle(get_tree().current_scene, area_node)\n\nclass_name ConfettiCelebration\nextends Node2D\n\n## Color palette for confetti pieces.\n## Override to match your game's color scheme.\n@export var confetti_colors: Array[Color] = [\n\tColor(0.95, 0.2, 0.2, 1.0),   # Red\n\tColor(0.2, 0.5, 0.95, 1.0),   # Blue\n\tColor(1.0, 0.85, 0.1, 1.0),   # Gold\n\tColor(0.2, 0.85, 0.3, 1.0),   # Green\n\tColor(0.9, 0.3, 0.9, 1.0),    # Purple\n]\n\n## Particle count per color emitter (total = count * len(confetti_colors)).\n@export var particles_per_color: int = 40\n\n## Duration before one-shot confetti auto-frees.\n@export var auto_free_delay: float = 4.0\n\n## If true, the node frees itself after the burst completes.\n@export var auto_free: bool = true\n\n# Internal emitter nodes, one per color\nvar _emitters: Array[CPUParticles2D] = []\n\n\nfunc _ready() -> void:\n\t# Create one CPUParticles2D emitter per color\n\tfor color in confetti_colors:\n\t\tvar emitter := _build_confetti_emitter(color, particles_per_color)\n\t\tadd_child(emitter)\n\t\t_emitters.append(emitter)\n\n\n## Trigger the confetti burst at a world position.\n## Auto-frees the node after auto_free_delay seconds if auto_free is true.\nfunc burst(pos: Vector2) -> void:\n\tglobal_position = pos\n\tfor emitter in _emitters:\n\t\tif is_instance_valid(emitter):\n\t\t\temitter.restart()\n\t\t\temitter.emitting = true\n\n\tif auto_free:\n\t\tawait get_tree().create_timer(auto_free_delay).timeout\n\t\tif is_instance_valid(self):\n\t\t\tqueue_free()\n\n\n# ============================================================\n# STATIC SPAWN HELPERS\n# ============================================================\n\n## Spawn a confetti burst at a position. Returns the ConfettiCelebration node.\nstatic func spawn_burst(parent: Node, pos: Vector2, colors: Array[Color] = []) -> ConfettiCelebration:\n\tvar celebration := ConfettiCelebration.new()\n\tif colors.size() > 0:\n\t\tcelebration.confetti_colors = colors\n\tcelebration.auto_free = true\n\tparent.add_child(celebration)\n\tcelebration.burst(pos)\n\treturn celebration\n\n\n## Spawn a coin/star collect radial burst at a position.\n## Golden additive-blend stars burst outward and fade.\nstatic func spawn_coin_collect(parent: Node, pos: Vector2, star_color: Color = Color(1.0, 0.9, 0.2, 1.0)) -> CPUParticles2D:\n\t# Web alpha fix: CPUParticles2D is web-safe, no extra fix needed\n\tvar particles := CPUParticles2D.new()\n\tparent.add_child(particles)\n\tparticles.global_position = pos\n\n\t# Radial burst of 20 star-shaped particles\n\tparticles.emitting = true\n\tparticles.one_shot = true\n\tparticles.explosiveness = 1.0\n\tparticles.randomness = 0.3\n\tparticles.amount = 20\n\tparticles.lifetime = 1.0\n\n\t# Omnidirectional burst from a small point\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\tparticles.emission_sphere_radius = 5.0\n\tparticles.direction = Vector2(0, -1)  # Mostly upward\n\tparticles.spread = 180.0  # Full burst\n\tparticles.gravity = Vector2(0, 200)  # Falls back down\n\tparticles.initial_velocity_min = 80.0\n\tparticles.initial_velocity_max = 160.0\n\tparticles.angular_velocity_min = -360.0\n\tparticles.angular_velocity_max = 360.0\n\tparticles.scale_amount_min = 4.0\n\tparticles.scale_amount_max = 8.0\n\n\t# Scale curve: instant pop, then fade\n\tvar scale_curve := Curve.new()\n\tscale_curve.add_point(Vector2(0.0, 1.0))\n\tscale_curve.add_point(Vector2(0.4, 1.2))\n\tscale_curve.add_point(Vector2(1.0, 0.0))\n\tparticles.scale_amount_curve = scale_curve\n\n\t# Additive blend for bright glowing stars\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\t# Gold gradient: bright yellow -> warm orange -> transparent\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tColor.WHITE,\n\t\tstar_color,\n\t\tColor(star_color.r * 0.8, star_color.g * 0.6, star_color.b * 0.1, 0.8),\n\t\tColor(star_color.r * 0.3, star_color.g * 0.2, 0.0, 0.0)\n\t])\n\tparticles.color_ramp = gradient\n\n\t# Auto-free after effect completes\n\tparent.get_tree().create_timer(1.2).timeout.connect(\n\t\tfunc():\n\t\t\tif is_instance_valid(particles):\n\t\t\t\tparticles.queue_free()\n\t)\n\treturn particles\n\n\n## Spawn a continuous victory sparkle effect (falling sparkles from above).\n## Returns the node - call queue_free() to stop.\nstatic func spawn_victory_sparkle(parent: Node, area_node: Node2D = null, width: float = 300.0) -> CPUParticles2D:\n\tvar particles := CPUParticles2D.new()\n\tparent.add_child(particles)\n\n\t# Position at top of area if area_node provided\n\tif is_instance_valid(area_node):\n\t\tparticles.global_position = area_node.global_position + Vector2(0, -100)\n\telse:\n\t\tparticles.global_position = Vector2.ZERO\n\n\t# Continuous falling sparkles from a wide band at the top\n\tparticles.amount = 30\n\tparticles.lifetime = 2.0\n\tparticles.preprocess = 1.0  # Start mid-fall\n\tparticles.randomness = 0.5\n\n\t# Wide horizontal emission band\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE\n\tparticles.emission_rect_extents = Vector2(width / 2.0, 5.0)\n\n\t# Fall downward with slight drift\n\tparticles.direction = Vector2(0, 1)  # Downward\n\tparticles.spread = 15.0  # Mostly vertical\n\tparticles.gravity = Vector2(0, 80)  # Gentle fall\n\tparticles.initial_velocity_min = 30.0\n\tparticles.initial_velocity_max = 80.0\n\tparticles.angular_velocity_min = -180.0\n\tparticles.angular_velocity_max = 180.0\n\tparticles.scale_amount_min = 2.0\n\tparticles.scale_amount_max = 6.0\n\n\t# Scale curve: appears, stays, fades out\n\tvar scale_curve := Curve.new()\n\tscale_curve.add_point(Vector2(0.0, 0.0))\n\tscale_curve.add_point(Vector2(0.1, 1.0))\n\tscale_curve.add_point(Vector2(0.8, 1.0))\n\tscale_curve.add_point(Vector2(1.0, 0.0))\n\tparticles.scale_amount_curve = scale_curve\n\n\t# Additive blend for bright sparkling\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tparticles.material = mat\n\n\t# Cycling rainbow sparkle gradient\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tColor(1.0, 1.0, 0.5, 1.0),  # Yellow\n\t\tColor(1.0, 0.5, 1.0, 1.0),  # Pink\n\t\tColor(0.5, 1.0, 1.0, 1.0),  # Cyan\n\t\tColor(1.0, 1.0, 0.5, 1.0),  # Yellow again\n\t\tColor(1.0, 1.0, 1.0, 0.0)   # White fade\n\t])\n\tparticles.color_ramp = gradient\n\tparticles.emitting = true\n\treturn particles\n\n\n# ============================================================\n# CONFETTI EMITTER BUILDER\n# Creates a single-color CPUParticles2D confetti emitter.\n# Multi-color confetti requires multiple emitters (one per color).\n# This is intentional: CPUParticles2D does not support per-particle\n# random colors from a list, only gradient interpolation.\n# ============================================================\n\nfunc _build_confetti_emitter(color: Color, count: int) -> CPUParticles2D:\n\t# Web alpha fix: CPUParticles2D is web-safe without modification\n\tvar particles := CPUParticles2D.new()\n\n\t# Burst configuration\n\tparticles.emitting = false  # Trigger manually via burst()\n\tparticles.one_shot = true\n\tparticles.explosiveness = 0.8  # Most particles emit simultaneously\n\tparticles.randomness = 0.5    # Varied timing for natural look\n\tparticles.amount = count\n\tparticles.lifetime = 3.0      # Long lifetime for confetti to fall\n\n\t# Spawn from a small area (confetti gun muzzle)\n\tparticles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE\n\tparticles.emission_sphere_radius = 10.0\n\n\t# Wide spread upward (confetti launches up then falls with gravity)\n\tparticles.direction = Vector2(0, -1)  # Upward\n\tparticles.spread = 180.0  # Full 360 degree spread\n\tparticles.gravity = Vector2(0, 200)   # Strong gravity pulls confetti down\n\tparticles.initial_velocity_min = 100.0\n\tparticles.initial_velocity_max = 300.0\n\n\t# Random rotation for tumbling confetti pieces\n\tparticles.angular_velocity_min = -360.0\n\tparticles.angular_velocity_max = 360.0\n\n\t# Flat rectangular confetti pieces\n\tparticles.scale_amount_min = 4.0\n\tparticles.scale_amount_max = 8.0\n\n\t# Scale curve: full size throughout life, fade at end only\n\tvar scale_curve := Curve.new()\n\tscale_curve.add_point(Vector2(0.0, 1.0))\n\tscale_curve.add_point(Vector2(0.7, 1.0))\n\tscale_curve.add_point(Vector2(1.0, 0.0))\n\tparticles.scale_amount_curve = scale_curve\n\n\t# Normal blend (not additive) for opaque solid confetti appearance\n\t# Additive would make overlapping pieces wash out to white\n\n\t# Solid color gradient: full opacity throughout, fade at very end\n\tvar gradient := Gradient.new()\n\tgradient.offsets = PackedFloat32Array([0.0, 0.6, 0.85, 1.0])\n\tgradient.colors = PackedColorArray([\n\t\tcolor,\n\t\tcolor,\n\t\tColor(color.r, color.g, color.b, 0.6),\n\t\tColor(color.r, color.g, color.b, 0.0)\n\t])\n\tparticles.color_ramp = gradient\n\treturn particles",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "from": "GameManager or LevelManager",
+      "signal": "level_complete",
+      "to": "ConfettiCelebration",
+      "method": "burst",
+      "note": "Connect level_complete signal to trigger confetti at the screen center or player position"
+    },
+    {
+      "from": "Coin or Collectible",
+      "signal": "collected",
+      "to": "ConfettiCelebration (static call)",
+      "method": "ConfettiCelebration.spawn_coin_collect(scene, coin.global_position)",
+      "note": "Call from coin's body_entered or area_entered handler"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [
+    "star_01.png through star_09.png from kenney_particle_pack (optional: assign to CoinStarBurst.texture for shaped star particles)",
+    "twirl_01.png through twirl_03.png from kenney_particle_pack (optional: assign to confetti emitters for spiral confetti shapes)",
+    "window_01.png through window_04.png from kenney_particle_pack (optional: assign to confetti emitters for flat rectangular confetti shapes)"
+  ],
+  "asset_fallback": "All three effects work without any external textures. Confetti renders as solid-colored rectangles (CPUParticles2D default square pixels scaled to 4-8x). Coin collect renders as bright yellow squares with additive blend. Victory sparkle renders as cycling-color squares with additive blend. Assign kenney_particle_pack star_01.png to CoinStarBurst.texture for actual star shapes, or twirl_01.png for spiral confetti. Without textures the visual reads clearly as celebration particles in any game.",
+  "common_mistakes": [
+    "Confetti all the same color - CPUParticles2D color_ramp interpolates between two colors, it cannot pick random colors from a list. To get multi-color confetti you MUST create multiple CPUParticles2D nodes (one per color). This recipe does this automatically in _build_confetti_emitter()",
+    "Confetti disappears too quickly - default lifetime is 3.0s with gravity 200. If confetti hits the screen bottom before fading, reduce gravity to 100 or increase lifetime to 5.0s. The auto_free_delay must be >= lifetime + 0.5s",
+    "burst() called before _ready() finishes building emitters - if you instantiate ConfettiCelebration and immediately call burst() in the same frame, _emitters may be empty. Use call_deferred('burst', pos) or await get_tree().process_frame",
+    "Coin collect burst visible through walls - the coin collect uses additive blend which composites on top of everything including UI. Assign a CanvasLayer z_index or use a CanvasLayer to control layering if confetti clips through UI elements",
+    "Victory sparkle starts off-screen - spawn_victory_sparkle positions emitter 100px above area_node. If area_node is at Y=0 (top of screen), particles spawn off-screen and are never visible. Position at the play area center minus 100px",
+    "Multiple burst() calls create visual clutter - burst() calls restart() on all emitters which resets any in-progress burst. Gate burst() with a cooldown or check if emitting before calling: if not _emitters[0].emitting: burst(pos)"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ConfettiCelebration node has 5 CPUParticles2D children (one per default color) after _ready()",
+      "Each CPUParticles2D has emitting=false initially (triggered by burst() only)",
+      "each CPUParticles2D has one_shot=true and explosiveness >= 0.7",
+      "scale_amount_curve is set on each emitter (full size during life, fade at end)",
+      "CoinStarBurst uses CanvasItemMaterial with BLEND_MODE_ADD",
+      "VictorySparkle has emission_rect_extents matching the desired spawn width"
+    ],
+    "behavior_checks": [
+      "burst(pos) triggers all 5 color emitters simultaneously from the same position",
+      "Confetti pieces tumble (angular_velocity != 0) and arc upward then fall with gravity",
+      "Different colors appear as clearly distinct confetti pieces (not blended into a single color)",
+      "spawn_coin_collect() shows 20 gold star-shaped bursts from the coin position that auto-free in ~1.2s",
+      "spawn_victory_sparkle() shows continuous rainbow sparkles falling from above the play area"
+    ],
+    "integration_checks": [
+      "burst() at screen center fills the screen with multi-color confetti within 0.5s",
+      "Confetti node auto-frees after auto_free_delay (default 4.0s)",
+      "Multiple coins collected rapidly each get their own burst without interfering",
+      "Victory sparkle stops when its node is queue_free'd (no orphan particles)"
+    ]
+  },
+  "error_recovery": {
+    "Only one confetti color visible": "Verify _build_confetti_emitter() is creating separate CPUParticles2D nodes with different color gradients. Each emitter must have a unique Gradient resource (not shared). If all emitters share the same Gradient resource, the last color set wins for all.",
+    "Confetti not visible on web": "CPUParticles2D works on web without modification. If not visible, check: (1) emitting was set to true after adding to scene tree, (2) z_index is not behind opaque background, (3) scale_amount_min > 0 (check Curve has non-zero points), (4) color has alpha > 0.",
+    "burst() causes no effect": "Check _emitters array is populated (len > 0). If burst() is called before _ready() runs, _emitters is empty. Use call_deferred('burst', pos) to defer until after _ready(). Also verify restart() is being called - one_shot emitters require restart() to fire after first use.",
+    "Coin collect auto-free timer never fires": "The timer uses a lambda: parent.get_tree().create_timer(...).timeout.connect(func(): ...). If parent is freed before the timer fires, the lambda executes but is_instance_valid(particles) returns false so nothing breaks. This is safe behavior."
+  },
+  "adaptation_guide": [
+    "Match game color palette: replace confetti_colors array with your game's primary colors. For a pixel art game: [Color(1,0,0), Color(0,0,1), Color(1,1,0), Color(0,1,0)]. For a pastel game: use desaturated versions. Set alpha=1.0 on all colors for solid confetti pieces.",
+    "Add sound sync: connect a signal from ConfettiCelebration. In burst(), emit signal confetti_burst_started. Connect to AudioStreamPlayer2D.play() with a celebration jingle or crowd cheer sound. Alternatively call $AudioStreamPlayer.play() directly inside burst().",
+    "Trigger on level complete: in your LevelManager, connect level_complete signal: level_complete.connect(func(): ConfettiCelebration.spawn_burst(self, get_viewport_rect().get_center())). The static method handles instantiation and cleanup automatically.",
+    "Confetti cannon at screen edges: for a fullscreen celebration, spawn two ConfettiCelebration nodes at the left and right screen edges, pointing inward. Set confetti emitter direction to Vector2(1, -0.5) for left cannon and Vector2(-1, -0.5) for right cannon.",
+    "Coin collect with star texture: after calling spawn_coin_collect(), assign a star texture: var star_burst = ConfettiCelebration.spawn_coin_collect(scene, pos); star_burst.texture = preload('res://assets/particles/star_01.png'); star_burst.scale_amount_min = 0.3; star_burst.scale_amount_max = 0.6. The texture replaces the square pixels with star shapes.",
+    "Single-emitter multi-color confetti (fewer nodes): this recipe uses one CPUParticles2D per color because color_ramp INTERPOLATES between colors. To get several distinct colors from ONE emitter, use a hard-stepped color_initial_ramp - a Gradient in CONSTANT interpolation mode, sampled per-particle at spawn by the particle's random seed, so each piece gets exactly one banded color (no muddy blends). Technique via https://gist.github.com/benmccown/52eb2d9b0a2899fe4d6d6aea6514eafb .\nvar g := Gradient.new()\ng.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT\ng.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75])\ng.colors = PackedColorArray([Color.RED, Color.DODGER_BLUE, Color.GOLD, Color.LIME_GREEN])\nparticles.color_initial_ramp = g\nTrades the per-color-node clarity for a single draw call - good on web/mobile where node count matters. Works on CPUParticles2D (no GPU required).",
+    "Paper-flutter-then-drift motion (damping Curve): confetti that snaps outward then gently flutters down reads far better than a constant-velocity fall. Assign a damping_curve that starts HIGH (the launch velocity is quickly bled off) then drops toward zero (pieces coast and drift), and pair it with low gravity. Technique via https://gist.github.com/benmccown/52eb2d9b0a2899fe4d6d6aea6514eafb .\nvar dc := Curve.new()\ndc.add_point(Vector2(0.0, 8.0))\ndc.add_point(Vector2(0.25, 2.0))\ndc.add_point(Vector2(1.0, 0.2))\nparticles.damping_curve = dc\nparticles.damping_min = 1.0\nparticles.damping_max = 1.0\nThe high-then-low damping profile kills the burst velocity early so pieces flutter and drift instead of flying off-screen; combine with a small angular_velocity for tumble. Works on CPUParticles2D."
+  ]
+}

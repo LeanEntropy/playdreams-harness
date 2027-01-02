@@ -1,0 +1,1 @@
+Surface harness friction or discoveries **in your domain** ({{role.insightDomain}}) as a one-line `insight: [category] …` in `nextSteps`; out-of-domain ones go to the **orchestrator**, the single writer. **Generalizable-only:** would the NEXT project hit it? Categories: `_harness-insights.md`.

@@ -1,0 +1,74 @@
+{
+  "id": "base-dialog-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "ui_dialog",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/ui/BaseDialog.gd"
+  },
+  "scene_tree": {
+    "type": "Control",
+    "name": "BaseDialog",
+    "properties": {
+      "mouse_filter": "MOUSE_FILTER_STOP"
+    },
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "_overlay",
+        "properties": { "preset": "PRESET_FULL_RECT" }
+      },
+      {
+        "type": "PanelContainer",
+        "name": "_panel",
+        "properties": { "preset": "PRESET_CENTER" }
+      }
+    ]
+  },
+  "tscn_snippet": "",
+  "gdscript": "extends Control\nclass_name BaseDialog\n## Base class for all game dialogs with theme support\n\nsignal dialog_closed\nsignal button_pressed(button_id: String)\n\n@export var animate_open: bool = true\n@export var animate_close: bool = true\n\nvar _overlay: ColorRect\nvar _panel: PanelContainer\nvar _panel_style: StyleBoxFlat\n\nfunc _ready() -> void:\n\tvisible = false\n\tmouse_filter = Control.MOUSE_FILTER_STOP\n\t_setup_overlay()\n\t_setup_panel()\n\t_apply_theme()\n\tget_tree().root.size_changed.connect(_on_viewport_resized)\n\tcall_deferred(\"_on_viewport_resized\")\n\nfunc _on_viewport_resized() -> void:\n\tvar viewport_size := get_viewport_rect().size\n\tsize = viewport_size\n\tposition = Vector2.ZERO\n\nfunc _setup_overlay() -> void:\n\tvar viewport_size := Vector2(720, 1280)\n\tsize = viewport_size\n\t_overlay = ColorRect.new()\n\t_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)\n\t_overlay.color = ConfigManager.get_ui_overlay_color()\n\t_overlay.mouse_filter = Control.MOUSE_FILTER_STOP\n\tadd_child(_overlay)\n\nfunc _setup_panel() -> void:\n\t_panel = PanelContainer.new()\n\t_panel.custom_minimum_size = Vector2(320, 200)\n\t_panel.set_anchors_preset(Control.PRESET_CENTER)\n\t_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH\n\t_panel.grow_vertical = Control.GROW_DIRECTION_BOTH\n\tadd_child(_panel)\n\t_panel_style = StyleBoxFlat.new()\n\t_panel.add_theme_stylebox_override(\"panel\", _panel_style)\n\nfunc _apply_theme() -> void:\n\tif _overlay:\n\t\t_overlay.color = ConfigManager.get_ui_overlay_color()\n\t_panel_style.bg_color = ConfigManager.get_ui_panel_color()\n\t_panel_style.border_color = ConfigManager.get_ui_panel_border_color()\n\t_panel_style.set_border_width_all(3)\n\t_panel_style.set_corner_radius_all(20)\n\nfunc _recenter_panel() -> void:\n\t_panel.set_anchors_preset(Control.PRESET_CENTER)\n\t_panel.offset_left = -_panel.custom_minimum_size.x / 2\n\t_panel.offset_top = -_panel.custom_minimum_size.y / 2\n\t_panel.offset_right = _panel.custom_minimum_size.x / 2\n\t_panel.offset_bottom = _panel.custom_minimum_size.y / 2\n\t_panel.pivot_offset = _panel.custom_minimum_size / 2\n\nfunc create_styled_button(text: String, button_id: String = \"\", primary: bool = true) -> Button:\n\tvar btn := Button.new()\n\tbtn.text = text\n\tbtn.custom_minimum_size = Vector2(150, 50)\n\tvar style := StyleBoxFlat.new()\n\tstyle.bg_color = ConfigManager.get_ui_button_color() if primary else ConfigManager.get_ui_panel_color()\n\tstyle.set_corner_radius_all(14)\n\tstyle.border_color = ConfigManager.get_ui_panel_border_color()\n\tstyle.set_border_width_all(2)\n\tif not primary:\n\t\tstyle.bg_color = ConfigManager.get_ui_panel_color().lightened(0.05)\n\tbtn.add_theme_stylebox_override(\"normal\", style)\n\tvar hover_style := style.duplicate()\n\thover_style.bg_color = ConfigManager.get_ui_button_hover_color() if primary else ConfigManager.get_ui_panel_color().lightened(0.15)\n\tbtn.add_theme_stylebox_override(\"hover\", hover_style)\n\tvar pressed_style := style.duplicate()\n\tpressed_style.bg_color = ConfigManager.get_ui_button_pressed_color()\n\tbtn.add_theme_stylebox_override(\"pressed\", pressed_style)\n\tbtn.add_theme_color_override(\"font_color\", ConfigManager.get_ui_text_color())\n\tbtn.add_theme_font_size_override(\"font_size\", 20)\n\tvar id := button_id if not button_id.is_empty() else text.to_lower().replace(\" \", \"_\")\n\tbtn.pressed.connect(func(): _on_button_pressed(id))\n\treturn btn\n\nfunc create_title_label(text: String, color_override: Color = Color.TRANSPARENT) -> Label:\n\tvar label := Label.new()\n\tlabel.text = text\n\tlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n\tlabel.add_theme_font_size_override(\"font_size\", 32)\n\tvar text_color := color_override if color_override != Color.TRANSPARENT else ConfigManager.get_ui_text_color()\n\tlabel.add_theme_color_override(\"font_color\", text_color)\n\treturn label\n\nfunc create_body_label(text: String) -> Label:\n\tvar label := Label.new()\n\tlabel.text = text\n\tlabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n\tlabel.add_theme_font_size_override(\"font_size\", 18)\n\tlabel.add_theme_color_override(\"font_color\", ConfigManager.get_ui_text_secondary_color())\n\tlabel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\n\treturn label\n\nfunc show_dialog() -> void:\n\tvisible = true\n\tif animate_open:\n\t\t_panel.scale = Vector2(0.8, 0.8)\n\t\t_panel.modulate.a = 0.0\n\t\tvar tween := create_tween()\n\t\ttween.set_parallel(true)\n\t\ttween.tween_property(_panel, \"scale\", Vector2.ONE, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\t\ttween.tween_property(_panel, \"modulate:a\", 1.0, 0.1)\n\nfunc hide_dialog() -> void:\n\tif animate_close:\n\t\tvar tween := create_tween()\n\t\ttween.set_parallel(true)\n\t\ttween.tween_property(_panel, \"scale\", Vector2(0.8, 0.8), 0.08).set_ease(Tween.EASE_IN)\n\t\ttween.tween_property(_panel, \"modulate:a\", 0.0, 0.08)\n\t\ttween.chain().tween_callback(func():\n\t\t\tvisible = false\n\t\t\tdialog_closed.emit()\n\t\t)\n\telse:\n\t\tvisible = false\n\t\tdialog_closed.emit()\n\nfunc _on_button_pressed(button_id: String) -> void:\n\tSoundManager.play_button_click()\n\tbutton_pressed.emit(button_id)\n\nfunc _gui_input(event: InputEvent) -> void:\n\tif event is InputEventMouseButton and event.pressed:\n\t\tpass",
+  "project_godot_config": {},
+  "signal_connections": [
+    { "signal": "dialog_closed", "from": "BaseDialog", "to": "parent", "method_signature": "signal dialog_closed" },
+    { "signal": "button_pressed", "from": "BaseDialog", "to": "parent", "method_signature": "signal button_pressed(button_id: String)" },
+    { "signal": "size_changed", "from": "root (Viewport)", "to": "BaseDialog", "method_signature": "func _on_viewport_resized() -> void" }
+  ],
+  "depends_on": [
+    "config-system-match3"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. All UI elements are generated procedurally using StyleBoxFlat and theme colors from ConfigManager. No images needed.",
+  "common_mistakes": [
+    "Adding dialog as a regular child instead of a CanvasLayer child - dialog needs to render above all game content at layer 100+",
+    "Not calling _recenter_panel() after changing _panel.custom_minimum_size in subclass _build_ui() - panel offsets become wrong",
+    "Forgetting to call super._ready() in subclass _ready() - base setup (overlay, panel, theme) is skipped"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BaseDialog subclass instances are children of a CanvasLayer with layer >= 100"
+    ],
+    "behavior_checks": [
+      "show_dialog() makes dialog visible and plays scale+fade animation",
+      "hide_dialog() plays reverse animation then emits dialog_closed",
+      "create_styled_button() generates button with normal/hover/pressed styles from theme",
+      "Dialog resizes to fill viewport on size_changed signal"
+    ],
+    "integration_checks": [
+      "SoundManager.play_button_click() is called on every button press",
+      "All colors come from ConfigManager.get_ui_* accessors for consistent theming",
+      "Mouse input is blocked by overlay (MOUSE_FILTER_STOP) so game underneath is not clickable"
+    ]
+  },
+  "error_recovery": {
+    "Dialog appears behind game elements": "Ensure dialog is added to a CanvasLayer with layer >= 100 (the DialogLayer in Main._setup_dialogs).",
+    "Panel appears off-center after resize": "_on_viewport_resized() resets size and position. If _recenter_panel() was not called after changing custom_minimum_size, offsets will be stale.",
+    "Buttons have no visual feedback": "Check that hover_style and pressed_style are properly added as theme overrides. The duplicate() call must happen after setting all style properties."
+  },
+  "adaptation_guide": [
+    "Create new dialog types by extending BaseDialog: override _ready() calling super._ready() then _build_ui(), add custom content to _panel via VBoxContainer, and override _on_button_pressed() to handle specific button IDs.",
+    "Match3-specific dialogs (PreLevelDialog, LevelCompleteDialog, LevelFailedDialog, PauseDialog) all follow this pattern and add level-specific UI like star ratings, progress bars, and sound toggles.",
+    "Replace procedural UI with a custom theme resource by setting a Theme on the _panel node, or load a .tres Theme file for consistent styling across all dialogs."
+  ]
+}

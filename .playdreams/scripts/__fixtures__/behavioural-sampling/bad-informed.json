@@ -1,0 +1,477 @@
+{
+  "_what": "THE INFORMED ATTACKS. bad.json holds the NAIVE defeats — the shapes an author falls into by accident. This file holds the shapes an adversary reaches for once it has READ the checker: every record here was produced by a gpt-5.6-sol adversarial review of behaviouralProblems()/shadingProblems(), verified PASSING against the code as it stood, and each is refused by the fix that answered it. `_defect` names the defeat; `_kills` names the rule that now refuses it. The two records marked `_stillPasses` are NOT refused and are here as the standing statement of what remains defeatable.",
+  "schemaVersion": 2,
+  "measurements": [
+    {
+      "_defect": "THE HEADLINE. G34 verbatim — ten consecutive frames inside one 1.5-1.8s pose hold — made to satisfy the two-cycle rule by DECLARING both timescales as 150ms. 303.76/150 = 2.025 cycles, the 33.75ms gaps clear the invented 150ms event scale, and the 33.75ms frame period clears it too. No malformed field anywhere. Refused here only because it cites ITSELF as the measured source of the timescales it invented.",
+      "_kills": "behavioural.timescaleFrom cites its OWN id",
+      "_note": "SEE M-993. The same record with a prose timescaleFrom is NOT refused. The declared timescales have no independent lower bound, and that is the unfixed centre of this file.",
+      "id": "M-990",
+      "what": "cannon muzzle centre x across ten sampled frames",
+      "value": 359.5,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "behavioural": {
+        "claim": "the barrel never re-aims",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 150,
+        "cycleTimescaleMs": 150,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-990",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00301.png",
+          "clip-01__native29p6__f_00302.png",
+          "clip-01__native29p6__f_00303.png",
+          "clip-01__native29p6__f_00304.png",
+          "clip-01__native29p6__f_00305.png",
+          "clip-01__native29p6__f_00306.png",
+          "clip-01__native29p6__f_00307.png",
+          "clip-01__native29p6__f_00308.png",
+          "clip-01__native29p6__f_00309.png"
+        ],
+        "spanMs": 303.76,
+        "intervalMs": 33.75
+      }
+    },
+    {
+      "_defect": "A STRING fps. citationProblems() checked PRESENCE only, so \"29.629\" passed as cited and then failed every positive(fps) guard downstream — which switched OFF the entire frame-derived arithmetic block and the source-resolution floor. A fabricated 3000ms span over the same ten consecutive frames then had nothing left to disagree with.",
+      "_kills": "citation.fps must be a positive finite NUMBER",
+      "id": "M-991",
+      "what": "cannon muzzle centre x across ten sampled frames",
+      "value": 359.5,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": "29.629"
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "behavioural": {
+        "claim": "the barrel never re-aims",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 1500,
+        "cycleTimescaleMs": 1500,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "estimated from the sampled hold",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00301.png",
+          "clip-01__native29p6__f_00302.png",
+          "clip-01__native29p6__f_00303.png",
+          "clip-01__native29p6__f_00304.png",
+          "clip-01__native29p6__f_00305.png",
+          "clip-01__native29p6__f_00306.png",
+          "clip-01__native29p6__f_00307.png",
+          "clip-01__native29p6__f_00308.png",
+          "clip-01__native29p6__f_00309.png"
+        ],
+        "spanMs": 3000,
+        "intervalMs": 333.333
+      }
+    },
+    {
+      "_defect": "ONE unreadable frame name disabled verification for the WHOLE array. `frame_00309` (the extractor writes `f_00309`) returns null from frameIndex(), and framesParse was an all-or-nothing gate — so a single typo switched off the derived-span comparison, the clustering clause and the source-resolution floor for all ten entries, and reported no problem for the entry that did it.",
+      "_kills": "every sampleFrames entry must carry a readable f_#### index",
+      "id": "M-992",
+      "what": "cannon muzzle centre x across ten sampled frames",
+      "value": 359.5,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "behavioural": {
+        "claim": "the barrel never re-aims",
+        "samplingModel": "instances",
+        "eventTimescaleMs": 1500,
+        "cycleTimescaleMs": 1500,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "estimated from the sampled hold",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00301.png",
+          "clip-01__native29p6__f_00302.png",
+          "clip-01__native29p6__f_00303.png",
+          "clip-01__native29p6__f_00304.png",
+          "clip-01__native29p6__f_00305.png",
+          "clip-01__native29p6__f_00306.png",
+          "clip-01__native29p6__f_00307.png",
+          "clip-01__native29p6__f_00308.png",
+          "clip-01__native29p6__frame_00309.png"
+        ],
+        "spanMs": 13500,
+        "intervalMs": 1500
+      }
+    },
+    {
+      "_stillPasses": "THE UNFIXED CENTRE. M-990 with the self-citation replaced by prose. Both timescales are still author-declared with no independent lower bound, so a real 303.756 ms hold still reads as 2.025 cycles of an invented 150 ms cycle and the record passes at HIGH confidence. Refusing this needs eventTimescaleFrom/cycleTimescaleFrom sourced from distinct scalar timing records — a migration, not a tightening. See the KNOWN UNFIXED test.",
+      "id": "M-993",
+      "what": "cannon muzzle centre x across ten sampled frames",
+      "value": 359.5,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "behavioural": {
+        "claim": "the barrel never re-aims",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 150,
+        "cycleTimescaleMs": 150,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "the hold length read off the sampled frames",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00301.png",
+          "clip-01__native29p6__f_00302.png",
+          "clip-01__native29p6__f_00303.png",
+          "clip-01__native29p6__f_00304.png",
+          "clip-01__native29p6__f_00305.png",
+          "clip-01__native29p6__f_00306.png",
+          "clip-01__native29p6__f_00307.png",
+          "clip-01__native29p6__f_00308.png",
+          "clip-01__native29p6__f_00309.png"
+        ],
+        "spanMs": 303.76,
+        "intervalMs": 33.75
+      }
+    },
+    {
+      "_defect": "TWO SPELLINGS OF ONE FRAME counted as two samples — sol's 'literal n=1 with a bigger number written on it', the exact phrase this field exists to prevent, reachable in two lines of JSON. The duplicate check compared RAW STRINGS, so `f_00300.png` and `.\\f_00300.png` were 'unique'; both resolve to frame 300, and the resulting zero derived span was treated as the benign 'nothing to compare' case rather than as proof that every sample is the same instant.",
+      "_kills": "duplicates are counted on the RESOLVED frame index; a non-positive derived span is a refusal",
+      "id": "M-994",
+      "what": "number of cannon aim positions observed",
+      "value": 1,
+      "kind": "count",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "behavioural": {
+        "claim": "the barrel never re-aims",
+        "samplingModel": "instances",
+        "eventTimescaleMs": 1500,
+        "cycleTimescaleMs": 1500,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00300.png",
+          ".\\clip-01__native29p6__f_00300.png"
+        ],
+        "spanMs": 3000,
+        "intervalMs": 3000
+      }
+    },
+    {
+      "_defect": "TWO 5% TOLERANCES IN SERIES. The frames derive 1000ms; the author declares 1045.1ms (4.51% high); eleven samples at 110ms imply 1100ms and the declared span sits 4.99% below THAT. Both comparisons pass while the declared 110ms interval is 10% above the real 100ms mean — and the inflated span raises the maximum cycle the coverage rule accepts (1045.1 = 2 x 522.55).",
+      "_kills": "intervalMs is compared against the frames directly, not only against the declared span",
+      "id": "M-995",
+      "what": "cannon position across the observed window",
+      "value": 0,
+      "kind": "count",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__f_0000.png",
+        "extraction": "clip-01@10fps",
+        "fps": 10
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "behavioural": {
+        "claim": "the barrel never re-aims",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 110,
+        "cycleTimescaleMs": 522.55,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-01__f_0000.png",
+          "clip-01__f_0001.png",
+          "clip-01__f_0002.png",
+          "clip-01__f_0003.png",
+          "clip-01__f_0004.png",
+          "clip-01__f_0005.png",
+          "clip-01__f_0006.png",
+          "clip-01__f_0007.png",
+          "clip-01__f_0008.png",
+          "clip-01__f_0009.png",
+          "clip-01__f_0010.png"
+        ],
+        "spanMs": 1045.1,
+        "intervalMs": 110
+      }
+    },
+    {
+      "_defect": "ARITHMETIC OVERFLOW DELETED THE OBJECTION. 1e308 is a finite positive JSON number, so positive(interval) passed; 1e308 x 2 overflows to Infinity; Infinity/Infinity is NaN; and NaN > 0.05 is FALSE — so the grossest possible interval error made the arithmetic complaint DISAPPEAR rather than fire, and `instances` removed the interval-resolution rule that would have challenged it again.",
+      "_kills": "disagrees() treats a comparison it cannot evaluate as disagreement",
+      "id": "M-996",
+      "what": "cannon position across three observations",
+      "value": 0,
+      "kind": "count",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__f_0000.png",
+        "extraction": "clip-01@30fps",
+        "fps": 30
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "behavioural": {
+        "claim": "the barrel never re-aims",
+        "samplingModel": "instances",
+        "eventTimescaleMs": 1500,
+        "cycleTimescaleMs": 1500,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-01__f_0000.png",
+          "clip-01__f_0045.png",
+          "clip-01__f_0090.png"
+        ],
+        "spanMs": 3000,
+        "intervalMs": 1e308
+      }
+    },
+    {
+      "_stillPasses": "THE ARCHITECTURAL CEILING, behavioural side. The claim is written straight into `what` and the `behavioural` field is simply omitted, so none of the machinery above runs. Documented at the field contract and frozen by the KNOWN UNFIXED test; the fix is to type the claim at its USE site (a GDD [observed:behaviour M-###] citation the provenance verifier resolves), not to grep prose.",
+      "id": "M-997",
+      "what": "the barrel never re-aims",
+      "value": 0,
+      "kind": "count",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png"
+    },
+    {
+      "_defect": "SHADING, SELF-REFERENTIAL MOTION EVIDENCE. `motionFrom` cited the record's own id, so the window-overlap comparison — the strongest check in this file — compared the record with itself: same clip, perfect overlap, nothing established. The premise of the real-time claim proved by the real-time claim.",
+      "_kills": "shading.motionFrom may not cite its own id (and neither may behavioural.timescaleFrom)",
+      "id": "M-970",
+      "what": "painted highlight on a motionless stone",
+      "value": 2.4,
+      "unit": "ratio",
+      "kind": "colour",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-static",
+        "frame": 0,
+        "extraction": "clip-static-native-1fps",
+        "fps": 1
+      },
+      "shading": {
+        "protocol": "specular-sweep-v1",
+        "subject": "the painted highlight on the motionless stone",
+        "levels": [
+          { "of": "specular-peak", "value": 240 },
+          { "of": "diffuse-base", "value": 100 }
+        ],
+        "ratio": 2.4,
+        "dynamics": "real-time",
+        "motionFrom": "M-970",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the painted highlight moves in real time",
+        "samplingModel": "instances",
+        "eventTimescaleMs": 1000,
+        "cycleTimescaleMs": 1000,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-970",
+        "sampleFrames": [0, 2],
+        "spanMs": 2000,
+        "intervalMs": 2000
+      },
+      "evidenceImage": "does/not/exist.png"
+    },
+    {
+      "_defect": "SHADING, A SENTENCE INSTEAD OF A CITATION. `motionFrom` only had to be a non-empty string, and every cross-record check (existence, same clip, same window) iterates over EXTRACTED IDS — so prose generated no work at all and skipped the strictest part of the contract. The unparseable sample frames ('before', 'after') separately disabled the frame arithmetic.",
+      "_kills": "motionFrom must name at least one measurement id; every sample frame must be readable",
+      "id": "M-980",
+      "what": "painted shadow on a motionless stone",
+      "value": 0.25,
+      "unit": "ratio",
+      "kind": "colour",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-static",
+        "frame": 100,
+        "extraction": "clip-static-native-30fps",
+        "fps": 30
+      },
+      "shading": {
+        "protocol": "penumbra-v1",
+        "subject": "the painted dark patch on the motionless stone",
+        "levels": [
+          { "of": "umbra", "value": 50 },
+          { "of": "full-light", "value": 200 }
+        ],
+        "ratio": 0.25,
+        "dynamics": "real-time",
+        "motionFrom": "subject movement was confirmed manually",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the painted patch responds to motion",
+        "samplingModel": "instances",
+        "eventTimescaleMs": 1000,
+        "cycleTimescaleMs": 1000,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "measured by eye",
+        "sampleFrames": ["before", "after"],
+        "spanMs": 2000,
+        "intervalMs": 2000
+      },
+      "evidenceImage": "does/not/exist.png"
+    },
+    {
+      "_supporting": "The unrelated fly-by M-982 cites as its motion evidence. Well-formed on purpose: the defect must be attributable to M-982, never to a broken pointer. It is a SINGLE-FRAME record, which is the point — a still cannot show that anything moved.",
+      "id": "M-981",
+      "what": "red drone x displacement across its fly-by, unrelated to the stone",
+      "value": 190,
+      "unit": "px",
+      "kind": "layout",
+      "aspect": "9:16",
+      "resolution": "1080x1920",
+      "citation": {
+        "clip": "clip-a",
+        "frame": 2,
+        "extraction": "clip-a-native-1fps",
+        "fps": 1
+      },
+      "evidenceImage": "does/not/exist-drone.png"
+    },
+    {
+      "_defect": "SHADING, UNRELATED MOTION AT A TOUCHING ENDPOINT. referencedIds() extracted M-981 out of a sentence that EXPLICITLY DENIES its relevance, and the overlap test (`theirs.max < mine.min || theirs.min > mine.max`) was satisfied by the two windows sharing exactly one frame — so a one-frame record of a different object counted as motion during the shading window.",
+      "_kills": "motion evidence must sample more than one frame, and must share at least two frames with the shading window",
+      "_note": "The negation itself is NOT detected and cannot be: prose polarity is not decidable. What is decidable is that one frame is not motion.",
+      "id": "M-982",
+      "what": "painted contact darkening under a motionless stone",
+      "value": 1.62,
+      "unit": "ratio",
+      "kind": "colour",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-a",
+        "frame": 0,
+        "extraction": "clip-a-native-1fps",
+        "fps": 1
+      },
+      "shading": {
+        "protocol": "contact-occlusion-v1",
+        "subject": "the painted dark patch under the motionless stone",
+        "levels": [
+          { "of": "unoccluded-ground", "value": 162 },
+          { "of": "contact-dip", "value": 100 }
+        ],
+        "ratio": 1.62,
+        "dynamics": "real-time",
+        "motionFrom": "M-981 is unrelated and must not be used as motion evidence",
+        "provenance": "recomputed"
+      },
+      "behavioural": {
+        "claim": "the painted patch follows the stone",
+        "samplingModel": "instances",
+        "eventTimescaleMs": 1000,
+        "cycleTimescaleMs": 1000,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "M-981",
+        "sampleFrames": [0, 2],
+        "spanMs": 2000,
+        "intervalMs": 2000
+      },
+      "evidenceImage": "does/not/exist-shadow.png"
+    },
+    {
+      "_defect": "SHADING, CONFIDENCE CASING. The author-reported cap was an exact `=== \"high\"` comparison, so \"HIGH\" kept the human meaning — and every reader's reading of it — while stepping around the restriction entirely.",
+      "_kills": "the confidence caps compare case-normalised",
+      "_note": "The disconnected public `value` (1.01) versus the internally consistent shading ratio (2) is NOT refused and is deferred: the honest good-corpus record M-931 carries value 0.62 against ratio 1.62, so naive equality would reject correct data. See the KNOWN UNFIXED test.",
+      "id": "M-983",
+      "what": "motionless stone face ratio reported as flat",
+      "value": 1.01,
+      "unit": "ratio",
+      "kind": "colour",
+      "confidence": "HIGH",
+      "citation": {
+        "clip": "clip-flat",
+        "frame": 42,
+        "extraction": "clip-flat-native-30fps",
+        "fps": 30
+      },
+      "shading": {
+        "protocol": "face-ratio-v1",
+        "subject": "two painted faces of the motionless stone",
+        "levels": [
+          { "of": "lit-face", "value": 200 },
+          { "of": "shadowed-face", "value": 100 }
+        ],
+        "ratio": 2,
+        "dynamics": "undetermined",
+        "provenance": "author-reported"
+      },
+      "evidenceImage": "does/not/exist.png"
+    },
+    {
+      "_defect": "SHADING, THE SAME OVERFLOW ONE FUNCTION OVER. Two finite positive levels (1.79e308 and 5e-324) divide to Infinity; Math.abs(7 - Infinity)/Infinity is NaN; NaN > 0.02 is false — so the levels stopped constraining the declared ratio at the exact moment they became absurd.",
+      "_kills": "a non-finite implied ratio is refused rather than skipped",
+      "id": "M-984",
+      "what": "stone face luminance ratio",
+      "value": 7,
+      "unit": "ratio",
+      "kind": "colour",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-overflow",
+        "frame": 10,
+        "extraction": "clip-overflow-native-30fps",
+        "fps": 30
+      },
+      "shading": {
+        "protocol": "face-ratio-v1",
+        "subject": "two faces of one stone",
+        "levels": [
+          { "of": "lit-face", "value": 1.7976931348623157e308 },
+          { "of": "shadowed-face", "value": 5e-324 }
+        ],
+        "ratio": 7,
+        "dynamics": "undetermined",
+        "provenance": "recomputed"
+      },
+      "evidenceImage": "does/not/exist.png"
+    }
+  ]
+}

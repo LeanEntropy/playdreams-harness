@@ -1,0 +1,81 @@
+{
+  "id": "oscillating-obstacles",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/obstacles/oscillating_obstacle.gd",
+    "scene": "scenes/obstacles/oscillating_obstacle.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "OscillatingObstacle",
+    "children": [
+      {
+        "type": "StaticBody2D",
+        "name": "TopHalf",
+        "children": [
+          { "type": "Sprite2D", "name": "Sprite" },
+          { "type": "CollisionShape2D", "name": "CollisionShape" }
+        ]
+      },
+      {
+        "type": "StaticBody2D",
+        "name": "BottomHalf",
+        "children": [
+          { "type": "Sprite2D", "name": "Sprite" },
+          { "type": "CollisionShape2D", "name": "CollisionShape" }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# oscillating_obstacle.gd - Two-part obstacle with vertical oscillation and closing behavior\n# Top and bottom halves form a gap the player must pass through.\n# Oscillation moves both halves up/down in sync (gap stays same size).\n# Closing behavior shrinks the gap over time, increasing difficulty.\n# Both oscillation and closing are configured per-instance by the spawner.\n\nclass_name OscillatingObstacle\nextends Node2D\n\n@onready var top_half: StaticBody2D = $TopHalf\n@onready var bottom_half: StaticBody2D = $BottomHalf\n\n@export var base_separation: float = 300.0  ## Default gap size\n\nvar oscillation_speed: float = 0.0  ## Radians per second (0 = no oscillation)\nvar oscillation_amplitude: float = 80.0  ## Max pixels of vertical movement\nvar closing_speed: float = 0.0  ## Gap shrink rate in pixels/second (0 = no closing)\n\nvar _time: float = 0.0\nvar _current_separation: float = 0.0\nvar _min_separation: float = 60.0  ## Gap cannot shrink below this\n\n\nfunc _ready() -> void:\n\t_current_separation = base_separation\n\t_update_positions()\n\n\nfunc _process(delta: float) -> void:\n\t_time += delta\n\n\t# Shrink gap over time\n\tif closing_speed > 0.0:\n\t\t_current_separation = maxf(_min_separation, _current_separation - closing_speed * delta)\n\n\t_update_positions()\n\n\nfunc _update_positions() -> void:\n\tvar oscillation_offset := sin(_time * oscillation_speed) * oscillation_amplitude\n\tvar half_gap := _current_separation * 0.5\n\n\ttop_half.position.y = -half_gap + oscillation_offset\n\tbottom_half.position.y = half_gap + oscillation_offset\n\n\n## Set the gap size between top and bottom halves\nfunc set_separation(value: float) -> void:\n\t_current_separation = value\n\tbase_separation = value\n\t_update_positions()\n\n\n## Randomize the oscillation phase so not all obstacles sync up\nfunc randomize_time() -> void:\n\t_time = randf() * TAU\n\n\n# ============================================================\n# Spawner usage:\n# ============================================================\n# func spawn_obstacle() -> void:\n#     var obstacle: OscillatingObstacle = obstacle_scene.instantiate()\n#     add_child(obstacle)\n#     obstacle.global_position.x = player.global_position.x + screen_width + 40\n#\n#     # Configure difficulty-based properties\n#     obstacle.set_separation(current_gap_size)\n#\n#     if randf() < oscillation_chance:\n#         obstacle.oscillation_speed = calculate_oscillation_speed()\n#         obstacle.randomize_time()\n#\n#     if randf() < closing_chance:\n#         obstacle.closing_speed = calculate_closing_speed()",
+  "project_godot_config": {
+    "collision_layers": {
+      "layer_1": "Environment / Obstacles",
+      "layer_2": "Player"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": ["progressive-difficulty-scaling"],
+  "required_assets": [],
+  "asset_fallback": "Use colored rectangles (RectangleShape2D) for each half. Top half extends upward, bottom half extends downward. Different colors or textures can indicate danger level. The gap between them is the passable area.",
+  "common_mistakes": [
+    "All obstacles oscillate in sync because _time starts at 0 for all - call randomize_time() to offset the phase per instance",
+    "Gap shrinks to zero and becomes impassable - enforce _min_separation to always leave a passable gap",
+    "Oscillation amplitude is larger than the gap causing halves to overlap - ensure oscillation_amplitude < _current_separation / 2",
+    "Using _physics_process instead of _process for visual movement - oscillation is purely visual, so _process is correct. Use _physics_process only if collision detection depends on the position.",
+    "Closing speed is set but the gap never closes because closing_speed is negative - closing_speed should always be positive; the subtraction handles the direction"
+  ],
+  "verification": {
+    "scene_checks": [
+      "OscillatingObstacle has TopHalf and BottomHalf StaticBody2D children",
+      "Both halves have CollisionShape2D for player collision",
+      "Sprites are sized to extend from the gap edge to the screen boundary"
+    ],
+    "behavior_checks": [
+      "With oscillation_speed = 0 and closing_speed = 0, the obstacle is static",
+      "With oscillation_speed > 0, both halves move up and down in sync",
+      "With closing_speed > 0, the gap shrinks over time down to _min_separation",
+      "randomize_time() produces different oscillation phases per instance",
+      "set_separation() updates both halves immediately"
+    ],
+    "integration_checks": [
+      "Spawner configures oscillation and closing based on current difficulty",
+      "Difficulty system increases oscillation_chance and closing_chance over time",
+      "Obstacle is freed when it scrolls off-screen (VisibleOnScreenNotifier2D)"
+    ]
+  },
+  "error_recovery": {
+    "Obstacle is invisible": "Check that Sprites have textures assigned and are sized correctly. Both halves should extend from the gap edge outward.",
+    "Player passes through obstacle": "Verify collision layers match. Player must be on layer 2, obstacles on layer 1, and player collision_mask includes layer 1.",
+    "Gap is always the same size": "Check that the spawner sets different separation values based on difficulty. Verify set_separation() is called after instantiation."
+  },
+  "adaptation_guide": [
+    "Add horizontal oscillation: Move the entire obstacle left/right with a second sin() term using a different frequency. Creates figure-8 motion patterns.",
+    "Add rotating obstacles: Instead of two halves, use a single rotating bar. The player must time their pass through the gap as it rotates.",
+    "Add telegraphing: Flash or change color 1 second before closing begins. Use a Tween to animate a warning color, then start the closing behavior."
+  ]
+}

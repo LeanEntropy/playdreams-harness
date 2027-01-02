@@ -1,0 +1,198 @@
+// Every slash command the harness tells a user to type exists in that project's shipped command set.
+// A web user was told to run /new-game while the web track shipped no
+// /new-game; this pins the rule for every track (godot, unity, web), over the
+// install closing lines, the onboarding hand-off, the sign-in lines and the web track's own texts.
+// It also pins that /new-game stays OPTIONAL on web: no wired hook blocks a game written without it.
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { CHECKS } from "../../hooks/lib/codex-checks.mjs";
+import { isEngineForeign } from "./engine-files.mjs";
+import { readTrack } from "./engine-track.mjs";
+import { existingGameNextStep, nextStepLines } from "./install-next-steps.mjs";
+import { NO_TRIAL_LINE, TRIAL_LINE } from "./install-sign-in.mjs";
+import { shipsCommand } from "./listed-commands.mjs";
+import { doneLines, renderReportMd } from "./onboard-output.mjs";
+import { makeTempDir } from "./test-tmp.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const BUILT_IN = new Set(["hooks", "clear", "compact"]); // Codex's own commands
+// A command: "/name" or "$name" not inside a path or URL (no word, dot, slash or colon right before it).
+// A backtick right after a word or dot (".env`/key") is prose, not a command.
+const SLASH = /(?<![\w./:\\-])(?<![\w.]`)[/$]([a-z][a-z0-9-]*[a-z0-9])(?![\w/\\-]|\.\w)/g;
+const commandsIn = (text) => [...String(text).matchAll(SLASH)].map((m) => m[1]);
+
+/** The commands (and slash-invocable skills) a track ships. */
+function shipped(engine) {
+  const track = readTrack(fs, ROOT, engine);
+  if (track)
+    return new Set([...track.commands.map((c) => c.replace(/\.md$/, "")), ...track.skills]);
+  return new Set(
+    fs
+      .readdirSync(path.join(ROOT, ".playdreams/commands"))
+      .filter((f) => lists(engine, `.playdreams/commands/${f}`))
+      .map((f) => f.replace(/\.md$/, "")),
+  );
+}
+
+/** Does a game project of `engine` (no track) list this command? */
+const lists = (engine, rel) =>
+  !isEngineForeign(rel, engine) && shipsCommand(rel, { targetRoot: path.join(ROOT, "no-game") });
+
+function assertShips(engine, text, where) {
+  const have = shipped(engine);
+  for (const c of commandsIn(text))
+    assert.ok(
+      have.has(c) || BUILT_IN.has(c),
+      `${where} (${engine}) prints /${c}, not shipped:\n${text}`,
+    );
+}
+
+const report = (engine) => ({
+  target: "/x",
+  engine,
+  engineVersion: "1",
+  engineConfidence: "high",
+  engineSupported: true,
+  engineMarkers: [],
+  isGame: true,
+  isGameSignals: [],
+  gdd: { found: false, candidates: [] },
+  stage: "early",
+});
+
+test("the regex finds commands and skips paths and URLs", () => {
+  assert.deepEqual(commandsIn("type: /new-game, or /civi. See .playdreams/scripts/x.mjs"), [
+    "new-game",
+    "civi",
+  ]);
+  assert.deepEqual(commandsIn("https://a.b/new-game and src/main.ts"), []);
+});
+
+for (const engine of ["godot", "unity", "web"]) {
+  test(`${engine}: every printed next-step command is one the track ships`, () => {
+    for (const o of [
+      {},
+      { existingGame: true },
+      { gitRepo: false },
+      { trial: { status: "no-trial" } },
+    ])
+      assertShips(
+        engine,
+        nextStepLines({ engine, ...o }).join("\n"),
+        `nextStepLines ${JSON.stringify(o)}`,
+      );
+    assertShips(engine, existingGameNextStep(engine).command, "existingGameNextStep");
+    assertShips(engine, renderReportMd(report(engine)), "onboard report");
+    assertShips(engine, doneLines(engine, "/x").join("\n"), "onboard done lines");
+    assertShips(engine, `${TRIAL_LINE}\n${NO_TRIAL_LINE}`, "trial lines");
+  });
+}
+
+test("no command or shared skill sends a game project to a command it does not list", () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+  const commands = fs
+    .readdirSync(path.join(ROOT, ".playdreams/commands"))
+    .map((f) => `.playdreams/commands/${f}`);
+  const skills = fs
+    .readdirSync(path.join(ROOT, ".playdreams/skills"))
+    .map((d) => `.playdreams/skills/${d}/SKILL.md`)
+    .filter((rel) => fs.existsSync(path.join(ROOT, rel)));
+  for (const engine of ["godot", "unity"]) {
+    const hidden = commands
+      .filter((rel) => !lists(engine, rel))
+      .map((rel) => path.basename(rel, ".md"));
+    assert.equal(hidden.length, engine === "godot" ? 2 : 3);
+    for (const rel of [...commands.filter((c) => lists(engine, c)), ...skills])
+      assert.deepEqual(
+        commandsIn(read(rel)).filter((c) => hidden.includes(c)),
+        [],
+        `${rel} (${engine})`,
+      );
+  }
+});
+
+test("web: /new-game is offered beside just describing the game, never REQUIRED", () => {
+  const t = nextStepLines({ engine: "web" }).join("\n");
+  assert.match(t, /type: \$new-game, or just say what game you want to make/);
+  assert.doesNotMatch(t, /Start your game \(REQUIRED\)/);
+});
+
+test("web: the track's own command texts name only shipped commands", () => {
+  const track = readTrack(fs, ROOT, "web");
+  for (const [rel, src] of Object.entries(track.seeds)) {
+    const text = fs.readFileSync(path.join(ROOT, ".playdreams/engines/web", src), "utf8");
+    // A web /new-game run in a Godot/Unity project points at that project's flow (/select-engine).
+    assertShips("web", text.replaceAll("/select-engine", ""), rel);
+  }
+});
+
+test("web: a fresh project with no /new-game run can write game files and run smoke/capture", () => {
+  // Not gates: the project-memory hooks never block.
+  const memory = new Set(["memory-routes.mjs", "prompt-record.mjs"]);
+  for (const e of ["Stop", "SubagentStop", "UserPromptSubmit"])
+    for (const c of CHECKS.web[e] ?? [])
+      assert.ok(memory.has(c.file), `the web list has no turn-end or prompt gate: ${c.file}`);
+  const pre = CHECKS.web.PreToolUse;
+  assert.deepEqual(
+    pre.map((c) => c.file).sort(),
+    ["block-secret-reads.mjs", "memory-routes.mjs"],
+    "the checks before a tool on web",
+  );
+
+  const dir = makeTempDir("nsc-fresh-");
+  try {
+    fs.mkdirSync(path.join(dir, ".playdreams"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".playdreams/config.json"), JSON.stringify({ engine: "web" }));
+    const proto = path.join(dir, "prototypes", "space-golf");
+    const calls = [
+      {
+        tool_name: "Write",
+        tool_input: { file_path: path.join(proto, "src/main.ts"), content: "x" },
+      },
+      {
+        tool_name: "Edit",
+        tool_input: {
+          file_path: path.join(proto, "src/main.ts"),
+          old_string: "x",
+          new_string: "y",
+        },
+      },
+      {
+        tool_name: "Bash",
+        tool_input: {
+          command: `node .playdreams/scripts/prototype-registry.mjs new --id space-golf`,
+        },
+      },
+      {
+        tool_name: "Bash",
+        tool_input: { command: `node .playdreams/scripts/run-web-smoke.mjs --dir ${proto}` },
+      },
+      {
+        tool_name: "Bash",
+        tool_input: {
+          command: `node .playdreams/scripts/run-web-capture.mjs --dir ${proto} --label menu`,
+        },
+      },
+    ];
+    for (const call of calls) {
+      for (const { file } of pre.filter((c) => c.tools.test(call.tool_name))) {
+        const r = spawnSync(process.execPath, [path.join(ROOT, ".playdreams/hooks", file)], {
+          cwd: dir,
+          input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: dir, ...call }),
+          env: { ...process.env, HARNESS_PROJECT_DIR: dir },
+          encoding: "utf8",
+          windowsHide: true,
+        });
+        assert.notEqual(r.status, 2, `${call.tool_name} blocked: ${r.stderr}`);
+        assert.doesNotMatch(r.stdout, /"permissionDecision"\s*:\s*"deny"|"decision"\s*:\s*"block"/);
+      }
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

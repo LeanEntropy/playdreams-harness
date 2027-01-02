@@ -1,0 +1,504 @@
+{
+  "codex": "0.179.0",
+  "note": "What Codex 0.179.0 itself made of these patches of a.txt (its own patch tool, run alone inside `codex sandbox` on Windows, 2026-12-26: no model, no session). rejected: Codex refused the patch and changed nothing.",
+  "cases": [
+    {
+      "name": "simple",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+TWO\n*** End Patch",
+      "after": {
+        "a.txt": "one\nTWO\nthree\nfour\ntwo\nfive\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "noAt",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n-two\n+TWO\n*** End Patch",
+      "after": {
+        "a.txt": "one\nTWO\nthree\nfour\ntwo\nfive\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "context",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@ four\n-two\n+TWO\n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\nthree\nfour\nTWO\nfive\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "contextMissing",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@ nine\n-two\n+TWO\n*** End Patch",
+      "rejected": "Failed to find context 'nine'"
+    },
+    {
+      "name": "twoAt",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@ one\n@@ four\n-two\n+TWO\n*** End Patch",
+      "rejected": "Invalid patch hunk on line 4: Unexpected line found in update hunk: '@@ four'. Every line should start with ' ' (context line), '+' (added line), or '-' (removed line)"
+    },
+    {
+      "name": "twoChunks",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n@@\n-five\n+5\n*** End Patch",
+      "after": {
+        "a.txt": "1\ntwo\nthree\nfour\ntwo\n5\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "wrongOrder",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-five\n+5\n@@\n-one\n+1\n*** End Patch",
+      "rejected": "Failed to find expected lines"
+    },
+    {
+      "name": "eof",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+TWO\n*** End of File\n*** End Patch",
+      "rejected": "Failed to find expected lines"
+    },
+    {
+      "name": "eofLast",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n two\n-five\n+5\n*** End of File\n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\nthree\nfour\ntwo\n5\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "addOnly",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n+six\n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\nthree\nfour\ntwo\nfive\nsix\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "addOnlyContext",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@ one\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\nthree\nfour\ntwo\nfive\nx\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "addWithContext",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n+x\n two\n*** End Patch",
+      "after": {
+        "a.txt": "one\nx\ntwo\nthree\nfour\ntwo\nfive\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "noEnd",
+      "before": "one\ntwo",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+TWO\n*** End Patch",
+      "after": {
+        "a.txt": "one\nTWO\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "noEndOther",
+      "before": "one\ntwo",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+ONE\n*** End Patch",
+      "after": {
+        "a.txt": "ONE\ntwo\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "noEndAdd",
+      "before": "one\ntwo",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\nx\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "crlf",
+      "before": "one\r\ntwo\r\nthree\r\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n-two\n+TWO\n+more\n three\n*** End Patch",
+      "after": {
+        "a.txt": "one\r\nTWO\r\nmore\r\nthree\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "crlfNoEnd",
+      "before": "one\r\ntwo",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+ONE\n*** End Patch",
+      "after": {
+        "a.txt": "ONE\r\ntwo\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "crlfAdd",
+      "before": "one\r\ntwo\r\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "one\r\ntwo\r\nx\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "mixed",
+      "before": "one\r\ntwo\nthree\r\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+TWO\n*** End Patch",
+      "after": {
+        "a.txt": "one\r\nTWO\r\nthree\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "mixed2",
+      "before": "one\ntwo\nthree\r\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+TWO\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "one\nTWO\nx\nthree\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "crlfPatch",
+      "before": "one\ntwo\n",
+      "patch": "*** Begin Patch\r\n*** Update File: a.txt\r\n@@\r\n-two\r\n+TWO\r\n*** End Patch",
+      "after": {
+        "a.txt": "one\nTWO\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "trailing",
+      "before": "one  \n  two\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n*** End Patch",
+      "after": {
+        "a.txt": "1\n  two\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "indent",
+      "before": "    one\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n*** End Patch",
+      "after": {
+        "a.txt": "1\ntwo\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "contextSpaces",
+      "before": "one  \ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n-two\n+2\n*** End Patch",
+      "after": {
+        "a.txt": "one  \n2\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "quotes",
+      "before": "it’s – so\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-it's - so\n+ok\n*** End Patch",
+      "after": {
+        "a.txt": "ok\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "blankOld",
+      "before": "one\n\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n\n-two\n+2\n*** End Patch",
+      "after": {
+        "a.txt": "one\n\n2\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "trailingBlank",
+      "before": "one\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n-\n+2\n+\n*** End Patch",
+      "after": {
+        "a.txt": "one\n2\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "blankBetween",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n\n@@\n-five\n+5\n*** End Patch",
+      "after": {
+        "a.txt": "1\ntwo\nthree\nfour\ntwo\n5\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "notThere",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-nine\n+9\n*** End Patch",
+      "rejected": "Failed to find expected lines"
+    },
+    {
+      "name": "missingFile",
+      "before": null,
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+TWO\n*** End Patch",
+      "rejected": "Failed to read file to update"
+    },
+    {
+      "name": "add",
+      "before": null,
+      "patch": "*** Begin Patch\n*** Add File: a.txt\n+x\n+\n+y\n*** End Patch",
+      "after": {
+        "a.txt": "x\n\ny\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "addEmpty",
+      "before": null,
+      "patch": "*** Begin Patch\n*** Add File: a.txt\n*** End Patch",
+      "after": {
+        "a.txt": "",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "addOver",
+      "before": "old\n",
+      "patch": "*** Begin Patch\n*** Add File: a.txt\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "x\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "del",
+      "before": "old\n",
+      "patch": "*** Begin Patch\n*** Delete File: a.txt\n*** End Patch",
+      "after": {
+        "a.txt": null,
+        "b.txt": null
+      }
+    },
+    {
+      "name": "delAll",
+      "before": "old\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-old\n*** End Patch",
+      "after": {
+        "a.txt": "",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "move",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n*** Move to: b.txt\n@@\n one\n-two\n+TWO\n*** End Patch",
+      "after": {
+        "a.txt": null,
+        "b.txt": "one\nTWO\nthree\nfour\ntwo\nfive\n"
+      }
+    },
+    {
+      "name": "moveContextOnly",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n*** Move to: b.txt\n@@\n one\n*** End Patch",
+      "after": {
+        "a.txt": null,
+        "b.txt": "one\ntwo\nthree\nfour\ntwo\nfive\n"
+      }
+    },
+    {
+      "name": "movePure",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n*** Move to: b.txt\n*** End Patch",
+      "rejected": "Invalid patch hunk on line 2: Update file hunk for path 'a.txt' is empty"
+    },
+    {
+      "name": "twice",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n*** Update File: a.txt\n@@\n-1\n+uno\n*** End Patch",
+      "after": {
+        "a.txt": "uno\ntwo\nthree\nfour\ntwo\nfive\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "twiceSame",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n*** Update File: a.txt\n@@\n-five\n+5\n*** End Patch",
+      "after": {
+        "a.txt": "1\ntwo\nthree\nfour\ntwo\n5\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "addThenChange",
+      "before": null,
+      "patch": "*** Begin Patch\n*** Add File: a.txt\n+x\n*** Update File: a.txt\n@@\n-x\n+y\n*** End Patch",
+      "after": {
+        "a.txt": "y\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "delThenAdd",
+      "before": "old\n",
+      "patch": "*** Begin Patch\n*** Delete File: a.txt\n*** Add File: a.txt\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "x\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "twoFiles",
+      "before": "one\ntwo\nthree\nfour\ntwo\nfive\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n*** Add File: b.txt\n+b\n*** End Patch",
+      "after": {
+        "a.txt": "1\ntwo\nthree\nfour\ntwo\nfive\n",
+        "b.txt": "b\n"
+      }
+    },
+    {
+      "name": "emptyFile",
+      "before": "",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "x\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "bom",
+      "before": "﻿one\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+2\n*** End Patch",
+      "after": {
+        "a.txt": "﻿one\n2\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "bomFirst",
+      "before": "﻿one\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n*** End Patch",
+      "rejected": "Failed to find expected lines"
+    },
+    {
+      "name": "repeated",
+      "before": "a\nb\na\nb\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n a\n-b\n+B\n@@\n a\n-b\n+C\n*** End Patch",
+      "after": {
+        "a.txt": "a\nB\na\nC\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "trailingEmptyLines",
+      "before": "one\n\n\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-one\n+1\n*** End Patch",
+      "after": {
+        "a.txt": "1\n\n\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "addAtBlankEnd",
+      "before": "one\n\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n+x\n*** End Patch",
+      "after": {
+        "a.txt": "one\n\nx\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "m1",
+      "before": "one\r\ntwo\nthree\nfour\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n+x\n two\n*** End Patch",
+      "after": {
+        "a.txt": "one\r\nx\r\ntwo\nthree\nfour\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "m2",
+      "before": "one\ntwo\r\nthree\r\nfour\r\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n+x\n two\n*** End Patch",
+      "after": {
+        "a.txt": "one\nx\ntwo\r\nthree\r\nfour\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "m3",
+      "before": "one\ntwo\r\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n+x\n two\n*** End Patch",
+      "after": {
+        "a.txt": "one\nx\ntwo\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "m4",
+      "before": "one\r\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n one\n+x\n two\n*** End Patch",
+      "after": {
+        "a.txt": "one\r\nx\r\ntwo\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "m5",
+      "before": "one\r\ntwo\nthree",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-three\n+x\n+y\n*** End Patch",
+      "after": {
+        "a.txt": "one\r\ntwo\nx\r\ny\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "m6",
+      "before": "one\ntwo\r\nthree\r\nfour\nfive\nsix\r\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-three\n+x\n@@\n-five\n+y\n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\r\nx\nfour\ny\nsix\r\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "tb2",
+      "before": "one\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n-two\n+2\n+\n \n*** End Patch",
+      "after": {
+        "a.txt": "one\n2\n\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "tb3",
+      "before": "one\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n two\n \n+x\n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\n\nx\n",
+        "b.txt": null
+      }
+    },
+    {
+      "name": "tb4",
+      "before": "one\ntwo\n",
+      "patch": "*** Begin Patch\n*** Update File: a.txt\n@@\n two\n+x\n \n*** End Patch",
+      "after": {
+        "a.txt": "one\ntwo\nx\n",
+        "b.txt": null
+      }
+    }
+  ]
+}

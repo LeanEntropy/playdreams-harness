@@ -1,0 +1,54 @@
+{
+  "id": "bpm-music-intro-loop",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_resource": "scripts/audio/level_song.gd",
+    "script_player": "scripts/audio/music_player.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# level_song.gd - Resource defining a song with intro + loop segments\n# The intro plays once, then the loop plays indefinitely.\n# BPM and intro_beats are used to calculate exactly when the loop should start,\n# ensuring the transition happens on a beat boundary.\n\nclass_name LevelSong\nextends Resource\n\n@export var intro: AudioStream  ## Plays once at the start\n@export var loop: AudioStream  ## Loops indefinitely after intro\n@export var bpm: float = 120.0  ## Beats per minute for timing\n@export var intro_beats: float = 8.0  ## Number of beats in the intro\n@export var intro_duration: float = -1.0  ## Override: manual duration in seconds (-1 = auto-calculate)\n\n\n## Calculate intro duration from BPM and beat count\nfunc get_intro_duration() -> float:\n\tif intro_duration > 0.0:\n\t\treturn intro_duration\n\treturn (intro_beats / bpm) * 60.0\n\n\n# ============================================================\n# music_player.gd - Manages intro-to-loop music transitions\n# ============================================================\n# Attach to a node with two AudioStreamPlayer children.\n# Call play_song() with a LevelSong resource to start playback.\n# The intro plays first, then the loop begins after the calculated duration.\n\n# class_name MusicPlayer\n# extends Node\n#\n# @onready var intro_player: AudioStreamPlayer = $IntroPlayer\n# @onready var loop_player: AudioStreamPlayer = $LoopPlayer\n#\n# var _intro_timer := Timer.new()\n# var _current_song: LevelSong = null\n#\n#\n# func _ready() -> void:\n#     add_child(_intro_timer)\n#     _intro_timer.one_shot = true\n#\n#\n# func play_song(song: LevelSong) -> void:\n#     stop()\n#     _current_song = song\n#\n#     intro_player.stream = song.intro\n#     loop_player.stream = song.loop\n#\n#     # Calculate when to start the loop\n#     _intro_timer.wait_time = song.get_intro_duration()\n#     _intro_timer.start()\n#\n#     # Start the intro\n#     intro_player.play()\n#\n#     await _intro_timer.timeout\n#\n#     # Transition to loop\n#     loop_player.play()\n#\n#\n# func stop() -> void:\n#     _intro_timer.stop()\n#     intro_player.stop()\n#     loop_player.stop()\n#     _current_song = null",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "Requires two audio files per song: an intro clip and a loop clip. Export the intro as a non-looping .ogg and the loop as a looping .ogg (set loop = true in the import settings). For testing, any two short audio clips work.",
+  "common_mistakes": [
+    "Loop starts too early or late because intro_beats does not match the actual audio length - verify the beat count in a DAW or music editor. Use intro_duration override for non-standard intros.",
+    "Gap between intro and loop because of audio loading latency - preload both streams. The loop AudioStreamPlayer should have its stream assigned before the intro finishes.",
+    "Loop audio is not set to loop in import settings - in the Godot import dock, enable 'Loop' for the loop .ogg file. Without this, the loop plays once and stops.",
+    "BPM is wrong causing drift over time - the BPM must exactly match the audio file. Even a 1 BPM difference causes noticeable drift after 30 seconds.",
+    "Calling play_song() while a song is already playing causes overlapping audio - always call stop() before starting a new song."
+  ],
+  "verification": {
+    "scene_checks": [
+      "MusicPlayer node has IntroPlayer and LoopPlayer AudioStreamPlayer children",
+      "Loop audio stream has looping enabled in import settings"
+    ],
+    "behavior_checks": [
+      "Intro plays exactly once from the start",
+      "Loop begins at the correct beat boundary after the intro",
+      "Loop repeats indefinitely",
+      "Calling stop() silences both players",
+      "Switching songs stops the previous one cleanly"
+    ],
+    "integration_checks": [
+      "Level selection triggers play_song() with the appropriate LevelSong resource",
+      "Game over or menu transition calls stop()",
+      "Multiple LevelSong resources are configured for different levels/themes"
+    ]
+  },
+  "error_recovery": {
+    "No audio plays": "Check that the LevelSong resource has both intro and loop AudioStreams assigned. Verify the audio bus is not muted.",
+    "Loop never starts": "The intro_timer may not be firing. Check get_intro_duration() returns a positive value. If intro_duration is -1 and bpm is 0, the calculation returns infinity.",
+    "Audio overlaps between songs": "stop() must be called before play_song(). Check that the await does not create a race condition when rapidly switching songs."
+  },
+  "adaptation_guide": [
+    "Add crossfade: Instead of a hard cut, tween intro_player.volume_db to -80 over 0.5s while tweening loop_player.volume_db from -80 to 0.",
+    "Add beat callback: Emit a signal on each beat (every 60.0/bpm seconds) using a repeating timer. Game elements can sync animations to the beat.",
+    "Add dynamic music layers: Use multiple loop AudioStreamPlayers for different intensity layers (calm, action, boss). Fade layers in/out based on game state."
+  ]
+}

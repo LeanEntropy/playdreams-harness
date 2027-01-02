@@ -1,0 +1,13 @@
+{
+  "type":"object","additionalProperties":false,"required":["clipHash","events"],
+  "properties":{
+    "clipHash":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"},
+    "events":{"type":"array","maxItems":128,"items":{
+      "type":"object","additionalProperties":false,"required":["name","seconds"],
+      "properties":{
+        "name":{"type":"string","pattern":"^(footL|footR|splash|paddleIn|paddleOut|blink|sfx:[A-Za-z0-9_.-]{1,48})$"},
+        "seconds":{"type":"number","minimum":0}
+      }
+    }}
+  }
+}

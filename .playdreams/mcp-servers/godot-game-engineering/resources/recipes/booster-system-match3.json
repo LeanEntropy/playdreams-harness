@@ -1,0 +1,63 @@
+{
+  "id": "booster-system-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "booster_system",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/autoload/BoosterManager.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends Node\nclass_name BoosterManagerClass\n## Manages booster inventory and activation state\n\nsignal booster_activated(booster_type: Enums.BoosterType)\nsignal booster_used(booster_type: Enums.BoosterType)\nsignal booster_cancelled()\nsignal inventory_changed()\n\nvar active_booster: Enums.BoosterType = Enums.BoosterType.NONE\nvar inventory: Dictionary = {}\n\nfunc _ready() -> void:\n\t_initialize_inventory()\n\nfunc _initialize_inventory() -> void:\n\tinventory = {\n\t\tEnums.BoosterType.LOLLIPOP_HAMMER: ConfigManager.get_starting_boosters(\"lollipop_hammer\"),\n\t\tEnums.BoosterType.FREE_SWITCH: ConfigManager.get_starting_boosters(\"free_switch\"),\n\t\tEnums.BoosterType.SHUFFLE: ConfigManager.get_starting_boosters(\"shuffle\"),\n\t\tEnums.BoosterType.COLOR_BOMB_START: ConfigManager.get_starting_boosters(\"color_bomb_start\"),\n\t\tEnums.BoosterType.EXTRA_MOVES: ConfigManager.get_starting_boosters(\"extra_moves\"),\n\t}\n\tinventory_changed.emit()\n\nfunc reset_inventory() -> void:\n\t_initialize_inventory()\n\nfunc get_count(booster_type: Enums.BoosterType) -> int:\n\treturn inventory.get(booster_type, 0)\n\nfunc has_booster(booster_type: Enums.BoosterType) -> bool:\n\treturn get_count(booster_type) > 0\n\nfunc add_booster(booster_type: Enums.BoosterType, amount: int = 1) -> void:\n\tinventory[booster_type] = get_count(booster_type) + amount\n\tinventory_changed.emit()\n\nfunc activate_booster(booster_type: Enums.BoosterType) -> bool:\n\tif not ConfigManager.is_booster_enabled(booster_type):\n\t\treturn false\n\tif not has_booster(booster_type):\n\t\treturn false\n\tif active_booster != Enums.BoosterType.NONE:\n\t\treturn false\n\tactive_booster = booster_type\n\tbooster_activated.emit(booster_type)\n\treturn true\n\nfunc use_booster() -> void:\n\tif active_booster == Enums.BoosterType.NONE:\n\t\treturn\n\tinventory[active_booster] = max(0, get_count(active_booster) - 1)\n\tvar used_type := active_booster\n\tactive_booster = Enums.BoosterType.NONE\n\tbooster_used.emit(used_type)\n\tinventory_changed.emit()\n\nfunc cancel_booster() -> void:\n\tif active_booster != Enums.BoosterType.NONE:\n\t\tactive_booster = Enums.BoosterType.NONE\n\t\tbooster_cancelled.emit()\n\nfunc is_booster_active() -> bool:\n\treturn active_booster != Enums.BoosterType.NONE\n\nfunc get_active_booster() -> Enums.BoosterType:\n\treturn active_booster\n\nfunc is_instant_booster(booster_type: Enums.BoosterType) -> bool:\n\treturn booster_type in [Enums.BoosterType.SHUFFLE, Enums.BoosterType.EXTRA_MOVES]\n\nfunc booster_to_string(booster_type: Enums.BoosterType) -> String:\n\tmatch booster_type:\n\t\tEnums.BoosterType.LOLLIPOP_HAMMER: return \"Hammer\"\n\t\tEnums.BoosterType.FREE_SWITCH: return \"Free Switch\"\n\t\tEnums.BoosterType.SHUFFLE: return \"Shuffle\"\n\t\tEnums.BoosterType.COLOR_BOMB_START: return \"Color Bomb\"\n\t\tEnums.BoosterType.EXTRA_MOVES: return \"+5 Moves\"\n\t\t_: return \"None\"",
+  "project_godot_config": {
+    "autoload": {
+      "BoosterManager": "*res://scripts/autoload/BoosterManager.gd"
+    }
+  },
+  "signal_connections": [
+    { "signal": "booster_activated", "from": "BoosterManager", "to": "Main", "method_signature": "func _on_booster_activated(booster_type: Enums.BoosterType) -> void" },
+    { "signal": "booster_used", "from": "BoosterManager", "to": "Main", "method_signature": "func _on_booster_used(booster_type: Enums.BoosterType) -> void" },
+    { "signal": "booster_cancelled", "from": "BoosterManager", "to": "Main", "method_signature": "func _on_booster_cancelled() -> void" },
+    { "signal": "inventory_changed", "from": "BoosterManager", "to": "Main", "method_signature": "func _update_booster_ui() -> void" }
+  ],
+  "depends_on": [
+    "enums-shared-match3",
+    "config-system-match3"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. BoosterManager is pure state management. Visual booster buttons are in the Main scene UI.",
+  "common_mistakes": [
+    "Calling use_booster() without first calling activate_booster() - the active_booster will be NONE and nothing happens",
+    "Not cancelling active booster when switching to a different one - must cancel first, then activate new one",
+    "Forgetting to call reset_inventory() when starting a new game/level - old inventory persists",
+    "Consuming inventory on activate instead of use - inventory should only decrement when the booster effect actually triggers"
+  ],
+  "verification": {
+    "scene_checks": [
+      "BoosterManager.gd is registered as autoload in project.godot"
+    ],
+    "behavior_checks": [
+      "activate_booster() returns false if booster is disabled, count is 0, or another booster is already active",
+      "use_booster() decrements inventory and clears active_booster atomically",
+      "cancel_booster() restores state without consuming inventory",
+      "Inventory counts never go below 0"
+    ],
+    "integration_checks": [
+      "GameBoard checks BoosterManager.is_booster_active() before normal click handling",
+      "Main UI updates button states and labels on inventory_changed signal",
+      "ConfigManager.is_booster_enabled() gates which boosters can be activated"
+    ]
+  },
+  "error_recovery": {
+    "Booster does not activate when clicked": "Check ConfigManager.is_booster_enabled() for the type. Verify inventory has count > 0. Ensure no other booster is already active (cancel first).",
+    "Booster consumed but effect did not trigger": "The use_booster() call must happen inside the effect handler (e.g., _use_lollipop_hammer), not the button callback. If the handler errors out before use_booster(), the booster is not consumed.",
+    "Inventory shows wrong count after level restart": "Ensure reset_inventory() is called at the start of each level. It re-reads starting counts from ConfigManager."
+  },
+  "adaptation_guide": [
+    "Add new booster types by extending BoosterType enum, adding config flags in GameConfig, implementing the effect in GameBoard._handle_booster_click(), and adding a UI button.",
+    "Add booster persistence across levels by storing inventory in a Dictionary that survives reset_inventory(), or save to a JSON file between sessions.",
+    "Add booster purchase UI by calling add_booster() from a shop dialog - the inventory_changed signal will automatically update the UI."
+  ]
+}

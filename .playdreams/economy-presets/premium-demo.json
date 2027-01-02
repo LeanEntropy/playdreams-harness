@@ -1,0 +1,155 @@
+{
+  "version": 2,
+  "currencies": [
+    {
+      "id": "coins",
+      "kind": "soft",
+      "start": 0
+    }
+  ],
+  "faucets": [
+    {
+      "id": "win-reward",
+      "currency": "coins",
+      "amount": {
+        "value": 20,
+        "source": "assumption"
+      },
+      "per": "level_complete"
+    }
+  ],
+  "drains": [
+    {
+      "id": "upgrade",
+      "currency": "coins",
+      "amount": {
+        "value": 300,
+        "source": "assumption"
+      },
+      "per": "tier_advance",
+      "optional": false
+    }
+  ],
+  "segments": [
+    {
+      "id": "f2p",
+      "share": {
+        "value": 0.9,
+        "source": "assumption",
+        "note": "demo players who never unlock the full game"
+      },
+      "sessionsPerDay": {
+        "value": 1.5,
+        "source": "assumption"
+      },
+      "minutesPerSession": {
+        "value": 20,
+        "source": "assumption"
+      },
+      "iap": null
+    },
+    {
+      "id": "buyer",
+      "share": {
+        "value": 0.1,
+        "source": "assumption",
+        "note": "demo-to-full conversion"
+      },
+      "sessionsPerDay": {
+        "value": 1.5,
+        "source": "assumption"
+      },
+      "minutesPerSession": {
+        "value": 30,
+        "source": "assumption"
+      },
+      "iap": {
+        "packId": "full-game",
+        "propensityPerDay": {
+          "value": 0.15,
+          "source": "assumption",
+          "note": "daily unlock hazard: ~48% of buyers convert by D4, ~99% by D30"
+        }
+      }
+    }
+  ],
+  "monetization": {
+    "iapCatalog": [
+      {
+        "id": "full-game",
+        "usd": 14.99,
+        "oneTime": true,
+        "grants": []
+      }
+    ]
+  },
+  "horizonDays": 30,
+  "progression": {
+    "unit": "level",
+    "tiers": [
+      {
+        "upTo": 10,
+        "winRate": {
+          "value": 0.8,
+          "source": "assumption",
+          "note": "the free demo slice"
+        },
+        "minutesPerAttempt": {
+          "value": 6,
+          "source": "assumption"
+        }
+      },
+      {
+        "upTo": 40,
+        "winRate": {
+          "value": 0.7,
+          "source": "assumption"
+        },
+        "minutesPerAttempt": {
+          "value": 8,
+          "source": "assumption"
+        }
+      },
+      {
+        "upTo": 10000,
+        "winRate": {
+          "value": 0.65,
+          "source": "assumption"
+        },
+        "minutesPerAttempt": {
+          "value": 8,
+          "source": "assumption"
+        }
+      }
+    ]
+  },
+  "churn": {
+    "baseline": {
+      "d1": {
+        "value": 0.35,
+        "source": "assumption"
+      },
+      "d7": {
+        "value": 0.15,
+        "source": "assumption"
+      },
+      "d30": {
+        "value": 0.06,
+        "source": "assumption"
+      }
+    },
+    "grindWallMinutes": 600
+  },
+  "thresholds": {
+    "starvedDays": 2,
+    "inflationMultiple": 20
+  },
+  "meta": {
+    "archetype": "premium-demo",
+    "genreId": "premium-demo",
+    "features": [],
+    "kbVersion": 1,
+    "composedAt": "2026-10-14T14:35:18.397Z",
+    "generatedFrom": "economy-kb"
+  }
+}

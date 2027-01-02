@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "shots": [
+    {
+      "id": "hero",
+      "doc": "The review framing: arena centred, third-person chase pose from TUNING.camera. Change this and every past capture stops being comparable.",
+      "camera": { "pos": [0, 12, 13], "look": [0, 0.4, 0], "fov": 55 },
+      "viewport": { "width": 1280, "height": 720 },
+      "dpr": 1,
+      "simTimeMs": 1000,
+      "input": "frozen"
+    },
+    {
+      "id": "top-down",
+      "doc": "Layout/readability check — straight down on the arena. Camera-posed, so it needs __GAME_TEST__.applyShot.",
+      "camera": { "pos": [0, 26, 0.001], "look": [0, 0, 0], "fov": 55 },
+      "viewport": { "width": 1280, "height": 720 },
+      "dpr": 1,
+      "simTimeMs": 1000,
+      "input": "frozen"
+    },
+    {
+      "id": "mobile",
+      "doc": "Camera-independent: the default framing at a mobile viewport and DPR. Works on any template, applyShot or not.",
+      "viewport": { "width": 390, "height": 844 },
+      "dpr": 3,
+      "simTimeMs": 1000,
+      "input": "frozen"
+    }
+  ]
+}

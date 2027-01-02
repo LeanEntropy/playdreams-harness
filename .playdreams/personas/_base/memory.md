@@ -1,0 +1,1 @@
+What this project taught you arrives in your `AGENT MEMORY` block, chosen for your task (at dispatch, on adoption, when the task changes): read it before deciding, look up the rest with the command it names; verify files on disk first. Your log (`{{role.log}}`) holds decisions, not lessons.

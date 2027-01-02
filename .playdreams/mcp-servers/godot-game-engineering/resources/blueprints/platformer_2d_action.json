@@ -1,0 +1,153 @@
+{
+  "genre_id": "platformer_2d_action",
+  "game_design_genre_id": "casual/arcade/platformer",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "platformer-movement-velocity",
+      "role": "Player CharacterBody2D with velocity-based movement, coyote time, jump buffering, wall slide"
+    },
+    {
+      "id": "coyote-time-jump-buffering",
+      "role": "Platformer feel polish: coyote time after leaving ledge, jump buffer before landing"
+    },
+    {
+      "id": "invincibility-frames",
+      "role": "Player damage system with iframe timer, knockback, and visual flash feedback"
+    },
+    {
+      "id": "main-menu-signal-navigation",
+      "role": "Main menu with signal-driven screen navigation (play, settings, credits, quit)"
+    },
+    {
+      "id": "settings-screen-full",
+      "role": "Settings screen with volume sliders (3-bus audio), CRT toggle, vsync, fullscreen"
+    },
+    {
+      "id": "collectible-magnet-system",
+      "role": "Physics-based collectibles with magnet pull radius and score tracking"
+    }
+  ],
+  "collision_layers": {
+    "player": 1,
+    "static_geometry": 2,
+    "movable_geometry": 3,
+    "projectiles": 4,
+    "enemies": 5,
+    "collectibles": 6,
+    "oneway_platforms": 7,
+    "enemy_projectiles": 8
+  },
+  "input_actions": {
+    "left": {
+      "keyboard": "A, Left Arrow",
+      "description": "Move player left"
+    },
+    "right": {
+      "keyboard": "D, Right Arrow",
+      "description": "Move player right"
+    },
+    "up": {
+      "keyboard": "W, Up Arrow",
+      "description": "Look up / climb"
+    },
+    "down": {
+      "keyboard": "S, Down Arrow",
+      "description": "Drop through one-way platform"
+    },
+    "jump": {
+      "keyboard": "Space, Z",
+      "description": "Jump (supports coyote time + buffer)"
+    },
+    "fire": {
+      "keyboard": "X, K, Shift",
+      "description": "Attack / fire projectile"
+    },
+    "menu": {
+      "keyboard": "Escape",
+      "description": "Open pause menu"
+    }
+  },
+  "physics": {
+    "gravity": 400.0,
+    "jump_velocity": -300.0,
+    "move_speed": 200.0,
+    "coyote_time": 0.1,
+    "jump_buffer_time": 0.1,
+    "iframe_duration": 1.0,
+    "notes": "2D physics with CharacterBody2D. Gravity set in project settings. One-way platforms use layer 7."
+  },
+  "autoloads": {
+    "Signals": {
+      "path": "*res://autoloads/signals.gd",
+      "purpose": "Global signal bus for scene_change, player_died, menu_screen_requested"
+    },
+    "GameState": {
+      "path": "*res://autoloads/game_state.gd",
+      "purpose": "Tracks score, lives, current_stage, time, paused state"
+    },
+    "Settings": {
+      "path": "*res://autoloads/settings.gd",
+      "purpose": "Persistent settings (volume, CRT, vsync) via ConfigFile"
+    },
+    "MusicPlayer": {
+      "path": "*res://autoloads/music_player.gd",
+      "purpose": "Background music with crossfade between tracks"
+    },
+    "SoundPool": {
+      "path": "*res://autoloads/sound_pool.gd",
+      "purpose": "Pooled SFX playback to avoid AudioStreamPlayer limit"
+    }
+  },
+  "build_order": [
+    "main-menu-signal-navigation",
+    "settings-screen-full",
+    "platformer-movement-velocity",
+    "coyote-time-jump-buffering",
+    "invincibility-frames",
+    "collectible-magnet-system"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "window_width_override": 960,
+    "window_height_override": 540,
+    "stretch_mode": "canvas_items",
+    "texture_filter": "nearest",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node\n\n@onready var game_scene: PackedScene = preload(\"res://scenes/game.tscn\")\n@onready var current_scene: Node = null\n\nfunc _ready() -> void:\n\tSignals.scene_change_triggered.connect(_on_scene_change)\n\tSignals.play_game_requested.connect(_on_play_game)\n\tSignals.exit_game_requested.connect(_on_exit_game)\n\t_load_main_menu()\n\nfunc _load_main_menu() -> void:\n\t_clear_current_scene()\n\tvar menu := preload(\"res://scenes/ui/main_menu.tscn\").instantiate()\n\tadd_child(menu)\n\tcurrent_scene = menu\n\nfunc _on_play_game() -> void:\n\t_clear_current_scene()\n\tvar game := game_scene.instantiate()\n\tadd_child(game)\n\tcurrent_scene = game\n\tGameState.reset_game_state()\n\nfunc _on_scene_change(_new_scene: int) -> void:\n\t_load_main_menu()\n\nfunc _on_exit_game() -> void:\n\tget_tree().quit()\n\nfunc _clear_current_scene() -> void:\n\tif current_scene and is_instance_valid(current_scene):\n\t\tcurrent_scene.queue_free()\n\t\tcurrent_scene = null",
+    "scene_hierarchy": {
+      "Main (Node)": [
+        "MainMenu (instance) or GameScene (instance) - swapped by scene manager"
+      ],
+      "GameScene (Node2D)": [
+        "Level (Node2D) -> TileMapLayer, Collectibles, Enemies",
+        "Player (CharacterBody2D) -> AnimatedSprite2D, CollisionShape2D, HurtboxArea2D, IFrameTimer",
+        "Camera2D (follows player)",
+        "CanvasLayer -> HUD (score, lives, time)",
+        "PauseMenu (CanvasLayer)"
+      ],
+      "MainMenu (Control)": [
+        "Background (TextureRect)",
+        "VBoxContainer -> PlayButton, SettingsButton, CreditsButton, QuitButton",
+        "SettingsScreen (instance)",
+        "CreditsScreen (instance)"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Forgetting move_and_slide() after setting velocity - player will not move",
+    "Using _process() instead of _physics_process() for movement - causes jittery physics",
+    "Not resetting coyote timer when landing - allows infinite coyote jumps",
+    "Applying gravity while on floor - causes jitter on slopes",
+    "Not using call_deferred when freeing nodes during physics callbacks"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "$schema": "taxonomy-schema.json",
+  "version": "1.0.0",
+  "description": "Godot build error taxonomy for PlayDreams Silent Build Analyzer",
+  "categories": {
+    "gdscript": {
+      "id": "gdscript",
+      "displayName": "GDScript Errors",
+      "description": "Errors in GDScript code syntax, semantics, or runtime behavior",
+      "severity": "high",
+      "errors": {
+        "parse-error": {
+          "id": "gdscript/parse-error",
+          "displayName": "Parse Error",
+          "file": "gdscript/parse-error.md",
+          "patterns": ["Parse Error:", "Unexpected token", "Expected"],
+          "severity": "high"
+        },
+        "type-error": {
+          "id": "gdscript/type-error",
+          "displayName": "Type Error",
+          "file": "gdscript/type-error.md",
+          "patterns": ["Cannot convert", "Invalid type", "Type mismatch"],
+          "severity": "high"
+        },
+        "missing-function": {
+          "id": "gdscript/missing-function",
+          "displayName": "Missing Function",
+          "file": "gdscript/missing-function.md",
+          "patterns": [
+            "Cannot find function",
+            "Method not found",
+            "Invalid call"
+          ],
+          "severity": "high"
+        },
+        "undefined-variable": {
+          "id": "gdscript/undefined-variable",
+          "displayName": "Undefined Variable",
+          "file": "gdscript/undefined-variable.md",
+          "patterns": [
+            "Identifier not declared",
+            "not declared in the current scope"
+          ],
+          "severity": "high"
+        },
+        "invalid-operand": {
+          "id": "gdscript/invalid-operand",
+          "displayName": "Invalid Operand",
+          "file": "gdscript/invalid-operand.md",
+          "patterns": ["Invalid operand", "Cannot apply operator"],
+          "severity": "medium"
+        }
+      }
+    },
+    "export": {
+      "id": "export",
+      "displayName": "Export Errors",
+      "description": "Errors during the Godot web export process",
+      "severity": "critical",
+      "errors": {
+        "missing-template": {
+          "id": "export/missing-template",
+          "displayName": "Missing Export Template",
+          "file": "export/missing-template.md",
+          "patterns": [
+            "Missing export template",
+            "Export template not found",
+            "No export template"
+          ],
+          "severity": "critical"
+        },
+        "resource-not-found": {
+          "id": "export/resource-not-found",
+          "displayName": "Resource Not Found",
+          "file": "export/resource-not-found.md",
+          "patterns": [
+            "Resource not found",
+            "Failed to load resource",
+            "Cannot open file"
+          ],
+          "severity": "high"
+        },
+        "invalid-preset": {
+          "id": "export/invalid-preset",
+          "displayName": "Invalid Export Preset",
+          "file": "export/invalid-preset.md",
+          "patterns": ["Export preset", "Invalid preset", "Preset not found"],
+          "severity": "high"
+        }
+      }
+    },
+    "scene": {
+      "id": "scene",
+      "displayName": "Scene Errors",
+      "description": "Errors in scene structure, node references, or dependencies",
+      "severity": "high",
+      "errors": {
+        "missing-node": {
+          "id": "scene/missing-node",
+          "displayName": "Missing Node",
+          "file": "scene/missing-node.md",
+          "patterns": [
+            "Node not found",
+            "Invalid node path",
+            "Cannot find node"
+          ],
+          "severity": "high"
+        },
+        "invalid-reference": {
+          "id": "scene/invalid-reference",
+          "displayName": "Invalid Reference",
+          "file": "scene/invalid-reference.md",
+          "patterns": [
+            "Invalid external reference",
+            "Broken reference",
+            "External resource"
+          ],
+          "severity": "high"
+        },
+        "circular-dependency": {
+          "id": "scene/circular-dependency",
+          "displayName": "Circular Dependency",
+          "file": "scene/circular-dependency.md",
+          "patterns": [
+            "Circular reference",
+            "Cyclic dependency",
+            "Circular dependency"
+          ],
+          "severity": "high"
+        }
+      }
+    },
+    "resource": {
+      "id": "resource",
+      "displayName": "Resource Errors",
+      "description": "Errors with missing, invalid, or conflicting resources",
+      "severity": "medium",
+      "errors": {
+        "missing-asset": {
+          "id": "resource/missing-asset",
+          "displayName": "Missing Asset",
+          "file": "resource/missing-asset.md",
+          "patterns": ["Asset not found", "Missing file", "Cannot load"],
+          "severity": "medium"
+        },
+        "uid-conflict": {
+          "id": "resource/uid-conflict",
+          "displayName": "UID Conflict",
+          "file": "resource/uid-conflict.md",
+          "patterns": ["UID conflict", "Duplicate UID", "uid://"],
+          "severity": "medium"
+        }
+      }
+    },
+    "project": {
+      "id": "project",
+      "displayName": "Project Errors",
+      "description": "Errors with project configuration or setup",
+      "severity": "high",
+      "errors": {
+        "missing-main-scene": {
+          "id": "project/missing-main-scene",
+          "displayName": "Missing Main Scene",
+          "file": "project/missing-main-scene.md",
+          "patterns": ["No main scene", "Main scene not set", "run/main_scene"],
+          "severity": "high"
+        },
+        "invalid-settings": {
+          "id": "project/invalid-settings",
+          "displayName": "Invalid Project Settings",
+          "file": "project/invalid-settings.md",
+          "patterns": [
+            "Invalid project",
+            "project.godot",
+            "Configuration error"
+          ],
+          "severity": "high"
+        },
+        "godot-version-mismatch": {
+          "id": "project/godot-version-mismatch",
+          "displayName": "Godot Version Mismatch",
+          "file": "project/godot-version-mismatch.md",
+          "patterns": ["version mismatch", "Godot version", "config_version"],
+          "severity": "medium"
+        }
+      }
+    }
+  },
+  "metadata": {
+    "totalCategories": 5,
+    "totalErrors": 16,
+    "lastUpdated": "2026-01-12",
+    "godotVersion": "4.5.1"
+  }
+}

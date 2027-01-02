@@ -1,0 +1,126 @@
+{
+  "genre_id": "fps_platformer_3d",
+  "game_design_genre_id": "mid-core/shooter/classic-fps-tps",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "platformer-movement-velocity",
+      "role": "3D FPS CharacterBody3D with WASD, mouse look, air control, coyote time, and wallride detection"
+    },
+    {
+      "id": "component-combat-hitbox-hurtbox",
+      "role": "HealthComponent + HurtboxArea3D pattern for taking and dealing damage with signals"
+    }
+  ],
+  "collision_layers": {
+    "level": 1,
+    "hurtboxes": 2,
+    "player": 3,
+    "pickups": 4
+  },
+  "input_actions": {
+    "ui_left": {
+      "keyboard": "A, Left Arrow",
+      "description": "Strafe left"
+    },
+    "ui_right": {
+      "keyboard": "D, Right Arrow",
+      "description": "Strafe right"
+    },
+    "ui_up": {
+      "keyboard": "W, Up Arrow",
+      "description": "Move forward"
+    },
+    "ui_down": {
+      "keyboard": "S, Down Arrow",
+      "description": "Move backward"
+    },
+    "shoot": {
+      "mouse": "Left Click",
+      "description": "Fire weapon"
+    },
+    "reload": {
+      "keyboard": "R",
+      "description": "Reload weapon"
+    },
+    "boost": {
+      "keyboard": "W (double tap or hold)",
+      "description": "Activate speed boost"
+    },
+    "crouch": {
+      "keyboard": "Ctrl, Shift",
+      "description": "Crouch / slide"
+    }
+  },
+  "physics": {
+    "gravity": 29.4,
+    "jump_velocity": -12.0,
+    "move_speed": 10.0,
+    "air_control": 0.3,
+    "wallride_gravity_multiplier": 0.3,
+    "notes": "3D FPS with Forward Plus renderer. High gravity (29.4) for snappy platforming feel. Wallride reduces gravity while player is against wall and moving forward. State commons pattern shares behaviors across states."
+  },
+  "autoloads": {
+    "MusicManager": {
+      "path": "*res://globals/autoloads/music/music_manager.tscn",
+      "purpose": "Background music with crossfade between level tracks"
+    },
+    "OptionsManager": {
+      "path": "*res://globals/autoloads/options/options_manager.tscn",
+      "purpose": "Comprehensive settings: sensitivity, FOV, volume per bus, video quality, keybinds"
+    }
+  },
+  "build_order": [
+    "platformer-movement-velocity",
+    "component-combat-hitbox-hurtbox"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "window_width_override": 1152,
+    "window_height_override": 648,
+    "stretch_mode": "canvas_items",
+    "renderer": "forward_plus"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main_menu.tscn",
+    "main_scene_script": "extends Control\n\n@onready var play_button: Button = %PlayButton\n@onready var options_button: Button = %OptionsButton\n@onready var quit_button: Button = %QuitButton\n@onready var options_panel: Control = %OptionsPanel\n\nfunc _ready() -> void:\n\tInput.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)\n\tplay_button.pressed.connect(_on_play)\n\toptions_button.pressed.connect(_on_options)\n\tquit_button.pressed.connect(_on_quit)\n\tif OptionsManager.is_loaded:\n\t\t_apply_settings()\n\telse:\n\t\tawait OptionsManager.settings_loaded\n\t\t_apply_settings()\n\nfunc _apply_settings() -> void:\n\tOptionsManager.apply_all()\n\nfunc _on_play() -> void:\n\tget_tree().change_scene_to_file(\"res://scenes/level_01.tscn\")\n\nfunc _on_options() -> void:\n\toptions_panel.visible = !options_panel.visible\n\nfunc _on_quit() -> void:\n\tget_tree().quit()",
+    "scene_hierarchy": {
+      "MainMenu (Control)": [
+        "Background (TextureRect)",
+        "VBoxContainer -> PlayButton, OptionsButton, QuitButton",
+        "OptionsPanel (Control) -> SensitivitySlider, FOVSlider, VolumeSliders, QualityDropdown"
+      ],
+      "Level (Node3D)": [
+        "Environment (WorldEnvironment, DirectionalLight3D)",
+        "LevelGeometry (Node3D) -> CSG/MeshInstance3D, StaticBody3D colliders",
+        "Player (CharacterBody3D) [fps movement]",
+        "  Head (Node3D) -> Camera3D (with FOV from OptionsManager)",
+        "  GunManager (Node3D) -> CurrentGun (MeshInstance3D + AnimationPlayer)",
+        "  CollisionShape3D",
+        "  HurtboxArea3D [component-combat-hitbox-hurtbox]",
+        "  HealthComponent (Node)",
+        "Enemies (Node3D) -> Enemy instances with AI + HurtboxArea3D",
+        "Pickups (Node3D) -> HealthPickup, AmmoPickup",
+        "HUD (CanvasLayer) -> Crosshair, HealthBar, AmmoCounter, BoostMeter"
+      ],
+      "Player States": [
+        "GROUND: Full movement, can jump, can shoot, can crouch",
+        "AIR: Air control active (reduced), can shoot, coyote time check",
+        "WALLRIDE: Reduced gravity, must be moving forward + against wall, can jump off",
+        "BOOST: Increased speed, meter drains, regenerates when not boosting"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not capturing mouse on level start - cursor visible during gameplay",
+    "Wallride activating on floor - check is_on_wall() AND NOT is_on_floor()",
+    "Gun raycast hitting player's own collision - set gun raycast to exclude player layer",
+    "Air control too high (1.0) makes movement feel floaty - keep at 0.2-0.4",
+    "Boost meter not regenerating when empty - use a separate regen timer that starts when meter hits 0"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "game-over-screen"
+  ]
+}

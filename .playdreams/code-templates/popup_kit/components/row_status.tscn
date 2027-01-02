@@ -1,0 +1,67 @@
+[gd_scene load_steps=4 format=3 uid="uid://cpkrowstatus00"]
+
+[ext_resource type="Script" path="res://ui/popup_kit/components/row_status.gd" id="1_rs"]
+[ext_resource type="PackedScene" uid="uid://cpkthemedicon0" path="res://ui/popup_kit/components/themed_icon.tscn" id="2_icon"]
+[ext_resource type="PackedScene" uid="uid://cpknavbutton0" path="res://ui/popup_kit/components/nav_button.tscn" id="3_nav"]
+
+[node name="RowStatus" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 79)
+theme_type_variation = &"PopupRow"
+script = ExtResource("1_rs")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 0
+
+[node name="HBox" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Icon" parent="Margin/HBox" instance=ExtResource("2_icon")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="Label" type="Label" parent="Margin/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"PopupRowLabel"
+text = "Row"
+vertical_alignment = 1
+
+[node name="Nav" parent="Margin/HBox" instance=ExtResource("3_nav")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Owned" type="HBoxContainer" parent="Margin/HBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="OwnedLabel" type="Label" parent="Margin/HBox/Owned"]
+layout_mode = 2
+size_flags_vertical = 1
+mouse_filter = 2
+theme_type_variation = &"PopupOwned"
+text = "Owned"
+vertical_alignment = 1
+
+[node name="OwnedCheck" parent="Margin/HBox/Owned" instance=ExtResource("2_icon")]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+size_flags_vertical = 4
+icon_role = &"check"
+tint_key = &"owned_color"

@@ -1,0 +1,51 @@
+{
+  "id": "game-config-resource",
+  "source": "PlayDreams original",
+  "confidence": "verified",
+  "system": "game_config",
+  "genre_id": "puzzle_mahjong_solitaire",
+  "last_updated": "2026-03-13",
+  "file_paths": {
+    "script": "scripts/config/GameConfig.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends Resource\nclass_name GameConfig\n## Configuration resource for Mahjong Solitaire game settings\n\n# =============================================================================\n# BOARD LAYOUT\n# =============================================================================\n@export var default_layout: String = \"classic\"\n@export var max_layers: int = 5\n@export var board_offset: Vector2 = Vector2(40, 80)\n\n# =============================================================================\n# TILE DIMENSIONS\n# =============================================================================\n@export var tile_width: int = 64\n@export var tile_height: int = 80\n@export var tile_depth_offset: int = 4\n@export var tile_spacing: int = 2\n\n# =============================================================================\n# GAME RULES\n# =============================================================================\n@export var shuffle_limit: int = 3\n@export var hint_limit: int = 5\n@export var undo_limit: int = 3\n@export var time_limit_seconds: float = 0.0  ## 0 = no time limit\n@export var allow_bonus_suit_wildcard: bool = true\n\n# =============================================================================\n# SCORING\n# =============================================================================\n@export var score_per_match: int = 100\n@export var combo_bonus: int = 50\n@export var combo_window_seconds: float = 3.0\n@export var time_bonus_multiplier: float = 1.5\n@export var hint_penalty: int = 25\n@export var undo_penalty: int = 10\n\n# =============================================================================\n# ANIMATION TIMINGS\n# =============================================================================\n@export var tile_flip_duration: float = 0.2\n@export var tile_remove_duration: float = 0.4\n@export var tile_select_scale: float = 1.08\n@export var tile_hover_scale: float = 1.04\n@export var hint_pulse_duration: float = 0.8\n@export var match_windup_duration: float = 0.15\n@export var match_fly_duration: float = 0.3\n@export var shuffle_duration: float = 0.6\n\n# =============================================================================\n# VISUAL\n# =============================================================================\n@export var selected_tint: Color = Color(1.0, 1.0, 0.7, 1.0)\n@export var blocked_tint: Color = Color(0.6, 0.6, 0.6, 1.0)\n@export var hint_tint: Color = Color(0.7, 1.0, 0.7, 1.0)\n@export var layer_shadow_color: Color = Color(0.0, 0.0, 0.0, 0.15)\n\n# =============================================================================\n# DIFFICULTY PRESETS\n# =============================================================================\nenum Difficulty { EASY, NORMAL, HARD }\n\nstatic func create_preset(difficulty: Difficulty) -> GameConfig:\n\tvar cfg := GameConfig.new()\n\tmatch difficulty:\n\t\tDifficulty.EASY:\n\t\t\tcfg.shuffle_limit = 5\n\t\t\tcfg.hint_limit = 10\n\t\t\tcfg.undo_limit = 5\n\t\t\tcfg.time_limit_seconds = 0.0\n\t\t\tcfg.allow_bonus_suit_wildcard = true\n\t\tDifficulty.NORMAL:\n\t\t\tcfg.shuffle_limit = 3\n\t\t\tcfg.hint_limit = 5\n\t\t\tcfg.undo_limit = 3\n\t\t\tcfg.time_limit_seconds = 0.0\n\t\t\tcfg.allow_bonus_suit_wildcard = true\n\t\tDifficulty.HARD:\n\t\t\tcfg.shuffle_limit = 1\n\t\t\tcfg.hint_limit = 2\n\t\t\tcfg.undo_limit = 1\n\t\t\tcfg.time_limit_seconds = 300.0\n\t\t\tcfg.allow_bonus_suit_wildcard = false\n\treturn cfg\n\nfunc get_tile_visual_size() -> Vector2:\n\treturn Vector2(tile_width, tile_height)\n\nfunc get_tile_cell_size() -> Vector2:\n\treturn Vector2(tile_width + tile_spacing, tile_height + tile_spacing)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [
+    "shared-enums-mahjong"
+  ],
+  "required_assets": [],
+  "asset_fallback": "No assets required. GameConfig is a pure data Resource with sensible defaults for all properties.",
+  "common_mistakes": [
+    "Using @export on enum types without registering the enum in a global class - use Enums.TileSuit instead of local enums for cross-script compatibility",
+    "Setting time_limit_seconds to a negative value instead of 0 for unlimited time - always check time_limit_seconds > 0.0 before enabling the timer",
+    "Forgetting that .tres resource files must be saved after changing @export defaults in the script - the .tres stores overrides, not the script defaults"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GameConfig.gd exists at scripts/config/GameConfig.gd with class_name GameConfig",
+      "GameConfig extends Resource (not Node or RefCounted)"
+    ],
+    "behavior_checks": [
+      "create_preset(Difficulty.EASY) returns config with higher limits than NORMAL",
+      "get_tile_visual_size() returns Vector2(tile_width, tile_height)",
+      "get_tile_cell_size() includes tile_spacing in both dimensions"
+    ],
+    "integration_checks": [
+      "ConfigManager or GameManager loads GameConfig from .tres or creates default with GameConfig.new()",
+      "All tile rendering code uses GameConfig dimensions instead of hardcoded values",
+      "Scoring system reads score_per_match and combo_bonus from GameConfig"
+    ]
+  },
+  "error_recovery": {
+    "GameConfig resource fails to load": "GameConfig.new() provides sensible defaults for all properties. Ensure the .tres file is a valid Godot resource with type GameConfig.",
+    "Difficulty preset returns unexpected values": "Verify the Difficulty enum matches the match statement cases. Add a default/wildcard case that returns NORMAL settings."
+  },
+  "adaptation_guide": [
+    "Add new configurable parameters by adding @export vars with defaults. All existing code should use the config object, so new properties are immediately available in the inspector.",
+    "Create themed configs by saving multiple .tres files (e.g., game_config_classic.tres, game_config_speed.tres) and loading the appropriate one based on game mode selection.",
+    "Add per-layout difficulty scaling by adding a Dictionary mapping layout names to difficulty multipliers that adjust scoring and limits."
+  ]
+}

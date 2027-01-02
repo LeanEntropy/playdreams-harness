@@ -1,0 +1,75 @@
+{
+  "id": "shadertoy-2d-flow",
+  "source": "shadertoy.com",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-04-14",
+  "license": "MIT + BSD",
+  "license_text_excerpt": "2D Vector Field Flow: MIT by Morgan McGuire (2014). Value Noise 1D/2D/3D: BSD by Morgan McGuire. Both permissive for commercial use.",
+  "license_verified_date": "2026-04-14",
+  "original_author": "Morgan McGuire",
+  "shadertoy_url": "https://www.shadertoy.com/view/4s23DG (vector field) + 4dS3Wd (value noise)",
+  "port_notes": "Vector field flow visualization for wind, currents, magical auras. Plus Morgan McGuire's value noise (a BSD alternative to iq's MIT version). Both single-pass, web-safe.",
+  "file_paths": {
+    "shader": "shaders/shadertoy_flow.gdshader",
+    "script": "scripts/visual/flow_rect.gd"
+  },
+  "scene_tree": {
+    "type": "ColorRect",
+    "name": "FlowRect",
+    "properties": {
+      "anchors_preset": 15,
+      "mouse_filter": 2
+    },
+    "notes": "Use as overlay for wind/current visualization on gameplay layers, or as standalone background for magical/supernatural scenes."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# shadertoy_flow.gdshader - Morgan McGuire flow + noise utilities\n# Sources: per-function attribution preserved in shader source below\n# Licenses: MIT (vector field flow), BSD (value noise)\n#\n# 2 effects selectable via flow_type uniform:\n#   0 = vector field flow (https://www.shadertoy.com/view/4s23DG)\n#   1 = value noise demo  (https://www.shadertoy.com/view/4dS3Wd)\n#\n# --- SHADER CODE (save as shadertoy_flow.gdshader) ---\n# shader_type canvas_item;\n#\n# uniform int flow_type : hint_range(0, 1) = 0;\n# uniform float scale : hint_range(0.5, 16.0) = 4.0;\n# uniform float time_speed : hint_range(-2.0, 2.0) = 0.5;\n# uniform float flow_strength : hint_range(0.0, 2.0) = 1.0;\n# uniform vec4 flow_color_low : source_color = vec4(0.1, 0.2, 0.3, 1.0);\n# uniform vec4 flow_color_high : source_color = vec4(0.4, 0.7, 1.0, 1.0);\n#\n# // ============================================================\n# // Value Noise 2D (Morgan McGuire, BSD)\n# // Source: https://www.shadertoy.com/view/4dS3Wd\n# // ============================================================\n# float mcguire_hash(vec2 p) {\n#     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n# }\n#\n# float mcguire_noise(vec2 p) {\n#     vec2 i = floor(p);\n#     vec2 f = fract(p);\n#     vec2 u = f * f * (3.0 - 2.0 * f);\n#     return mix(\n#         mix(mcguire_hash(i + vec2(0.0, 0.0)),\n#             mcguire_hash(i + vec2(1.0, 0.0)), u.x),\n#         mix(mcguire_hash(i + vec2(0.0, 1.0)),\n#             mcguire_hash(i + vec2(1.0, 1.0)), u.x),\n#         u.y\n#     );\n# }\n#\n# // ============================================================\n# // 2D Vector Field Flow (Morgan McGuire 2014, MIT)\n# // Source: https://www.shadertoy.com/view/4s23DG\n# // Uses LIC-inspired streamline tracing to visualize a flow field\n# // ============================================================\n# vec2 vector_field(vec2 p, float t) {\n#     // Curl of scalar potential = divergence-free flow\n#     float eps = 0.01;\n#     float n_x1 = mcguire_noise(p + vec2(eps, 0.0) + t);\n#     float n_x0 = mcguire_noise(p - vec2(eps, 0.0) + t);\n#     float n_y1 = mcguire_noise(p + vec2(0.0, eps) + t);\n#     float n_y0 = mcguire_noise(p - vec2(0.0, eps) + t);\n#     return vec2((n_y1 - n_y0) / (2.0 * eps),\n#                 -(n_x1 - n_x0) / (2.0 * eps)) * flow_strength;\n# }\n#\n# vec3 flow_field(vec2 uv) {\n#     vec2 p = uv * scale;\n#     float t = TIME * time_speed;\n#     vec2 pos = p;\n#     float accum = 0.0;\n#     float weight_sum = 0.0;\n#     const int steps = 12;\n#     const float step_size = 0.05;\n#     // Trace forward along flow\n#     for (int i = 0; i < steps; i++) {\n#         vec2 v = vector_field(pos, t);\n#         pos += v * step_size;\n#         float w = 1.0 - float(i) / float(steps);\n#         accum += mcguire_noise(pos * 3.0 + t) * w;\n#         weight_sum += w;\n#     }\n#     // Trace backward\n#     pos = p;\n#     for (int i = 0; i < steps; i++) {\n#         vec2 v = vector_field(pos, t);\n#         pos -= v * step_size;\n#         float w = 1.0 - float(i) / float(steps);\n#         accum += mcguire_noise(pos * 3.0 + t) * w;\n#         weight_sum += w;\n#     }\n#     float flow = accum / max(weight_sum, 0.001);\n#     flow = smoothstep(0.3, 0.7, flow);\n#     return mix(flow_color_low.rgb, flow_color_high.rgb, flow);\n# }\n#\n# void fragment() {\n#     vec3 col = vec3(0.0);\n#     if (flow_type == 0) {\n#         col = flow_field(UV);\n#     } else {\n#         // Value noise demo with FBM\n#         vec2 p = UV * scale + TIME * time_speed * 0.1;\n#         float n = 0.0;\n#         float a = 0.5;\n#         for (int i = 0; i < 5; i++) {\n#             n += a * mcguire_noise(p);\n#             p *= 2.0;\n#             a *= 0.5;\n#         }\n#         col = mix(flow_color_low.rgb, flow_color_high.rgb, n);\n#     }\n#     COLOR = vec4(col, 1.0);\n# }\n# --- END SHADER CODE ---\n\n# --- GDScript helper ---\n# flow_rect.gd - Convenience wrapper for McGuire flow effects\n\nclass_name FlowRect\nextends ColorRect\n\nenum Flow {\n\tVECTOR_FIELD = 0,\n\tVALUE_NOISE = 1,\n}\n\nvar _mat: ShaderMaterial\n\n\nfunc _ready() -> void:\n\t_mat = ShaderMaterial.new()\n\t_mat.shader = preload(\"res://shaders/shadertoy_flow.gdshader\")\n\tmaterial = _mat\n\tmouse_filter = MOUSE_FILTER_IGNORE\n\n\nfunc set_flow(\n\tflow: Flow,\n\tscale: float = 4.0,\n\ttime_speed: float = 0.5,\n\tcolor_low: Color = Color(0.1, 0.2, 0.3),\n\tcolor_high: Color = Color(0.4, 0.7, 1.0)\n) -> void:\n\t_mat.set_shader_parameter(\"flow_type\", int(flow))\n\t_mat.set_shader_parameter(\"scale\", scale)\n\t_mat.set_shader_parameter(\"time_speed\", time_speed)\n\t_mat.set_shader_parameter(\"flow_color_low\", color_low)\n\t_mat.set_shader_parameter(\"flow_color_high\", color_high)\n\n\nfunc set_flow_strength(s: float) -> void:\n\t_mat.set_shader_parameter(\"flow_strength\", s)\n\n\n## Preset: wind visualization over gameplay (subtle, blue-white)\nfunc preset_wind() -> void:\n\tset_flow(Flow.VECTOR_FIELD, 6.0, 0.3,\n\t\tColor(0.8, 0.9, 1.0, 0.0), Color(0.95, 1.0, 1.0, 0.5))\n\tset_flow_strength(0.7)\n\tmodulate.a = 0.4\n\n\n## Preset: magical aura (swirling purples/blues)\nfunc preset_aura() -> void:\n\tset_flow(Flow.VECTOR_FIELD, 4.0, 0.7,\n\t\tColor(0.1, 0.05, 0.3), Color(0.6, 0.3, 1.0))\n\tset_flow_strength(1.2)\n\tmodulate.a = 1.0\n\n\n## Preset: water current (greens/blues)\nfunc preset_current() -> void:\n\tset_flow(Flow.VECTOR_FIELD, 5.0, 0.4,\n\t\tColor(0.05, 0.15, 0.2), Color(0.2, 0.5, 0.6))\n\tset_flow_strength(1.0)\n\n\n## Preset: clouds/noise backdrop (FBM value noise)\nfunc preset_clouds() -> void:\n\tset_flow(Flow.VALUE_NOISE, 3.0, 0.1,\n\t\tColor(0.3, 0.4, 0.5), Color(0.95, 0.97, 1.0))",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "No assets needed."
+  ],
+  "asset_fallback": "N/A",
+  "common_mistakes": [
+    "Vector field flow at high scale (>10) — streamline tracing produces overly fine detail. Keep scale at 3-6 for visible flow patterns.",
+    "time_speed=0 with vector field — streamlines become static, looking like a stain rather than flowing. Keep time_speed >= 0.2 for motion.",
+    "Running VECTOR_FIELD at full alpha over dense gameplay — the flow detail distracts. Use modulate.a = 0.3-0.5 for overlay use.",
+    "Expecting McGuire value_noise to look different from iq's — they're very similar mathematically. Choose based on license preference (BSD vs MIT).",
+    "Using vector field on mobile web with default scale — the 24-step bidirectional trace is expensive. Reduce tracing via lower step count if perf drops (edit shader constant)."
+  ],
+  "verification": {
+    "scene_checks": [
+      "FlowRect is full-screen with MOUSE_FILTER_IGNORE",
+      "Shader compiles without errors",
+      "modulate.a set appropriately for overlay vs background use"
+    ],
+    "behavior_checks": [
+      "Vector field shows flowing streamline patterns that animate continuously",
+      "Value noise shows FBM cloud-like texture",
+      "Changing scale visibly changes the spatial frequency of the pattern",
+      "time_speed reverses the flow direction when negative"
+    ],
+    "integration_checks": [
+      "Wind preset as overlay adds subtle motion without obscuring gameplay",
+      "Aura preset on a character sprite overlay visually communicates 'magical'",
+      "Current preset on water tiles gives flowing water appearance",
+      "Clouds preset as background is performant and looks natural"
+    ]
+  },
+  "error_recovery": {
+    "Vector field shows solid color": "time_speed is 0 and scale is extreme. Set time_speed=0.5, scale=4 as baseline.",
+    "Flow is too chaotic": "flow_strength too high. Reduce to 0.7 or below. Natural wind/currents should have flow_strength 0.5-1.0.",
+    "Frame rate drops on vector field": "The bidirectional trace is expensive. Edit shader constants: reduce 'steps' from 12 to 6.",
+    "Value noise pattern looks different from iq's FBM": "Expected — McGuire uses different rotation constants. Either version is fine artistically; choose by license needs."
+  },
+  "adaptation_guide": [
+    "Wind level: place FlowRect above gameplay on CanvasLayer=5 with preset_wind(). Ambient wind without gameplay impact.",
+    "Boss ability telegraph: preset_aura() on a ColorRect overlay indicating a danger zone before an attack hits.",
+    "Water physics visual: preset_current() tiled across water tiles to show current direction.",
+    "Combine with noise recipe: use iq's domain_warp for abstract backgrounds, McGuire vector field for directional flows. They serve different visual purposes.",
+    "Extracting just the noise: copy mcguire_hash + mcguire_noise into any custom shader. Preserve the BSD attribution comment.",
+    "Extending: to add directional wind (bias flow in a consistent direction), add a uniform vec2 wind_direction and add it to the vector_field() return value."
+  ]
+}

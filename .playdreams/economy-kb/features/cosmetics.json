@@ -1,0 +1,23 @@
+{
+  "featureId": "cosmetics",
+  "title": "Cosmetics / skins (terminal sink)",
+  "aliases": ["skins", "outfits", "customization", "decor"],
+  "matchTerms": ["cosmetic", "skin", "outfit", "hat", "customization", "decoration", "wardrobe"],
+  "recommends": ["iap-shop"],
+  "intent": [
+    { "behaviour": "spend on identity and status items with no power payoff", "framing": "gain", "strength": "soft", "kpi": ["monetization"], "lever": "social-proof" },
+    { "behaviour": "keep growing the collection — owned skins anchor the account", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "endowment" }
+  ],
+  "adds": {
+    "drains": [
+      { "id": { "$param": "id" }, "currency": "@soft", "amount": { "$param": "amount" }, "per": "day", "probability": { "$param": "probability" }, "optional": true, "role": "cosmetic-sink" }
+    ]
+  },
+  "params": {
+    "default": { "id": "cosmetic", "amount": 150, "probability": 0.7 },
+    "byGenre": {
+      "mid-core": { "amount": 500, "probability": 0.3 }
+    }
+  },
+  "provenance": { "source": "genre-guide", "note": "the terminal sink: value exits the economy without power creep — hyper-casual's main soft sink, mid-core's identity layer" }
+}

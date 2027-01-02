@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "parent",
+    "job",
+    "createdAt",
+    "inputs",
+    "outputs",
+    "uvHash",
+    "rigHash",
+    "clipHash"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^r1-[a-f0-9]{64}$"
+    },
+    "parent": {
+      "const": "r0-legacy"
+    },
+    "job": {
+      "type": "string",
+      "pattern": "^j-[a-f0-9]{32}$"
+    },
+    "createdAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$"
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "glb",
+        "script",
+        "scriptHash",
+        "mask",
+        "outfitRev"
+      ],
+      "properties": {
+        "glb": {
+          "$ref": "#/$defs/hash"
+        },
+        "script": {
+          "const": "blender/bake_tint.py"
+        },
+        "scriptHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "mask": {
+          "$ref": "#/$defs/digest"
+        },
+        "repair": {"type":"object","additionalProperties":false,"required":["request","base","corrected","bits"],"properties":{"request":{"type":"string","pattern":"^rq-[a-f0-9-]{36}$"},"base":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"},"corrected":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"},"bits":{"type":"string","pattern":"^[a-f0-9]{64}$"}}},
+        "outfitRev": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "glb"
+      ],
+      "properties": {
+        "glb": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    },
+    "uvHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "rigHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "clipHash": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "index",
+          "hash"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hash": {
+            "$ref": "#/$defs/hash"
+          }
+        }
+      }
+    }
+  }
+}

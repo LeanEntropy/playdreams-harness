@@ -1,0 +1,190 @@
+{
+  "id": "godotshaders-crt-retro",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/crt_overlay.gd",
+    "shader": "shaders/crt_effect.gdshader"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "CRTOverlay",
+    "children": [
+      {
+        "type": "ColorRect",
+        "name": "CRTRect",
+        "properties": {
+          "anchors_preset": 15,
+          "mouse_filter": 2
+        },
+        "notes": "anchors_preset=15 means full rect. mouse_filter=2 (IGNORE) so clicks pass through to game."
+      }
+    ],
+    "notes": "Set CanvasLayer.layer = 99 to render above all game content but below UI layers."
+  },
+  "tscn_snippet": null,
+  "gdscript": "# crt_overlay.gd\n# Manages CRT/VHS retro post-processing shaders from GodotShaders.com\n# Apply to a CanvasLayer > ColorRect covering full screen.\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. VHS and CRT monitor effect (60,768 votes)\n#    SOURCE: https://godotshaders.com/shader/vhs-and-crt-monitor-effect/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/02/crt_top-cc1c56aa.jpg\n#    Author: pend00 | License: CC0\n#    Web: Compatible (canvas_item, GLES3)\n#    Key uniforms:\n#      crt_enable (bool) - toggle CRT effect\n#      vhs_enable (bool) - toggle VHS distortion\n#      scanline_count (float) - number of scanlines\n#      warp (vec2) - barrel distortion strength\n#      noise_intensity (float) - VHS noise amount\n#      roll_speed (float) - vertical roll speed\n#\n# 2. CRT with Luminance Preservation (32,193 votes)\n#    SOURCE: https://godotshaders.com/shader/crt-with-luminance-preservation/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2025/08/Skull-Upload2.png\n#    Author: Harrison Allen | License: CC0\n#    Web: Compatible (canvas_item, Godot 4.3+)\n#    Innovation: patterns visible in midtones but fade in highlights\n#    Key uniforms:\n#      curvature (vec2) - screen barrel warp\n#      scanline_opacity (float) - scanline strength\n#      phosphor_opacity (float) - RGB phosphor dot strength\n#      color_misalignment (float) - chromatic shift between RGB channels\n#      sharpness (float) - image sharpening\n#\n# 3. Realistic CRT shader (13,161 votes)\n#    SOURCE: https://godotshaders.com/shader/realistic-crt-shader/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/crtshadericon.jpg\n#    Author: c64cosmin | License: CC0\n#    Web: Compatible (Godot 4+ native SCREEN_TEXTURE)\n#    Most feature-rich: scan lines, warping, noise, interference, RGB grille, vignette,\n#    chromatic aberration, rolling line, TV static\n#    Key uniforms:\n#      scanlines_opacity, scanlines_width\n#      vignette_intensity\n#      aberration_amount\n#      roll_line_speed\n#      noise_amount, noise_speed\n#\n# 4. VHS with wiggle (18,193 votes from 2d_canvas_item list)\n#    SOURCE: https://godotshaders.com/shader/vhs-with-wiggle/\n#    Author: unknown | License: see page\n#    Web: Compatible (canvas_item)\n#    Adds horizontal wiggle/distortion typical of degraded VHS tape\n#\n# 5. VHS Post Processing (1,081 votes)\n#    SOURCE: https://godotshaders.com/shader/vhs-post-processing/\n#    PREVIEW: https://godotshaders.com/wp-content/uploads/2021/01/backrooms.gif\n#    Author: LazarusOverlook | License: see page\n#    Web: Compatible (canvas_item)\n#    REQUIRES: RGBA noise texture uniform\n#    Note: set ColorRect mouse_filter to IGNORE for UI interaction\n#\n# 6. PS1/PSX PostProcessing (12,205 votes)\n#    SOURCE: https://godotshaders.com/shader/ps1-psx-postprocessing/\n#    Author: unknown | License: see page\n#    Web: Compatible (canvas_item)\n#    PSX-era dithering, color banding, and vertex jitter aesthetics\n#\n# 7. CRT Shader with realistic blurring (1,172 votes)\n#    SOURCE: https://godotshaders.com/shader/crt-shader-with-realistic-blurring/\n#    Web: Compatible (GLES2/GLES3 tagged — broadest compatibility)\n\nextends Node\n\n@export var enabled: bool = true\n@onready var crt_rect: ColorRect = $CRTRect\n\nvar _current_shader_url: String = \"\"\n\n\n## Apply the VHS+CRT combo (most popular, 60k votes)\nfunc apply_vhs_crt(scanlines: float = 800.0, noise: float = 0.15, warp: Vector2 = Vector2(0.03, 0.03)) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/vhs-and-crt-monitor-effect/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/vhs_crt.gdshader\")\n\tmat.set_shader_parameter(\"scanline_count\", scanlines)\n\tmat.set_shader_parameter(\"noise_intensity\", noise)\n\tmat.set_shader_parameter(\"warp\", warp)\n\tmat.set_shader_parameter(\"crt_enable\", true)\n\tmat.set_shader_parameter(\"vhs_enable\", true)\n\tcrt_rect.material = mat\n\t_current_shader_url = \"https://godotshaders.com/shader/vhs-and-crt-monitor-effect/\"\n\n\n## Apply luminance-preserving CRT (best quality, 32k votes)\nfunc apply_luminance_crt(curvature: Vector2 = Vector2(0.03, 0.03), scanline_opacity: float = 0.7) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/crt-with-luminance-preservation/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/crt_luminance.gdshader\")\n\tmat.set_shader_parameter(\"curvature\", curvature)\n\tmat.set_shader_parameter(\"scanline_opacity\", scanline_opacity)\n\tmat.set_shader_parameter(\"phosphor_opacity\", 0.5)\n\tmat.set_shader_parameter(\"color_misalignment\", 0.002)\n\tmat.set_shader_parameter(\"sharpness\", 1.0)\n\tcrt_rect.material = mat\n\t_current_shader_url = \"https://godotshaders.com/shader/crt-with-luminance-preservation/\"\n\n\n## Apply the most feature-rich CRT (13k votes)\nfunc apply_realistic_crt(scanline_opacity: float = 0.5, vignette: float = 0.3, aberration: float = 0.003) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/realistic-crt-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/realistic_crt.gdshader\")\n\tmat.set_shader_parameter(\"scanlines_opacity\", scanline_opacity)\n\tmat.set_shader_parameter(\"vignette_intensity\", vignette)\n\tmat.set_shader_parameter(\"aberration_amount\", aberration)\n\tmat.set_shader_parameter(\"noise_amount\", 0.05)\n\tcrt_rect.material = mat\n\t_current_shader_url = \"https://godotshaders.com/shader/realistic-crt-shader/\"\n\n\n## Apply VHS analog horror aesthetic (requires noise texture)\nfunc apply_vhs_horror(noise_texture: Texture2D) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/vhs-post-processing/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/vhs_horror.gdshader\")\n\tif noise_texture:\n\t\tmat.set_shader_parameter(\"noise_texture\", noise_texture)\n\tcrt_rect.material = mat\n\t# IMPORTANT: ColorRect mouse_filter must be IGNORE or UI buttons underneath won't work\n\tcrt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\t_current_shader_url = \"https://godotshaders.com/shader/vhs-post-processing/\"\n\n\n## Animate intensity on/off (e.g., when entering/leaving a flashback)\nfunc animate_effect(target_intensity: float, duration: float = 0.5) -> void:\n\tif not crt_rect.material:\n\t\treturn\n\tvar mat := crt_rect.material as ShaderMaterial\n\tvar tween := create_tween()\n\t# Most shaders use 'intensity' or 'effect_amount' as the master toggle\n\ttween.tween_method(\n\t\tfunc(v: float):\n\t\t\tmat.set_shader_parameter(\"intensity\", v)\n\t\t\tmat.set_shader_parameter(\"effect_amount\", v),\n\t\t0.0 if target_intensity > 0 else 1.0,\n\t\ttarget_intensity,\n\t\tduration\n\t)\n\n\n## Remove CRT effect\nfunc remove() -> void:\n\tcrt_rect.material = null\n\n\n## PSX retro aesthetic (dithering + color banding + vertex jitter)\nfunc apply_psx_postprocess() -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/ps1-psx-postprocessing/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/psx_postprocess.gdshader\")\n\tcrt_rect.material = mat\n\t_current_shader_url = \"https://godotshaders.com/shader/ps1-psx-postprocessing/\"",
+  "project_godot_config": {
+    "rendering/viewport/hdr_2d": true
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "vhs_horror shader: RGBA noise texture (any RGBA noise PNG, e.g. 256x256)",
+    "All shaders: fetch .gdshader source from URL listed in each function comment"
+  ],
+  "asset_fallback": "The VHS+CRT and luminance CRT shaders work without any textures (procedural noise). Only the VHS Post Processing shader requires an RGBA noise texture. A simple random noise PNG works fine.",
+  "common_mistakes": [
+    "ColorRect mouse_filter not set to IGNORE — clicks will be swallowed by the overlay and game input stops working. Always set mouse_filter = Control.MOUSE_FILTER_IGNORE on the full-screen ColorRect.",
+    "Forgetting HDR 2D for the luminance-preserving CRT — it requires HDR 2D enabled in Project Settings > Rendering > Viewport > HDR 2D.",
+    "Using a shared ShaderMaterial instance on ColorRect — multiple scenes sharing one material is fine for full-screen overlays since there is only one screen, but each overlay node should have its own material.",
+    "VHS+CRT originally targets GLES3 — test on web export specifically. Some users report Mac overlay rendering bugs; test on all target platforms.",
+    "Not setting CanvasLayer.layer to a high value — if layer is 0, 3D content or other layers may render on top, making the CRT invisible. Use layer 90-99."
+  ],
+  "verification": {
+    "scene_checks": [
+      "CanvasLayer exists in scene with a full-rect ColorRect child",
+      "ColorRect anchors_preset = 15 (FULL_RECT)",
+      "ColorRect mouse_filter = IGNORE (2)",
+      "ShaderMaterial applied to ColorRect"
+    ],
+    "behavior_checks": [
+      "CRT scanlines visible across entire screen",
+      "Mouse clicks pass through to game elements underneath",
+      "Shader animates cleanly when intensity is tweened 0.0 to 1.0",
+      "No performance spike (canvas_item shaders are cheap)"
+    ],
+    "integration_checks": [
+      "Effect toggles cleanly when entering/leaving menus",
+      "VHS effect plays well with 2D HDR enabled or disabled",
+      "PSX shader does not conflict with any pixel-art scaling settings"
+    ]
+  },
+  "error_recovery": {
+    "Shader invisible on web export": "VHS+CRT targets GLES3. On web, switch to Compatibility rendering mode in Project Settings. If still broken, use the CRT shader with realistic blurring (GLES2/GLES3 tagged) as fallback.",
+    "Clicks not registering through CRT overlay": "Set crt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE. This is the most common setup mistake.",
+    "HDR error on luminance CRT": "Enable Rendering > Viewport > HDR 2D in project settings. In Godot 4.3+ this is on by default in Forward+ mode.",
+    "VHS Post Processing has no noise effect": "The shader requires an RGBA noise texture. Create a NoiseTexture2D resource and assign it to the noise_texture shader parameter."
+  },
+  "adaptation_guide": [
+    "Retro game intro sequence: Start with VHS+CRT at full intensity, tween noise_intensity from 0.8 to 0.0 and warp from 0.05 to 0.01 over 2 seconds as the 'TV warms up'. This creates a classic analog boot-up feel.",
+    "Horror game: Use VHS Post Processing with noise_texture for analog horror aesthetics. Occasionally spike roll_speed to simulate tape glitches. Pair with Glitch Effect Shader (https://godotshaders.com/shader/glitch-effect-shader-for-godot-engine-4/) for digital artifact moments.",
+    "PS1 aesthetic: Combine PSX PostProcessing with the PS1/PSX water surface shader and vertex jitter on 3D meshes. Use a reduced resolution (320x240 via SubViewport) for authentic look.",
+    "Different intensities per scene: Store shader parameters in a Dictionary and restore them when re-entering scenes. The CRT overlay can live in a persistent AutoLoad so it survives scene transitions.",
+    "Performance: All these shaders are canvas_item type running as post-process overlays. They are GPU-bound and typically cost 0.2-1ms on modern hardware. Safe for all target platforms except very old mobile GPUs."
+  ],
+  "tags": [
+    "CRT",
+    "Canvas item",
+    "N64",
+    "NES",
+    "PS1",
+    "PSX",
+    "SNES",
+    "TV",
+    "VCR",
+    "VHS",
+    "analog",
+    "blur",
+    "color",
+    "compatibility",
+    "crt",
+    "distortion",
+    "dither",
+    "dithering",
+    "effect",
+    "enchanted",
+    "gameboy",
+    "glitch",
+    "godot4",
+    "grain",
+    "highlight",
+    "iridescent",
+    "lightweight",
+    "lospec",
+    "monitor",
+    "morrowind",
+    "n64",
+    "noise",
+    "old TV",
+    "old movie",
+    "palette",
+    "pixel",
+    "pixel-art",
+    "pixelation",
+    "post process",
+    "post processing",
+    "ps1",
+    "psx",
+    "rays",
+    "realistic",
+    "retro",
+    "scanlines",
+    "screen",
+    "sheen",
+    "spatial",
+    "static",
+    "texel space lighting",
+    "texture space",
+    "tv",
+    "vhs",
+    "video",
+    "vignette",
+    "visual shader",
+    "water",
+    "waves",
+    "zelda"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/vhs-and-crt-monitor-effect/",
+    "https://godotshaders.com/shader/crt-with-luminance-preservation/",
+    "https://godotshaders.com/shader/realistic-crt-shader/",
+    "https://godotshaders.com/shader/pixeldither-color-quantizer-with-palette-support/",
+    "https://godotshaders.com/shader/arbitrary-color-reduction-ordered-dithering/",
+    "https://godotshaders.com/shader/crt-shader-with-realistic-blurring/",
+    "https://godotshaders.com/shader/game-boy-palette-overlay/",
+    "https://godotshaders.com/shader/vhs-post-processing/",
+    "https://godotshaders.com/shader/psx-style-water-surface-pixelation-waves-scrolling-textures/",
+    "https://godotshaders.com/shader/nifty-retroiztion-shader/",
+    "https://godotshaders.com/shader/vhs-glitch/",
+    "https://godotshaders.com/shader/square-pixelation/",
+    "https://godotshaders.com/shader/256-colour-pixelation/",
+    "https://godotshaders.com/shader/old-movie-shader/",
+    "https://godotshaders.com/shader/palette-shader-lospec-compatible/",
+    "https://godotshaders.com/shader/n64-post-process-effect/",
+    "https://godotshaders.com/shader/crt-shader-2/",
+    "https://godotshaders.com/shader/crt-visual-shader-godot-4-0/",
+    "https://godotshaders.com/shader/vhs-with-wiggle/",
+    "https://godotshaders.com/shader/ps1-psx-postprocessing/",
+    "https://godotshaders.com/shader/texel-space-quantization/",
+    "https://godotshaders.com/shader/n64-zelda-style-highlight-rays/",
+    "https://godotshaders.com/shader/morrowind-enchanted-item-sheen/",
+    "https://godotshaders.com/shader/simple-ordered-dithering-and-screen-pixelation/",
+    "https://godotshaders.com/shader/pixelate-screen-effect/",
+    "https://godotshaders.com/shader/test-crt-vcr/",
+    "https://godotshaders.com/shader/crt-vhs-effects-compatibility-mode-safe/",
+    "https://godotshaders.com/shader/lightweight-crt-effect/",
+    "https://godotshaders.com/shader/vhs-and-crt-monitor-effect-2/",
+    "https://godotshaders.com/shader/retro-vhs-glitch-for-godot-4/",
+    "https://godotshaders.com/shader/vcr-analog-distortions/",
+    "https://godotshaders.com/shader/vhs-shader-distortion/",
+    "https://godotshaders.com/shader/retro-tv-shader/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2021/02/crt_top-cc1c56aa.jpg",
+    "https://godotshaders.com/wp-content/uploads/2025/08/Skull-Upload2.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/crtshadericon.jpg",
+    "https://godotshaders.com/wp-content/uploads/2025/05/Captura-de-pantalla-6.jpg",
+    "https://godotshaders.com/wp-content/uploads/2021/01/dither-2.png",
+    "https://godotshaders.com/wp-content/uploads/2021/01/pal-overlay-2.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/backrooms.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/2023-08-16_014452100.jpg",
+    "https://godotshaders.com/wp-content/uploads/2026/01/Texelized2.gif",
+    "https://godotshaders.com/wp-content/uploads/2025/12/shader-1.png",
+    "https://godotshaders.com/wp-content/uploads/2025/11/Screenshot-from-2025-11-29.png"
+  ]
+}

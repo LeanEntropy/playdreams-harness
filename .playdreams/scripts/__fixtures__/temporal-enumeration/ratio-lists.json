@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 2,
+  "note": "FROZEN 2026-08-17 from the live ledger, when switching the temporal rule on returned six completeness-ratio hits and TWO of them were value lists. The header of `completenessRatioProblems` defends the numeral match on the grounds that it 'cannot make that mistake' — meaning the SEMANTIC mistake prose detection made. It made this one instead, on real records, at a 33% false-positive rate over the only corpus it had ever been run against. The strings below are verbatim, so the narrowing cannot be quietly undone: `_verdict` says which way each must go and why.",
+  "measurements": [
+    {
+      "id": "M-970",
+      "_verdict": "NOT a ratio — the tail of a four-term measured width list. Verbatim from M-456.",
+      "what": "Rotating-platform tower, front row of a log course: four log columns flanking a two-jar core",
+      "value": 4,
+      "unit": "pieces",
+      "kind": "structure",
+      "temporalProperty": "initial-count",
+      "remainderOnly": true,
+      "citation": {
+        "clip": "clip-06",
+        "frame": "clip-06__native30__f_00041.png",
+        "extraction": "clip-06@native/30.000fps/720x1558",
+        "fps": 30
+      },
+      "notes": "Counted, not fitted: logs span x 168-235, 235-305, 415-480, 480-545 (widths 67/70/65/65, mean 67 px) with the two core jars between them at x ~310-395 (~42 px each).",
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-971",
+      "_verdict": "NOT a ratio — three per-frame readings written as a slash list. Verbatim from M-435.",
+      "what": "win-screen confetti particle size",
+      "value": 64,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "1170x2532",
+      "aspect": 2.1641,
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_03255.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "notes": "Cross-checked on three sparse frames where merging is rare (f_03266/f_03270/f_03274): flakes 53/52/49.5 px major and 34/34/32 px minor, dots 14.0/12.3/10.0 px.",
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-972",
+      "_verdict": "IS a ratio, spelled with a slash, and must still be caught. Verbatim from M-353.",
+      "what": "Level-859 shots fired to clear the board",
+      "value": 27,
+      "unit": "shots",
+      "kind": "count",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_00211.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "notes": "Budget utilisation 27/27 = 100%. Corroborates the 93-100% budget-utilisation target independently of whoever set it.",
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-973",
+      "_verdict": "IS a ratio, spelled with the word. The narrowing must not touch the `of` form.",
+      "what": "cannon aim rank agreement",
+      "value": 1,
+      "unit": "rho",
+      "kind": "count",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_02738.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "notes": "Spearman rho = 1.00 (perfect rank agreement, 6 of 6).",
+      "evidenceImage": "e.png"
+    },
+    {
+      "id": "M-974",
+      "_verdict": "IS a ratio — the original defect, the sentence that made a one-rank-deep verdict look rigorous.",
+      "what": "level-860 front-face census",
+      "value": 64,
+      "unit": "pieces",
+      "kind": "count",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_03622.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "notes": "64 of 64 cells accounted for.",
+      "evidenceImage": "e.png"
+    }
+  ]
+}

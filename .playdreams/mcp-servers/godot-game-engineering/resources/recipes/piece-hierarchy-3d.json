@@ -1,0 +1,86 @@
+{
+  "id": "piece-hierarchy-3d",
+  "source": "Tabletop-Club",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_piece": "scripts/pieces/piece.gd",
+    "script_stackable": "scripts/pieces/stackable_piece.gd",
+    "script_container": "scripts/pieces/piece_container.gd"
+  },
+  "scene_tree": {
+    "type": "RigidBody3D",
+    "name": "Piece",
+    "children": [
+      { "type": "MeshInstance3D", "name": "Mesh" },
+      { "type": "CollisionShape3D", "name": "CollisionShape" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# piece.gd - Base class for physics-driven tabletop game pieces\n# Represents any object on a virtual tabletop: tokens, dice, cards, etc.\n# Uses RigidBody3D for realistic stacking, tossing, and collision.\n# Ported from Tabletop-Club's Piece hierarchy (Godot 3.x -> 4.6).\n\nclass_name Piece\nextends RigidBody3D\n\nsignal picked_up(piece: Piece)\nsignal dropped(piece: Piece)\nsignal flipped(piece: Piece)\n\n@export var piece_id: String = \"\"\n@export var piece_name: String = \"\"\n@export var piece_scale: Vector3 = Vector3.ONE\n\nvar is_hovering: bool = false\nvar hover_position: Vector3 = Vector3.ZERO\nvar hover_rotation: Quaternion = Quaternion.IDENTITY\nvar _hover_player_id: int = 0\n\nconst HOVER_LERP_SPEED: float = 0.9\nconst HELL_HEIGHT: float = -50.0\n\n\nfunc _physics_process(delta: float) -> void:\n\tif is_hovering:\n\t\t# Smoothly move piece to hover target\n\t\tglobal_position = global_position.lerp(hover_position, HOVER_LERP_SPEED)\n\t\tvar current_quat := Quaternion(global_basis)\n\t\tglobal_basis = Basis(current_quat.slerp(hover_rotation, HOVER_LERP_SPEED))\n\n\t# Retrieve pieces that fall below the table\n\tif global_position.y < HELL_HEIGHT:\n\t\tglobal_position = Vector3(0, 2, 0)\n\t\tlinear_velocity = Vector3.ZERO\n\t\tangular_velocity = Vector3.ZERO\n\n\n## Start hovering the piece (player picked it up).\nfunc start_hover(player_id: int, target_pos: Vector3) -> void:\n\tis_hovering = true\n\t_hover_player_id = player_id\n\thover_position = target_pos\n\tfreeze = true\n\tpicked_up.emit(self)\n\n\n## Stop hovering and drop the piece.\nfunc stop_hover() -> void:\n\tis_hovering = false\n\t_hover_player_id = 0\n\tfreeze = false\n\tdropped.emit(self)\n\n\n## Flip the piece (rotate 180 degrees on X axis).\nfunc flip() -> void:\n\thover_rotation = hover_rotation * Quaternion(Vector3.RIGHT, PI)\n\tflipped.emit(self)\n\n\n## Apply a texture to the piece mesh.\nfunc apply_texture(texture: Texture2D, surface: int = 0) -> void:\n\tvar mesh_instance := _find_mesh_instance()\n\tif mesh_instance:\n\t\tvar mat := StandardMaterial3D.new()\n\t\tmat.albedo_texture = texture\n\t\tmesh_instance.set_surface_override_material(surface, mat)\n\n\nfunc _find_mesh_instance() -> MeshInstance3D:\n\tfor child in get_children():\n\t\tif child is MeshInstance3D:\n\t\t\treturn child\n\treturn null\n\n\n# ============================================================\n# stackable_piece.gd - Piece that can form stacks\n# ============================================================\n\n# class_name StackablePiece\n# extends Piece\n#\n# signal stack_requested(piece_a: Piece, piece_b: Piece)\n#\n# const DISTANCE_THRESHOLD: float = 1.0\n# const ALIGNMENT_THRESHOLD: float = 0.9\n#\n#\n# ## Check if this piece can stack with another piece.\n# func can_stack_with(other: Piece) -> bool:\n# \tif not other is StackablePiece:\n# \t\treturn false\n# \t# Must be same type (same scene)\n# \tif other.piece_id != piece_id:\n# \t\treturn false\n# \t# Check proximity (ignore Y for stacking height)\n# \tvar dist_xz := Vector2(global_position.x, global_position.z).distance_to(\n# \t\tVector2(other.global_position.x, other.global_position.z)\n# \t)\n# \tif dist_xz > DISTANCE_THRESHOLD:\n# \t\treturn false\n# \t# Check alignment (are they oriented the same way?)\n# \tif abs(global_basis.y.dot(other.global_basis.y)) < ALIGNMENT_THRESHOLD:\n# \t\treturn false\n# \treturn true\n#\n#\n# func _on_body_entered(body: Node) -> void:\n# \tif body is StackablePiece and can_stack_with(body):\n# \t\tif not is_hovering and not body.is_hovering:\n# \t\t\tstack_requested.emit(self, body)\n\n\n# ============================================================\n# piece_container.gd - Bag/box that holds pieces inside\n# ============================================================\n\n# class_name PieceContainer\n# extends Piece\n#\n# signal piece_added(container: PieceContainer, piece: Piece)\n# signal piece_removed(container: PieceContainer, piece: Piece)\n#\n# var _held_pieces: Array[Piece] = []\n#\n#\n# func add_piece(piece: Piece) -> void:\n# \tif piece.get_parent():\n# \t\tpiece.get_parent().remove_child(piece)\n# \tpiece.global_position = Vector3(9999, 9999, 9999)  # Hide off-screen\n# \tpiece.freeze = true\n# \t_held_pieces.append(piece)\n# \tpiece_added.emit(self, piece)\n#\n#\n# func remove_piece(piece: Piece) -> Piece:\n# \tif piece in _held_pieces:\n# \t\t_held_pieces.erase(piece)\n# \t\tpiece.freeze = false\n# \t\tpiece_removed.emit(self, piece)\n# \t\treturn piece\n# \treturn null\n#\n#\n# func remove_random() -> Piece:\n# \tif _held_pieces.is_empty():\n# \t\treturn null\n# \tvar idx := randi() % _held_pieces.size()\n# \treturn remove_piece(_held_pieces[idx])\n#\n#\n# func get_piece_count() -> int:\n# \treturn _held_pieces.size()\n#\n#\n# func get_piece_names() -> Array[String]:\n# \tvar names: Array[String] = []\n# \tfor p in _held_pieces:\n# \t\tnames.append(p.piece_name)\n# \treturn names",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "picked_up",
+      "from": "Piece",
+      "to": "Game controller / Cursor",
+      "method_signature": "func _on_piece_picked_up(piece: Piece) -> void"
+    },
+    {
+      "signal": "stack_requested",
+      "from": "StackablePiece",
+      "to": "Stack manager",
+      "method_signature": "func _on_stack_requested(piece_a: Piece, piece_b: Piece) -> void"
+    },
+    {
+      "signal": "piece_added",
+      "from": "PieceContainer",
+      "to": "UI contents dialog",
+      "method_signature": "func _on_piece_added(container: PieceContainer, piece: Piece) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [
+    "3D meshes for each piece type (token, card, die, etc.)"
+  ],
+  "asset_fallback": "Use CSGBox3D for tokens, CSGCylinder3D for coins, CSGSphere3D for dice. Apply colored materials to distinguish piece types. Cards are thin CSGBox3D with front/back textures.",
+  "common_mistakes": [
+    "Piece lerp is too fast - set HOVER_LERP_SPEED to 0.9 or lower so pieces glide smoothly, not teleport",
+    "Stacking detection fires while pieces are held - check that neither piece is hovering before emitting stack_requested",
+    "Container pieces not hidden properly - move to Vector3(9999, 9999, 9999) and freeze. If only hidden, physics still runs on them.",
+    "Pieces fall through the table at high velocity - increase solver_iterations in project physics settings or add a thick collision plane",
+    "Flip rotation accumulates drift - use discrete 180-degree quaternion rotation, not incremental adds"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Piece scenes are RigidBody3D with CollisionShape3D and MeshInstance3D",
+      "StackablePiece has body_entered signal connected",
+      "PieceContainer has a way to open/view contents (UI dialog)"
+    ],
+    "behavior_checks": [
+      "Pieces can be picked up and dropped with mouse/touch",
+      "Pieces stack when same-type pieces are dropped on each other",
+      "Container holds pieces and hides them from the table",
+      "Pieces recover from falling below HELL_HEIGHT",
+      "Flip rotates the piece 180 degrees to show the other side"
+    ],
+    "integration_checks": [
+      "Raycasting from camera picks the correct piece under the cursor",
+      "Multiplayer: hover state syncs piece_id + position to all players",
+      "Dice roll result reads the topmost face after physics settle",
+      "Table save/load serializes all piece positions and container contents"
+    ]
+  },
+  "error_recovery": {
+    "Pieces phase through each other": "Increase RigidBody3D contact_monitor count and enable contact_reporting. Check collision layers match.",
+    "Stack collapses on creation": "Freeze the stack base piece. Position stacked pieces exactly at the height of the piece below + piece height.",
+    "Container piece count wrong": "Track _held_pieces as the source of truth. Never count scene children since hidden pieces are reparented."
+  },
+  "adaptation_guide": [
+    "Add dice rolling: On drop, apply random angular_velocity. Read the topmost face by checking which face normal has the highest Y dot product after settling.",
+    "Add card dealing: PieceContainer removes cards one at a time and places them at target positions with a tween animation for the deal motion.",
+    "Add snapping zones: Define snap points on the table where pieces auto-align. When a piece is dropped near a snap point, tween it to the exact position.",
+    "Ported from Godot 3.x: Original used RigidBody (not RigidBody3D), Spatial (not Node3D), SpatialMaterial (not StandardMaterial3D). All converted to 4.6 equivalents."
+  ]
+}

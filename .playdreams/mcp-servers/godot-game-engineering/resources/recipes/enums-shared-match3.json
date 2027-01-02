@@ -1,0 +1,48 @@
+{
+  "id": "enums-shared-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "shared_enums",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/Enums.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends Node\nclass_name Enums\n## Global enums and constants for the Match-3 game\n\nenum GemColor { NONE, RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE }\nenum SpecialType { NONE, STRIPED_H, STRIPED_V, WRAPPED, COLOR_BOMB }\nenum BoosterType { NONE, LOLLIPOP_HAMMER, FREE_SWITCH, SHUFFLE, COLOR_BOMB_START, EXTRA_MOVES }\nenum LevelType { SCORE_TARGET, CLEAR_COUNT, COMBO_CHALLENGE, SPECIAL_CREATION, COLOR_COLLECTION }\n\nconst GEM_COLOR_COUNT := 6\nconst GRID_WIDTH := 8\nconst GRID_HEIGHT := 8\nconst MIN_MATCH := 3\n\nconst SWAP_DURATION := 0.2\nconst DROP_DURATION := 0.15\nconst EXPLODE_DURATION := 0.3\nconst SPAWN_DURATION := 0.25\nconst MATCH_HIGHLIGHT_TIME := 0.1\n\nconst SCORE_PER_GEM := 10\nconst COMBO_MULTIPLIER := 1.5\nconst SPECIAL_4_BONUS := 50\nconst SPECIAL_5_BONUS := 100\nconst SPECIAL_LT_BONUS := 150\n\nconst BASE_GEM_SIZE := 64\nconst GEM_SPACING := 4\n\nstatic func get_random_color(max_types: int = GEM_COLOR_COUNT) -> GemColor:\n\tvar clamped_max := clampi(max_types, 1, GEM_COLOR_COUNT)\n\treturn (randi() % clamped_max + 1) as GemColor\n\nstatic func color_to_string(color: GemColor) -> String:\n\treturn [\"None\", \"Red\", \"Orange\", \"Yellow\", \"Green\", \"Blue\", \"Purple\"][color]\n\nstatic func special_to_string(special: SpecialType) -> String:\n\treturn [\"Normal\", \"Striped (Horizontal)\", \"Striped (Vertical)\", \"Wrapped\", \"Color Bomb\"][special]",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. This is a pure data script defining enums and constants.",
+  "common_mistakes": [
+    "Casting randi() result to GemColor without +1 offset, producing NONE (index 0) as a valid random color",
+    "Hardcoding color count instead of using GEM_COLOR_COUNT or the level's gem_types_count for reduced palettes",
+    "Forgetting that GemColor.NONE is index 0 so array lookups need the enum value directly as index",
+    "Adding new enum values at non-end positions which breaks existing saved data or hardcoded index references"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Enums.gd exists at scripts/Enums.gd with class_name Enums"
+    ],
+    "behavior_checks": [
+      "get_random_color() never returns GemColor.NONE (always >= 1)",
+      "get_random_color(3) only returns RED, ORANGE, or YELLOW (indices 1-3)",
+      "color_to_string and special_to_string return valid strings for all enum values"
+    ],
+    "integration_checks": [
+      "All scripts referencing Enums.GemColor, Enums.SpecialType, etc. resolve correctly",
+      "Constants like SCORE_PER_GEM are accessible from any script via Enums.SCORE_PER_GEM"
+    ]
+  },
+  "error_recovery": {
+    "Enums class not found": "Ensure file has class_name Enums and is saved at the correct path. Godot auto-registers class_name globally.",
+    "Random color always returns same value": "Check that randomize() is called in _ready() of GameManager or Main. GDScript randi() uses a fixed seed until randomize() is called."
+  },
+  "adaptation_guide": [
+    "Add new gem colors by extending the GemColor enum and incrementing GEM_COLOR_COUNT. Update color_to_string array and all color lookup tables (fallback colors, textures).",
+    "Add new special types by extending SpecialType enum. Implement activation logic in GameBoard._activate_special_gem() and pattern detection in GameManager.detect_special_pattern().",
+    "Tune difficulty by adjusting COMBO_MULTIPLIER (cascade scoring), MIN_MATCH (match length), or timing constants. Lower SWAP_DURATION and DROP_DURATION for faster gameplay."
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  ".env.example": [
+    "743db2a3e998b3d39173f8f1c95c0aa14fa745a52dd640656889722178e4906b"
+  ],
+  ".env.publisher.example": [
+    "7a22654b4b88bc551ce0e8ef942bf25f1e7d473037155b1e95db666c6dca3c8e"
+  ],
+  ".gitattributes": [
+    "09c648ab85645130ac7907e04f2811a8f9e00048c2be461e922cc97e770df97b"
+  ],
+  ".playdreams/commands/civi.md": [
+    "65f504507f27fb5418a713b6031283d39bb66168e765c65c7a45979536042ffa"
+  ],
+  ".playdreams/commands/dani.md": [
+    "87db064e812512bfdbed15e58ac413d4bf9584734dacc6c88a5365e3007e59d8"
+  ],
+  ".playdreams/commands/install-to-existing-game.md": [
+    "bbff2a0ae70c2875221083b194a07e28b236fa63118eb8bcab7a8be6ec5bf11c"
+  ],
+  ".playdreams/commands/jen.md": [
+    "7207c68b639f15239e57ac2ec0043ccaed5565d915a7cc9ab14e192861b7b1fc"
+  ],
+  ".playdreams/commands/new-game.md": [
+    "bfea08d03b5a52d78272cc949cf10cd9869179974a1f8691c6bf0fa2f30d4931"
+  ],
+  ".playdreams/commands/orchestrator.md": [
+    "5997d8c138a77b4087c8b10636df1e6ba8f71f314daad35e6755d7f364dab451"
+  ],
+  ".playdreams/commands/promote.md": [
+    "47bdc6d5a07dd5053c5710e1075313b56ba67b637c3307b49011d3ac68c3b67f"
+  ],
+  ".playdreams/commands/reconcile.md": [
+    "b04bd071b5e2220ade4b841918242e717646eff0078864b3c0157bbaea38af08"
+  ],
+  ".playdreams/commands/select-engine.md": [
+    "36d090311881d158b7ca3a26093398ebe447ec69c779bd0a712a9e411ecf67d8"
+  ],
+  ".playdreams/commands/setup-game.md": [
+    "cc22e181503ecc0ccd2ea597ae4529a2542500972c195d773044fc1b87694b22"
+  ],
+  ".playdreams/commands/test-existing-game.md": [
+    "a7b28860be28ade3cb3a160373e10875740a222308a13e1666212ce144d658c9"
+  ],
+  "autoloads/game_state.gd": [
+    "7bf0583ca160c26fae2ee0da5c6300adb9b307168c0a5bd20e5221259dc6b0f0"
+  ],
+  "autoloads/screenshot.gd": [
+    "bc1186251914ee7cdfb560319d6b8b086ac013bd25b49b778ed71c9e0bb71efc"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "save-load-json",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "unverified",
+  "system": "persistence",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoloads/save_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# save_manager.gd - JSON-based save/load system with to_dict/from_dict pattern\n# Register as Autoload: SaveManager\nextends Node\n\nconst SAVE_PATH: String = \"user://savegame.json\"\n\n\n## Save game state from multiple systems using to_dict pattern\nfunc save_game(systems: Dictionary) -> bool:\n\tif _load_raw() == null:\n\t\tpush_error(\"Save refused. Restore a valid save or move the original aside to start fresh.\")\n\t\treturn false\n\tvar data := {}\n\tfor key in systems.keys():\n\t\tvar system = systems[key]\n\t\tif system.has_method(\"to_dict\"):\n\t\t\tdata[key] = system.to_dict()\n\t\telse:\n\t\t\tpush_warning(\"System '%s' has no to_dict() method\" % key)\n\treturn _save_raw(data)\n\n\n## Load game state and distribute to systems using from_dict pattern\nfunc load_game(systems: Dictionary) -> bool:\n\tif not has_save():\n\t\treturn false\n\tvar parsed: Variant = _load_raw()\n\tif parsed == null:\n\t\treturn false\n\n\tfor key in systems.keys():\n\t\tif parsed.has(key) and systems[key].has_method(\"from_dict\"):\n\t\t\tsystems[key].from_dict(parsed[key])\n\n\treturn true\n\n\n## Save a single value by key\nfunc save_json(key: String, value: Variant) -> bool:\n\tvar data: Variant = _load_raw()\n\tif data == null:\n\t\tpush_error(\"Save refused. Restore a valid save or move the original aside to start fresh.\")\n\t\treturn false\n\tdata[key] = value\n\treturn _save_raw(data)\n\n\n## Load a single value by key\nfunc load_json(key: String, default_value: Variant = null) -> Variant:\n\tvar data: Variant = _load_raw()\n\treturn default_value if data == null else data.get(key, default_value)\n\n\n## Check if save file exists\nfunc has_save() -> bool:\n\treturn FileAccess.file_exists(SAVE_PATH)\n\n\n## Delete the save file\nfunc delete_save() -> void:\n\tif FileAccess.file_exists(SAVE_PATH):\n\t\tvar dir := DirAccess.open(\"user://\")\n\t\tif dir:\n\t\t\tdir.remove(SAVE_PATH.get_file())\n\n\n## Missing or empty files can be initialized. Never treat a failed read as a new save.\nfunc _load_raw() -> Variant:\n\tif not has_save():\n\t\treturn {}\n\tvar file := FileAccess.open(SAVE_PATH, FileAccess.READ)\n\tif file == null:\n\t\tpush_error(\"Cannot read the existing save. Check file permissions.\")\n\t\treturn null\n\tif file.get_length() == 0:\n\t\tfile.close()\n\t\treturn {}\n\tvar content := file.get_as_text()\n\tfile.close()\n\tvar parsed: Variant = JSON.parse_string(content)\n\tif parsed is Dictionary:\n\t\treturn parsed\n\n\tvar source := ProjectSettings.globalize_path(SAVE_PATH)\n\tvar backup := source + \".corrupt-\" + str(int(Time.get_unix_time_from_system()))\n\tif FileAccess.file_exists(backup):\n\t\tbackup += \"-\" + str(Time.get_ticks_usec())\n\tif DirAccess.copy_absolute(source, backup) != OK:\n\t\tpush_error(\"Backup failed. Original save kept at %s\" % SAVE_PATH)\n\telse:\n\t\tpush_error(\"Invalid save kept at %s and copied to %s\" % [SAVE_PATH, backup])\n\treturn null\n\n\nfunc _save_raw(data: Dictionary) -> bool:\n\tvar file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)\n\tif file == null:\n\t\tpush_error(\"Failed to write save file\")\n\t\treturn false\n\tvar written := file.store_string(JSON.stringify(data, \"\\t\"))\n\tfile.close()\n\treturn written\n\n\n# ============================================================\n# Example: System that implements to_dict/from_dict\n# ============================================================\n# extends Node\n# var _items: Dictionary = {}\n# var _flags: Dictionary = {}\n#\n# func to_dict() -> Dictionary:\n#     return {\n#         \"items\": _items.duplicate(true),\n#         \"flags\": _flags.duplicate()\n#     }\n#\n# func from_dict(data: Dictionary) -> void:\n#     _items = data.get(\"items\", {}).duplicate(true)\n#     _flags = data.get(\"flags\", {}).duplicate()\n#\n# Usage in save_game:\n#   SaveManager.save_game({\"inventory\": InventoryManager, \"progress\": ProgressManager})\n#   SaveManager.load_game({\"inventory\": InventoryManager, \"progress\": ProgressManager})",
+  "project_godot_config": {
+    "autoloads": {
+      "SaveManager": "res://scripts/autoloads/save_manager.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. JSON is built into Godot. FileAccess writes to user:// which is always available.",
+  "common_mistakes": [
+    "JSON.parse_string returns null on invalid JSON - always check for null before using the result",
+    "JSON does not preserve Godot types (Vector2, Color, etc.) - they are serialized as strings. Use manual conversion in to_dict/from_dict.",
+    "Forgetting to call .duplicate(true) on nested dictionaries in to_dict causes the save data to reference live objects that change",
+    "FileAccess.open returns null if the directory does not exist - create subdirectories with DirAccess.make_dir() before saving",
+    "JSON.stringify with no indent parameter produces minified output that is hard to debug - use JSON.stringify(data, '\\t') for readability"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "save_json('score', 42) then load_json('score') returns 42",
+      "save_game with to_dict systems then load_game restores all systems",
+      "load_game on missing file returns false without error",
+      "delete_save removes the file and has_save returns false",
+      "Both save_game and save_json return false for corrupt input and preserve the original bytes and a timestamped copy."
+    ],
+    "integration_checks": [
+      "SaveManager autoload is registered in project.godot",
+      "All saveable systems implement to_dict() and from_dict() methods",
+      "Save file at user://savegame.json is created after first save"
+    ]
+  },
+  "error_recovery": {
+    "JSON parse returns null": "The original save is kept and the write is refused. Check for a backup at user://savegame.json.corrupt-<unix time>. Restore a valid save or move the original aside to start fresh.",
+    "Type mismatch after loading": "JSON converts all numbers to float. Cast explicitly: int(data.get('score', 0)). For Vector2, save as {x: v.x, y: v.y} and reconstruct.",
+    "Save file grows unbounded": "Only save data that actually needs persistence. Remove stale keys in to_dict(). Consider compressing with Marshalls.utf8_to_base64() if size matters."
+  },
+  "adaptation_guide": [
+    "Add save versioning: Include a 'version' key in the root dict. On load, check version and run migration functions for older formats.",
+    "Add multiple save slots: Change SAVE_PATH to a function that accepts a slot number: 'user://save_%d.json' % slot. Provide list_saves() that scans for save files.",
+    "Add auto-backup: Before each save, copy the existing file to savegame.json.bak. On load failure, try loading from the backup."
+  ]
+}

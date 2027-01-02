@@ -1,0 +1,76 @@
+{
+  "archetypeId": "casual-puzzle",
+  "kbVersion": 1,
+  "channelLean": "either",
+  "base": {
+    "currencies": [{ "id": "coins", "kind": "soft", "start": 500, "role": "soft-primary" }],
+    "faucets": [
+      { "id": "win-reward", "currency": "@soft", "amount": 50, "per": "level_complete", "role": "core-win" }
+    ],
+    "drains": [
+      { "id": "gate", "currency": "@soft", "amount": 600, "per": "tier_advance", "optional": false, "role": "progression-gate" }
+    ],
+    "progression": {
+      "unit": "level",
+      "tiers": [
+        { "upTo": 20, "winRate": { "value": 0.8, "source": "genre-guide", "note": "match-3 guide: onboarding band" }, "minutesPerAttempt": { "value": 3, "source": "assumption" } },
+        { "upTo": 50, "winRate": { "value": 0.65, "source": "genre-guide" }, "minutesPerAttempt": { "value": 4, "source": "assumption" } },
+        { "upTo": 10000, "winRate": { "value": 0.55, "source": "genre-guide" }, "minutesPerAttempt": { "value": 4, "source": "assumption" } }
+      ]
+    },
+    "segments": [
+      {
+        "id": "f2p",
+        "share": { "value": 0.95, "source": "genre-guide", "note": "casual split: ~95/3/1.5/0.5" },
+        "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+        "minutesPerSession": { "value": 8, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "minnow",
+        "share": { "value": 0.03, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 3, "source": "genre-guide" },
+        "minutesPerSession": { "value": 10, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "dolphin",
+        "share": { "value": 0.015, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 4, "source": "genre-guide" },
+        "minutesPerSession": { "value": 12, "source": "genre-guide" },
+        "iap": null
+      },
+      {
+        "id": "whale",
+        "share": { "value": 0.005, "source": "genre-guide" },
+        "sessionsPerDay": { "value": 5, "source": "genre-guide" },
+        "minutesPerSession": { "value": 15, "source": "genre-guide" },
+        "iap": null
+      }
+    ],
+    "monetization": {
+      "ads": {
+        "interstitialPerSession": 1,
+        "ecpmUsd": { "value": 10, "source": "genre-guide", "note": "casual puzzle interstitial band" },
+        "rewardedEcpmUsd": { "value": 18, "source": "genre-guide" }
+      }
+    },
+    "churn": {
+      "baseline": {
+        "d1": { "value": 0.4, "source": "genre-guide", "note": "classic casual 40/20/10" },
+        "d7": { "value": 0.2, "source": "genre-guide" },
+        "d30": { "value": 0.1, "source": "genre-guide" }
+      },
+      "grindWallMinutes": 240
+    },
+    "thresholds": { "starvedDays": 2, "inflationMultiple": 20 },
+    "horizonDays": 30
+  },
+  "roleDefaults": {
+    "hard-primary": { "id": "gems", "kind": "hard", "start": 20 },
+    "energy": { "id": "lives", "kind": "soft", "start": 5, "max": 5 }
+  },
+  "featureOverrides": {
+    "energy": { "regenMinutes": 20 }
+  }
+}

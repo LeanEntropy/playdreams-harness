@@ -1,0 +1,94 @@
+{
+  "id": "shooting-component-3d",
+  "source": "PlayDreams template: tanks-3d",
+  "confidence": "verified",
+  "system": "shooting",
+  "genre_id": "tank_combat_3d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "code/components/shooting_component.gd",
+    "feedback_script": "code/components/shooting_feedback.gd",
+    "aiming_script": "code/components/aiming_helper.gd"
+  },
+  "scene_tree": {
+    "type": "CharacterBody3D",
+    "name": "Player",
+    "children": [
+      {
+        "type": "Node",
+        "name": "ShootingComponent",
+        "properties": {
+          "script": "shooting_component.gd"
+        }
+      },
+      {
+        "type": "Node",
+        "name": "ShootingFeedback",
+        "properties": {
+          "script": "shooting_feedback.gd"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://code/components/shooting_component.gd\" id=\"1\"]\n[ext_resource type=\"Script\" path=\"res://code/components/shooting_feedback.gd\" id=\"2\"]\n\n;; Add these as children of the Player CharacterBody3D scene:\n[node name=\"ShootingComponent\" type=\"Node\" parent=\".\"]\nscript = ExtResource(\"1\")\n\n[node name=\"ShootingFeedback\" type=\"Node\" parent=\".\"]\nscript = ExtResource(\"2\")",
+  "gdscript": "extends Node\nclass_name ShootingComponent\n\nsignal shot_fired\nsignal ammo_changed(current: int, max_ammo: int)\n\n@export_group(\"Firing\")\n@export var fire_rate: float = 2.0\n@export var projectile_speed: float = 55.0\n@export var projectile_gravity_scale: float = 0.1\n\n@export_group(\"Ammo\")\n@export var max_ammo: int = -1\n@export var ammo_per_clip: int = 10\n@export var reload_time: float = 3.0\n\nvar _can_shoot: bool = true\nvar _is_reloading: bool = false\nvar _current_ammo: int = 10\nvar _player: CharacterBody3D\nvar _muzzle_marker: Node3D\nvar _barrel_pivot: Node3D\nvar _projectile_scene: PackedScene\nvar _cooldown: float = 0.0\n\n\nfunc _ready() -> void:\n\t_player = get_parent() as CharacterBody3D\n\tif not _player:\n\t\tqueue_free()\n\t\treturn\n\t_projectile_scene = load(\"res://assets/tank_projectile.tscn\")\n\tif not _projectile_scene:\n\t\tqueue_free()\n\t\treturn\n\tawait get_tree().process_frame\n\t_barrel_pivot = _player.get_node_or_null(\"PlayerTank/Turret/BarrelPivot\")\n\t_setup_barrel_muzzle()\n\tif max_ammo > 0:\n\t\t_current_ammo = ammo_per_clip\n\t\tammo_changed.emit(_current_ammo, ammo_per_clip)\n\n\nfunc _setup_barrel_muzzle() -> void:\n\tif not _barrel_pivot:\n\t\treturn\n\tvar barrel: Node3D = _barrel_pivot.get_node_or_null(\"TankGunBarrel\")\n\tif not barrel:\n\t\treturn\n\t_muzzle_marker = barrel.get_node_or_null(\"BarrelTip\")\n\tif _muzzle_marker:\n\t\treturn\n\tvar barrel_mesh: MeshInstance3D = barrel as MeshInstance3D if barrel is MeshInstance3D else null\n\tif not barrel_mesh:\n\t\tfor child in barrel.get_children():\n\t\t\tif child is MeshInstance3D:\n\t\t\t\tbarrel_mesh = child\n\t\t\t\tbreak\n\tvar tip_z: float = -0.01\n\tif barrel_mesh and barrel_mesh.mesh:\n\t\tvar aabb: AABB = barrel_mesh.mesh.get_aabb()\n\t\tvar offset: Vector3 = Vector3.ZERO if barrel_mesh == barrel else barrel_mesh.position\n\t\ttip_z = offset.z + aabb.position.z - aabb.size.z / 2.0\n\tvar tip := Node3D.new()\n\ttip.name = \"BarrelTip\"\n\tbarrel.add_child(tip)\n\ttip.position = Vector3(0, 0, tip_z)\n\t_muzzle_marker = tip\n\n\nfunc _process(delta: float) -> void:\n\tif _cooldown > 0.0:\n\t\t_cooldown -= delta\n\t\tif _cooldown <= 0.0:\n\t\t\t_can_shoot = true\n\tif Input.is_action_pressed(\"shoot\") and _can_shoot and not _is_reloading:\n\t\tif _check_ammo():\n\t\t\t_shoot()\n\n\nfunc _check_ammo() -> bool:\n\tif max_ammo == -1:\n\t\treturn true\n\tif _current_ammo > 0:\n\t\treturn true\n\tif not _is_reloading:\n\t\t_start_reload()\n\treturn false\n\n\nfunc _shoot() -> void:\n\tif not _projectile_scene:\n\t\treturn\n\tvar projectile: RigidBody3D = _projectile_scene.instantiate() as RigidBody3D\n\tget_tree().root.add_child(projectile)\n\tprojectile.global_position = get_muzzle_position()\n\tif projectile.has_method(\"launch\"):\n\t\tprojectile.launch(get_fire_direction(), projectile_speed, projectile_gravity_scale)\n\telse:\n\t\tprojectile.linear_velocity = get_fire_direction() * projectile_speed\n\t\tprojectile.gravity_scale = projectile_gravity_scale\n\tif max_ammo > 0:\n\t\t_current_ammo -= 1\n\t\tammo_changed.emit(_current_ammo, ammo_per_clip)\n\tshot_fired.emit()\n\t_can_shoot = false\n\t_cooldown = fire_rate\n\n\nfunc _start_reload() -> void:\n\tif _is_reloading or max_ammo == -1:\n\t\treturn\n\t_is_reloading = true\n\tawait get_tree().create_timer(reload_time).timeout\n\t_current_ammo = ammo_per_clip\n\t_is_reloading = false\n\tammo_changed.emit(_current_ammo, ammo_per_clip)\n\n\nfunc get_muzzle_position() -> Vector3:\n\tif _muzzle_marker:\n\t\treturn _muzzle_marker.global_position\n\treturn _player.global_position + Vector3(0, 1.5, 0)\n\n\nfunc get_fire_direction() -> Vector3:\n\tvar muzzle_pos: Vector3 = get_muzzle_position()\n\tvar target_pos: Vector3 = _get_aim_target()\n\treturn (target_pos - muzzle_pos).normalized()\n\n\nfunc _get_aim_target() -> Vector3:\n\tvar cam: Camera3D = get_viewport().get_camera_3d()\n\tif cam:\n\t\treturn AimingHelper.get_screen_center_target(cam, 1000.0, [_player])\n\tvar muzzle_pos: Vector3 = get_muzzle_position()\n\tif _barrel_pivot:\n\t\treturn muzzle_pos + (-_barrel_pivot.global_transform.basis.x).normalized() * 100.0\n\treturn muzzle_pos + Vector3.FORWARD * 100.0",
+  "project_godot_config": {
+    "input": {
+      "shoot": { "mouse": "Left Click", "keyboard": "Space" }
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "shot_fired",
+      "from": "ShootingComponent",
+      "to": "ShootingFeedback",
+      "method_signature": "func _on_shot_fired() -> void"
+    },
+    {
+      "signal": "ammo_changed",
+      "from": "ShootingComponent",
+      "to": "UILayer",
+      "method_signature": "func _on_ammo_changed(current: int, max_ammo: int) -> void"
+    }
+  ],
+  "depends_on": ["projectile-3d", "vehicle-controller-3d"],
+  "required_assets": [
+    "assets/tank_projectile.tscn"
+  ],
+  "asset_fallback": "Projectile scene must exist. Use projectile-3d recipe to create it. AimingHelper is a static utility class - add as autoload or just have the script file present.",
+  "common_mistakes": [
+    "Projectile spawns inside tank hull and immediately collides - muzzle position must be at BarrelTip, not at player origin",
+    "Fire direction uses barrel local forward instead of screen-center raycast - always raycast from camera center for accurate aiming",
+    "Ammo system does not emit ammo_changed on reload complete - UI shows stale ammo count after reload finishes",
+    "ShootingFeedback not finding ShootingComponent - feedback script looks for sibling node named 'ShootingComponent', must be exact name"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ShootingComponent is a direct child of the Player CharacterBody3D",
+      "ShootingFeedback is a sibling of ShootingComponent under Player",
+      "tank_projectile.tscn exists at res://assets/ and is loadable"
+    ],
+    "behavior_checks": [
+      "Pressing shoot spawns projectile at barrel tip position",
+      "Projectile flies toward screen center (camera raycast target), not barrel local forward",
+      "Fire rate cooldown prevents rapid fire",
+      "Reload triggers automatically when ammo reaches 0 (if max_ammo > 0)"
+    ],
+    "integration_checks": [
+      "shot_fired signal triggers ShootingFeedback screen shake and muzzle flash",
+      "ammo_changed signal updates HUD ammo display",
+      "AimingHelper.get_screen_center_target is accessible (class_name static function)"
+    ]
+  },
+  "error_recovery": {
+    "No projectile spawns on shoot": "Verify tank_projectile.tscn exists at res://assets/. Check that _projectile_scene loaded successfully in _ready(). If null, the component disables itself.",
+    "Projectile fires in wrong direction": "Ensure a Camera3D is current in the viewport. AimingHelper raycasts from camera center. Without a camera, fallback uses barrel pivot direction.",
+    "Screen shake does not work": "ShootingFeedback connects to shot_fired in _ready after one frame delay. Ensure ShootingComponent node is named exactly 'ShootingComponent'.",
+    "Muzzle flash appears at origin": "BarrelTip marker must exist on the barrel. The setup auto-creates it from mesh AABB if missing, but barrel must have a MeshInstance3D."
+  },
+  "adaptation_guide": [
+    "Convert to machine gun: Lower fire_rate to 0.1, reduce damage, increase projectile_speed. Add spread by randomizing fire direction slightly.",
+    "Add missile launcher: Set projectile_gravity_scale to 0, increase damage, add homing in projectile script. Lower ammo_per_clip to 2-4.",
+    "Reuse for turret enemies: Attach ShootingComponent to AI-controlled CharacterBody3D. Replace Input.is_action_pressed with an AI targeting function."
+  ]
+}

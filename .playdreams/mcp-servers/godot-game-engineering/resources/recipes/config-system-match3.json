@@ -1,0 +1,64 @@
+{
+  "id": "config-system-match3",
+  "source": "PlayDreams template: match3-classic",
+  "confidence": "verified",
+  "system": "config_system",
+  "genre_id": "puzzle_match3",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/autoload/ConfigManager.gd",
+    "config_resource": "scripts/config/GameConfig.gd",
+    "level_resource": "scripts/config/LevelConfig.gd",
+    "theme_resource": "scripts/config/ThemeConfig.gd"
+  },
+  "scene_tree": {},
+  "tscn_snippet": "",
+  "gdscript": "extends Node\n## ConfigManager - Loads and provides access to game configuration\n\nvar game_config: GameConfig\nvar theme_config: ThemeConfig\nvar current_level: LevelConfig\n\nconst DEFAULT_CONFIG_PATH := \"res://config/game_config.tres\"\nconst DEFAULT_THEME_PATH := \"res://config/theme_royal.tres\"\nconst LEVELS_PATH := \"res://config/levels/\"\nconst MAX_LEVELS := 5\n\nconst FALLBACK_GEM_COLORS := [\n\tColor.WHITE,\n\tColor(0.85, 0.15, 0.15),\n\tColor(0.9, 0.7, 0.15),\n\tColor(0.2, 0.7, 0.3),\n\tColor(0.15, 0.4, 0.85),\n\tColor(0.95, 0.95, 0.95),\n\tColor(0.6, 0.25, 0.7)\n]\n\nfunc _ready() -> void:\n\t_load_config()\n\t_load_theme()\n\nfunc _cfg(property: String, fallback: Variant) -> Variant:\n\treturn game_config.get(property) if game_config else fallback\n\nfunc _theme(property: String, fallback: Variant) -> Variant:\n\treturn theme_config.get(property) if theme_config else fallback\n\nfunc get_grid_width() -> int: return _cfg(\"grid_width\", 8)\nfunc get_grid_height() -> int: return _cfg(\"grid_height\", 8)\nfunc get_min_match() -> int: return _cfg(\"min_match\", 3)\nfunc get_swap_duration() -> float: return _cfg(\"swap_duration\", 0.1)\nfunc get_drop_duration() -> float: return _cfg(\"drop_duration\", 0.05)\nfunc get_explode_duration() -> float: return _cfg(\"explode_duration\", 0.12)\nfunc get_spawn_duration() -> float: return _cfg(\"spawn_duration\", 0.06)\nfunc get_match_highlight_time() -> float: return _cfg(\"match_highlight_time\", 0.02)\nfunc get_special_flash_duration() -> float: return _cfg(\"special_flash_duration\", 0.05)\nfunc get_special_shrink_duration() -> float: return _cfg(\"special_shrink_duration\", 0.08)\nfunc get_selection_pulse_duration() -> float: return _cfg(\"selection_pulse_duration\", 0.15)\nfunc get_hover_scale_duration() -> float: return _cfg(\"hover_scale_duration\", 0.08)\nfunc get_transform_delay() -> float: return _cfg(\"transform_delay\", 0.0)\nfunc get_combo_text_duration() -> float: return _cfg(\"combo_text_duration\", 0.5)\nfunc get_base_gem_size() -> int: return _cfg(\"base_gem_size\", 64)\nfunc get_gem_spacing() -> int: return _cfg(\"gem_spacing\", 4)\nfunc get_min_tile_size() -> float: return _cfg(\"min_tile_size\", 40.0)\nfunc get_max_tile_size() -> float: return _cfg(\"max_tile_size\", 100.0)\nfunc get_starting_moves() -> int: return _cfg(\"starting_moves\", 30)\nfunc get_target_score() -> int: return _cfg(\"target_score\", 10000)\nfunc are_special_combinations_enabled() -> bool: return _cfg(\"enable_special_combinations\", true)\nfunc are_boosters_enabled() -> bool: return _cfg(\"enable_boosters\", true)\nfunc get_extra_moves_amount() -> int: return _cfg(\"extra_moves_amount\", 5)\n\nfunc is_combo_enabled(combo_name: String) -> bool:\n\tif not are_special_combinations_enabled():\n\t\treturn false\n\treturn _cfg(\"combo_\" + combo_name, true) if game_config else true\n\nfunc is_booster_enabled(booster_type: Enums.BoosterType) -> bool:\n\tif not are_boosters_enabled():\n\t\treturn false\n\tmatch booster_type:\n\t\tEnums.BoosterType.LOLLIPOP_HAMMER: return _cfg(\"booster_lollipop_hammer\", true)\n\t\tEnums.BoosterType.FREE_SWITCH: return _cfg(\"booster_free_switch\", true)\n\t\tEnums.BoosterType.SHUFFLE: return _cfg(\"booster_shuffle\", true)\n\t\tEnums.BoosterType.COLOR_BOMB_START: return _cfg(\"booster_color_bomb_start\", true)\n\t\tEnums.BoosterType.EXTRA_MOVES: return _cfg(\"booster_extra_moves\", true)\n\t\t_: return false\n\nfunc get_starting_boosters(booster_name: String) -> int:\n\treturn _cfg(\"start_\" + booster_name, 0)\n\nfunc get_margins(viewport_size: Vector2) -> Dictionary:\n\tif game_config:\n\t\treturn game_config.get_margins(viewport_size)\n\tvar portrait := viewport_size.y > viewport_size.x\n\treturn {\"top\": 180.0 if portrait else 80.0, \"bottom\": 100.0 if portrait else 60.0, \"sides\": 20.0 if portrait else 200.0}\n\nfunc get_gem_texture(gem_type: int) -> Texture2D:\n\treturn theme_config.get_gem_texture(gem_type) if theme_config else null\n\nfunc get_gem_fallback_color(gem_type: int) -> Color:\n\tif game_config:\n\t\treturn game_config.get_gem_fallback_color(gem_type)\n\treturn FALLBACK_GEM_COLORS[gem_type] if gem_type >= 0 and gem_type < FALLBACK_GEM_COLORS.size() else Color.WHITE\n\nfunc get_combo_message(combo_count: int) -> String:\n\tif game_config:\n\t\treturn game_config.get_combo_message(combo_count)\n\treturn \"\"\n\n# UI Theme accessors\nfunc get_ui_panel_color() -> Color: return _theme(\"ui_panel_color\", Color(0.15, 0.17, 0.25, 0.95))\nfunc get_ui_panel_border_color() -> Color: return _theme(\"ui_panel_border_color\", Color(0.76, 0.6, 0.32, 1.0))\nfunc get_ui_button_color() -> Color: return _theme(\"ui_button_color\", Color(0.35, 0.5, 0.75, 1.0))\nfunc get_ui_button_hover_color() -> Color: return _theme(\"ui_button_hover_color\", Color(0.45, 0.6, 0.85, 1.0))\nfunc get_ui_button_pressed_color() -> Color: return _theme(\"ui_button_pressed_color\", Color(0.25, 0.4, 0.65, 1.0))\nfunc get_ui_accent_color() -> Color: return _theme(\"ui_accent_color\", Color(0.9, 0.75, 0.4, 1.0))\nfunc get_ui_success_color() -> Color: return _theme(\"ui_success_color\", Color(0.4, 0.85, 0.4, 1.0))\nfunc get_ui_fail_color() -> Color: return _theme(\"ui_fail_color\", Color(0.9, 0.35, 0.35, 1.0))\nfunc get_ui_text_color() -> Color: return _theme(\"ui_text_color\", Color.WHITE)\nfunc get_ui_text_secondary_color() -> Color: return _theme(\"ui_text_secondary_color\", Color(0.7, 0.7, 0.8, 1.0))\nfunc get_ui_overlay_color() -> Color: return _theme(\"ui_overlay_color\", Color(0.0, 0.0, 0.0, 0.7))\n\n# Audio\nvar _sound_enabled: bool = true\nvar _music_enabled: bool = true\nfunc is_sound_enabled() -> bool: return _sound_enabled\nfunc is_music_enabled() -> bool: return _music_enabled\nfunc get_sound_volume() -> float: return _theme(\"sound_volume\", 1.0)\nfunc get_music_volume() -> float: return _theme(\"music_volume\", 0.7)\nfunc get_swap_sound() -> AudioStream: return _theme(\"swap_sound\", null)\nfunc get_match_sound() -> AudioStream: return _theme(\"match_sound\", null)\nfunc get_special_sound() -> AudioStream: return _theme(\"special_sound\", null)\nfunc get_cascade_sound() -> AudioStream: return _theme(\"cascade_sound\", null)\nfunc set_sound_enabled(enabled: bool) -> void: _sound_enabled = enabled\nfunc set_music_enabled(enabled: bool) -> void: _music_enabled = enabled\n\nfunc load_level(level_num: int) -> LevelConfig:\n\tvar clamped_level := clampi(level_num, 1, MAX_LEVELS)\n\tvar level_path := LEVELS_PATH + \"level_\" + str(clamped_level) + \".tres\"\n\tif ResourceLoader.exists(level_path):\n\t\tcurrent_level = load(level_path)\n\telse:\n\t\tcurrent_level = _create_default_level(clamped_level)\n\treturn current_level\n\nfunc get_current_level() -> LevelConfig:\n\tif not current_level:\n\t\tload_level(1)\n\treturn current_level\n\nfunc get_max_levels() -> int: return MAX_LEVELS\n\nfunc _load_config() -> void:\n\tif ResourceLoader.exists(DEFAULT_CONFIG_PATH):\n\t\tgame_config = load(DEFAULT_CONFIG_PATH)\n\telse:\n\t\tgame_config = GameConfig.new()\n\nfunc _load_theme() -> void:\n\tif ResourceLoader.exists(DEFAULT_THEME_PATH):\n\t\ttheme_config = load(DEFAULT_THEME_PATH)\n\nfunc _create_default_level(level_num: int) -> LevelConfig:\n\tvar level := LevelConfig.new()\n\tlevel.level_number = level_num\n\tlevel.max_moves = 30\n\tlevel.target_score = 3000 + (level_num - 1) * 2000\n\tlevel.star_1_threshold = level.target_score\n\tlevel.star_2_threshold = level.target_score + 2000\n\tlevel.star_3_threshold = level.target_score + 5000\n\tlevel.goal_description = \"Score %d points!\" % level.target_score\n\treturn level",
+  "project_godot_config": {
+    "autoload": {
+      "ConfigManager": "*res://scripts/autoload/ConfigManager.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [
+    "enums-shared-match3"
+  ],
+  "required_assets": [
+    "config/game_config.tres",
+    "config/theme_royal.tres",
+    "config/levels/level_1.tres"
+  ],
+  "asset_fallback": "All config files are optional. ConfigManager provides hardcoded fallback values for every setting. GameConfig.new() creates a default resource. Levels auto-generate with scaling difficulty.",
+  "common_mistakes": [
+    "Forgetting to create .tres resource files - the system works without them but uses fallbacks that may not match your design intent",
+    "Adding new @export properties to GameConfig/LevelConfig but not adding corresponding accessor methods to ConfigManager",
+    "Using FileAccess for config persistence which fails on web export - use Resource .tres files or Godot's built-in ConfigFile class instead"
+  ],
+  "verification": {
+    "scene_checks": [
+      "ConfigManager.gd is registered as autoload in project.godot",
+      "GameConfig.gd has class_name GameConfig and extends Resource",
+      "LevelConfig.gd has class_name LevelConfig and extends Resource",
+      "ThemeConfig.gd has class_name ThemeConfig and extends Resource"
+    ],
+    "behavior_checks": [
+      "All get_* methods return sensible fallback values when no .tres file exists",
+      "load_level() clamps level number to valid range and creates defaults for missing levels",
+      "Margin calculations differ for portrait vs landscape orientations"
+    ],
+    "integration_checks": [
+      "ConfigManager autoload initializes before GameManager (listed first in project.godot autoloads)",
+      "All timing durations are used consistently by Gem animations and GameBoard logic"
+    ]
+  },
+  "error_recovery": {
+    "Config resource fails to load": "ConfigManager handles missing files gracefully with GameConfig.new() fallback. Check that .tres files are valid Godot resources saved with the correct type.",
+    "Level config returns wrong values": "Verify the .tres file has the correct LevelConfig class. Check that @export properties match the accessor method names in ConfigManager.",
+    "Theme textures not loading": "ThemeConfig texture exports may be null if no image files are assigned. All visual code has null-check fallbacks."
+  },
+  "adaptation_guide": [
+    "Add new configurable parameters by adding an @export var to GameConfig, creating a get_* accessor in ConfigManager with a hardcoded fallback, then using ConfigManager.get_*() from game code.",
+    "Create multiple themes by duplicating ThemeConfig.tres with different textures/colors and calling ConfigManager.load_theme(path) at runtime.",
+    "Add procedural level generation by implementing a _generate_level(difficulty: int) -> LevelConfig method in ConfigManager as fallback for levels beyond MAX_LEVELS."
+  ]
+}

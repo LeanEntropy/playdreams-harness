@@ -1,0 +1,13 @@
+{
+  "id": "lantern",
+  "name": "Harbour lantern",
+  "kind": "rigid",
+  "licence": "CC0-1.0",
+  "source": "blender/lantern.py",
+  "sha256": "141b9d799882b8577dee68a6d8efa88fbf369222bf5057ac0cd73bd21bc8e3d9",
+  "grip": [
+    0,
+    0,
+    0
+  ]
+}

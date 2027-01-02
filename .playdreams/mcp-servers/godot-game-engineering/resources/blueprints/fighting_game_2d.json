@@ -1,0 +1,198 @@
+{
+  "genre_id": "fighting_game_2d",
+  "game_design_genre_id": "mid-core/action/fighting-game",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "fighting-character-controller",
+      "role": "2D fighter with state machine (idle, walk, jump, crouch, attack, hitstun, blockstun), hitboxes, and hurtboxes"
+    },
+    {
+      "id": "frame-data-system",
+      "role": "Frame-accurate move data (startup, active, recovery frames), hitstun/blockstun values, and cancels per move"
+    },
+    {
+      "id": "rollback-netcode",
+      "role": "Input prediction and rollback for online play with desync detection and lag compensation"
+    },
+    {
+      "id": "replay-recording-playback",
+      "role": "Records frame-by-frame inputs for both players, saves to file, and replays with full deterministic playback"
+    },
+    {
+      "id": "assist-character-system",
+      "role": "Tag-in or assist call mechanic where a secondary character performs a scripted action then exits"
+    },
+    {
+      "id": "signal-bus-architecture",
+      "role": "Global signal bus for round_started, round_ended, hit_confirmed, combo_dropped, match_over events"
+    }
+  ],
+  "collision_layers": {
+    "world": 1,
+    "player1_body": 2,
+    "player2_body": 3,
+    "player1_hitbox": 4,
+    "player2_hitbox": 5,
+    "player1_hurtbox": 6,
+    "player2_hurtbox": 7,
+    "projectiles": 8
+  },
+  "input_actions": {
+    "p1_left": {
+      "keyboard": "A",
+      "description": "Player 1 move left / block (when facing right)"
+    },
+    "p1_right": {
+      "keyboard": "D",
+      "description": "Player 1 move right / block (when facing left)"
+    },
+    "p1_up": {
+      "keyboard": "W",
+      "description": "Player 1 jump"
+    },
+    "p1_down": {
+      "keyboard": "S",
+      "description": "Player 1 crouch"
+    },
+    "p1_light": {
+      "keyboard": "U",
+      "description": "Player 1 light attack"
+    },
+    "p1_medium": {
+      "keyboard": "I",
+      "description": "Player 1 medium attack"
+    },
+    "p1_heavy": {
+      "keyboard": "O",
+      "description": "Player 1 heavy attack"
+    },
+    "p1_special": {
+      "keyboard": "J",
+      "description": "Player 1 special move"
+    },
+    "p1_assist": {
+      "keyboard": "K",
+      "description": "Player 1 call assist character"
+    },
+    "p2_left": {
+      "keyboard": "Left Arrow",
+      "description": "Player 2 move left"
+    },
+    "p2_right": {
+      "keyboard": "Right Arrow",
+      "description": "Player 2 move right"
+    },
+    "p2_up": {
+      "keyboard": "Up Arrow",
+      "description": "Player 2 jump"
+    },
+    "p2_down": {
+      "keyboard": "Down Arrow",
+      "description": "Player 2 crouch"
+    },
+    "p2_light": {
+      "keyboard": "Numpad 4",
+      "description": "Player 2 light attack"
+    },
+    "p2_medium": {
+      "keyboard": "Numpad 5",
+      "description": "Player 2 medium attack"
+    },
+    "p2_heavy": {
+      "keyboard": "Numpad 6",
+      "description": "Player 2 heavy attack"
+    },
+    "p2_special": {
+      "keyboard": "Numpad 1",
+      "description": "Player 2 special move"
+    },
+    "p2_assist": {
+      "keyboard": "Numpad 2",
+      "description": "Player 2 call assist character"
+    },
+    "menu": {
+      "keyboard": "Escape",
+      "description": "Pause menu"
+    }
+  },
+  "physics": {
+    "gravity": 600.0,
+    "jump_velocity": -400.0,
+    "move_speed": 180.0,
+    "notes": "2D fighting game. Fixed-timestep physics at 60 FPS for deterministic simulation (required for rollback). Characters use CharacterBody2D. Hitbox/hurtbox via Area2D. Both players face each other and auto-flip sprites based on relative position."
+  },
+  "autoloads": {
+    "SignalBus": {
+      "path": "*res://autoloads/signal_bus.gd",
+      "purpose": "Global signals: round_started, round_ended, hit_confirmed, combo_dropped, match_over, replay_saved"
+    },
+    "MatchState": {
+      "path": "*res://autoloads/match_state.gd",
+      "purpose": "Tracks round wins, timer, match format (best of 3/5), current round, game paused state"
+    },
+    "FrameDataDB": {
+      "path": "*res://autoloads/frame_data_db.gd",
+      "purpose": "Loads frame data for all characters. Provides lookup: get_move_data(character, move_name) -> FrameData"
+    },
+    "InputBuffer": {
+      "path": "*res://autoloads/input_buffer.gd",
+      "purpose": "Per-player input buffer (6 frames) for motion inputs (quarter circle, dragon punch) and button combinations"
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "fighting-character-controller",
+    "frame-data-system",
+    "assist-character-system",
+    "rollback-netcode",
+    "replay-recording-playback"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "keep",
+    "renderer": "gl_compatibility",
+    "notes": "Fixed aspect ratio (16:9) with letterboxing. Pixel-art friendly if using nearest filtering."
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node\n\nfunc _ready() -> void:\n\tEngine.physics_ticks_per_second = 60\n\tEngine.max_physics_steps_per_frame = 1\n\tSignalBus.match_over.connect(_on_match_over)\n\t_show_main_menu()\n\nfunc _show_main_menu() -> void:\n\t_clear_scene()\n\tvar menu := preload(\"res://scenes/ui/main_menu.tscn\").instantiate()\n\tadd_child(menu)\n\nfunc start_match(p1_char: String, p2_char: String, online: bool) -> void:\n\t_clear_scene()\n\tvar battle := preload(\"res://scenes/battle/battle_scene.tscn\").instantiate()\n\tbattle.setup(p1_char, p2_char, online)\n\tadd_child(battle)\n\nfunc _on_match_over(winner: int) -> void:\n\t_show_main_menu()\n\nfunc _clear_scene() -> void:\n\tfor child in get_children():\n\t\tchild.queue_free()",
+    "scene_hierarchy": {
+      "BattleScene (Node2D)": [
+        "Stage (Node2D) -> Background, Floor (StaticBody2D + CollisionShape2D), Walls (left/right boundaries)",
+        "Player1 (CharacterBody2D) -> Sprite, AnimationPlayer, Hitbox (Area2D), Hurtbox (Area2D), StateMachine",
+        "Player2 (CharacterBody2D) -> Sprite, AnimationPlayer, Hitbox (Area2D), Hurtbox (Area2D), StateMachine",
+        "Camera2D (centered between players, zoom adjusts with distance)",
+        "CanvasLayer -> HUD (P1 health bar, P2 health bar, round timer, combo counter, round indicators)"
+      ],
+      "Fighter (CharacterBody2D)": [
+        "Sprite2D or AnimatedSprite2D (character animations)",
+        "CollisionShape2D (pushbox for body collision)",
+        "HitboxArea (Area2D) -> CollisionShape2D (active during attack frames only)",
+        "HurtboxArea (Area2D) -> CollisionShape2D (always active, receives hits)",
+        "StateMachine (Node) -> Idle, Walk, Jump, Crouch, Attack, Hitstun, Blockstun, KO states",
+        "AnimationPlayer (drives sprite frames and hitbox enable/disable)"
+      ],
+      "AssistCharacter (Node2D)": [
+        "Sprite2D (assist character visual)",
+        "HitboxArea (Area2D) -> CollisionShape2D",
+        "AnimationPlayer (enter, attack, exit sequence)",
+        "Timer (cooldown before next assist call)"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not using fixed timestep (60 FPS physics) - rollback requires deterministic frame-by-frame simulation",
+    "Hitboxes active during startup frames - only enable hitbox during active frames as defined by frame data",
+    "Players not auto-facing each other - sprites must flip based on relative X position every frame",
+    "Input buffer too short - 2-3 frames is too tight for motion inputs; 6 frames is standard",
+    "Rollback not restoring full state - must serialize ALL game state including positions, velocities, hitstun, meter, timer",
+    "Assist character blocking projectiles unintentionally - give assists a separate collision layer"
+  ],
+  "universal_dependencies": [
+    "pause-menu",
+    "sound-manager-basic"
+  ]
+}

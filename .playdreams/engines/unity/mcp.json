@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "unity": {
+      "type": "http",
+      "url": "${UNITY_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${UNITY_MCP_TOKEN}"
+      },
+      "description": "REQUIRED for Unity projects: the user-installed Unity 6 editor bridge (com.ivanmurzak.unity.mcp), installed per .playdreams/engines/unity/VERSION.md. This HTTP entry reads UNITY_MCP_URL/UNITY_MCP_TOKEN from the OS env only, or replace it with a local server. Detail: .playdreams/engines/unity/agent-extensions/_unity-preflight.md."
+    }
+  }
+}

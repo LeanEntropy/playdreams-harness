@@ -1,0 +1,178 @@
+{
+  "id": "game-manager-flappy",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "game_manager",
+  "genre_id": "endless_runner_2d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/main.gd",
+    "scene": "scenes/main.tscn"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "Main",
+    "children": [
+      {
+        "type": "Node2D (instance)",
+        "name": "Environment",
+        "properties": {
+          "unique_name_in_owner": true
+        }
+      },
+      {
+        "type": "CharacterBody2D (instance)",
+        "name": "Bird",
+        "properties": {
+          "unique_name_in_owner": true,
+          "position": "Vector2(90, 184)"
+        },
+        "children": [
+          {
+            "type": "AnimationPlayer",
+            "name": "BirdAnimations",
+            "properties": {
+              "unique_name_in_owner": true,
+              "autoplay": "float"
+            }
+          }
+        ]
+      },
+      {
+        "type": "Node",
+        "name": "Digits",
+        "children": [
+          {
+            "type": "Sprite2D",
+            "name": "PointsDigit",
+            "properties": {
+              "unique_name_in_owner": true,
+              "position": "Vector2(144, 34)"
+            }
+          }
+        ]
+      },
+      {
+        "type": "Node",
+        "name": "ScreenSprites",
+        "children": [
+          {
+            "type": "Sprite2D",
+            "name": "Tap"
+          },
+          {
+            "type": "Sprite2D",
+            "name": "GetReady"
+          },
+          {
+            "type": "Sprite2D",
+            "name": "GameOver"
+          },
+          {
+            "type": "AnimationPlayer",
+            "name": "SpritesAnimations",
+            "properties": {
+              "unique_name_in_owner": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "AudioStreamPlayer",
+        "name": "PointSFX",
+        "properties": {
+          "unique_name_in_owner": true
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/main.gd\" id=\"1_main\"]\n[ext_resource type=\"PackedScene\" path=\"res://scenes/environment.tscn\" id=\"2_env\"]\n[ext_resource type=\"PackedScene\" path=\"res://scenes/bird.tscn\" id=\"3_bird\"]\n\n[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1_main\")\n\n[node name=\"Environment\" parent=\".\" instance=ExtResource(\"2_env\")]\nunique_name_in_owner = true\n\n[node name=\"Bird\" parent=\".\" instance=ExtResource(\"3_bird\")]\nunique_name_in_owner = true\nposition = Vector2(90, 184)\n\n[node name=\"BirdAnimations\" type=\"AnimationPlayer\" parent=\"Bird\"]\nunique_name_in_owner = true\nautoplay = &\"float\"\n\n[node name=\"Digits\" type=\"Node\" parent=\".\"]\n\n[node name=\"PointsDigit\" type=\"Sprite2D\" parent=\"Digits\"]\nunique_name_in_owner = true\nposition = Vector2(144, 34)\n\n[node name=\"ScreenSprites\" type=\"Node\" parent=\".\"]\n\n[node name=\"SpritesAnimations\" type=\"AnimationPlayer\" parent=\"ScreenSprites\"]\nunique_name_in_owner = true\n\n[node name=\"PointSFX\" type=\"AudioStreamPlayer\" parent=\".\"]\nunique_name_in_owner = true\nvolume_db = -2.0",
+  "gdscript": "class_name Main extends Node\n\n\nvar points: int = 0\n\n@onready var bird: Bird = %Bird\n@onready var enviro: Enviro = %Environment\n@onready var sprites_animations: AnimationPlayer = %SpritesAnimations\n@onready var bird_animations: AnimationPlayer = %BirdAnimations\n@onready var point_sfx: AudioStreamPlayer = %PointSFX\n\n\nfunc _ready() -> void:\n\tbird.request_start.connect(on_start_requested)\n\tbird.request_restart.connect(on_restart_requested)\n\tbird.died.connect(on_bird_died)\n\tenviro.point_acquired.connect(on_point_acquired)\n\n\nfunc on_start_requested() -> void:\n\tenviro.can_start_spawning_obstacles = true\n\tbird.is_gravity_on = true\n\tsprites_animations.play(\"hide\")\n\tbird_animations.stop()\n\n\nfunc on_restart_requested() -> void:\n\tif not sprites_animations.is_playing():\n\t\tget_tree().reload_current_scene()\n\n\nfunc on_bird_died() -> void:\n\tsprites_animations.play(\"game_over\")\n\n\nfunc on_point_acquired() -> void:\n\tpoints += 1\n\tpoint_sfx.play()",
+  "project_godot_config": {
+    "application": {
+      "run/main_scene": "res://scenes/main.tscn"
+    },
+    "display": {
+      "window/size/viewport_width": 288,
+      "window/size/viewport_height": 512,
+      "window/stretch/mode": "canvas_items",
+      "window/stretch/aspect": "expand"
+    },
+    "rendering": {
+      "textures/canvas_textures/default_texture_filter": 0,
+      "renderer/rendering_method": "gl_compatibility"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "request_start",
+      "from": "Bird",
+      "to": "Main",
+      "method_signature": "func on_start_requested() -> void"
+    },
+    {
+      "signal": "request_restart",
+      "from": "Bird",
+      "to": "Main",
+      "method_signature": "func on_restart_requested() -> void"
+    },
+    {
+      "signal": "died",
+      "from": "Bird",
+      "to": "Main",
+      "method_signature": "func on_bird_died() -> void"
+    },
+    {
+      "signal": "point_acquired",
+      "from": "Environment",
+      "to": "Main",
+      "method_signature": "func on_point_acquired() -> void"
+    }
+  ],
+  "depends_on": [
+    "player-flap-controller",
+    "scrolling-environment"
+  ],
+  "required_assets": [
+    "assets/ui/message.png",
+    "assets/ui/gameover.png",
+    "assets/sfx/point.ogg"
+  ],
+  "asset_fallback": "Use Label nodes for 'Tap to Start' and 'Game Over' text instead of sprite images. Point SFX can be any short blip sound.",
+  "common_mistakes": [
+    "Connecting signals in the scene editor instead of _ready() - when using unique names (%Node), code-based connections in _ready() are more reliable",
+    "Calling reload_current_scene() while an animation is still playing causes visual glitches - always guard with is_playing() check",
+    "Forgetting to stop BirdAnimations (idle float) when the game starts - the bird will bob up and down during gameplay",
+    "Not setting enviro.can_start_spawning_obstacles = true on start - obstacles will never begin scrolling"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Main scene has Bird and Environment instances with unique_name_in_owner",
+      "SpritesAnimations has 'hide' and 'game_over' animation tracks",
+      "BirdAnimations has 'float' animation with autoplay",
+      "PointSFX AudioStreamPlayer has an audio stream assigned"
+    ],
+    "behavior_checks": [
+      "Game starts in idle state: bird floats, tap/getready sprites visible",
+      "First tap hides UI sprites, enables gravity and obstacle spawning",
+      "Death triggers game_over animation",
+      "Tap after death (when animation finished) reloads scene"
+    ],
+    "integration_checks": [
+      "All 4 signal connections established in _ready()",
+      "Bird and Environment class names match typed references",
+      "reload_current_scene() properly resets all state"
+    ]
+  },
+  "error_recovery": {
+    "Game does not start on first tap": "Verify bird.request_start signal is connected. Check that can_request_start is true initially and bird is not dead.",
+    "Score does not increment": "Ensure enviro.point_acquired is connected to on_point_acquired. Check that PointArea in obstacle scene has body_entered connected.",
+    "Game over animation does not play": "Verify SpritesAnimations has 'game_over' animation. Check that bird.died signal is connected.",
+    "Scene does not reload after death": "The guard 'if not sprites_animations.is_playing()' prevents reload during game_over animation. Wait for it to finish, then tap."
+  },
+  "adaptation_guide": [
+    "Add high score persistence: Store points in a global autoload using a Dictionary. For web export, avoid FileAccess - use JavaScript.eval() with localStorage instead.",
+    "Add difficulty progression: In on_point_acquired(), increase enviro.scroll_speed every N points. Cap at a maximum speed to keep the game playable.",
+    "Replace reload_current_scene with a proper game-over screen: Instead of reloading, show a Panel with score, high score, and a 'Play Again' Button that calls get_tree().reload_current_scene()."
+  ]
+}

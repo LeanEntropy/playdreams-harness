@@ -1,0 +1,184 @@
+{
+  "schema": "playdreams.popup-skin.contract.v2",
+  "title": "Popup Kit slot + API contract (frozen interface)",
+  "supersedes": "ui-image-theme.v1 (a per-game image-theme manifest)",
+  "note": "The frozen cross-project interface P1+ build against: every skin folder is validated against these slots; every composed Theme is validated against these types; every popup scene is validated against these component roles. Design space is a per-game PopupLayoutProfile (schema below) — this contract carries NO fixed on-screen px, only source-art slot geometry (base sizes / nine-slice margins, which are properties of the art itself).",
+
+  "stateMatrix": ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"],
+  "stateTints": {
+    "normal": [1.0, 1.0, 1.0, 1.0],
+    "hover": [1.06, 1.06, 1.06, 1.0],
+    "pressed": [0.9, 0.9, 0.9, 1.0],
+    "hover_pressed": [0.9, 0.9, 0.9, 1.0],
+    "disabled": [0.6, 0.6, 0.6, 0.6],
+    "focus": [1.0, 1.0, 1.0, 1.0]
+  },
+
+  "emergency": {
+    "note": "Framework emergency StyleBoxFlat — the LAST fallback tier (never another skin's art). Used only when a slot has neither an explicit skin texture nor any procedural fill (skin surface_tint or contract default).",
+    "fill": "#8a8a8a",
+    "border": "#5a5a5a",
+    "borderW": 2,
+    "radius": 8
+  },
+
+  "kinds": {
+    "nine-slice": "9-slice: fixed corners, stretched edges + centre, margins [l,t,r,b].",
+    "h-pill": "True 9-slice pill: fixed rounded caps on all four sides, margins [l,t,r,b] with non-zero t/b (was a horizontal 3-slice with t/b = 0, which stretched the caps vertically). A skin whose art needs the old behaviour sets its own margins in the skin spec.",
+    "sprite": "Drawn whole, no slicing (margins ignored)."
+  },
+
+  "skinFields": {
+    "note": "The PopupSkin resource fields the emitter (emit-popup-skin.mjs) writes, besides one Texture2D per slot (slot order = the `slots` order below). `palette` = colour key -> default (the popup_skin.gd export defaults; written in this order); `fonts` = font role in skin.spec.json `fonts` -> PopupSkin property. Adding a key here requires the matching @export on popup_skin.gd.",
+    "palette": {
+      "scrim_color": [0, 0, 0, 0.55],
+      "title_color": "#3a2415",
+      "title_outline_color": [0, 0, 0, 0],
+      "body_text_color": "#3a2415",
+      "subtext_color": [0.4, 0.34, 0.28, 1],
+      "button_text_color": "#ffffff",
+      "button_text_outline_color": [0, 0, 0, 0],
+      "icon_tint": "#ffffff",
+      "glyph_tint": "#ffffff",
+      "owned_color": [0.247, 0.663, 0.306, 1]
+    },
+    "fonts": {"display": "display_font", "body": "body_font"}
+  },
+
+  "slots": {
+    "popup_frame": {
+      "kind": "nine-slice", "base": [160, 160], "margins": [46, 46, 46, 46], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#f6f3eb", "border": "#caa873", "borderW": 4, "radius": 28}
+    },
+    "header_bar": {
+      "kind": "nine-slice", "base": [160, 112], "margins": [30, 26, 30, 36], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#7d481e", "border": "#ffdf7a", "borderW": 3, "radius": 20}
+    },
+    "footer_bar": {
+      "kind": "nine-slice", "base": [160, 96], "margins": [30, 20, 30, 20], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#ece5d3", "border": "#caa873", "borderW": 3, "radius": 20}
+    },
+    "close_disc": {
+      "kind": "sprite", "base": [72, 72], "margins": [0, 0, 0, 0], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#ffdf7a", "border": "#9d6232", "borderW": 3, "radius": 36}
+    },
+    "nav_disc": {
+      "kind": "sprite", "base": [48, 48], "margins": [0, 0, 0, 0], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#9d6232", "border": "#ffdf7a", "borderW": 2, "radius": 24}
+    },
+    "primary_pill": {
+      "kind": "h-pill", "base": [160, 112], "margins": [50, 48, 50, 48], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#3fa94e", "border": "#ffdf7a", "borderW": 3, "radius": 40}
+    },
+    "secondary_pill": {
+      "kind": "h-pill", "base": [160, 104], "margins": [46, 44, 46, 44], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#efe7d4", "border": "#d8c39a", "borderW": 3, "radius": 40}
+    },
+    "offer_pill": {
+      "kind": "h-pill", "base": [160, 104], "margins": [50, 44, 50, 44], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#e0a92e", "border": "#ffdf7a", "borderW": 3, "radius": 44}
+    },
+    "card_bg": {
+      "kind": "nine-slice", "base": [120, 120], "margins": [26, 26, 26, 26], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#efe7d4", "border": "#d8c39a", "borderW": 2, "radius": 20}
+    },
+    "row_bg": {
+      "kind": "nine-slice", "base": [104, 104], "margins": [22, 22, 22, 22], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#efe7d4", "border": "#d8c39a", "borderW": 2, "radius": 18}
+    },
+    "toggle_track_on": {
+      "kind": "h-pill", "base": [96, 48], "margins": [24, 20, 24, 20], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#3fa94e", "border": "#2e853c", "borderW": 2, "radius": 22}
+    },
+    "toggle_track_off": {
+      "kind": "h-pill", "base": [96, 48], "margins": [24, 20, 24, 20], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#b9b1a3", "border": "#968f82", "borderW": 2, "radius": 22}
+    },
+    "toggle_knob": {
+      "kind": "sprite", "base": [44, 44], "margins": [0, 0, 0, 0], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#ffffff", "border": "#e0dcd2", "borderW": 1, "radius": 22}
+    },
+    "badge_disc": {
+      "kind": "sprite", "base": [48, 48], "margins": [0, 0, 0, 0], "expand": [0, 0, 0, 0],
+      "drawCenter": true, "axisStretch": {"h": "stretch", "v": "stretch"},
+      "proc": {"fill": "#c0392b", "border": "#96281e", "borderW": 2, "radius": 24}
+    }
+  },
+
+  "types": {
+    "PopupScrim": {"base": "Panel", "interactive": false, "styleSource": "flat", "paletteFill": "scrim_color"},
+    "PopupFrame": {"base": "PanelContainer", "interactive": false, "slot": "popup_frame"},
+    "PopupHeader": {"base": "Panel", "interactive": false, "slot": "header_bar"},
+    "PopupFooter": {"base": "Panel", "interactive": false, "slot": "footer_bar"},
+    "PopupCard": {"base": "PanelContainer", "interactive": false, "slot": "card_bg"},
+    "PopupRow": {"base": "PanelContainer", "interactive": false, "slot": "row_bg"},
+    "PopupBadge": {"base": "Panel", "interactive": false, "slot": "badge_disc", "textColor": "body_text_color"},
+    "PopupToggleKnob": {"base": "Panel", "interactive": false, "slot": "toggle_knob"},
+
+    "PopupTitle": {"base": "Label", "isLabel": true, "font": "display", "textColor": "title_color", "outlineColor": "title_outline_color", "outlineSize": 6, "typeScale": "title"},
+    "PopupRowLabel": {"base": "Label", "isLabel": true, "font": "body", "textColor": "body_text_color", "typeScale": "body"},
+    "PopupOwned": {"base": "Label", "isLabel": true, "font": "body", "textColor": "owned_color", "typeScale": "label", "chromeIcon": "check"},
+
+    "PopupClose": {"base": "Button", "interactive": true, "slot": "close_disc", "chromeIcon": "close", "font": "display", "textColor": "glyph_tint"},
+    "PopupNav": {"base": "Button", "interactive": true, "slot": "nav_disc", "chromeIcon": "chevron", "font": "display", "textColor": "glyph_tint"},
+    "PopupToggle": {"base": "Button", "interactive": true, "stateSlots": {"normal": "toggle_track_off", "hover": "toggle_track_off", "focus": "toggle_track_off", "disabled": "toggle_track_off", "pressed": "toggle_track_on", "hover_pressed": "toggle_track_on"}},
+    "PopupCTA": {"base": "Button", "interactive": true, "slot": "primary_pill", "font": "display", "textColor": "button_text_color", "outlineColor": "button_text_outline_color", "outlineSize": 8, "typeScale": "cta"},
+    "PopupSecondary": {"base": "Button", "interactive": true, "slot": "secondary_pill", "font": "display", "textColor": "body_text_color", "typeScale": "body"},
+    "PopupOffer": {"base": "Button", "interactive": true, "slot": "offer_pill", "font": "display", "textColor": "button_text_color", "outlineColor": "button_text_outline_color", "outlineSize": 6, "typeScale": "body"}
+  },
+
+  "components": {
+    "PopupBase": {
+      "scene": "popup_base.tscn",
+      "roles": ["Root", "Scrim", "Frame", "Header", "Title", "Close", "Content", "Footer"],
+      "requiredRoles": ["Root", "Content"],
+      "controllerBase": "PopupBase",
+      "api": {"commands": ["open()", "close()", "set_title(text)", "content()", "dismissable(prop)"], "signals": ["opened", "closed"]}
+    },
+    "ToggleSwitch": {
+      "scene": "components/toggle_switch.tscn",
+      "controllerBase": "ToggleSwitch",
+      "api": {"commands": ["set_state(on, animate := false)"], "signals": ["toggled(on)"], "note": "no game callables — binding lives in the popup controller / PopupBinding"}
+    },
+    "RowNav": {"scene": "components/row_nav.tscn", "api": {"props": ["label_text", "icon_role"], "signals": ["activated"]}},
+    "RowStatus": {"scene": "components/row_status.tscn", "api": {"props": ["label_text"], "commands": ["set_owned(owned)"], "signals": ["activated"]}},
+    "CTAButton": {"scene": "components/cta_button.tscn", "api": {"props": ["text", "disabled", "icon_role"], "signals": ["pressed"]}},
+    "SecondaryButton": {"scene": "components/secondary_button.tscn", "api": {"props": ["text", "disabled"], "signals": ["pressed"]}},
+    "OfferButton": {"scene": "components/offer_button.tscn", "api": {"props": ["text", "disabled", "icon_role"], "signals": ["pressed"]}},
+    "Badge": {"scene": "components/badge.tscn", "api": {"props": ["count"]}},
+    "ThemedIcon": {"scene": "components/themed_icon.tscn", "api": {"props": ["icon_role"], "note": "fetches get_theme_icon(icon_role, &\"PopupIcons\"); re-fetches on NOTIFICATION_THEME_CHANGED (ready-guarded)"}}
+  },
+
+  "layoutProfileSchema": {
+    "note": "The framework carries NO fixed px. Metrics live in a per-game PopupLayoutProfile resource (see popup_layout_profile.gd). Fields (all game data):",
+    "fields": {
+      "max_width_ratio": "float — popup width as a fraction of viewport width",
+      "max_width_cap": "int — absolute px cap on popup width",
+      "min_touch_target": "int — minimum interactive control size (px)",
+      "header_height": "int",
+      "footer_height": "int",
+      "row_height": "int",
+      "close_size": "int",
+      "cta_height": "int",
+      "content_margin": "Vector4i — [l,t,r,b] content insets",
+      "content_separation": "int",
+      "type_scale_title": "int",
+      "type_scale_body": "int",
+      "type_scale_label": "int",
+      "type_scale_cta": "int"
+    }
+  }
+}

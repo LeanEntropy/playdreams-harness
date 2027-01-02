@@ -1,0 +1,28 @@
+{
+  "featureId": "piggy-bank",
+  "title": "Piggy bank (earned-but-locked IAP)",
+  "aliases": ["piggy", "coin-bank", "vault"],
+  "matchTerms": ["piggy bank", "piggy", "bank", "vault", "crack the bank"],
+  "recommends": ["iap-shop"],
+  "intent": [
+    { "behaviour": "crack the piggy to claim coins already 'earned' and visibly locked away", "framing": "loss", "strength": "soft", "kpi": ["monetization"], "lever": "endowment" },
+    { "behaviour": "keep playing to fill the piggy to its cap before cracking it", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" }
+  ],
+  "adds": {
+    "monetization": {
+      "iapCatalog": [
+        { "id": "piggy-bank", "usd": { "$param": "usd" }, "grants": [{ "currency": "@soft", "amount": { "$param": "bankValue" } }] }
+      ]
+    }
+  },
+  "params": {
+    "default": { "usd": 2.99, "bankValue": 2500 },
+    "byGenre": {
+      "casino": { "bankValue": 12000 }
+    }
+  },
+  "ranges": {
+    "valueMultiple": { "low": 1.5, "high": 3, "source": "genre-guide", "note": "piggy grants 1.5-3x the equivalent straight-IAP value — the 'smart buy' pitch that converts non-payers" }
+  },
+  "provenance": { "source": "genre-guide", "note": "the loss-aversion/endowment showcase: the bank fills with the player's OWN earnings, so not buying reads as losing them; ubiquitous in social casino and casual" }
+}

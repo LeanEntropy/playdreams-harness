@@ -1,0 +1,58 @@
+{
+  "id": "game-config-bubble",
+  "source": "PlayDreams template: bubble-shooter",
+  "confidence": "verified",
+  "system": "game_config",
+  "genre_id": "puzzle_bubble_shooter",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/config.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "Config",
+    "children": []
+  },
+  "tscn_snippet": "",
+  "gdscript": "extends Node\n\n# =============================================================================\n# SCREEN\n# =============================================================================\nconst SCREEN_WIDTH: float = 720.0\nconst SCREEN_HEIGHT: float = 1280.0\n\n# =============================================================================\n# GRID STRUCTURE\n# =============================================================================\nconst GRID_COLUMNS: int = 11\nconst GRID_ROWS: int = 16\nconst INITIAL_ROWS: int = 6\n\n# Derived grid dimensions (calculated at runtime)\nvar TILE_WIDTH: float\nvar TILE_HEIGHT: float\nvar ROW_OFFSET_PX: float\nvar BUBBLE_RADIUS: float\nvar LEFT_WALL: float\nvar RIGHT_WALL: float\n\n# =============================================================================\n# MOVEMENT SPEEDS\n# =============================================================================\nconst SHOOT_SPEED: float = 1800.0\nconst FALL_ACCELERATION: float = 2400.0\nconst ROW_SLIDE_DURATION: float = 0.15\n\n# =============================================================================\n# COLLISION\n# =============================================================================\nconst COLLISION_FACTOR: float = 1.4\n\n# =============================================================================\n# AIMING\n# =============================================================================\nconst MIN_AIM_ANGLE: float = 10.0\nconst MAX_AIM_ANGLE: float = 170.0\n\n# =============================================================================\n# GAME RULES\n# =============================================================================\nconst GAME_DURATION: float = 180.0\nconst TURNS_UNTIL_NEW_LINE: int = 4\nconst MIN_MATCH_COUNT: int = 3\n\n# =============================================================================\n# SCORING\n# =============================================================================\nconst BASE_BUBBLE_SCORE: int = 10\nconst COMBO_BONUS_PER_BUBBLE: int = 15\nconst DROP_BONUS: int = 20\nconst TIME_BONUS_MULTIPLIER: int = 100\n\n# =============================================================================\n# UI / LAUNCHER\n# =============================================================================\nconst LAUNCHER_RADIUS: float = 70.0\nconst NEXT_BUBBLE_SCALE: float = 0.75\n\n# =============================================================================\n# ANIMATIONS\n# =============================================================================\nconst BUBBLE_SWAP_DURATION: float = 0.2\nconst BUBBLE_ADVANCE_DURATION: float = 0.15\nconst POP_ANIMATION_DURATION: float = 0.12\nconst FALL_SQUASH_DURATION: float = 0.08\n\nfunc _ready() -> void:\n\t_calculate_derived_values()\n\nfunc _calculate_derived_values() -> void:\n\tTILE_WIDTH = SCREEN_WIDTH / GRID_COLUMNS\n\tTILE_HEIGHT = TILE_WIDTH * 0.866  # hex packing ratio\n\tROW_OFFSET_PX = TILE_WIDTH / 2.0\n\tBUBBLE_RADIUS = TILE_WIDTH / 2.0\n\tLEFT_WALL = BUBBLE_RADIUS\n\tRIGHT_WALL = SCREEN_WIDTH - BUBBLE_RADIUS",
+  "project_godot_config": {
+    "autoload": {
+      "Config": "*res://scripts/config.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Config is a pure data autoload.",
+  "common_mistakes": [
+    "Accessing derived values (TILE_WIDTH, BUBBLE_RADIUS) before Config._ready() runs: other autoloads that load after Config are safe, but scripts in scenes may access Config before derived values are calculated if they run code in _init().",
+    "Using @export on Config constants when it is an autoload: autoload scripts do not have an inspector panel in scenes, so @export has no effect. Use const or var with _calculate_derived_values().",
+    "Changing GRID_COLUMNS without updating SCREEN_WIDTH: TILE_WIDTH is derived from SCREEN_WIDTH / GRID_COLUMNS. Mismatched values cause bubbles to overflow or leave gaps."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Config.gd is listed in project.godot [autoload] section",
+      "Autoload name is exactly 'Config' (capital C)"
+    ],
+    "behavior_checks": [
+      "TILE_WIDTH equals SCREEN_WIDTH / GRID_COLUMNS after _ready()",
+      "TILE_HEIGHT equals TILE_WIDTH * 0.866 (hex packing ratio)",
+      "LEFT_WALL and RIGHT_WALL are symmetric around screen center"
+    ],
+    "integration_checks": [
+      "All scripts reference Config.PROPERTY_NAME (not hardcoded values)",
+      "Changing Config.SHOOT_SPEED affects bubble flight speed globally",
+      "Changing Config.MIN_MATCH_COUNT affects cluster pop threshold"
+    ]
+  },
+  "error_recovery": {
+    "Config is null or not found": "Verify project.godot has Config=\"*res://scripts/config.gd\" in the [autoload] section. The asterisk enables auto-instantiation.",
+    "Derived values are 0 or NaN": "Ensure _calculate_derived_values() is called in _ready(). Check that SCREEN_WIDTH and GRID_COLUMNS are non-zero constants.",
+    "Grid dimensions look wrong after changing SCREEN_WIDTH": "After changing SCREEN_WIDTH, also update project.godot [display] window/size/viewport_width to match. Derived values auto-recalculate."
+  },
+  "adaptation_guide": [
+    "Convert constants to @export vars on a non-autoload node if you want inspector-based tuning. Create a GameSettings resource instead.",
+    "Add difficulty scaling by making INITIAL_ROWS, TURNS_UNTIL_NEW_LINE, and GAME_DURATION functions of a difficulty level variable.",
+    "Support different screen sizes by making SCREEN_WIDTH/HEIGHT read from ProjectSettings or DisplayServer at runtime."
+  ]
+}

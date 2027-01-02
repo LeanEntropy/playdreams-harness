@@ -1,0 +1,90 @@
+{
+  "id": "ui-layer-3d",
+  "source": "PlayDreams template: tanks-3d",
+  "confidence": "verified",
+  "system": "ui",
+  "genre_id": "tank_combat_3d",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "code/UI/ui_layer.gd",
+    "scene": "assets/UI/ui_layer.tscn"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "UILayer",
+    "properties": {
+      "process_mode": "PROCESS_MODE_ALWAYS"
+    },
+    "children": [
+      {
+        "type": "CenterContainer",
+        "name": "CenterContainer",
+        "children": [
+          { "type": "Label", "name": "PauseLabel", "properties": { "text": "PAUSED" } }
+        ]
+      },
+      {
+        "type": "MarginContainer",
+        "name": "MarginContainer",
+        "children": [
+          { "type": "Button", "name": "PauseButton", "properties": { "text": "Pause" } }
+        ]
+      },
+      {
+        "type": "Control",
+        "name": "Crosshair",
+        "properties": {
+          "anchors_preset": "PRESET_CENTER"
+        }
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://code/UI/ui_layer.gd\" id=\"1\"]\n\n[node name=\"UILayer\" type=\"CanvasLayer\"]\nprocess_mode = 1\nscript = ExtResource(\"1\")\n\n[node name=\"CenterContainer\" type=\"CenterContainer\" parent=\".\"]\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\n\n[node name=\"PauseLabel\" type=\"Label\" parent=\"CenterContainer\"]\ntext = \"PAUSED\"\nhorizontal_alignment = 1\n\n[node name=\"MarginContainer\" type=\"MarginContainer\" parent=\".\"]\nanchors_preset = 1\nanchor_left = 1.0\nanchor_right = 1.0\noffset_left = -100.0\noffset_bottom = 40.0\n\n[node name=\"PauseButton\" type=\"Button\" parent=\"MarginContainer\"]\ntext = \"Pause\"\n\n[node name=\"Crosshair\" type=\"Control\" parent=\".\"]\nanchors_preset = 8\nanchor_left = 0.5\nanchor_top = 0.5\nanchor_right = 0.5\nanchor_bottom = 0.5\n\n[connection signal=\"pressed\" from=\"MarginContainer/PauseButton\" to=\".\" method=\"_on_PauseButton_pressed\"]",
+  "gdscript": "extends CanvasLayer\n\n@onready var pause_label = $CenterContainer/PauseLabel\n@onready var pause_button = $MarginContainer/PauseButton\n@onready var crosshair = $Crosshair\n\nfunc _ready():\n\tprocess_mode = PROCESS_MODE_ALWAYS\n\tpause_label.hide()\n\tget_tree().paused = false\n\n\nfunc _unhandled_input(event):\n\tif event is InputEventKey and event.is_pressed():\n\t\tif event.keycode == KEY_P:\n\t\t\ttoggle_pause()\n\n\nfunc toggle_pause():\n\tget_tree().paused = not get_tree().paused\n\tif get_tree().paused:\n\t\tpause_label.show()\n\t\tpause_button.text = \"Resume\"\n\t\tif crosshair:\n\t\t\tcrosshair.hide()\n\t\tInput.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)\n\telse:\n\t\tpause_label.hide()\n\t\tpause_button.text = \"Pause\"\n\t\tif crosshair:\n\t\t\tcrosshair.visible = true\n\t\tInput.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)\n\n\nfunc _on_PauseButton_pressed():\n\ttoggle_pause()",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "pressed",
+      "from": "PauseButton",
+      "to": "UILayer",
+      "method_signature": "func _on_PauseButton_pressed() -> void"
+    }
+  ],
+  "depends_on": ["vehicle-controller-3d"],
+  "required_assets": [],
+  "asset_fallback": "Crosshair can be a simple ColorRect or TextureRect centered on screen. No images required - draw a + shape with two thin ColorRects.",
+  "common_mistakes": [
+    "Pause UI does not respond to input when game is paused - process_mode must be PROCESS_MODE_ALWAYS on the CanvasLayer",
+    "Mouse stays captured when paused - must set Input.MOUSE_MODE_VISIBLE on pause, re-capture on unpause",
+    "Crosshair visible in isometric camera mode where it makes no sense - vehicle controller should toggle crosshair visibility on camera switch",
+    "PauseButton click does not register - Button must be on a CanvasLayer to receive input above 3D scene"
+  ],
+  "verification": {
+    "scene_checks": [
+      "UILayer root is CanvasLayer with process_mode = PROCESS_MODE_ALWAYS",
+      "PauseLabel is hidden by default in _ready()",
+      "PauseButton pressed signal is connected to _on_PauseButton_pressed"
+    ],
+    "behavior_checks": [
+      "Pressing P toggles get_tree().paused and shows/hides pause label",
+      "Mouse mode changes to VISIBLE when paused, CAPTURED when unpaused",
+      "PauseButton text switches between 'Pause' and 'Resume'"
+    ],
+    "integration_checks": [
+      "UILayer is child of Main scene (sibling to Player)",
+      "Vehicle controller finds Crosshair via UILayer node path",
+      "Title screen hides UILayer until play is pressed"
+    ]
+  },
+  "error_recovery": {
+    "Pause does not work": "Verify process_mode is PROCESS_MODE_ALWAYS on the UILayer CanvasLayer. Without this, _unhandled_input stops when tree is paused.",
+    "Crosshair not visible": "Ensure Crosshair is a Control node child of UILayer. Add a child TextureRect or ColorRect with visible content.",
+    "PauseButton unresponsive": "Check that UILayer CanvasLayer layer value is above 0 so it renders on top. Verify Button mouse_filter is MOUSE_FILTER_STOP (default).",
+    "UI covers 3D scene": "CanvasLayer children do not block 3D rendering. If UI backgrounds are opaque, make them semi-transparent with modulate alpha."
+  },
+  "adaptation_guide": [
+    "Add health bar: Add a ProgressBar as child of UILayer. Connect to Player.health_changed signal, set value = current/max_health * 100.",
+    "Add minimap: Add a SubViewportContainer with SubViewport and a top-down Camera3D. Render player and enemy positions as colored dots.",
+    "Convert to FPS HUD: Remove crosshair Control, add a TextureRect with crosshair image. Add ammo counter Label connected to ShootingComponent.ammo_changed."
+  ]
+}

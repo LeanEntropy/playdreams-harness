@@ -1,0 +1,90 @@
+{
+  "genre_id": "shop_upgrade_economy",
+  "source": "Partly WobbleWings (MIT, https://github.com/100-Devs-1-Game/WobbleWings); rest PlayDreams original (generic pattern)",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "currency-system-signals",
+      "role": "Signal-based currency management with earn/spend/balance_changed events and multi-currency support"
+    },
+    {
+      "id": "shop-ui-categories",
+      "role": "Shop screen with scrollable categories, item cards, affordability indicators, and purchase confirmation"
+    },
+    {
+      "id": "upgrade-tree-multi-level",
+      "role": "Multi-level upgrades with array-based pricing (e.g., [100, 250, 500]), stat modifiers, and max levels"
+    },
+    {
+      "id": "upgrade-tree-stat-modifiers",
+      "role": "Alternative upgrade variant: tree-structured upgrades with prerequisite gates and additive/multiplicative stat mods"
+    }
+  ],
+  "collision_layers": {},
+  "input_actions": {
+    "left_click": { "mouse": "Left Click", "description": "Select shop item, confirm purchase" },
+    "ui_cancel": { "keyboard": "Escape", "description": "Close shop, go back" }
+  },
+  "physics": {},
+  "autoloads": {
+    "GM": {
+      "path": "*res://common/global/gm/GM.tscn",
+      "purpose": "Game Manager: currency balance, save/load, session data"
+    },
+    "GameUpgrades": {
+      "path": "*res://common/global/GameUpgrades.gd",
+      "purpose": "Upgrade definitions, current levels per upgrade, stat calculation methods"
+    }
+  },
+  "build_order": [
+    "currency-system-signals",
+    "upgrade-tree-multi-level",
+    "upgrade-tree-stat-modifiers",
+    "shop-ui-categories"
+  ],
+  "display": {
+    "viewport_width": 1280,
+    "viewport_height": 720,
+    "stretch_mode": "canvas_items",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/shop.tscn",
+    "main_scene_script": "extends Control\n\n@onready var category_tabs: TabContainer = $CategoryTabs\n@onready var currency_label: Label = $TopBar/CurrencyLabel\n@onready var back_button: Button = $TopBar/BackButton\n\nvar upgrade_card_scene: PackedScene = preload(\"res://scenes/ui/upgrade_card.tscn\")\nvar cosmetic_card_scene: PackedScene = preload(\"res://scenes/ui/cosmetic_card.tscn\")\n\nfunc _ready() -> void:\n\tGM.currency_changed.connect(_update_currency_display)\n\tback_button.pressed.connect(_on_back)\n\t_update_currency_display(GM.get_currency())\n\t_populate_upgrades()\n\t_populate_cosmetics()\n\nfunc _update_currency_display(amount: int) -> void:\n\tcurrency_label.text = str(amount)\n\t_refresh_affordability()\n\nfunc _populate_upgrades() -> void:\n\tvar container: VBoxContainer = $CategoryTabs/Upgrades/ScrollContainer/VBox\n\tfor upgrade in GameUpgrades.get_all_upgrades():\n\t\tvar card := upgrade_card_scene.instantiate()\n\t\tcard.setup(upgrade)\n\t\tcard.purchase_requested.connect(_on_purchase_upgrade)\n\t\tcontainer.add_child(card)\n\nfunc _populate_cosmetics() -> void:\n\tvar container: GridContainer = $CategoryTabs/Cosmetics/ScrollContainer/Grid\n\tfor cosmetic in GM.get_all_cosmetics():\n\t\tvar card := cosmetic_card_scene.instantiate()\n\t\tcard.setup(cosmetic)\n\t\tcard.purchase_requested.connect(_on_purchase_cosmetic)\n\t\tcontainer.add_child(card)\n\nfunc _on_purchase_upgrade(upgrade_id: StringName) -> void:\n\tvar cost := GameUpgrades.get_next_level_cost(upgrade_id)\n\tif GM.get_currency() >= cost:\n\t\tGM.spend_currency(cost)\n\t\tGameUpgrades.level_up(upgrade_id)\n\t\tGM.save_data()\n\nfunc _on_purchase_cosmetic(cosmetic_id: StringName) -> void:\n\tvar cost := GM.get_cosmetic_cost(cosmetic_id)\n\tif GM.get_currency() >= cost:\n\t\tGM.spend_currency(cost)\n\t\tGM.unlock_cosmetic(cosmetic_id)\n\t\tGM.save_data()\n\nfunc _refresh_affordability() -> void:\n\tfor card in get_tree().get_nodes_in_group(\"shop_cards\"):\n\t\tif card.has_method(\"update_affordability\"):\n\t\t\tcard.update_affordability(GM.get_currency())\n\nfunc _on_back() -> void:\n\tget_tree().change_scene_to_file(\"res://scenes/main_menu.tscn\")",
+    "scene_hierarchy": {
+      "Shop (Control)": [
+        "TopBar (HBoxContainer) -> BackButton, CurrencyIcon, CurrencyLabel",
+        "CategoryTabs (TabContainer)",
+        "  Upgrades (MarginContainer) -> ScrollContainer -> VBox -> UpgradeCard instances",
+        "  Cosmetics (MarginContainer) -> ScrollContainer -> Grid -> CosmeticCard instances"
+      ],
+      "UpgradeCard (PanelContainer)": [
+        "HBoxContainer -> Icon, VBox (Name, Description, LevelBar), PriceLabel, BuyButton",
+        "LevelBar shows current_level / max_level with filled indicators"
+      ],
+      "CosmeticCard (PanelContainer)": [
+        "VBoxContainer -> Preview (TextureRect), Name (Label), Price (Label), BuyButton",
+        "Owned state replaces BuyButton with 'Equip' or checkmark"
+      ],
+      "MultiLevelUpgradeData (Resource)": [
+        "id: StringName",
+        "display_name: String",
+        "description: String",
+        "icon: Texture2D",
+        "prices: Array[int] - cost per level [100, 250, 500, 1000]",
+        "stat_key: StringName - which stat this modifies",
+        "values: Array[float] - stat value per level [1.0, 1.2, 1.5, 2.0]"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not refreshing card affordability after purchase - other cards still show as affordable",
+    "Allowing purchase when at max level - check current_level < prices.size()",
+    "Currency going negative - always check balance >= cost before spending",
+    "Not saving after purchase - player loses unlock on app close",
+    "Stat modifiers applied additively when they should be multiplicative or vice versa"
+  ],
+  "universal_dependencies": [
+    "web-save-load"
+  ]
+}

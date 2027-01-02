@@ -1,0 +1,55 @@
+{
+  "id": "arrow-grid-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-22",
+  "file_paths": {
+    "script": "scripts/grid_system.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# grid_system.gd - Lightweight 2D grid collision tracker (no Node overhead)\n# Tracks which cells are occupied by which piece ID.\n# Values: -1 = empty, -2 = inactive (non-rectangular shapes), >= 0 = piece ID\nclass_name GridSystem\nextends RefCounted\n\nvar columns: int\nvar rows: int\nvar grid: Array  # 2D array: grid[row][col] = int\nvar piece_count: int = 0\n\n\nfunc _init(cols: int, r: int, active_cells: Array = []) -> void:\n\tcolumns = cols\n\trows = r\n\tgrid = []\n\n\tif active_cells.is_empty():\n\t\t# Rectangular grid: all cells active\n\t\tfor row_idx in range(rows):\n\t\t\tvar row_arr: Array = []\n\t\t\trow_arr.resize(cols)\n\t\t\trow_arr.fill(-1)\n\t\t\tgrid.append(row_arr)\n\telse:\n\t\t# Non-rectangular shape: inactive by default\n\t\tfor row_idx in range(rows):\n\t\t\tvar row_arr: Array = []\n\t\t\trow_arr.resize(cols)\n\t\t\trow_arr.fill(-2)\n\t\t\tgrid.append(row_arr)\n\t\tfor cell in active_cells:\n\t\t\tvar c: Vector2i = cell as Vector2i\n\t\t\tif c.y >= 0 and c.y < rows and c.x >= 0 and c.x < cols:\n\t\t\t\tgrid[c.y][c.x] = -1\n\n\nfunc place_piece(id: int, cells: Array) -> void:\n\tfor cell in cells:\n\t\tvar c: Vector2i = cell as Vector2i\n\t\tgrid[c.y][c.x] = id\n\tpiece_count += 1\n\n\nfunc remove_piece(id: int, cells: Array) -> void:\n\tfor cell in cells:\n\t\tvar c: Vector2i = cell as Vector2i\n\t\tif grid[c.y][c.x] == id:\n\t\t\tgrid[c.y][c.x] = -1\n\tpiece_count -= 1\n\n\nfunc is_path_clear(piece_id: int, from_cell: Vector2i, direction: Vector2i) -> bool:\n\t## Walk from from_cell in direction. Return true if no other piece blocks the path.\n\tvar check := from_cell + direction\n\twhile check.x >= 0 and check.x < columns and check.y >= 0 and check.y < rows:\n\t\tvar cell_val: int = grid[check.y][check.x]\n\t\tif cell_val == -2:  # Inactive cell = shape boundary = clear\n\t\t\treturn true\n\t\tif cell_val != -1 and cell_val != piece_id:\n\t\t\treturn false\n\t\tcheck += direction\n\treturn true\n\n\nfunc find_blocking_cell(piece_id: int, from_cell: Vector2i, direction: Vector2i) -> Vector2i:\n\t## Returns the first cell containing a blocking piece, or (-1,-1) if path is clear.\n\tvar check := from_cell + direction\n\twhile check.x >= 0 and check.x < columns and check.y >= 0 and check.y < rows:\n\t\tvar cell_val: int = grid[check.y][check.x]\n\t\tif cell_val == -2:\n\t\t\treturn Vector2i(-1, -1)\n\t\tif cell_val != -1 and cell_val != piece_id:\n\t\t\treturn check\n\t\tcheck += direction\n\treturn Vector2i(-1, -1)\n\n\nfunc get_piece_at(col: int, row: int) -> int:\n\tif col < 0 or col >= columns or row < 0 or row >= rows:\n\t\treturn -1\n\treturn grid[row][col]\n\n\nfunc is_cleared() -> bool:\n\treturn piece_count <= 0",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. This is a pure data structure with no visual representation.",
+  "common_mistakes": [
+    "Indexing grid as grid[col][row] instead of grid[row][col] - the outer array is rows, inner is columns",
+    "Forgetting to call remove_piece before queue_free on the visual node - grid state becomes stale",
+    "Not handling inactive cells (-2) in path checks - shapes with holes will produce incorrect results",
+    "Creating as Node instead of RefCounted - GridSystem has no scene tree presence, RefCounted avoids unnecessary overhead",
+    "Passing cells in wrong coordinate system (pixel coords instead of grid coords) - always use Vector2i grid coordinates"
+  ],
+  "verification": {
+    "scene_checks": [
+      "GridSystem is instantiated via GridSystem.new(), not added to scene tree",
+      "Grid dimensions match the visual board layout"
+    ],
+    "behavior_checks": [
+      "place_piece and remove_piece correctly update cell values",
+      "is_path_clear returns true when no blocking pieces exist in the direction",
+      "is_path_clear returns false when another piece blocks the path",
+      "find_blocking_cell returns the correct cell coordinates of the first blocker",
+      "is_cleared returns true only when all pieces have been removed"
+    ],
+    "integration_checks": [
+      "Board controller creates GridSystem with correct dimensions on level load",
+      "Each game piece calls place_piece on creation and remove_piece on removal",
+      "Tap/click handler uses get_piece_at to determine which piece was selected"
+    ]
+  },
+  "error_recovery": {
+    "Path check always returns true": "Verify direction vector is non-zero. Check that blocking pieces were actually placed with place_piece().",
+    "Piece not found at click position": "Ensure pixel-to-grid coordinate conversion is correct: col = floor((click.x - origin.x) / cell_size).",
+    "is_cleared returns true prematurely": "Check that piece_count is incremented in place_piece and decremented in remove_piece. Initial count must be 0."
+  },
+  "adaptation_guide": [
+    "Add cell types: Replace the simple int grid with a Dictionary per cell to store type, color, or metadata alongside the piece ID.",
+    "Support larger pieces: The cells Array already supports multi-cell pieces. For tetromino-style games, pass all occupied cells to place_piece.",
+    "Add neighbor queries: Add a get_neighbors(col, row) method that returns adjacent occupied cells for match-detection or flood-fill algorithms.",
+    "Non-rectangular boards: Pass an active_cells array to _init() to define arbitrary board shapes. Inactive cells (-2) act as walls."
+  ]
+}

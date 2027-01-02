@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "sample-game",
+    "mode": "reference"
+  },
+  "lane": "production",
+  "referenceIntake": {
+    "status": "in-progress",
+    "title": "Bounce Bash",
+    "developer": "Example Studio",
+    "storeIdentity": null,
+    "referenceLinks": [
+      "https://apps.example.com/app/bounce-bash/id0000000000",
+      "https://www.example.com/"
+    ],
+    "video": "/media/reference/clip-01-source.mov",
+    "spans": [],
+    "matrix": null,
+    "refusal": null,
+    "decidedAt": "2026-08-14T21:05:54.492Z"
+  }
+}

@@ -1,0 +1,10 @@
+/* The image lightbox (studio-lightbox.js): the studio's ONE sanctioned overlay. Only rules whose
+   selector starts with .ss-lightbox may position over the page; studio-layout.test.mjs holds that. */
+.ss-lightbox{position: fixed;inset: 0;z-index: 60;display: grid;place-items: center;overflow: hidden;background: rgba(0, 0, 0, 0.82);outline: 0;}
+.ss-lightbox img{max-width: 100vw;max-height: 100vh;width: auto;height: auto;object-fit: contain;cursor: zoom-in;transform-origin: center;user-select: none;touch-action: none;}
+.ss-lightbox.zoomed img{cursor: grab;}
+.ss-lightbox.zoomed img:active{cursor: grabbing;}
+.ss-lightbox .ss-lb-close{position: absolute;top: 12px;right: 12px;width: 36px;height: 36px;border: 0;border-radius: 50%;background: rgba(0, 0, 0, 0.6);color: #fff;font-size: 22px;line-height: 36px;cursor: pointer;}
+.ss-lightbox .ss-lb-close:focus-visible{outline: 2px solid #fff;outline-offset: 2px;}
+html.ss-noscroll,html.ss-noscroll body{overflow: hidden;}
+[data-full]{cursor: zoom-in;}

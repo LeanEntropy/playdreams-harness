@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 2,
+  "_what": "THE FROZEN BAD CORPUS for the behavioural sampling rule. Every record here is a shape that ACTUALLY SHIPPED on the reference-lane R&D run (2026-08-16/17) that this rule was derived from, or is one field away from one: a correct single-frame measurement of a moving part at rest that became \"there is no aiming\" at HIGH confidence in a design document, and the ten-frame \"corrected\" version of it whose ten frames all sat inside one 1.5 s hold. Each record carries the defect it exists to demonstrate in `_defect`. A check that has not been seen FIRING here and PASSING on good.json is a check nobody has evidence about. Do not repair a record in this file — a bad corpus that quietly turned good is a check that stopped being demonstrated.",
+  "measurements": [
+    {
+      "_defect": "ONE FRAME READ AS A BEHAVIOUR. The measurement itself is CORRECT — the part really is at that position in that frame. What is wrong is the reading: `sampleFrames` holds one entry, so n = 1, and the claim \"it does not aim\" is a statement about the game that one image cannot carry. The source-resolution floor fires beside it: 29.629 fps cannot resolve a 16.7 ms re-aim however it is sampled.",
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "id": "M-901",
+      "what": "cannon muzzle centre x offset from frame centre, Level 855",
+      "value": 0,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "behavioural": {
+        "claim": "the cannon is fixed — it does not aim",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 16.7,
+        "cycleTimescaleMs": 1650,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "shot-to-shot cadence over clip-01 f_00280..f_00340",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00300.png"
+        ],
+        "spanMs": 0,
+        "intervalMs": 0
+      }
+    },
+    {
+      "_defect": "THE HEADLINE, AND THE ONE A COUNT-BASED CHECK PASSES. Ten frames, dutifully listed, arithmetic internally consistent — and all ten land inside 303.76 ms of a 1650 ms cycle, 0.18 of one period, every sample inside a single hold. \"More than one frame\" is satisfied; \"enough distance apart\" is not, which is the load-bearing half. The clustering clause and the sampling floor fire with it.",
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "id": "M-902",
+      "what": "cannon muzzle centre x, sampled across ten frames",
+      "value": 359.5,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "behavioural": {
+        "claim": "the barrel never re-aims — it is pixel-identical across every sampled frame",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 16.7,
+        "cycleTimescaleMs": 1650,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "shot cadence read off the muzzle flashes in clip-01",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00301.png",
+          "clip-01__native29p6__f_00302.png",
+          "clip-01__native29p6__f_00303.png",
+          "clip-01__native29p6__f_00304.png",
+          "clip-01__native29p6__f_00305.png",
+          "clip-01__native29p6__f_00306.png",
+          "clip-01__native29p6__f_00307.png",
+          "clip-01__native29p6__f_00308.png",
+          "clip-01__native29p6__f_00309.png"
+        ],
+        "spanMs": 303.76,
+        "intervalMs": 33.75
+      }
+    },
+    {
+      "_defect": "THE NUMBERS THAT DO NOT MULTIPLY. A declared span of 20000 ms over 12 samples at 675.01 ms is 7425.1 ms of sampling, and the cited frames derive 7425.2 ms. Each number is individually plausible; the set was typed rather than computed, and the arithmetic against BOTH the declared interval and the frames is what makes that visible.",
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "id": "M-903",
+      "what": "cannon muzzle centre x over the level",
+      "value": [
+        268,
+        448
+      ],
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00100.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "behavioural": {
+        "claim": "the barrel takes different aim positions between shots",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 1500,
+        "cycleTimescaleMs": 1650,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "shot cadence read off the muzzle flashes in clip-01",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00100.png",
+          "clip-01__native29p6__f_00120.png",
+          "clip-01__native29p6__f_00140.png",
+          "clip-01__native29p6__f_00160.png",
+          "clip-01__native29p6__f_00180.png",
+          "clip-01__native29p6__f_00200.png",
+          "clip-01__native29p6__f_00220.png",
+          "clip-01__native29p6__f_00240.png",
+          "clip-01__native29p6__f_00260.png",
+          "clip-01__native29p6__f_00280.png",
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00320.png"
+        ],
+        "spanMs": 20000,
+        "intervalMs": 675.01
+      }
+    },
+    {
+      "_defect": "THE GUESS CARRIED AT AUTHORITY. The sampling is adequate and the record is otherwise clean — but both timescales are `timescaleBasis: \"assumed\"`, so the adequacy is measured against numbers nobody established, and this is carried at confidence:\"high\" into a design document. The guess is permitted; its authority is not.",
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_cannon.png",
+      "id": "M-904",
+      "what": "cannon muzzle centre x over the level",
+      "value": [
+        268,
+        448
+      ],
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00100.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "behavioural": {
+        "claim": "the barrel takes different aim positions between shots",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 1500,
+        "cycleTimescaleMs": 1650,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-01__native29p6__f_00100.png",
+          "clip-01__native29p6__f_00120.png",
+          "clip-01__native29p6__f_00140.png",
+          "clip-01__native29p6__f_00160.png",
+          "clip-01__native29p6__f_00180.png",
+          "clip-01__native29p6__f_00200.png",
+          "clip-01__native29p6__f_00220.png",
+          "clip-01__native29p6__f_00240.png",
+          "clip-01__native29p6__f_00260.png",
+          "clip-01__native29p6__f_00280.png",
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00320.png"
+        ],
+        "spanMs": 7425.16,
+        "intervalMs": 675.01
+      }
+    },
+    {
+      "_defect": "THE CLUSTERED POPULATION DECLARED AS ONE CONTINUOUS PROCESS. Fourteen samples over 10042 ms is a flattering mean of 772.5 ms, and the largest gap between consecutive samples is 1654.2 ms — twice the 800 ms state the claim must distinguish. A wide span with a good mean says nothing about what happened inside the gaps. The same frames declared `instances` are legitimate (see M-912 in good.json); the defect is the MODEL, not the frames.",
+      "id": "M-905",
+      "what": "ball apparent diameter fall across outgoing flights",
+      "value": "7 flights of 7",
+      "unit": "flights",
+      "kind": "count",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native59p8__f_00100.png",
+        "extraction": "clip-04@native/59.846fps/1170x2532",
+        "fps": 59.846
+      },
+      "confidence": "high",
+      "evidenceImage": ".playdreams/var/reference/frames/level860/ball_flights.png",
+      "behavioural": {
+        "claim": "the ball shrinks during every outgoing flight",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 800,
+        "cycleTimescaleMs": 1700,
+        "timescaleBasis": "measured",
+        "timescaleFrom": "shot cadence over clip-04 level 860",
+        "sampleFrames": [
+          "clip-04__native59p8__f_00100.png",
+          "clip-04__native59p8__f_00101.png",
+          "clip-04__native59p8__f_00200.png",
+          "clip-04__native59p8__f_00201.png",
+          "clip-04__native59p8__f_00300.png",
+          "clip-04__native59p8__f_00301.png",
+          "clip-04__native59p8__f_00400.png",
+          "clip-04__native59p8__f_00401.png",
+          "clip-04__native59p8__f_00500.png",
+          "clip-04__native59p8__f_00501.png",
+          "clip-04__native59p8__f_00600.png",
+          "clip-04__native59p8__f_00601.png",
+          "clip-04__native59p8__f_00700.png",
+          "clip-04__native59p8__f_00701.png"
+        ],
+        "spanMs": 10042.44,
+        "intervalMs": 772.5
+      }
+    }
+  ]
+}

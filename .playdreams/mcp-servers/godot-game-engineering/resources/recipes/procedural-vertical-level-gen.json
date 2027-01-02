@@ -1,0 +1,56 @@
+{
+  "id": "procedural-vertical-level-gen",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_generator": "scripts/level/level_generator.gd",
+    "script_object_def": "scripts/data/level_object_definition.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# level_generator.gd - Procedural vertical level generator\n# Spawns objects on left and right sides as the player climbs.\n# Uses LevelObjectDefinition resources to configure spawn rules\n# (chance, size, min height). Tracks blocked zones to prevent\n# object overlap. Generates ahead of the player's position.\n\nclass_name LevelGenerator\nextends Node\n\n@export var enabled: bool = true\n@export var step_size: float = 50.0  ## Vertical distance between spawn checks\n@export var spawn_chance: float = 15.0  ## Percent chance per step per side\n@export var objects: Array[LevelObjectDefinition]  ## Object pool\n@export var decorations: Array[PackedScene]  ## Non-interactive decorations\n\nvar last_generated_height: float = 0.0\nvar left_blocked_for: float = 0.0  ## Remaining blocked distance on left\nvar right_blocked_for: float = 0.0  ## Remaining blocked distance on right\n\n\nfunc _ready() -> void:\n\tassert(not objects.is_empty(), \"LevelGenerator needs at least one object definition\")\n\treset()\n\n\n## Generate objects from last_generated_height up to target_height\n## target_height should be negative (going upward)\nfunc generate(target_height: float) -> void:\n\tif not enabled:\n\t\treturn\n\n\t# Only generate if we have moved far enough\n\tif absf(target_height - last_generated_height) < 200.0:\n\t\treturn\n\n\t_spawn_objects(target_height)\n\t_spawn_decorations(target_height)\n\tlast_generated_height = target_height\n\n\n## Spawn interactive objects on both sides\nfunc _spawn_objects(target_height: float) -> void:\n\tfor height in range(int(last_generated_height), int(target_height), -int(step_size)):\n\t\tleft_blocked_for -= step_size\n\t\tright_blocked_for -= step_size\n\n\t\t# Try spawning on left side\n\t\tif left_blocked_for <= 0.0:\n\t\t\tif _roll_chance(spawn_chance):\n\t\t\t\tvar obj_def := _get_random_object(float(height))\n\t\t\t\tif obj_def:\n\t\t\t\t\t_place_object(obj_def, float(height), false)\n\t\t\t\t\tleft_blocked_for = obj_def.size\n\n\t\t# Try spawning on right side\n\t\tif right_blocked_for <= 0.0:\n\t\t\tif _roll_chance(spawn_chance):\n\t\t\t\tvar obj_def := _get_random_object(float(height))\n\t\t\t\tif obj_def:\n\t\t\t\t\t_place_object(obj_def, float(height), true)\n\t\t\t\t\tright_blocked_for = obj_def.size\n\n\n## Spawn non-interactive decorations\nfunc _spawn_decorations(target_height: float) -> void:\n\tif decorations.is_empty():\n\t\treturn\n\tfor height in range(int(last_generated_height), int(target_height), -385):\n\t\tif _roll_chance(25.0):\n\t\t\tvar scene: PackedScene = decorations.pick_random()\n\t\t\t_place_decoration(scene, float(height), _roll_chance(50.0))\n\n\n## Select a random valid object for the given height\nfunc _get_random_object(height: float) -> LevelObjectDefinition:\n\t# Retry until we find a valid object or exhaust attempts\n\tfor _attempt in range(10):\n\t\tvar obj_def: LevelObjectDefinition = objects.pick_random()\n\t\t# Check height requirement (min_height is how far up before spawning)\n\t\tif absf(height) < obj_def.min_height:\n\t\t\tcontinue\n\t\tif _roll_chance(obj_def.spawn_chance):\n\t\t\treturn obj_def\n\treturn null\n\n\n## Override in subclass or connect to a level node\nfunc _place_object(obj_def: LevelObjectDefinition, y: float, right_side: bool) -> void:\n\tvar instance := obj_def.scene.instantiate()\n\tinstance.position.y = y\n\t# Set X position based on side (caller provides wall positions)\n\tadd_child(instance)\n\n\nfunc _place_decoration(scene: PackedScene, y: float, right_side: bool) -> void:\n\tvar instance := scene.instantiate()\n\tinstance.position.y = y\n\tadd_child(instance)\n\n\nfunc reset() -> void:\n\tlast_generated_height = 0.0\n\tleft_blocked_for = 0.0\n\tright_blocked_for = 0.0\n\n\nfunc _roll_chance(percent: float) -> bool:\n\treturn randf() * 100.0 < percent\n\n\n# ============================================================\n# level_object_definition.gd - Object spawn configuration\n# ============================================================\n# class_name LevelObjectDefinition\n# extends Resource\n#\n# @export var scene: PackedScene  ## The object scene to instantiate\n# @export var flip: bool = true  ## Mirror when on opposite side\n# @export var min_height: float = 1000.0  ## Min climb height before spawning\n# @export var spawn_chance: float = 50.0  ## Percent chance when selected\n# @export var size: float = 100.0  ## Vertical space this object blocks\n# @export var has_custom_spawner: bool = false  ## Uses custom spawn logic\n\n\n# ============================================================\n# Level integration:\n# ============================================================\n# func _on_update_level_timeout() -> void:\n# \tlevel_generator.generate(-player_height - 2000)  ## Generate 2000px ahead\n#\n# func _on_player_died() -> void:\n# \tfor child in objects_container.get_children():\n# \t\tchild.queue_free()\n# \tlevel_generator.reset()\n# \tlevel_generator.generate(-2000)  ## Regenerate initial section",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": ["PackedScene files for each level object type"],
+  "asset_fallback": "Create simple scenes for obstacles: a StaticBody2D with a CollisionShape2D and a Sprite2D. Decorations are Sprite2D-only scenes. Each scene is a .tscn file referenced by LevelObjectDefinition.",
+  "common_mistakes": [
+    "Objects overlap because blocked_for tracking is not decremented each step - subtract step_size from both left_blocked_for and right_blocked_for at every height step",
+    "Objects cluster at certain heights because _get_random_object always picks the first valid one - use pick_random and retry for variety. Limit retries to prevent infinite loops.",
+    "Level gets sparse at high climb heights because min_height filters out too many objects - ensure some objects have low min_height (0) so something always spawns",
+    "Memory grows unbounded because old objects are never cleaned up - periodically remove objects that have scrolled far below the player (y > player_y + cleanup_margin)",
+    "All objects are identical because the object pool has only one entry - add 3-5 LevelObjectDefinition entries with different scenes, sizes, and spawn chances"
+  ],
+  "verification": {
+    "scene_checks": [
+      "LevelGenerator has at least 2-3 object definitions in the array",
+      "Each LevelObjectDefinition has a valid scene PackedScene",
+      "Step size and spawn chance are configured for desired density"
+    ],
+    "behavior_checks": [
+      "Objects spawn on both left and right sides",
+      "Objects do not overlap (blocked_for prevents adjacent spawns)",
+      "Higher min_height objects only appear after sufficient climb distance",
+      "Decorations spawn independently at lower frequency",
+      "reset() clears all state for a fresh generation"
+    ],
+    "integration_checks": [
+      "Generator is called periodically as the player climbs",
+      "Objects scroll downward as the player moves up",
+      "Off-screen objects below the player are cleaned up",
+      "Death resets the generator and regenerates the initial section"
+    ]
+  },
+  "error_recovery": {
+    "No objects spawn at all": "Check that objects array is not empty. Print spawn_chance and _roll_chance results. Verify the height range (last_generated_height to target_height) covers enough distance.",
+    "Objects appear inside each other": "Increase size values on LevelObjectDefinition. Verify blocked_for is properly decremented and compared. Print left_blocked_for and right_blocked_for to debug.",
+    "Game slows down over time": "Objects are not being cleaned up. Add a cleanup pass that removes objects far below the visible area. Use a Timer to run cleanup every few seconds."
+  },
+  "adaptation_guide": [
+    "Add difficulty scaling: Increase spawn_chance and add harder object types as height increases. Introduce moving obstacles after 500m, faster obstacles after 1000m. Scale via height thresholds.",
+    "Add biome zones: Define height ranges with different object pools and decoration sets. Forest zone (0-500m), cave zone (500-1000m), sky zone (1000m+). Swap the objects array when entering a new zone.",
+    "Add seed-based generation: Accept a seed parameter and call seed(value) before generation. Same seed produces the same layout. Use for daily challenges or shareable level codes."
+  ]
+}

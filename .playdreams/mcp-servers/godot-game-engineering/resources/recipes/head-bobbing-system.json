@@ -1,0 +1,68 @@
+{
+  "id": "head-bobbing-system",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/movement_controller.gd",
+    "scene": null
+  },
+  "scene_tree": {
+    "type": "CharacterBody3D",
+    "name": "Player",
+    "children": [
+      {
+        "type": "Node3D",
+        "name": "Head",
+        "children": [
+          { "type": "Camera3D", "name": "Camera3D" }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# movement_controller.gd - First-person movement with head bobbing\n# Provides WASD movement, gravity, and a smooth head bob effect\n# that activates when walking on the ground. The bob uses sine waves\n# for vertical oscillation and subtle horizontal sway.\n\nextends CharacterBody3D\n\n@export_group(\"Movement\")\n@export var speed := 2.5  ## Walking speed (m/s)\n@export var acceleration := 4.0\n@export var deceleration := 6.0\n@export_range(0.0, 1.0, 0.05) var air_control := 0.3\n\n@export_group(\"Physics\")\n@export var gravity_multiplier := 3.0\n\n@export_group(\"Head Bob\")\n@export var bob_frequency := 2.0  ## Oscillations per second\n@export var bob_amplitude := 0.02  ## Vertical displacement (meters)\n@export var bob_horizontal_ratio := 0.5  ## Horizontal sway as ratio of vertical\n@export var bob_transition_speed := 5.0  ## How quickly bob starts/stops\n\n@export var head: Node3D  ## Head/camera parent node\n\nvar is_active := true\nvar direction := Vector3.ZERO\n\n# Head bob state\nvar _bob_time := 0.0\nvar _bob_intensity := 0.0  ## Smoothed 0-1\nvar _head_original_position := Vector3.ZERO\n\n@onready var gravity: float = (\n\tProjectSettings.get_setting(\"physics/3d/default_gravity\") * gravity_multiplier\n)\n\n\nfunc _ready() -> void:\n\tif head:\n\t\t_head_original_position = head.position\n\n\nfunc _physics_process(delta: float) -> void:\n\tif not is_active:\n\t\treturn\n\n\t# Input\n\tvar input_axis := Input.get_vector(\n\t\t&\"move_back\", &\"move_forward\", &\"move_left\", &\"move_right\"\n\t)\n\n\t# Direction relative to player rotation\n\tvar aim := global_transform.basis\n\tdirection = aim.z * -input_axis.x + aim.x * input_axis.y\n\n\t# Gravity\n\tif not is_on_floor():\n\t\tvelocity.y -= gravity * delta\n\telse:\n\t\tvelocity.y = -0.5  ## Slight downward force to stay grounded\n\n\t# Acceleration\n\tvar horizontal := Vector3(velocity.x, 0, velocity.z)\n\tvar target := direction * speed\n\tvar accel := acceleration if direction.dot(horizontal) > 0 else deceleration\n\tif not is_on_floor():\n\t\taccel *= air_control\n\thorizontal = horizontal.lerp(target, accel * delta)\n\tvelocity.x = horizontal.x\n\tvelocity.z = horizontal.z\n\n\tmove_and_slide()\n\t_update_head_bob(delta)\n\n\nfunc _update_head_bob(delta: float) -> void:\n\tif not head:\n\t\treturn\n\n\t# Check if player is walking on ground\n\tvar horizontal_speed := Vector2(velocity.x, velocity.z).length()\n\tvar is_moving := horizontal_speed > 0.1 and is_on_floor()\n\n\t# Smoothly transition bob intensity\n\tvar target_intensity := 1.0 if is_moving else 0.0\n\t_bob_intensity = lerp(_bob_intensity, target_intensity, bob_transition_speed * delta)\n\n\t# Advance bob timer when moving\n\tif is_moving:\n\t\t_bob_time += delta * bob_frequency\n\n\t# Calculate bob offset\n\tvar bob_offset := Vector3.ZERO\n\tif _bob_intensity > 0.01:\n\t\t# Vertical bob (up and down)\n\t\tbob_offset.y = sin(_bob_time * TAU) * bob_amplitude * _bob_intensity\n\t\t# Horizontal sway (side to side, at half frequency)\n\t\tbob_offset.x = sin(_bob_time * PI) * bob_amplitude * bob_horizontal_ratio * _bob_intensity\n\n\t# Apply to head position\n\thead.position = _head_original_position + bob_offset\n\n\n# ============================================================\n# Scene setup:\n# ============================================================\n# Player (CharacterBody3D) - this script\n#   └── Head (Node3D) - mouse look rotation\n#       └── Camera3D - the active camera\n#\n# Input map required actions:\n# - move_forward, move_back, move_left, move_right\n#\n# Head bob parameters:\n# - bob_frequency: 1.5-2.5 for walking, 3.0-4.0 for running\n# - bob_amplitude: 0.01-0.03 for subtle, 0.05-0.08 for dramatic\n# - bob_horizontal_ratio: 0.3-0.7 (set to 0 for vertical only)",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. Uses the standard CharacterBody3D + Camera3D hierarchy. Head bob is purely code-driven using sine oscillation on the head node position.",
+  "common_mistakes": [
+    "Head bob feels nauseating because amplitude is too high - keep bob_amplitude between 0.01-0.03 for comfort, allow players to disable it in settings",
+    "Bob continues while standing still because _bob_intensity never reaches 0 - use a threshold check (_bob_intensity > 0.01) and ensure target_intensity is 0.0 when not moving",
+    "Camera jitters because head bob conflicts with mouse look - apply bob to the Head node position, not rotation. Mouse look stays on Head rotation, bob on Head position.",
+    "Bob resets abruptly when stopping because _bob_time is reset to 0 - never reset _bob_time. The intensity lerp handles smooth fade-out.",
+    "Different frame rates cause different bob speeds because delta is not used - multiply bob_time increment by delta and bob_frequency to be frame-rate independent"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Player has Head (Node3D) child with Camera3D grandchild",
+      "Head node is assigned to the head export variable",
+      "Input actions are mapped in Project Settings"
+    ],
+    "behavior_checks": [
+      "Head bobs vertically when walking on ground",
+      "Head bob stops smoothly when standing still",
+      "Head bob does not occur while in the air",
+      "Horizontal sway is subtle relative to vertical bob",
+      "Bob intensity transitions smoothly between moving and stopping"
+    ],
+    "integration_checks": [
+      "Bob frequency increases when running (if sprint is implemented)",
+      "Bob is disabled during cutscenes or seated interactions",
+      "Players can disable head bob in accessibility settings",
+      "Footstep sounds sync with bob cycle peaks"
+    ]
+  },
+  "error_recovery": {
+    "Camera shakes erratically": "bob_amplitude is too high or bob_frequency is too fast. Start with amplitude=0.02, frequency=2.0 and adjust from there.",
+    "Head position drifts over time": "_head_original_position must be set once in _ready. Never modify it during gameplay. Always reset to original + offset.",
+    "Bob feels disconnected from movement": "Ensure bob_frequency roughly matches footstep cadence. At speed 2.5 m/s, frequency 2.0 gives one full cycle per step."
+  },
+  "adaptation_guide": [
+    "Add sprint bob: When sprinting, increase bob_frequency by 1.5x and bob_amplitude by 1.3x. Reset when returning to walk speed. Creates a sense of urgency.",
+    "Add weapon sway: Apply a similar sine offset to the weapon/hand model, but at a slightly different frequency. This creates natural-looking weapon movement during walking.",
+    "Add landing impact: When transitioning from air to ground (prev_on_floor was false, now true), add a brief downward offset tween to the head. Creates a satisfying landing thud."
+  ]
+}

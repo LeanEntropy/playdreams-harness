@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PlayDreams UI Template",
+  "description": "A reusable, engine-agnostic SEMANTIC component template (e.g. confirm-dialog), in docs/ui/templates/<name>.template.json. Element `node` values are SEMANTIC (see engine-maps/<engine>.json `nodes`), never engine node types. `slots` are named fill/override points instances target.",
+  "type": "object",
+  "required": ["template", "elements"],
+  "properties": {
+    "template": { "type": "string", "description": "Template id (referenced by an instance's `extends`)." },
+    "type": { "type": "string", "enum": ["menu", "overlay", "hud", "dialog", "fullscreen"], "description": "Screen kind; drives engine root selection at resolve time. The root is NEVER an element." },
+    "viewport": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": { "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } },
+      "additionalProperties": false
+    },
+    "slots": { "type": "array", "items": { "type": "string" }, "description": "Named slots an instance may fill/override." },
+    "elements": { "type": "array", "items": { "$ref": "#/definitions/sem_element" } }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "sem_element": {
+      "type": "object",
+      "required": ["id", "node"],
+      "properties": {
+        "id": { "type": "string" },
+        "node": { "type": "string", "description": "Semantic node type: text/richtext/button/image/vstack/hstack/grid/panel/box/progress/slider/toggle/input/... (mapped per engine)." },
+        "text": { "type": "string" },
+        "asset": { "type": "string", "description": "Asset ref (engine-agnostic id or path)." },
+        "style": { "type": "string", "description": "References a tokens.styles name." },
+        "font": { "type": "string", "description": "References a tokens.typography role." },
+        "color": { "type": "string", "description": "References a tokens.palette name." },
+        "slot": { "type": "string", "description": "Marks this element as a named slot (must appear in `slots`)." },
+        "optional": { "type": "boolean", "description": "Drop this element when its slot is unfilled by the instance." },
+        "anchor_preset": { "type": "string" },
+        "anchor": {
+          "type": "object",
+          "description": "Fine placement: a base `preset` plus pixel `offset_x`/`offset_y`. With `min_size`, gives ABSOLUTE placement (preset \"top_left\" + offset = exact position+size) for pixel-faithful screens. Engine-agnostic; ui-resolve passes it through and the engine emitter maps preset+offsets.",
+          "properties": {
+            "preset": { "type": "string" },
+            "offset_x": { "type": "number" },
+            "offset_y": { "type": "number" }
+          },
+          "additionalProperties": false
+        },
+        "min_size": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "font_size": { "type": "integer", "minimum": 1, "description": "Per-element font-size override (px); overrides the typography role's size for THIS element only." },
+        "stretch_mode": { "type": "string", "description": "Texture stretch mode (image elements); passed through to the engine emitter." },
+        "separation": { "type": "integer" },
+        "columns": { "type": "integer", "minimum": 1 },
+        "h_align": { "type": "string", "enum": ["left", "center", "right"] },
+        "v_align": { "type": "string", "enum": ["top", "center", "bottom"] },
+        "children": { "type": "array", "items": { "$ref": "#/definitions/sem_element" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

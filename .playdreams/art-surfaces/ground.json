@@ -1,0 +1,8 @@
+{
+  "id": "ground",
+  "program": "ground",
+  "doc": "Packed dirt with embedded gravel. Outdoor floor plane / terrain patch. Dielectric, high roughness, shallow relief.",
+  "category": "environment",
+  "bake": { "size": 512, "worldSizeM": 2, "reliefM": 0.02, "seed": 1337 },
+  "params": {}
+}

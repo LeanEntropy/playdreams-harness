@@ -1,0 +1,51 @@
+{
+  "id": "impact-ring-effect",
+  "source": "external_library",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-07-09",
+  "file_paths": {
+    "script": "scripts/effects/impact_ring.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# impact_ring.gd\n# Expanding Line2D impact ring + radiating spikes, drawn in 2D world space at a\n# point — an anime / action \"POW\" flourish for crits, parries, big landings and\n# small blasts. Zero texture / shader / particle cost.\n# Source: https://github.com/Kelpekk/Juicee (MIT) — ported from addons/juicee/effects/impact_ring_effect.gd\n# Web-safe: Line2D geometry + tween only (no hint_screen_texture, no GPUParticles2D).\n#\n# Distinct from vfx-manager.spawn_combo_ring (a CPUParticles2D ring): this is solid\n# vector geometry that sits exactly on the hit and needs no assets.\n#\n# USAGE:\n#   ImpactRing.spawn(get_tree().current_scene, hit_pos)                        # default gold POW\n#   ImpactRing.spawn(self, enemy.global_position, Color(0.4, 0.9, 1.0), 56.0)  # cyan crit\n\nclass_name ImpactRing\nextends Node2D\n\n## Ring radius in px at drawn (pre-expand) size.\n@export var radius: float = 42.0\n## Final scale the flourish expands to (2.4 = ends 2.4x its drawn size).\n@export var expand: float = 2.4\n## Ring line thickness in px.\n@export var ring_width: float = 5.0\n## Ring + spike colour.\n@export var color: Color = Color(1.0, 0.85, 0.3)\n## Radiating spikes around the ring. 0 = ring only.\n@export var spikes: int = 8\n## How far each spike extends past the ring, in px.\n@export var spike_length: float = 26.0\n## Total expand + fade duration.\n@export var duration: float = 0.36\n## Free the node automatically once the flourish finishes.\n@export var auto_free: bool = true\n\nfunc _ready() -> void:\n    scale = Vector2(0.4, 0.4)\n    _build_geometry()\n\nfunc _build_geometry() -> void:\n    # Closed Line2D circle.\n    var ring := Line2D.new()\n    ring.closed = true\n    ring.width = ring_width\n    ring.default_color = color\n    ring.joint_mode = Line2D.LINE_JOINT_ROUND\n    var pts := PackedVector2Array()\n    var segments: int = 32\n    for i in segments:\n        var a: float = TAU * i / float(segments)\n        pts.append(Vector2(cos(a), sin(a)) * radius)\n    ring.points = pts\n    add_child(ring)\n\n    # Radiating spike lines just outside the ring.\n    for i in spikes:\n        var a: float = TAU * i / float(spikes)\n        var dir := Vector2(cos(a), sin(a))\n        var spike := Line2D.new()\n        spike.width = ring_width * 0.8\n        spike.default_color = color\n        spike.points = PackedVector2Array([dir * (radius + 4.0), dir * (radius + 4.0 + spike_length)])\n        add_child(spike)\n\n## Play the expand + fade. Awaitable; frees itself if auto_free is true.\nfunc burst() -> void:\n    if not is_inside_tree():\n        return\n    var tw := create_tween().set_parallel(true)\n    tw.tween_property(self, \"scale\", Vector2(expand, expand), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)\n    tw.tween_property(self, \"modulate:a\", 0.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)\n    await tw.finished\n    if auto_free and is_instance_valid(self):\n        queue_free()\n\n## Spawn, position, and fire in one call. Returns the ImpactRing (or null).\nstatic func spawn(parent: Node, pos: Vector2, ring_color: Color = Color(1.0, 0.85, 0.3),\n        ring_radius: float = 42.0, ring_spikes: int = 8) -> ImpactRing:\n    if not is_instance_valid(parent) or not parent.is_inside_tree():\n        return null\n    var fx := ImpactRing.new()\n    fx.color = ring_color\n    fx.radius = ring_radius\n    fx.spikes = ring_spikes\n    parent.add_child(fx)\n    fx.global_position = pos\n    fx.burst()\n    return fx\n",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets. The ring and spikes are drawn with Line2D - no textures, shaders, or particle sprites. Web-safe with no modification.",
+  "common_mistakes": [
+    "Expecting a screen distortion like a shockwave shader - this draws real Line2D geometry that sits ON the object; it is not a post-process effect.",
+    "Spawning under a CanvasLayer/Control (UI) - global_position math differs. Parent under the world Node2D (e.g. get_tree().current_scene) so it lands on the hit in world space.",
+    "spikes set very high (e.g. 24) with a long spike_length clutters the hit; 6-10 reads as a clean POW.",
+    "auto_free=false without a manual queue_free leaves the faded (alpha 0) node lingering invisibly in the tree.",
+    "Parenting to the dying hit object - if that object's modulate is already fading, the ring pops. Parent to the scene root instead."
+  ],
+  "verification": {
+    "scene_checks": [
+      "The spawned ImpactRing is a Node2D with one closed 32-segment Line2D ring child plus one Line2D per spike."
+    ],
+    "behavior_checks": [
+      "ImpactRing.spawn(scene, pos) draws a gold ring + 8 spikes that expand from ~0.4x to 2.4x and fade to invisible over ~0.36s, then free.",
+      "spikes=0 yields a ring with no spikes; higher spikes adds evenly-spaced radiating lines.",
+      "color / radius / spikes arguments change the flourish appearance."
+    ],
+    "integration_checks": [
+      "A crit/parry handler calls ImpactRing.spawn at the hit position for an instant POW with no textures.",
+      "Multiple simultaneous impacts each spawn an independent ring that frees itself.",
+      "Runs on web (Line2D + tween, no GPU particles / screen shader)."
+    ]
+  },
+  "adaptation_guide": [
+    "Colour by hit type: Color.WHITE for a normal hit, gold for a crit, red for a lethal blow - a quick readable damage language.",
+    "Layered blast: spawn two ImpactRings with different radius/expand and a tiny delay between them.",
+    "Chunky cartoon POW: raise ring_width and lower segments in _build_geometry (~12) for a low-segment look.",
+    "Directional impact: rotate the node (self.rotation) or bias the spike angles to fan spikes toward the hit direction."
+  ],
+  "error_recovery": {
+    "Nothing appears": "parent not in tree, or spawned under a Control so the world position is off-screen. Spawn under the world Node2D and pass a world-space position.",
+    "Ring stays on screen": "auto_free=false with no manual queue_free, or the burst tween was killed before finishing. Keep auto_free=true or free it yourself.",
+    "Ring is tiny / huge": "radius sets the drawn size, expand sets the final multiple. Tune radius to the object scale; expand ~2-3 reads well."
+  }
+}

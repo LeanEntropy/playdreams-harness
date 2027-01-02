@@ -1,0 +1,68 @@
+{
+  "id": "vr-highscore-system",
+  "source": "BeepSaber",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_highscore_table": "scripts/data/highscore_table.gd",
+    "script_scoreboard": "scripts/data/scoreboard.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# highscore_table.gd - Persistent per-level highscore table with JSON storage\n# Stores multiple records per level+difficulty combination.\n# Records are sorted by score descending (ties broken by oldest first).\n# Automatically persists to user:// on every write.\n# Works with any level/song identifier system.\n\nclass_name HighscoreTable\nextends Node\n\nconst SAVE_PATH := \"user://highscores.json\"\nconst MAX_RECORDS_PER_KEY := 10\n\nvar _table: Dictionary = {}  ## { \"level_key\": { \"difficulty\": [records] } }\n\n\nfunc _ready() -> void:\n\t_load()\n\n\n## Add a score. Only stored if it qualifies for the top MAX_RECORDS_PER_KEY.\nfunc add_score(level_key: String, difficulty: String, player_name: String, score: int) -> void:\n\tvar records := _get_records(level_key, difficulty)\n\tvar record := _make_record(player_name, score)\n\trecords.append(record)\n\trecords.sort_custom(_compare_highest_oldest)\n\n\tif records.size() > MAX_RECORDS_PER_KEY:\n\t\trecords.pop_back()\n\n\tif not _table.has(level_key):\n\t\t_table[level_key] = {}\n\t_table[level_key][difficulty] = records\n\t_save()\n\n\n## Check if a score would be a new highscore.\nfunc is_new_highscore(level_key: String, difficulty: String, score: int) -> bool:\n\tvar records := _get_records(level_key, difficulty)\n\tif records.size() < MAX_RECORDS_PER_KEY:\n\t\treturn true\n\treturn score > records.back().get(\"score\", 0)\n\n\n## Get the top score for a level+difficulty. Returns -1 if no records.\nfunc get_top_score(level_key: String, difficulty: String) -> int:\n\tvar records := _get_records(level_key, difficulty)\n\tif records.is_empty():\n\t\treturn -1\n\treturn records[0].get(\"score\", 0)\n\n\n## Get all records for a level+difficulty.\nfunc get_records(level_key: String, difficulty: String) -> Array:\n\treturn _get_records(level_key, difficulty)\n\n\n## Get all unique player names across all records.\nfunc get_all_player_names() -> Array[String]:\n\tvar names: Array[String] = []\n\tfor level_records: Dictionary in _table.values():\n\t\tfor diff_records: Array in level_records.values():\n\t\t\tfor entry: Dictionary in diff_records:\n\t\t\t\tvar name: String = entry.get(\"player_name\", \"\")\n\t\t\t\tif name and name not in names:\n\t\t\t\t\tnames.append(name)\n\treturn names\n\n\n## Clear all records for a specific level.\nfunc clear_level(level_key: String) -> void:\n\t_table.erase(level_key)\n\t_save()\n\n\n## Clear the entire table.\nfunc clear_all() -> void:\n\t_table.clear()\n\t_save()\n\n\nfunc _get_records(level_key: String, difficulty: String) -> Array:\n\tif _table.has(level_key):\n\t\tvar level_data: Variant = _table[level_key]\n\t\tif level_data is Dictionary:\n\t\t\tvar ld := level_data as Dictionary\n\t\t\tif ld.has(difficulty):\n\t\t\t\treturn ld[difficulty]\n\treturn []\n\n\nfunc _make_record(player_name: String, score: int) -> Dictionary:\n\treturn {\n\t\t\"player_name\": player_name,\n\t\t\"score\": score,\n\t\t\"timestamp\": Time.get_unix_time_from_system()\n\t}\n\n\nstatic func _compare_highest_oldest(a: Dictionary, b: Dictionary) -> bool:\n\tvar sa: int = a.get(\"score\", 0)\n\tvar sb: int = b.get(\"score\", 0)\n\tif sa != sb:\n\t\treturn sa > sb\n\t# Ties: older score ranks higher (reward first achiever)\n\treturn a.get(\"timestamp\", 0) < b.get(\"timestamp\", 0)\n\n\nfunc _save() -> void:\n\tvar file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)\n\tif file:\n\t\tfile.store_string(JSON.stringify(_table, \"  \", true))\n\t\tfile.close()\n\n\nfunc _load() -> void:\n\tvar file := FileAccess.open(SAVE_PATH, FileAccess.READ)\n\tif file:\n\t\tvar parsed: Variant = JSON.parse_string(file.get_as_text())\n\t\tfile.close()\n\t\tif parsed is Dictionary:\n\t\t\t_table = parsed\n\n\n# ============================================================\n# scoreboard.gd - In-game scoring with combo and multiplier\n# ============================================================\n# Autoload that tracks the current session score.\n# Reset at the start of each level. Emits signals for HUD updates.\n\n# class_name Scoreboard\n# extends Node\n#\n# signal score_changed\n# signal points_awarded(position: Vector3, amount_text: String)\n#\n# var points: int = 0\n# var combo: int = 0\n# var multiplier: int = 1\n# var hits: float = 0.0\n# var misses: float = 0.0\n# var full_combo: bool = true\n#\n#\n# func restart() -> void:\n# \tpoints = 0\n# \tcombo = 0\n# \tmultiplier = 1\n# \thits = 0.0\n# \tmisses = 0.0\n# \tfull_combo = true\n# \tscore_changed.emit()\n#\n#\n# func add_points(hit_position: Vector3, amount: int) -> void:\n# \tcombo += 1\n# \tmultiplier = 1 + mini(combo / 10, 7)  # Max 8x multiplier\n# \tpoints += amount * multiplier\n# \thits += 1.0\n# \tpoints_awarded.emit(hit_position, str(amount * multiplier))\n# \tscore_changed.emit()\n#\n#\n# func reset_combo() -> void:\n# \tcombo = 0\n# \tmultiplier = 1\n# \tmisses += 1.0\n# \tfull_combo = false\n# \tscore_changed.emit()\n#\n#\n# func get_accuracy() -> float:\n# \tvar total := hits + misses\n# \tif total == 0.0:\n# \t\treturn 1.0\n# \treturn hits / total",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "score_changed",
+      "from": "Scoreboard",
+      "to": "HUD / Score display",
+      "method_signature": "func _on_score_changed() -> void"
+    },
+    {
+      "signal": "points_awarded",
+      "from": "Scoreboard",
+      "to": "Floating points label",
+      "method_signature": "func _on_points_awarded(position: Vector3, amount_text: String) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. The highscore table is pure data stored as JSON. The scoreboard is a pure logic node. Both work with any level identification scheme.",
+  "common_mistakes": [
+    "Not calling _save() after modifying _table - changes are lost on exit. Always save after every add_score or clear operation.",
+    "Using float keys in the JSON (difficulty as float) - JSON serialization may lose precision. Use string keys for difficulty identifiers.",
+    "Forgetting to call restart() at the start of a new level - combo and multiplier carry over from the previous level",
+    "Sorting records ascending instead of descending - the highest score must be at index 0 for get_top_score to work",
+    "MAX_RECORDS_PER_KEY too large causing slow JSON load times - keep it under 20 per level+difficulty"
+  ],
+  "verification": {
+    "scene_checks": [
+      "HighscoreTable is an autoload or child of the game root",
+      "SAVE_PATH uses user:// prefix for cross-platform persistence"
+    ],
+    "behavior_checks": [
+      "Adding a score persists it to the JSON file",
+      "Records are sorted highest-first",
+      "is_new_highscore returns true when score beats the lowest in the top N",
+      "get_top_score returns the highest score for a level",
+      "Scoreboard combo increments on hits and resets on misses",
+      "Multiplier caps at 8x (combo/10 + 1, max 8)"
+    ],
+    "integration_checks": [
+      "End-of-level screen shows top score and whether a new record was set",
+      "Player name entry only appears when is_new_highscore returns true",
+      "Level select shows the top score for each level+difficulty"
+    ]
+  },
+  "error_recovery": {
+    "Highscores file is corrupted": "JSON.parse_string returns null on invalid JSON. The _load function silently starts with an empty table. Add a backup: copy the file before overwriting.",
+    "Scores not saving on mobile/web": "user:// may not be writable in some web exports. For web, use JavaScriptBridge.eval() with localStorage instead of FileAccess.",
+    "Multiplier grows too fast": "Adjust the combo divisor. combo / 10 means 10 hits for each multiplier level. Increase to 20 for slower progression."
+  },
+  "adaptation_guide": [
+    "Add online leaderboard: POST the record to a REST API after saving locally. Display a mix of local and online records in the highscore panel.",
+    "Add per-accuracy scoring: Instead of a flat amount, calculate points based on timing accuracy (perfect=100, good=50, ok=25). Multiply by the combo multiplier.",
+    "Add replay ghost: Save the input sequence alongside the score. On replay, feed the saved inputs to recreate the exact playthrough."
+  ]
+}

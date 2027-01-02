@@ -1,0 +1,172 @@
+{
+  "id": "particle-environment",
+  "source": "haowg/GODOT-VFX-LIBRARY (MIT)",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/environment_emitter.gd",
+    "scene": "scenes/effects/environment_vfx.tscn"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "EnvironmentVFX",
+    "children": [
+      {
+        "type": "CPUParticles2D",
+        "name": "FallingLeaves",
+        "properties": {
+          "amount": 15,
+          "texture": "res://addons/vfx_library/assets/effect/leaf.png",
+          "lifetime": 5.0,
+          "preprocess": 3.0,
+          "randomness": 0.5,
+          "emission_shape": 2,
+          "emission_sphere_radius": 1.0,
+          "direction": {"x": 0, "y": 1},
+          "spread": 20.0,
+          "gravity": {"x": 0, "y": 30},
+          "initial_velocity_min": 10.0,
+          "initial_velocity_max": 30.0,
+          "angular_velocity_min": -90.0,
+          "angular_velocity_max": 90.0,
+          "scale_amount_min": 0.3,
+          "scale_amount_max": 0.6,
+          "color_ramp": "gold(1,0.9,0.4,a=1) at 0 -> orange-brown(0.9,0.6,0.3,a=1) at 0.7 -> dark-brown(0.7,0.4,0.2,a=0.8) at 1",
+          "note": "emission_rect_extents set via API to spread over tree width"
+        }
+      },
+      {
+        "type": "CPUParticles2D",
+        "name": "Fireflies",
+        "properties": {
+          "amount": 20,
+          "texture": "res://addons/vfx_library/assets/effect/firefly.png",
+          "lifetime": 3.0,
+          "preprocess": 2.0,
+          "randomness": 0.5,
+          "emission_shape": 2,
+          "emission_sphere_radius": 1.0,
+          "direction": {"x": 0, "y": 0},
+          "spread": 180.0,
+          "gravity": {"x": 0, "y": 0},
+          "initial_velocity_min": 10.0,
+          "initial_velocity_max": 30.0,
+          "scale_amount_min": 0.5,
+          "color_ramp": "yellow-transparent(1,1,0.5,a=0) -> bright-yellow(1,1,0.5,a=1) -> yellow-transparent(1,1,0.5,a=0)",
+          "material": "CanvasItemMaterial with blend_mode=ADD",
+          "note": "emission_rect_extents set via API for area coverage"
+        }
+      },
+      {
+        "type": "Node2D",
+        "name": "LightningChain",
+        "note": "COMPOSITE: 6 CPUParticles2D children, each at 60-degree rotation increments",
+        "children": [
+          {
+            "type": "CPUParticles2D",
+            "name": "Chain1",
+            "properties": {
+              "rotation": 0.0,
+              "emitting": false,
+              "amount": 30,
+              "lifetime": 0.3,
+              "one_shot": true,
+              "explosiveness": 0.8,
+              "randomness": 0.3,
+              "emission_shape": 3,
+              "emission_rect_extents": {"x": 5, "y": 5},
+              "spread": 10.0,
+              "gravity": {"x": 0, "y": 0},
+              "initial_velocity_min": 120.0,
+              "initial_velocity_max": 200.0,
+              "scale_amount_min": 1.5,
+              "scale_amount_max": 3.0,
+              "scale_amount_curve": "starts at 1, peaks at 1.5 at t=0.5, fades to 0",
+              "color_ramp": "white(1,1,1,a=1) -> blue-white(0.7,0.85,1,a=1) at 0.2 -> medium-blue(0.4,0.7,1,a=0.8) at 0.5 -> transparent at 1",
+              "material": "CanvasItemMaterial with blend_mode=ADD"
+            }
+          },
+          {
+            "type": "CPUParticles2D",
+            "name": "Chain2",
+            "properties": { "rotation": 1.0472, "note": "60 degrees in radians, identical params to Chain1" }
+          },
+          {
+            "type": "CPUParticles2D",
+            "name": "Chain3",
+            "properties": { "rotation": 2.0944, "note": "120 degrees in radians, identical params" }
+          },
+          {
+            "type": "CPUParticles2D",
+            "name": "Chain4",
+            "properties": { "rotation": 3.14159, "note": "180 degrees in radians, identical params" }
+          },
+          {
+            "type": "CPUParticles2D",
+            "name": "Chain5",
+            "properties": { "rotation": 4.18879, "note": "240 degrees in radians, identical params" }
+          },
+          {
+            "type": "CPUParticles2D",
+            "name": "Chain6",
+            "properties": { "rotation": 5.23599, "note": "300 degrees in radians, identical params" }
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# environment_emitter.gd\n# Covers: falling_leaves, fireflies, lightning_chain (6x CPUParticles2D composite)\n# All use CPUParticles2D - fully web-safe.\n#\n# LIGHTNING CHAIN STRUCTURE:\n# lightning_chain.tscn is a Node2D parent containing 6 CPUParticles2D children.\n# Each child is rotated 60 degrees further (0, 60, 120, 180, 240, 300 degrees).\n# This creates a 6-pointed star burst of lightning beams.\n# All 6 chains share identical particle parameters.\n# Rotations in radians: 0, 1.0472, 2.0944, 3.14159, 4.18879, 5.23599\n#\n# WEB FIX: CPUParticles2D works on web without modification.\n# If you switch to GPUParticles2D and particles are invisible on web export:\n#   var mat = CanvasItemMaterial.new()\n#   mat.particles_animation = false\n#   particles.material = mat\n\nextends Node2D\n\n# ============================================================\n# Option A: Using the VFX manager singleton (recommended)\n# Requires: addons/vfx_library plugin installed as autoloads VFX + EnvVFX\n# ============================================================\nfunc spawn_via_manager_examples() -> void:\n\t# Falling leaves over a tree/area\n\t# EnvVFX.create_falling_leaves(tree_node, 120.0)  # 120px tree width\n\t#\n\t# Fireflies in a forest clearing\n\t# EnvVFX.create_fireflies(clearing_node, Vector2(200, 150))  # area size\n\t#\n\t# Lightning chain burst (one-shot)\n\t# EnvVFX.spawn_lightning_chain(global_position)  # auto-cleanup after 0.4s\n\tpass\n\n\n# ============================================================\n# FALLING LEAVES: programmatic creation\n# ============================================================\nfunc create_falling_leaves(pos: Vector2, tree_width: float = 120.0, parent: Node = null) -> CPUParticles2D:\n\tvar p := CPUParticles2D.new()\n\n\t# Assign leaf texture if the VFX library addon is installed\n\t# p.texture = load(\"res://addons/vfx_library/assets/effect/leaf.png\")\n\t# Without texture: small rotating squares that suggest leaves\n\n\tp.amount = 15\n\tp.lifetime = 5.0\n\tp.preprocess = 3.0  # starts mid-fall (no empty start)\n\tp.randomness = 0.5\n\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE\n\tp.emission_rect_extents = Vector2(tree_width * 0.5, 5.0)\n\tp.direction = Vector2(0, 1)  # downward fall\n\tp.spread = 20.0\n\tp.gravity = Vector2(0, 30)  # gentle gravity\n\tp.initial_velocity_min = 10.0\n\tp.initial_velocity_max = 30.0\n\tp.angular_velocity_min = -90.0\n\tp.angular_velocity_max = 90.0  # leaf tumble rotation\n\tp.scale_amount_min = 0.3\n\tp.scale_amount_max = 0.6  # small leaves at varied sizes\n\t# falling_leaves.tscn exact gradient (autumn palette):\n\tvar grad := Gradient.new()\n\tgrad.offsets = PackedFloat32Array([0.0, 0.7, 1.0])\n\tgrad.colors = PackedColorArray([\n\t\tColor(1.0, 0.9, 0.4, 1.0),   # gold\n\t\tColor(0.9, 0.6, 0.3, 1.0),   # orange-brown\n\t\tColor(0.7, 0.4, 0.2, 0.8)    # dark brown (partial fade)\n\t])\n\tp.color_ramp = grad\n\n\tvar target_parent := parent if parent != null else get_parent()\n\ttarget_parent.add_child(p)\n\tp.global_position = pos\n\treturn p\n\n\n# ============================================================\n# FIREFLIES: programmatic creation\n# ============================================================\nfunc create_fireflies(pos: Vector2, area_size: Vector2 = Vector2(150, 100), parent: Node = null) -> CPUParticles2D:\n\tvar p := CPUParticles2D.new()\n\n\t# Additive blend = glowing firefly dots\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\tp.material = mat\n\n\t# Assign firefly texture if available\n\t# p.texture = load(\"res://addons/vfx_library/assets/effect/firefly.png\")\n\n\tp.amount = 20\n\tp.lifetime = 3.0\n\tp.preprocess = 2.0  # starts with fireflies already drifting\n\tp.randomness = 0.5\n\tp.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE\n\tp.emission_rect_extents = area_size * 0.5\n\tp.direction = Vector2(0, 0)  # omnidirectional drift\n\tp.spread = 180.0\n\tp.gravity = Vector2(0, 0)  # floating, no gravity\n\tp.initial_velocity_min = 10.0\n\tp.initial_velocity_max = 30.0\n\tp.scale_amount_min = 0.5\n\t# scale_amount_max not set in original (defaults to 1.0)\n\t# fireflies.tscn exact gradient (blink on/off effect):\n\t# Starts transparent -> full bright -> transparent = blink pattern\n\tvar grad := Gradient.new()\n\tgrad.offsets = PackedFloat32Array([0.0, 0.5, 1.0])\n\tgrad.colors = PackedColorArray([\n\t\tColor(1.0, 1.0, 0.5, 0.0),  # transparent yellow\n\t\tColor(1.0, 1.0, 0.5, 1.0),  # bright yellow\n\t\tColor(1.0, 1.0, 0.5, 0.0)   # transparent again (blink)\n\t])\n\tp.color_ramp = grad\n\n\tvar target_parent := parent if parent != null else get_parent()\n\ttarget_parent.add_child(p)\n\tp.global_position = pos\n\treturn p\n\n\n# ============================================================\n# LIGHTNING CHAIN: composite Node2D with 6 CPUParticles2D beams\n# Creates a 6-pointed star burst of lightning beams.\n# ============================================================\nfunc spawn_lightning_chain(pos: Vector2, parent: Node = null) -> Node2D:\n\tvar root := Node2D.new()\n\troot.name = \"LightningChain\"\n\n\t# Shared material for all 6 chains\n\tvar mat := CanvasItemMaterial.new()\n\tmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD\n\n\t# Shared scale curve: starts at 1, peaks at 1.5 midway, fades to 0\n\tvar sc := Curve.new()\n\tsc.add_point(Vector2(0.0, 1.0))\n\tsc.add_point(Vector2(0.5, 1.5))\n\tsc.add_point(Vector2(1.0, 0.0))\n\n\t# Shared color gradient (white -> blue-white -> medium blue -> transparent)\n\t# lightning_chain.tscn exact gradient:\n\tvar grad := Gradient.new()\n\tgrad.offsets = PackedFloat32Array([0.0, 0.2, 0.5, 1.0])\n\tgrad.colors = PackedColorArray([\n\t\tColor(1.0, 1.0, 1.0, 1.0),    # pure white\n\t\tColor(0.7, 0.85, 1.0, 1.0),   # blue-white\n\t\tColor(0.4, 0.7, 1.0, 0.8),    # medium blue\n\t\tColor(0.2, 0.5, 1.0, 0.0)     # transparent blue\n\t])\n\n\t# 6 beam rotations: 0, 60, 120, 180, 240, 300 degrees (in radians)\n\tvar rotations: Array[float] = [0.0, 1.0472, 2.0944, 3.14159, 4.18879, 5.23599]\n\n\tfor i in range(6):\n\t\tvar chain := CPUParticles2D.new()\n\t\tchain.name = \"Chain\" + str(i + 1)\n\t\tchain.material = mat  # shared material is safe (read-only params)\n\t\tchain.rotation = rotations[i]\n\t\tchain.emitting = false\n\t\tchain.amount = 30\n\t\tchain.lifetime = 0.3\n\t\tchain.one_shot = true\n\t\tchain.explosiveness = 0.8  # fast burst\n\t\tchain.randomness = 0.3\n\t\t# RECTANGLE emission for beam shape (not sphere)\n\t\tchain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE\n\t\tchain.emission_rect_extents = Vector2(5.0, 5.0)\n\t\tchain.spread = 10.0  # very narrow beam (tight lightning bolt)\n\t\tchain.gravity = Vector2(0, 0)  # no gravity (lightning is fast)\n\t\tchain.initial_velocity_min = 120.0\n\t\tchain.initial_velocity_max = 200.0\n\t\tchain.scale_amount_min = 1.5\n\t\tchain.scale_amount_max = 3.0\n\t\tchain.scale_amount_curve = sc\n\t\tchain.color_ramp = grad\n\t\troot.add_child(chain)\n\n\t# Add to scene\n\tvar target_parent := parent if parent != null else get_parent()\n\ttarget_parent.add_child(root)\n\troot.global_position = pos\n\n\t# Trigger all 6 chains simultaneously\n\tfor child in root.get_children():\n\t\tif child is CPUParticles2D:\n\t\t\tchild.restart()\n\n\t# Auto-free after effect completes (lifetime + buffer)\n\tget_tree().create_timer(0.4).timeout.connect(root.queue_free)\n\n\treturn root\n\n\n# ============================================================\n# Usage examples\n# ============================================================\nfunc _ready() -> void:\n\t# Falling leaves from a tree\n\tcreate_falling_leaves(Vector2(100, 0), 100.0)  # spawns at y=0, falls downward\n\n\t# Fireflies in a 200x150 clearing\n\tcreate_fireflies(Vector2(300, 200), Vector2(200, 150))\n\n\t# Lightning burst (one-shot, auto-frees)\n\tspawn_lightning_chain(Vector2(500, 300))",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "leaf.png from VFX library: res://addons/vfx_library/assets/effect/leaf.png (required for falling_leaves with leaf sprite appearance)",
+    "firefly.png from VFX library: res://addons/vfx_library/assets/effect/firefly.png (required for glowing firefly dot appearance)"
+  ],
+  "asset_fallback": "falling_leaves without leaf.png: Works with texture=null. Small rotating squares (scale 0.3-0.6) with the autumn color_ramp and angular rotation still read as leaves, especially at normal game zoom levels. fireflies without firefly.png: Works with texture=null. The blink color_ramp (transparent -> bright yellow -> transparent) creates the firefly glow effect even as square particles. The ADD blend material makes them glow additively. lightning_chain: No texture needed - it is purely procedural.",
+  "common_mistakes": [
+    "Lightning chain only fires one beam: All 6 CPUParticles2D children must call restart() simultaneously. Iterating children and calling restart() on each creates the 6-pointed star. Calling restart() on only the parent Node2D has no effect.",
+    "Falling leaves all fall straight down: angular_velocity_min and angular_velocity_max must be set (-90 to 90). Without rotation the leaves fall as uniform squares.",
+    "Fireflies not glowing: CanvasItemMaterial with blend_mode=BLEND_MODE_ADD is required. Without additive blend the fireflies render as opaque yellow squares on top of the background instead of glowing through it.",
+    "Fireflies do not blink: The blink effect comes from the color_ramp: transparent at t=0, bright at t=0.5, transparent at t=1. If all three stops are the same alpha, there is no blink.",
+    "Lightning chain persists after burst: The auto-free timer must be set on the root Node2D after all chains restart(). The timer duration should be at least 0.4 (lifetime 0.3 + buffer). The root Node2D queue_free() frees all 6 chain children with it.",
+    "Falling leaves only drop from a single point: emission_rect_extents must be set to half the tree width: Vector2(tree_width/2, 5). The default point emission drops leaves from one spot."
+  ],
+  "verification": {
+    "scene_checks": [
+      "LightningChain Node2D has exactly 6 CPUParticles2D children",
+      "Each chain has a unique rotation: 0, 1.0472, 2.0944, 3.14159, 4.18879, 5.23599",
+      "All 6 chains share identical particle parameters",
+      "Fireflies node has CanvasItemMaterial with BLEND_MODE_ADD",
+      "FallingLeaves emission_rect_extents matches tree width"
+    ],
+    "behavior_checks": [
+      "Lightning chain produces a 6-pointed star burst pattern",
+      "All 6 lightning beams fire at the same moment (explosiveness=0.8)",
+      "Lightning chain auto-frees after 0.4s",
+      "Fireflies blink on and off as particles cycle through their lifetime",
+      "Leaves tumble with rotation as they fall"
+    ],
+    "integration_checks": [
+      "Falling leaves effect persists as long as its parent node exists",
+      "Multiple lightning chain calls at different positions work independently",
+      "Firefly area follows its parent node as camera moves",
+      "No memory leaks: lightning chain nodes are freed after burst"
+    ]
+  },
+  "error_recovery": {
+    "Lightning chain missing beams": "Verify all 6 CPUParticles2D children were created and added with root.add_child(chain) BEFORE calling restart(). Calling restart() before add_child() means the emission cycle starts before the node is in the scene tree.",
+    "Leaves not visible at top of tree": "The emitter should be positioned at the top of the tree and the direction set to Vector2(0,1) (downward). preprocess=3.0 fills the fall path. If leaves appear only at the emitter position, check that gravity > 0.",
+    "Fireflies all in the same spot": "Set emission_shape to EMISSION_SHAPE_RECTANGLE and emission_rect_extents to half the desired area size: Vector2(area_width/2, area_height/2). Default emission is a point.",
+    "Shared CanvasItemMaterial causes issues": "The lightning chain chains all reference the same CanvasItemMaterial instance. This is safe because blend_mode is a read-only configuration (not animated). If you need per-chain colors, create separate material instances for each chain."
+  },
+  "adaptation_guide": [
+    "Spring leaves instead of autumn: Keep falling_leaves params but change color_ramp to: bright green(0.4,0.9,0.2,1) -> mid-green(0.3,0.7,0.1,1) -> yellow-green(0.5,0.8,0.1,0.8). Increase gravity slightly to 40 for less floaty feel.",
+    "Blue fireflies (magical): Change firefly color_ramp from yellow to cyan-blue: transparent(0,0.8,1,0) -> bright cyan(0,1,1,1) -> transparent. Matches underwater or magical forest themes.",
+    "Purple lightning (magic spell): Change lightning chain color_ramp to: white(1,1,1,1) -> violet(0.8,0.2,1,1) -> purple(0.5,0,1,0.8) -> transparent. Increase velocity to 250 for faster beams.",
+    "Fewer lightning beams (cross pattern): Create only 4 chains at rotations: 0, 1.5708 (90 deg), 3.14159 (180 deg), 4.71239 (270 deg). This makes a 4-pointed cross instead of 6-star.",
+    "Dense firefly swarm: Increase amount to 60, preprocess to 3.0, area_size to Vector2(300,200). Keep the same blink gradient but reduce scale_amount_min to 0.3 for smaller individual dots in the swarm."
+  ]
+}

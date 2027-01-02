@@ -1,0 +1,53 @@
+{
+  "id": "spring-property-effect",
+  "source": "external_library",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-12-25",
+  "file_paths": {
+    "script": "scripts/effects/spring_property.gd"
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# spring_property.gd\n# A spring for any Vector2 or float property: bouncy buttons, panels that swing into\n# place, hit punches. Reacts to the strength of the kick, which a fixed tween cannot.\n# Source: https://github.com/Kelpekk/Juicee (MIT) - ported from addons/juicee/effects/spring_effect.gd,\n# then changed: real frame time, plain settings, one spring per property.\n# Web-safe: pure code, no shaders, no particles.\n#\n# USAGE (host is any Node in the tree, used only to reach the frame signal):\n#   # Punch a button 15% bigger, then let it settle back:\n#   SpringProperty.kick(self, %PlayButton, \"scale\", Vector2(0.15, 0.15))\n#   # Move a panel to a new resting position:\n#   SpringProperty.spring_to(self, panel, \"position\", Vector2(0.0, 40.0))\n#   # A float property, without overshoot:\n#   SpringProperty.spring_to_float(self, sprite, \"rotation\", deg_to_rad(15.0), 5.0, SpringProperty.EXACT)\n\nclass_name SpringProperty\nextends RefCounted\n\n## Damping: how far the spring goes past its goal.\nconst BOUNCY := 0.4  # 25% past\nconst LIVELY := 0.6  # 9% past\nconst EXACT := 1.0   # not past it\n\nconst MAX_SECONDS := 2.0\nconst SETTLED := 0.002\nconst STEPS_PER_SECOND := 240.0\n\n\n## Move a Vector2 property to `goal`. `speed` is swings per second: 4 to 6 for things the player moves.\nstatic func spring_to(host: Node, target: Object, property: StringName, goal: Vector2,\n\t\tspeed: float = 5.0, damping: float = LIVELY) -> void:\n\tawait _run(host, target, property, goal, Vector2.ZERO, speed, _calm(damping))\n\n\n## The same for a float property (rotation, a meter value).\nstatic func spring_to_float(host: Node, target: Object, property: StringName, goal: float,\n\t\tspeed: float = 5.0, damping: float = LIVELY) -> void:\n\tawait _run(host, target, property, goal, 0.0, speed, _calm(damping))\n\n\n## Push a Vector2 property away from rest and let it settle back. `amount` is how far it\n## goes at the peak: Vector2(0.15, 0.15) on \"scale\" reaches 115%.\nstatic func kick(host: Node, target: Object, property: StringName, amount: Vector2,\n\t\tspeed: float = 5.0, damping: float = LIVELY) -> void:\n\tif not is_instance_valid(target):\n\t\treturn\n\t# A kick during another spring keeps that spring's resting value, or the object would\n\t# settle at whatever size it had at this moment.\n\tvar running: Dictionary = target.get_meta(_key(property), {})\n\tvar rest: Vector2 = running.goal if running else target.get(property)\n\tif _motion_reduced():\n\t\tamount *= 0.5\n\t\tdamping = _calm(damping)\n\t# The starting velocity that makes a damped spring peak exactly at `amount`.\n\tvar d := clampf(damping, 0.05, 0.999)\n\tvar velocity := amount * TAU * speed * exp(d * acos(d) / sqrt(1.0 - d * d))\n\tawait _run(host, target, property, rest, velocity, speed, damping)\n\n\nstatic func _run(host: Node, target: Object, property: StringName, goal: Variant,\n\t\tvelocity: Variant, speed: float, damping: float) -> void:\n\tif not is_instance_valid(host) or not host.is_inside_tree() or not is_instance_valid(target):\n\t\treturn\n\tvar tree := host.get_tree()\n\tvar key := _key(property)\n\tvar mine := {\"goal\": goal}\n\ttarget.set_meta(key, mine)  # an older spring on this property sees this and stops\n\tvar pull := pow(TAU * speed, 2.0)\n\tvar drag := 2.0 * damping * TAU * speed\n\tvar current: Variant = target.get(property)\n\tvar elapsed := 0.0\n\tvar owner: Node = target as Node if target is Node else host\n\twhile elapsed < MAX_SECONDS:\n\t\tawait tree.process_frame\n\t\tif not is_instance_valid(target) or not is_same(target.get_meta(key, null), mine):\n\t\t\treturn\n\t\t# Pause with the target. In a pause menu it has PROCESS_MODE_ALWAYS or WHEN_PAUSED and goes on.\n\t\tif is_instance_valid(owner) and owner.is_inside_tree() and not owner.can_process():\n\t\t\tcontinue\n\t\t# The real frame time, in small equal steps: the same motion at 30, 60 and 144 Hz.\n\t\tvar delta := minf(tree.root.get_process_delta_time(), 0.1)\n\t\tvar steps := maxi(1, ceili(delta * STEPS_PER_SECOND))\n\t\tvar step := delta / steps\n\t\tfor i in steps:\n\t\t\tvelocity += ((goal - current) * pull - velocity * drag) * step\n\t\t\tcurrent += velocity * step\n\t\telapsed += delta\n\t\tif _length(goal - current) < SETTLED and _length(velocity) < SETTLED * TAU * speed:\n\t\t\tbreak\n\t\ttarget.set(property, current)\n\ttarget.set(property, goal)\n\ttarget.remove_meta(key)\n\n\n## With reduced motion on, a spring does not go past its goal.\nstatic func _calm(damping: float) -> float:\n\treturn maxf(damping, EXACT) if _motion_reduced() else damping\n\n\nstatic func _key(property: StringName) -> StringName:\n\treturn StringName(\"spring_\" + property)\n\n\nstatic func _length(value: Variant) -> float:\n\treturn absf(value) if value is float else value.length()\n\n\n## The game's own Settings.reduce_motion if that autoload exists, otherwise the device setting.\nstatic func _motion_reduced() -> bool:\n\tvar tree := Engine.get_main_loop() as SceneTree\n\tvar settings := tree.root.get_node_or_null(^\"Settings\") if tree else null\n\tif settings and \"reduce_motion\" in settings:\n\t\treturn bool(settings.reduce_motion)\n\treturn DisplayServer.accessibility_should_reduce_animation() == 1\n",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets. Pure GDScript spring integrator on any Vector2 or float property. Works on any node already in the scene tree. Web-safe with no modification.",
+  "common_mistakes": [
+    "host is not in the tree - spring_to/spring_to_float await host.get_tree().process_frame, so a freed or not-yet-added host returns immediately with no animation. Pass an in-tree Node as host.",
+    "A tween of your own, or a Juice effect, on the property a spring is moving - both set it every frame and fight. A newer spring on the same property replaces the older one safely.",
+    "Low damping on a slow spring rings for the full 2 seconds. Use a faster spring, or more damping (LIVELY 0.6, EXACT 1.0).",
+    "Integrating with a fixed step of 1/60 per frame - the spring then runs 2.4 times too fast on a 144 Hz screen. Keep the real frame time.",
+    "Springing a Control 'scale' without centering pivot_offset - the node grows from its top-left corner instead of its center. Set pivot_offset = size/2 first.",
+    "Expecting the residual overshoot to remain - a spring snaps exactly to its goal at the end to clear the last fraction."
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "SpringProperty.kick(self, node, 'scale', Vector2(0.4, 0.4)) takes the scale to about 140%, then settles exactly back to the original scale, also when kicked again before it ends.",
+      "spring_to moves the property to goal and stops within 2 seconds, in the same time at 30, 60 and 144 frames per second.",
+      "BOUNCY goes about 25% past the goal, LIVELY about 9%, EXACT not at all.",
+      "spring_to_float animates a float property (e.g. rotation) with the same spring feel."
+    ],
+    "integration_checks": [
+      "Button hover/press calls kick on scale for a tactile bounce with no Tween resource.",
+      "A panel appearing calls spring_to on position for an overshoot slide-in.",
+      "Runs on the web (GL-Compatibility) unchanged - no shaders or GPU particles."
+    ]
+  },
+  "adaptation_guide": [
+    "Choosing values: speed is swings per second (4-6 for things the player moves, lower for heavy things), damping is BOUNCY 0.4, LIVELY 0.6 or EXACT 1.0. From stiffness k, damping c and mass m of another library: speed = sqrt(k/m) / TAU, damping = c / (2 * sqrt(k*m)).",
+    "One-liner access: put this on an autoload named Spring and call Spring.kick(...) from anywhere (host = the autoload node), the same pattern the vfx-manager singleton uses.",
+    "Jelly squish on hit: kick scale with opposite signs like Vector2(0.2, -0.2) so one axis stretches while the other squashes.",
+    "Color spring: duplicate spring_to treating a Color's r,g,b,a as the vector components to spring a modulate toward a target tint.",
+    "Pause: a spring stops while its target is paused and goes on afterwards. In a pause menu, give the menu process_mode ALWAYS or WHEN_PAUSED, as its buttons need anyway. A target that is not a Node follows the host.",
+    "Reduced motion: with Settings.reduce_motion (or the device setting) on, kick() is half as strong and springs do not overshoot."
+  ],
+  "error_recovery": {
+    "No movement": "host is not in the tree (host.is_inside_tree() is false) or target/property is invalid. Pass an in-tree Node as host and a real Vector2 (or float) property name.",
+    "Property drifts and never settles": "Another script writes the property. After 2 seconds the spring sets the goal and stops.",
+    "Animation explodes / NaNs": "speed above about 30 swings per second is too fast for the 1/240 s steps. Raise STEPS_PER_SECOND or lower speed."
+  }
+}

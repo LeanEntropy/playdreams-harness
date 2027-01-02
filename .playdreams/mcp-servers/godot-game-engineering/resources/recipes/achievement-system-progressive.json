@@ -1,0 +1,70 @@
+{
+  "id": "achievement-system-progressive",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "progression",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoloads/achievement_manager.gd",
+    "scene": null
+  },
+  "scene_tree": null,
+  "tscn_snippet": null,
+  "gdscript": "# achievement_data.gd - Resource defining a single achievement\nclass_name AchievementData\nextends Resource\n\n@export var id: String\n@export var title: String\n@export var description: String\n@export var icon: Texture2D\n@export var unlocked: bool = false\n\n## If true, this achievement tracks cumulative progress toward a goal\n@export var progressive: bool = false\n@export var required_amount: int = 0\n\nvar current_amount: int = 0\n\n\nfunc progress_ratio() -> float:\n\tif not progressive or required_amount <= 0:\n\t\treturn 0.0\n\treturn clampf(float(current_amount) / float(required_amount), 0.0, 1.0)\n\n\n# ============================================================\n# achievement_manager.gd - Autoload that manages all achievements\n# ============================================================\n# extends Node\n#\n# signal achievement_unlocked(id: StringName, data: AchievementData)\n# signal achievement_progress(data: AchievementData, current: int, required: int)\n#\n# const ACHIEVEMENTS_DIR: String = \"res://resources/achievements/\"\n# const SAVE_PATH: String = \"user://achievements.cfg\"\n# const SAVE_SECTION: String = \"achievements\"\n# const SAVE_SECTION_PROGRESS: String = \"achievement_progress\"\n#\n# var _achievements_by_id: Dictionary = {}\n# var _unlocked_ids: Dictionary = {}\n# var _progress_by_id: Dictionary = {}\n#\n#\n# func _ready() -> void:\n#     _load_definitions()\n#     _load_progress()\n#     _apply_loaded_progress()\n#     achievement_unlocked.connect(_on_achievement_unlocked)\n#\n#\n# func all() -> Array:\n#     var list = _achievements_by_id.values()\n#     list.sort_custom(func(a, b): return a.title.naturalnocasecmp_to(b.title) < 0)\n#     return list\n#\n#\n# func get_by_id(id: String) -> AchievementData:\n#     return _achievements_by_id.get(id)\n#\n#\n# func is_unlocked(id: String) -> bool:\n#     return _unlocked_ids.has(id)\n#\n#\n# func unlock(id: String) -> void:\n#     var data: AchievementData = _achievements_by_id.get(id)\n#     if data == null:\n#         push_warning(\"Unknown achievement: '%s'\" % id)\n#         return\n#     if _unlocked_ids.has(id):\n#         return\n#     _unlocked_ids[id] = true\n#     data.unlocked = true\n#     _save_progress()\n#     achievement_unlocked.emit(data.id, data)\n#\n#\n# func add_progress(id: String, delta: int) -> void:\n#     if not _achievements_by_id.has(id):\n#         return\n#     var data: AchievementData = _achievements_by_id[id]\n#     if not data.progressive:\n#         return\n#     var cur := int(_progress_by_id.get(id, data.current_amount))\n#     cur += delta\n#     cur = clampi(cur, 0, data.required_amount)\n#     _progress_by_id[id] = cur\n#     data.current_amount = cur\n#     achievement_progress.emit(data, cur, data.required_amount)\n#     if cur >= data.required_amount:\n#         unlock(id)\n#     _save_progress()\n#\n#\n# func set_progress(id: String, value: int) -> void:\n#     add_progress(id, value - int(_progress_by_id.get(id, 0)))\n#\n#\n# func get_progress(id: String) -> int:\n#     return int(_progress_by_id.get(id, 0))\n#\n#\n# func try_unlock_on_threshold(id: String, current_value: int, required: int) -> void:\n#     if is_unlocked(id):\n#         return\n#     if current_value >= required:\n#         unlock(id)\n#\n#\n# func reset_all() -> void:\n#     _unlocked_ids.clear()\n#     _progress_by_id.clear()\n#     for id in _achievements_by_id.keys():\n#         var data: AchievementData = _achievements_by_id[id]\n#         data.unlocked = false\n#         if data.progressive:\n#             data.current_amount = 0\n#     _save_progress()\n#\n#\n# func _load_definitions() -> void:\n#     _achievements_by_id.clear()\n#     var dir := DirAccess.open(ACHIEVEMENTS_DIR)\n#     if dir == null:\n#         push_warning(\"Achievements directory not found: \" + ACHIEVEMENTS_DIR)\n#         return\n#     dir.list_dir_begin()\n#     var file := dir.get_next()\n#     while file != \"\":\n#         if not dir.current_is_dir() and (file.ends_with(\".tres\") or file.ends_with(\".res\")):\n#             var load_name := file\n#             if file.ends_with(\".remap\"):\n#                 load_name = file.substr(0, file.length() - 6)\n#             var path := ACHIEVEMENTS_DIR + load_name\n#             var res = ResourceLoader.load(path)\n#             if res is AchievementData and res.id != \"\":\n#                 _achievements_by_id[res.id] = res\n#         file = dir.get_next()\n#     dir.list_dir_end()\n#\n#\n# func _load_progress() -> void:\n#     _unlocked_ids.clear()\n#     _progress_by_id.clear()\n#     var cfg := ConfigFile.new()\n#     if cfg.load(SAVE_PATH) != OK:\n#         return\n#     if cfg.has_section(SAVE_SECTION):\n#         for id in cfg.get_section_keys(SAVE_SECTION):\n#             if cfg.get_value(SAVE_SECTION, id, false):\n#                 _unlocked_ids[id] = true\n#     if cfg.has_section(SAVE_SECTION_PROGRESS):\n#         for id in cfg.get_section_keys(SAVE_SECTION_PROGRESS):\n#             _progress_by_id[id] = int(cfg.get_value(SAVE_SECTION_PROGRESS, id, 0))\n#\n#\n# func _save_progress() -> void:\n#     var cfg := ConfigFile.new()\n#     for id in _achievements_by_id.keys():\n#         cfg.set_value(SAVE_SECTION, id, _unlocked_ids.has(id))\n#         var data: AchievementData = _achievements_by_id[id]\n#         if data.progressive:\n#             cfg.set_value(SAVE_SECTION_PROGRESS, id, int(_progress_by_id.get(id, 0)))\n#     cfg.save(SAVE_PATH)\n#\n#\n# func _apply_loaded_progress() -> void:\n#     for id in _achievements_by_id.keys():\n#         var data: AchievementData = _achievements_by_id[id]\n#         data.unlocked = _unlocked_ids.has(id)\n#         data.current_amount = int(_progress_by_id.get(id, 0))\n#\n#\n# func _on_achievement_unlocked(id: StringName, data: AchievementData) -> void:\n#     AchievementDisplayQueue.queue_unlock(id, data.title, data.description, data.icon)",
+  "project_godot_config": {
+    "autoloads": {
+      "AchievementManager": "res://scripts/autoloads/achievement_manager.gd",
+      "AchievementDisplayQueue": "res://scripts/autoloads/achievement_display_queue.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "achievement_unlocked",
+      "from": "AchievementManager",
+      "to": "AchievementDisplayQueue",
+      "method_signature": "func queue_unlock(id: StringName, title: String, desc: String, icon: Texture2D) -> void"
+    },
+    {
+      "signal": "achievement_progress",
+      "from": "AchievementManager",
+      "to": "UI / HUD",
+      "method_signature": "func _on_achievement_progress(data: AchievementData, current: int, required: int) -> void"
+    }
+  ],
+  "depends_on": ["achievement-display-toast"],
+  "required_assets": [],
+  "asset_fallback": "Create AchievementData .tres resources in res://resources/achievements/. Each resource needs an id, title, description, and optionally an icon texture. For progressive achievements, set progressive = true and required_amount to the target.",
+  "common_mistakes": [
+    "Achievement .tres files not found because the directory path has a typo or the files use .res extension - check both .tres and .res in the scanner",
+    "Achievement unlocked multiple times because is_unlocked() check is missing before calling unlock() - always guard with is_unlocked(id)",
+    "Progressive achievement progress not saved because _save_progress() is not called after add_progress() - ensure save is called after every progress change",
+    "Achievements directory works in editor but fails in export because .tres files get remapped to .tres.remap - handle .remap suffix in the file scanner",
+    "Adding progress with negative delta goes below 0 - clamp to 0 minimum"
+  ],
+  "verification": {
+    "scene_checks": [],
+    "behavior_checks": [
+      "unlock('test_id') marks achievement as unlocked and emits achievement_unlocked signal",
+      "add_progress('progressive_id', 5) increments progress by 5 and emits achievement_progress",
+      "When progress reaches required_amount, the achievement is automatically unlocked",
+      "Progress persists after restarting the game",
+      "reset_all() clears all unlocks and progress"
+    ],
+    "integration_checks": [
+      "AchievementManager autoload is registered in project.godot",
+      "AchievementData .tres resources exist in res://resources/achievements/",
+      "Game events (kills, scores, time) call add_progress() or unlock() on AchievementManager"
+    ]
+  },
+  "error_recovery": {
+    "Achievements not loading from directory": "Verify ACHIEVEMENTS_DIR path. Check that .tres files have class_name AchievementData. In exports, also check for .tres.remap files.",
+    "Progress not persisting": "Ensure _save_progress() is called after every progress change. Check that user:// is writable and SAVE_PATH is correct.",
+    "Achievement unlocked signal not received": "Verify the signal is connected. Check that AchievementDisplayQueue autoload exists and is loaded after AchievementManager.",
+    "Duplicate achievement IDs": "Each .tres resource must have a unique id field. The loader warns on duplicates but silently skips the second one."
+  },
+  "adaptation_guide": [
+    "Add achievement categories: Add a 'category' field to AchievementData (enum: COMBAT, EXPLORATION, etc). Filter in the UI by category.",
+    "Add secret achievements: Add a 'secret' bool to AchievementData. In the achievement list UI, show '???' for title and description until unlocked.",
+    "Add achievement rewards: Add a 'reward_type' and 'reward_amount' to AchievementData. In _on_achievement_unlocked, grant currency or unlock items based on the reward fields."
+  ]
+}

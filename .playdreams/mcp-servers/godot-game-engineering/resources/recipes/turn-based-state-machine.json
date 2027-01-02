@@ -1,0 +1,80 @@
+{
+  "id": "turn-based-state-machine",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_state_machine": "scripts/state_machine/state_machine.gd",
+    "script_state": "scripts/state_machine/state.gd",
+    "script_state_async": "scripts/state_machine/state_async.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "GameStateMachine",
+    "children": [
+      { "type": "Node", "name": "IntroState" },
+      { "type": "Node", "name": "PlayerTurnState" },
+      { "type": "Node", "name": "EnemyTurnState" },
+      { "type": "Node", "name": "ShopState" },
+      { "type": "Node", "name": "GameOverState" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# state_machine.gd - Turn-based state machine with async transition support\n# States are child nodes. The machine auto-discovers them on _ready.\n# Supports both synchronous (State) and asynchronous (StateAsync) states.\n# Async states can await animations, timers, and tweens during enter/exit.\n# Blocks re-entrant transitions while a switch is in progress.\n\nclass_name StateMachine\nextends Node\n\nsignal state_entered(state_script: GDScript)\nsignal processing_started(state_script: GDScript)\n\n@export var initial_state: State\n\nvar state_mapping: Dictionary = {}  ## { GDScript: State }\nvar current_state: State\nvar is_processing: bool = false  ## Guards against re-entrant transitions\n\n\nfunc _ready() -> void:\n\tfor child in get_children():\n\t\tif child is State:\n\t\t\tvar script: GDScript = child.get_script()\n\t\t\tstate_mapping[script] = child\n\t\t\tchild.state_machine = self\n\n\tif initial_state:\n\t\tswitch_to(initial_state.get_script())\n\n\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif current_state:\n\t\tcurrent_state.handle_input(event)\n\n\nfunc _physics_process(delta: float) -> void:\n\tif current_state:\n\t\tcurrent_state.process(delta)\n\n\n## Transition to a new state by its script type\nfunc switch_to(target_state: GDScript) -> void:\n\tif is_processing:\n\t\treturn\n\n\tif not state_mapping.has(target_state):\n\t\tpush_error(\"State not found in state machine: \" + str(target_state))\n\t\treturn\n\n\tis_processing = true\n\tprocessing_started.emit(target_state)\n\n\t# Exit current state\n\tif current_state != null:\n\t\tif current_state is StateAsync:\n\t\t\tawait current_state.exit_async()\n\t\telse:\n\t\t\tcurrent_state.exit()\n\n\t# Enter new state\n\tvar next_state := state_mapping[target_state]\n\tcurrent_state = next_state\n\n\tif current_state is StateAsync:\n\t\tawait current_state.enter_async()\n\telse:\n\t\tcurrent_state.enter()\n\n\tstate_entered.emit(target_state)\n\tis_processing = false\n\n\n# ============================================================\n# state.gd - Base synchronous state\n# ============================================================\n# class_name State\n# extends Node\n#\n# var state_machine: StateMachine\n#\n# func handle_input(_event: InputEvent) -> void:\n# \tpass\n#\n# func enter() -> void:\n# \tpass\n#\n# func exit() -> void:\n# \tpass\n#\n# func process(_delta: float) -> void:\n# \tpass\n\n\n# ============================================================\n# state_async.gd - Async state with await support\n# ============================================================\n# class_name StateAsync\n# extends State\n#\n# func enter_async() -> void:\n# \tpass\n#\n# func exit_async() -> void:\n# \tpass\n#\n# ## Utility: wait for a duration\n# func pause(seconds: float) -> void:\n# \tawait get_tree().create_timer(seconds).timeout\n#\n# ## Utility: wait for current animation to finish\n# func current_animation_ended(animation_player: AnimationPlayer) -> void:\n# \tawait pause(animation_player.current_animation_length)\n\n\n# ============================================================\n# Example: PlayerTurnState (synchronous)\n# ============================================================\n# extends State\n#\n# @export var player: CharacterBody2D\n# @export var session: GameSession\n#\n# func enter() -> void:\n# \tplayer.enable_input()\n# \tplayer.action_completed.connect(_on_action_completed)\n#\n# func exit() -> void:\n# \tplayer.disable_input()\n# \tplayer.action_completed.disconnect(_on_action_completed)\n#\n# func _on_action_completed() -> void:\n# \tif session.is_game_over():\n# \t\tstate_machine.switch_to(GameOverState)\n# \telse:\n# \t\tstate_machine.switch_to(EnemyTurnState)\n\n\n# ============================================================\n# Example: ShopState (async - waits for animation)\n# ============================================================\n# extends StateAsync\n#\n# @export var shop_ui: Control\n# @export var animation_player: AnimationPlayer\n#\n# func enter_async() -> void:\n# \tanimation_player.play(\"show_shop\")\n# \tawait current_animation_ended(animation_player)\n# \tshop_ui.enable()\n#\n# func exit_async() -> void:\n# \tshop_ui.disable()\n# \tanimation_player.play(\"hide_shop\")\n# \tawait current_animation_ended(animation_player)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "state_entered",
+      "from": "StateMachine",
+      "to": "UI / Debug systems",
+      "method_signature": "func _on_state_entered(state_script: GDScript) -> void"
+    },
+    {
+      "signal": "processing_started",
+      "from": "StateMachine",
+      "to": "Transition overlay / loading indicator",
+      "method_signature": "func _on_processing_started(state_script: GDScript) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. States are empty Node children of the StateMachine. Add @export references in each state to connect to game objects.",
+  "common_mistakes": [
+    "Calling switch_to during a transition causes silent failure because is_processing is true - use the state_entered signal to queue the next transition after the current one completes",
+    "Forgetting to set child.state_machine = self in _ready means states cannot call state_machine.switch_to - the auto-discovery loop must assign the back-reference",
+    "Async states that never complete their await block the entire state machine forever - add timeout safety to all awaits",
+    "Connecting signals in enter() but not disconnecting in exit() causes duplicate connections on re-entry - always mirror connect/disconnect pairs",
+    "Using switch_to with a script not added as a child node fails silently - all state scripts must be child nodes of the StateMachine"
+  ],
+  "verification": {
+    "scene_checks": [
+      "StateMachine node has State/StateAsync children for each game phase",
+      "initial_state is assigned in the Inspector",
+      "Each state child has its script extending State or StateAsync"
+    ],
+    "behavior_checks": [
+      "Game starts in initial_state",
+      "switch_to transitions between states correctly",
+      "Async states complete their enter/exit before the next state begins",
+      "Re-entrant switch_to calls during transitions are blocked",
+      "state_entered signal fires after the new state is fully entered"
+    ],
+    "integration_checks": [
+      "Player turn state enables input, enemy turn state runs AI",
+      "Shop state plays animation before enabling shop UI",
+      "Game over state disables all gameplay and shows results",
+      "Turn counter increments when cycling through player -> enemy turns"
+    ]
+  },
+  "error_recovery": {
+    "State machine is stuck and never transitions": "An async state's await never resolved. Add a timeout: await get_tree().create_timer(max_wait).timeout as a fallback.",
+    "Wrong state is active after rapid transitions": "The is_processing guard blocks rapid calls. Queue transitions by connecting to state_entered and switching from there.",
+    "States have stale references after scene reload": "State _ready is not re-called on switch_to. Use enter()/exit() for setup/teardown, not _ready."
+  },
+  "adaptation_guide": [
+    "Add state history: Maintain a stack of previous states. Add a go_back() method that pops the stack and switches to the previous state. Useful for pause menus or undo.",
+    "Add transition animations: Before switching, play a screen transition (fade, wipe). Make the StateMachine await the transition before calling exit/enter on the states.",
+    "Add state parameters: Pass a Dictionary to switch_to as a second argument. Store it on the state before calling enter. States can read parameters to customize behavior per transition."
+  ]
+}

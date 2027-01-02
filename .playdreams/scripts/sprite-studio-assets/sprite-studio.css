@@ -1,0 +1,258 @@
+/* Sprite Studio's own component layer — tokens, shell chrome and the shared primitives. Every
+   rule is scoped to body.sprite-studio so the studio's deliberate overrides of .card, .badge and
+   .new cannot reach the Companion's other pages, and so the widened tool measure never becomes
+   the Companion's reading measure. Built from companion.css tokens only: the only literal colours
+   are #FF00FF, which is pipeline DATA (the prompt suffix forces that exact colour and the matte
+   keys on it) rather than a design choice, and #fff on accent-filled controls, which is what the
+   Companion's own accent buttons already use.
+
+   EVERY selector is scoped, inside a media query as well as outside one — a test asserts it comma
+   part by comma part. Lifted from the frozen 2026-09-09 sprite-studio UI mockup (commits 54099d6,
+   425d2eb, 607cd46); the rail and route-tab chrome are dropped
+   because the three destinations are three URLs.
+
+   The collapse breakpoints arrived UNVERIFIED and were then exercised for real: headless Chrome
+   driven over CDP, viewport set with Emulation.setDeviceMetricsOverride (device emulation, not a
+   window resize), at 1440 / 1200 / 1024 / 420 CSS pixels, on the live shells with every
+   disclosure open. No breakpoint VALUE had to change. Four content rules did, each marked
+   [Step 5] where it occurs; without them the page scrolled sideways at widths the closed
+   disclosures had been hiding. */
+body.sprite-studio .content>*{max-width:1240px}
+
+/* ---- inline banner (the .offline-banner idea, warn-toned) ---- */
+body.sprite-studio .mockbanner{background:var(--clay-tint);border:1px solid var(--clay-soft);border-left:3px solid var(--warn);
+  border-radius:10px;padding:12px 15px;margin:0 auto 18px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+body.sprite-studio .mockbanner strong{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--warn)}
+body.sprite-studio .mockbanner span{color:var(--ink-2)}
+
+/* [Step 5] The topbar overflowed its 420px viewport by 7px on the two-crumb routes: .crumbs is a
+   flex item, and a flex item's automatic minimum size stops it shrinking below its content, so the
+   theme toggle was pushed past the edge. min-width:0 lets it clip instead. ---- */
+body.sprite-studio .crumbs{min-width:0;overflow:hidden}
+
+/* ---- page head: title + budget readout + character picker ---- */
+body.sprite-studio .ss-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:18px}
+body.sprite-studio .ss-head h1{flex:none}
+body.sprite-studio .ss-spacer{flex:1}
+body.sprite-studio .budget{font-family:'Geist Mono',monospace;font-size:12px;color:var(--dim);display:inline-flex;gap:10px;align-items:baseline;
+  background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 12px;box-shadow:var(--shadow)}
+body.sprite-studio .budget .charged{color:var(--ink);font-weight:600}
+body.sprite-studio .budget .pending{color:var(--warn);font-weight:600}
+body.sprite-studio .charpick{font-family:'Geist Mono',monospace;font-size:12.5px;color:var(--ink);background:var(--paper);
+  border:1px solid var(--line);border-radius:9px;padding:7px 12px;box-shadow:var(--shadow)}
+
+/* ---- tool header: the destination's own title strip ---- */
+body.sprite-studio .tool-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);
+  padding-bottom:14px;margin-bottom:18px}
+body.sprite-studio .tool-head h1{flex:none}
+body.sprite-studio .tool-head .lead{flex:1 0 100%;max-width:none;margin:4px 0 0;font-family:'Hanken Grotesk',system-ui,sans-serif;font-size:14.5px;color:var(--ink-2)}
+
+/* ---- titled panels ---- */
+body.sprite-studio .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;box-shadow:var(--shadow)}
+body.sprite-studio .panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface);border-radius:12px 12px 0 0}
+body.sprite-studio .panel>header h2{font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);font-weight:600}
+body.sprite-studio .panel>header .sub{font-family:'Geist Mono',monospace;font-size:12px;color:var(--dim)}
+/* [Step 5] A wide table inside a panel pushed .content's scrollWidth past its clientWidth at
+   1440, 1301 and 420. The panel body is the box that owns that overflow, so it scrolls, not the page. */
+body.sprite-studio .panel .body{padding:16px;overflow-x:auto}
+body.sprite-studio .panel .panel{box-shadow:none;background:var(--surface)}
+
+body.sprite-studio .cols{display:grid;gap:18px}
+body.sprite-studio .cols.c2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.sprite-studio .cols.c2u{grid-template-columns:300px minmax(0,1fr)}
+body.sprite-studio .cols.c2w{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media (max-width:900px){body.sprite-studio .cols.c2,body.sprite-studio .cols.c2u,body.sprite-studio .cols.c2w{grid-template-columns:minmax(0,1fr)}}
+
+body.sprite-studio .lbl{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 7px}
+body.sprite-studio .note{color:var(--ink-2);margin:10px 0 0}
+body.sprite-studio .hint{color:var(--dim);font-size:12px;margin:6px 0 0}
+body.sprite-studio hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
+
+/* ---- inert controls: same language as the Companion's .review buttons ---- */
+body.sprite-studio .btn{font:600 12.5px/1 'Hanken Grotesk',system-ui,sans-serif;background:var(--paper);color:var(--ink);
+  border:1px solid var(--line);border-radius:9px;padding:9px 15px;cursor:default;
+  display:inline-flex;align-items:center;gap:6px;transition:background .12s,border-color .12s}
+body.sprite-studio .btn:hover{background:var(--surface);border-color:var(--border-2)}
+body.sprite-studio .btn.primary{background:var(--accent);border-color:transparent;color:#fff}
+body.sprite-studio .btn.primary:hover{background:var(--accent);filter:brightness(1.06)}
+body.sprite-studio .btn.danger{background:var(--paper);color:var(--bad);border-color:var(--bad)}
+body.sprite-studio .btn.danger:hover{background:var(--bad-tint)}
+body.sprite-studio .btn:disabled,body.sprite-studio .btn.off{opacity:.4;cursor:not-allowed}
+
+body.sprite-studio .field{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:9px 11px;
+  font-family:'Geist Mono',monospace;color:var(--ink);font-size:12.5px}
+body.sprite-studio .field.multi{min-height:52px;white-space:pre-wrap;line-height:1.5}
+body.sprite-studio .field.ro{background:var(--surface);color:var(--ink-2);border-style:dashed}
+body.sprite-studio .inline{display:inline-block;padding:5px 9px;min-width:58px;text-align:center}
+body.sprite-studio .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+body.sprite-studio .row.tight{gap:6px}
+body.sprite-studio .stack{display:flex;flex-direction:column;gap:12px}
+
+/* [Step 5] the segmented control is nowrap and did not shrink: it overflowed its column at every
+   width from 1440 down. It wraps now instead of pushing the page sideways. */
+body.sprite-studio .seg{display:inline-flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--paper)}
+body.sprite-studio .seg span{padding:7px 12px;font-size:12.5px;color:var(--ink-2);border-right:1px solid var(--line);white-space:nowrap}
+body.sprite-studio .seg span:last-child{border-right:0}
+body.sprite-studio .seg span.on{background:var(--accent);color:#fff}
+body.sprite-studio .seg span.dis{color:var(--dim)}
+
+body.sprite-studio .select{display:inline-flex;align-items:center;justify-content:space-between;gap:14px;background:var(--paper);
+  border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-family:'Geist Mono',monospace;font-size:12.5px;min-width:330px}
+body.sprite-studio .select .caret{color:var(--dim)}
+
+body.sprite-studio .check{display:inline-flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink-2)}
+body.sprite-studio .box{width:14px;height:14px;border:1px solid var(--border-2);border-radius:4px;display:inline-block;background:var(--paper);flex:none}
+body.sprite-studio .box.on{background:var(--accent);border-color:var(--accent);position:relative}
+body.sprite-studio .box.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;
+  border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg)}
+
+/* ---- badges: the Companion pill, with the studio's state variants ---- */
+body.sprite-studio .badge{display:inline-block;font-family:'Geist Mono',monospace;font-size:11px;padding:2px 9px;border-radius:999px;
+  border:1px solid var(--dim);color:var(--dim);background:transparent;white-space:nowrap}
+body.sprite-studio .badge.ok{color:var(--good);border-color:var(--good);background:var(--good-tint)}
+body.sprite-studio .badge.warn{color:var(--warn);border-color:var(--warn)}
+body.sprite-studio .badge.bad{color:var(--bad);border-color:var(--bad);background:var(--bad-tint)}
+body.sprite-studio .badge.run{color:var(--accent);border-color:var(--accent);background:var(--clay-tint)}
+body.sprite-studio .badge.info,body.sprite-studio .badge.def{color:var(--core);border-color:var(--core);background:var(--core-tint)}
+body.sprite-studio .badge.def{letter-spacing:.06em}
+body.sprite-studio .badge.pri{color:var(--accent);border-color:var(--accent);background:var(--clay-tint);font-weight:600}
+body.sprite-studio .deferred{opacity:.55}
+body.sprite-studio .deferred .btn,body.sprite-studio .deferred .seg span{cursor:not-allowed}
+
+/* ---- callouts ---- */
+body.sprite-studio .callout{margin:14px 0 0;padding:12px 15px;border-radius:0 10px 10px 0;border:1px solid var(--line);
+  border-left:3px solid var(--warn);background:var(--surface);color:var(--ink)}
+body.sprite-studio .callout.bad{border-left-color:var(--bad);background:var(--bad-tint)}
+body.sprite-studio .callout.info{border-left-color:var(--core);background:var(--core-tint)}
+body.sprite-studio .callout .t{display:block;font-weight:700;margin-bottom:4px}
+body.sprite-studio .callout .row{margin-top:10px}
+
+/* ---- library cards (the Companion .card, laid out as a tile) ---- */
+body.sprite-studio .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+body.sprite-studio .card{display:flex;flex-direction:column;gap:8px}
+body.sprite-studio .card .thumb{height:112px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);overflow:hidden}
+body.sprite-studio .card .thumb:not(.checker){background:var(--surface)}
+body.sprite-studio .card .nm{font-size:14.5px;font-weight:700}
+body.sprite-studio .card .stats{font-family:'Geist Mono',monospace;font-size:11.5px;color:var(--dim);line-height:1.7}
+body.sprite-studio .card .spend{font-family:'Geist Mono',monospace;font-size:12.5px;color:var(--ink);font-weight:600}
+body.sprite-studio .card.new{align-items:center;justify-content:center;border:1px dashed var(--border-2);border-radius:12px;
+  color:var(--dim);min-height:220px;background:transparent;box-shadow:none;font-size:13px;padding:12px}
+body.sprite-studio .card.new .plus{font-size:30px;line-height:1;color:var(--accent);background:none;padding:0;border-radius:0;font-weight:400}
+body.sprite-studio .card.pick{cursor:pointer}
+body.sprite-studio .card.pick:hover{border-color:var(--accent)}
+
+/* ---- tables / action list. A wide table scrolls inside .tablebox (or inside .panel .body,
+   which scrolls for the same reason); the page itself never scrolls sideways. ---- */
+body.sprite-studio .tablebox{overflow-x:auto}
+body.sprite-studio table{width:100%;border-collapse:collapse;font-size:13.5px}
+body.sprite-studio th{text-align:left;font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--dim);padding:0 10px 9px;font-weight:500}
+body.sprite-studio td{padding:10px;border-top:1px solid var(--line);vertical-align:middle}
+body.sprite-studio tr.rowlink td{cursor:default}
+body.sprite-studio tr.rowlink:hover td{background:var(--clay-tint)}
+body.sprite-studio td.num{font-family:'Geist Mono',monospace;text-align:right;white-space:nowrap}
+body.sprite-studio td.mono,body.sprite-studio .mono{font-family:'Geist Mono',monospace}
+body.sprite-studio code{font-family:'Geist Mono',monospace;background:var(--clay-tint);color:var(--accent);padding:1px 5px;border-radius:4px;font-size:.92em}
+body.sprite-studio .chev{color:var(--dim)}
+
+/* ---- media placeholders. #FF00FF is the pipeline's chroma key (data, not style). ---- */
+body.sprite-studio .checker{background-color:var(--paper);
+  background-image:linear-gradient(45deg,var(--border-2) 25%,transparent 25%,transparent 75%,var(--border-2) 75%),
+                   linear-gradient(45deg,var(--border-2) 25%,transparent 25%,transparent 75%,var(--border-2) 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px}
+body.sprite-studio .magenta{background:#FF00FF}
+body.sprite-studio .frame{border:1px solid var(--line);border-radius:10px;position:relative;overflow:hidden}
+body.sprite-studio .frame:not(.checker){background:var(--paper)}
+body.sprite-studio .frame .cap{position:absolute;left:0;bottom:0;right:0;font-family:'Geist Mono',monospace;font-size:11px;
+  background:var(--paper);border-top:1px solid var(--line);color:var(--ink-2);padding:6px 8px}
+body.sprite-studio .frame .tag{position:absolute;right:8px;top:8px}
+body.sprite-studio .videobox{height:150px;display:flex;align-items:center;justify-content:center;color:var(--dim);
+  font-family:'Geist Mono',monospace;font-size:11.5px}
+body.sprite-studio .videobox:not(.magenta){background:var(--surface)}
+body.sprite-studio .play{width:0;height:0;border-left:16px solid currentColor;border-top:10px solid transparent;
+  border-bottom:10px solid transparent;margin-right:8px}
+body.sprite-studio .swatch{width:14px;height:14px;border-radius:4px;border:1px solid var(--border-2);display:inline-block;vertical-align:-2px}
+
+/* ---- progress / job lists ---- */
+body.sprite-studio .bar{height:9px;background:var(--surface);border:1px solid var(--line);border-radius:999px;overflow:hidden;min-width:150px;flex:1}
+body.sprite-studio .bar i{display:block;height:100%;background:var(--accent)}
+body.sprite-studio .bar.indet i{width:100%;background:repeating-linear-gradient(90deg,var(--clay-soft) 0 10px,var(--clay-tint) 10px 20px)}
+body.sprite-studio .joblist{display:flex;flex-direction:column;gap:11px}
+body.sprite-studio .job{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-family:'Geist Mono',monospace;font-size:12px;color:var(--ink-2)}
+body.sprite-studio .job .id{min-width:64px;color:var(--ink);font-weight:600}
+
+/* ---- key/value + path readouts ---- */
+body.sprite-studio .kv{font-family:'Geist Mono',monospace;font-size:12px;line-height:1.85;color:var(--ink-2)}
+body.sprite-studio .kv b{display:inline-block;min-width:96px;color:var(--dim);font-weight:400}
+body.sprite-studio .kv i{font-style:normal;color:var(--ink)}
+body.sprite-studio .paths{font-family:'Geist Mono',monospace;font-size:12px;color:var(--ink-2);background:var(--surface);
+  border:1px solid var(--line);border-radius:10px;padding:11px 13px;line-height:1.85;overflow-x:auto}
+
+/* ---- model dropdown list ---- */
+body.sprite-studio .modellist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper)}
+body.sprite-studio .modellist .m{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 13px;
+  font-family:'Geist Mono',monospace;font-size:12.5px;border-top:1px solid var(--line);color:var(--ink)}
+body.sprite-studio .modellist .m:first-child{border-top:0}
+body.sprite-studio .modellist .m.sel{background:var(--clay-tint)}
+body.sprite-studio .modellist .m.dis{color:var(--dim);background:var(--surface)}
+body.sprite-studio .modellist .div{background:var(--surface);color:var(--dim);font-family:'Geist Mono',monospace;font-size:10px;
+  padding:7px 13px;border-top:1px solid var(--line);letter-spacing:.14em;text-transform:uppercase}
+body.sprite-studio .modellist .m .l{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+body.sprite-studio .modellist .m .caps{color:var(--dim)}
+body.sprite-studio .modellist .m.dis .caps{color:var(--dim);opacity:.75}
+
+/* ---- start-from-an-image dropzone — the entry to the whole flow ---- */
+body.sprite-studio .dropzone{border:1px dashed var(--border-2);border-radius:12px;background:var(--paper);padding:22px;
+  display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+body.sprite-studio .dropzone .dz-mark{width:66px;height:66px;border-radius:12px;flex:none;display:grid;place-items:center;
+  background:var(--clay-tint);color:var(--accent);font-size:30px;line-height:1}
+body.sprite-studio .dropzone .dz-text{flex:1;min-width:240px}
+body.sprite-studio .dropzone h3{font-size:15px;font-weight:700;margin:0 0 3px}
+
+/* ---- subject card: the Active Base Reference, always on screen ---- */
+body.sprite-studio .subject{display:flex;gap:11px;align-items:flex-start}
+body.sprite-studio .subject .thumb{width:64px;height:64px;flex:none;border-radius:9px;border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+body.sprite-studio .subject .nm{font-weight:700;font-size:14.5px;margin-bottom:3px}
+
+/* ---- handoff strip: one tool sent you to the other, and will take you back ---- */
+body.sprite-studio .handoff{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--clay-tint);
+  border:1px solid var(--clay-soft);border-left:3px solid var(--accent);border-radius:10px;
+  padding:11px 14px;margin:0 0 16px}
+body.sprite-studio .handoff .t{font-weight:700}
+body.sprite-studio .handoff .spacer{flex:1}
+body.sprite-studio .handoff[hidden]{display:none}
+body.sprite-studio .crumb-back{font-size:13.5px;color:var(--ink-2);background:transparent;border:0;cursor:pointer;padding:0}
+body.sprite-studio .crumb-back:hover{color:var(--accent);text-decoration:underline}
+body.sprite-studio .deferred-block{margin-top:26px}
+
+/* ---- the shared library: one store, two doors ---- */
+body.sprite-studio .shared-note{display:flex;gap:11px;align-items:flex-start;background:var(--core-tint);
+  border:1px solid var(--line);border-left:3px solid var(--core);border-radius:0 10px 10px 0;padding:12px 15px;margin:0 0 18px}
+body.sprite-studio .shared-note .k{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--core);flex:none;padding-top:3px}
+body.sprite-studio .img-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+body.sprite-studio .img-card .thumb{height:150px}
+body.sprite-studio .img-card .idline{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+body.sprite-studio .img-card .idline b{font-family:'Geist Mono',monospace;font-size:13px}
+body.sprite-studio .usedby{display:flex;align-items:center;gap:6px;font-family:'Geist Mono',monospace;font-size:10.5px;
+  color:var(--core);background:var(--core-tint);border:1px solid var(--line);border-radius:7px;padding:4px 8px}
+body.sprite-studio .usedby.none{color:var(--dim);background:transparent}
+body.sprite-studio .img-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+body.sprite-studio .img-actions .btn{padding:6px 10px;font-size:12px}
+
+/* ---- Image Studio: two panes, no rail ---- */
+body.sprite-studio .is{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1100px){body.sprite-studio .is{grid-template-columns:minmax(0,1fr)}}
+body.sprite-studio .recent-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+body.sprite-studio .recent-strip .card{padding:8px;gap:5px}
+body.sprite-studio .recent-strip .thumb{height:84px}
+body.sprite-studio .recent-strip .mono{font-size:11px}
+
+/* First paint (sprite-studio-shell-first-paint.mjs): placeholder blocks until the page's data lands. */
+body.sprite-studio .ss-skel{background:var(--line);opacity:.55;border-radius:8px}
+body.sprite-studio .ss-skel-bar{height:44px;margin:12px 0 16px}
+body.sprite-studio .ss-skel-tile{aspect-ratio:5/6}
+body.sprite-studio .ss-skel-row{height:52px;margin:10px 0}

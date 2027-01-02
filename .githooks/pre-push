@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Pre-push. The maintainer repo keeps its release guard (version + tags) and the full test gate in
+# its dev-only tree; this hook runs that one when the tree is present and is a no-op in any other
+# clone. Git runs push hooks from the working-tree root, so the path is relative; stdin (the pushed
+# refs) passes through untouched.
+set -euo pipefail
+DEV_DIR="harness-dev"
+HOOK="$DEV_DIR/githooks/pre-push"
+[ -f "$HOOK" ] || exit 0
+exec bash "$HOOK" "$@"

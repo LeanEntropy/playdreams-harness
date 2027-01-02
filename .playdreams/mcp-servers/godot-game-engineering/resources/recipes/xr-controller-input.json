@@ -1,0 +1,104 @@
+{
+  "id": "xr-controller-input",
+  "source": "BeepSaber",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_xr_game": "scripts/xr/xr_game.gd",
+    "script_controller": "scripts/xr/xr_controller_handler.gd",
+    "script_ui_raycast": "scripts/xr/ui_raycast.gd"
+  },
+  "scene_tree": {
+    "type": "Node3D",
+    "name": "XRGame",
+    "children": [
+      {
+        "type": "XROrigin3D",
+        "name": "XROrigin3D",
+        "children": [
+          { "type": "XRCamera3D", "name": "XRCamera3D" },
+          {
+            "type": "XRController3D",
+            "name": "LeftController",
+            "children": [
+              { "type": "Node3D", "name": "ToolHolder" },
+              { "type": "RayCast3D", "name": "UIRaycast" }
+            ]
+          },
+          {
+            "type": "XRController3D",
+            "name": "RightController",
+            "children": [
+              { "type": "Node3D", "name": "ToolHolder" },
+              { "type": "RayCast3D", "name": "UIRaycast" }
+            ]
+          }
+        ]
+      },
+      { "type": "WorldEnvironment", "name": "WorldEnvironment" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# xr_game.gd - XR game root that initializes OpenXR and provides controller access\n# Sets up the XR session, handles tracking, and connects controller events.\n# Attach to the root Node3D of your VR scene.\n\nclass_name XRGame\nextends Node3D\n\nsignal xr_session_started\nsignal xr_session_ended\n\n@onready var xr_origin: XROrigin3D = $XROrigin3D\n@onready var xr_camera: XRCamera3D = $XROrigin3D/XRCamera3D\n@onready var left_controller: XRController3D = $XROrigin3D/LeftController\n@onready var right_controller: XRController3D = $XROrigin3D/RightController\n@onready var left_raycast: RayCast3D = $XROrigin3D/LeftController/UIRaycast\n@onready var right_raycast: RayCast3D = $XROrigin3D/RightController/UIRaycast\n\nvar xr_interface: XRInterface\nvar xr_active: bool = false\n\n\nfunc _ready() -> void:\n\txr_interface = XRServer.find_interface(\"OpenXR\")\n\tif xr_interface and xr_interface.is_initialized():\n\t\t_start_xr()\n\telif xr_interface:\n\t\tif xr_interface.initialize():\n\t\t\t_start_xr()\n\t\telse:\n\t\t\tpush_warning(\"OpenXR failed to initialize\")\n\telse:\n\t\tpush_warning(\"OpenXR interface not found\")\n\n\nfunc _start_xr() -> void:\n\tget_viewport().use_xr = true\n\txr_active = true\n\txr_session_started.emit()\n\n\t# Connect controller button events\n\tleft_controller.button_pressed.connect(_on_controller_button.bind(left_controller))\n\tright_controller.button_pressed.connect(_on_controller_button.bind(right_controller))\n\n\n## Called when any button is pressed on either controller.\n## button_name is a StringName like \"trigger_click\", \"ax_button\", \"grip_click\".\nfunc _on_controller_button(button_name: StringName, controller: XRController3D) -> void:\n\tvar hand := \"left\" if controller == left_controller else \"right\"\n\tprint(\"[XR] %s controller: %s pressed\" % [hand, button_name])\n\n\n## Get the world-space position of the controller tip (e.g. for tool placement).\nfunc get_controller_tip(controller: XRController3D) -> Vector3:\n\tvar tool_holder := controller.get_node_or_null(\"ToolHolder\") as Node3D\n\tif tool_holder:\n\t\treturn tool_holder.global_position\n\treturn controller.global_position\n\n\n## Get the UI element the raycast is pointing at (for laser-pointer UI).\nfunc get_raycast_target(controller: XRController3D) -> Node:\n\tvar ray: RayCast3D\n\tif controller == left_controller:\n\t\tray = left_raycast\n\telse:\n\t\tray = right_raycast\n\tray.force_raycast_update()\n\treturn ray.get_collider()\n\n\n## Recenter the player so the camera faces forward at the origin.\nfunc recenter() -> void:\n\txr_origin.rotation.y -= xr_camera.global_rotation.y\n\txr_origin.position -= xr_camera.global_position * Vector3(1, 0, 1) - Vector3(0, 0, 1)\n\n\n# ============================================================\n# xr_controller_handler.gd - Per-controller input helper\n# ============================================================\n# Attach to XRController3D. Provides haptic feedback and button state queries.\n#\n# class_name XRControllerHandler\n# extends XRController3D\n#\n# var _rumble_timer: float = 0.0\n#\n#\n# func _process(delta: float) -> void:\n# \tif _rumble_timer > 0.0:\n# \t\t_rumble_timer -= delta\n# \t\tif _rumble_timer <= 0.0:\n# \t\t\ttrigger_haptic_pulse(\"haptic\", 0.0, 0.0, 0.0, 0.0)\n#\n#\n# ## Trigger a haptic pulse on this controller.\n# func rumble(intensity: float = 0.5, duration: float = 0.1) -> void:\n# \ttrigger_haptic_pulse(\"haptic\", 0.0, intensity, duration, 0.0)\n# \t_rumble_timer = duration\n#\n#\n# ## Check if this controller's trigger is fully pressed.\n# func is_trigger_pressed() -> bool:\n# \treturn get_float(\"trigger\") > 0.9\n#\n#\n# ## Check if grip button is held.\n# func is_grip_pressed() -> bool:\n# \treturn get_float(\"grip\") > 0.9\n#\n#\n# ## Get the joystick/thumbstick axis as Vector2.\n# func get_stick_axis() -> Vector2:\n# \treturn get_vector2(\"primary\")",
+  "project_godot_config": {
+    "xr": {
+      "openxr/enabled": true,
+      "openxr/reference_space": 2
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "button_pressed",
+      "from": "XRController3D",
+      "to": "XRGame",
+      "method_signature": "func _on_controller_button(button_name: StringName, controller: XRController3D) -> void"
+    },
+    {
+      "signal": "xr_session_started",
+      "from": "XRGame",
+      "to": "Game systems",
+      "method_signature": "func _on_xr_session_started() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No visual assets needed for the XR rig itself. The ToolHolder nodes are empty Node3D placeholders where you parent tool meshes (swords, guns, hands). For prototyping, add a MeshInstance3D with a BoxMesh as a child of ToolHolder.",
+  "common_mistakes": [
+    "Forgetting to enable OpenXR in project settings (xr/openxr/enabled=true) - the interface will not be found at runtime",
+    "Not setting use_xr on the viewport - the scene renders in 2D instead of stereo VR",
+    "Using _process for physics-dependent VR interactions instead of _physics_process - causes jitter at high refresh rates (90Hz+)",
+    "Raycasts not updated with force_raycast_update() before reading results - get_collider() returns stale data from the previous frame",
+    "Haptic pulses do not stop because the duration parameter is wrong - always track a timer and explicitly stop the pulse when the timer expires"
+  ],
+  "verification": {
+    "scene_checks": [
+      "XROrigin3D has XRCamera3D and two XRController3D children",
+      "Each XRController3D has tracker set (left_hand / right_hand)",
+      "OpenXR is enabled in project settings",
+      "UIRaycast collision masks target the UI physics layer"
+    ],
+    "behavior_checks": [
+      "XR session starts and renders stereo view in headset",
+      "Controllers are tracked and move with physical controllers",
+      "Button presses emit button_pressed signal with correct button names",
+      "Haptic rumble is felt in the correct controller",
+      "Raycast hits UI elements for laser-pointer interaction"
+    ],
+    "integration_checks": [
+      "Game tools (swords, guns) are parented to ToolHolder nodes",
+      "UI panels use StaticBody3D with CollisionShape3D for raycast targeting",
+      "Recenter aligns the player facing forward at the intended play position"
+    ]
+  },
+  "error_recovery": {
+    "OpenXR not found": "Ensure the OpenXR loader plugin is enabled. For Quest, install the Godot OpenXR plugin. Check that xr/openxr/enabled is true in project.godot.",
+    "Controllers not tracked": "Verify tracker names match the XR runtime. Standard names are 'left_hand' and 'right_hand'. Check XRServer.get_trackers() for available trackers.",
+    "No haptic feedback": "Not all XR runtimes support haptics. Check trigger_haptic_pulse return value. Ensure the action name matches the OpenXR action map."
+  },
+  "adaptation_guide": [
+    "Add hand tracking: Connect XRHandTracker signals for skeletal hand input. Fall back to controller input when hand tracking is unavailable.",
+    "Add pointer line: Attach a MeshInstance3D with a CylinderMesh to the UIRaycast to visualize the laser pointer. Scale the cylinder to match the raycast length.",
+    "Add grab mechanics: Use the grip button (get_float('grip') > 0.9) to pick up RigidBody3D objects within the ToolHolder's Area3D overlap."
+  ]
+}

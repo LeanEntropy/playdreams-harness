@@ -1,0 +1,8 @@
+{
+  "name": "PlayDreams.Characters.Tests.PlayMode",
+  "references": ["PlayDreams.Characters", "UnityEngine.TestRunner"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

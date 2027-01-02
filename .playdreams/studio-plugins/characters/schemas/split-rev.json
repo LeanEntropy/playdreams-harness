@@ -1,0 +1,17 @@
+{
+  "$defs":{"digest":{"type":"string","pattern":"^sha256:[a-f0-9]{64}$"}},
+  "type":"object","additionalProperties":false,
+  "required":["id","parent","job","createdAt","inputs","outputs","parts","boundary"],
+  "properties":{
+    "id":{"type":"string","pattern":"^r1-[a-f0-9]{64}$"},
+    "parent":{"const":"r0-legacy"},"job":{"type":"string","pattern":"^j-[a-f0-9]{32}$"},
+    "createdAt":{"type":"string","maxLength":24},"boundary":{"const":"open"},
+    "inputs":{"type":"object","additionalProperties":false,
+      "required":["glb","script","scriptHash","labelsSha","uvHash"],
+      "properties":{"glb":{"$ref":"#/$defs/digest"},"script":{"const":"blender/split_parts.py"},
+        "scriptHash":{"$ref":"#/$defs/digest"},"labelsSha":{"$ref":"#/$defs/digest"},"uvHash":{"$ref":"#/$defs/digest"}}},
+    "outputs":{"type":"object","additionalProperties":false,"required":["glb","masks"],
+      "properties":{"glb":{"$ref":"#/$defs/digest"},"masks":{"$ref":"#/$defs/digest"}}},
+    "parts":{"type":"array","minItems":2,"maxItems":7,"items":{"type":"string","pattern":"^[a-z]{1,32}$"}}
+  }
+}

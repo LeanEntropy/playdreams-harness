@@ -1,0 +1,69 @@
+{
+  "id": "campaign-progression",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "metagame",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script_campaign_data": "scripts/campaign/campaign_data.gd",
+    "script_level_data": "scripts/campaign/level_data.gd",
+    "script_campaign_view": "scripts/campaign/campaign_view.gd",
+    "script_save_manager": "scripts/autoload/save_manager.gd"
+  },
+  "scene_tree": {
+    "type": "PanelContainer",
+    "name": "CampaignView",
+    "children": [
+      { "type": "GridContainer", "name": "GridContainer" },
+      { "type": "Label", "name": "LabelMoney" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# campaign_data.gd - Manages level progression, unlocks, and high scores\n# Stores an array of LevelData resources and parallel score tracking.\n# Levels unlock when the previous level's score reaches a threshold.\n# Serializes to/from Dictionary for JSON save/load.\n\nclass_name CampaignData\nextends Resource\n\n@export var level_data: Array[LevelData] = []\n\nvar level_scores: Array[int] = []\n\n\n## Update the score for a specific level (keeps highest)\nfunc update_level_score(level_index: int, score: int) -> int:\n\tif level_scores.is_empty():\n\t\tlevel_scores.resize(level_data.size())\n\n\tvar current_score: int = level_scores[level_index]\n\tvar delta: int = 0\n\tif score > current_score:\n\t\tdelta = score - current_score\n\t\tlevel_scores[level_index] = score\n\treturn delta  ## Returns the improvement amount (0 if no improvement)\n\n\n## Check if a level is unlocked based on previous level's score\nfunc is_level_unlocked(level_index: int) -> bool:\n\tif level_index == 0:\n\t\treturn true  ## First level is always unlocked\n\tif level_index >= level_data.size():\n\t\treturn false\n\n\tvar required_score: int = get_unlock_threshold(level_index)\n\tif level_scores.is_empty() or level_scores.size() <= level_index - 1:\n\t\treturn false\n\treturn level_scores[level_index - 1] >= required_score\n\n\n## Get the score threshold to unlock a level\nfunc get_unlock_threshold(level_index: int) -> int:\n\treturn level_index * 5  ## Customize: linear, exponential, or per-level\n\n\n## Serialize for save system\nfunc serialize() -> Dictionary:\n\tvar dict := {}\n\tvar unlocked_list := []\n\tfor level in level_data:\n\t\tunlocked_list.append(level.unlocked)\n\tdict[\"unlocked_levels\"] = unlocked_list\n\tdict[\"scores\"] = level_scores.duplicate()\n\treturn dict\n\n\n## Deserialize from save data\nfunc deserialize(dict: Dictionary) -> void:\n\tif dict.has(\"unlocked_levels\"):\n\t\tfor i in level_data.size():\n\t\t\tif i < dict[\"unlocked_levels\"].size():\n\t\t\t\tlevel_data[i].unlocked = dict[\"unlocked_levels\"][i]\n\tif dict.has(\"scores\"):\n\t\tlevel_scores.assign(dict[\"scores\"])\n\n\n# ============================================================\n# level_data.gd - Individual level configuration\n# ============================================================\n# class_name LevelData\n# extends Resource\n#\n# @export var level_name: String = \"\"\n# @export var scene_path: String = \"\"  ## Path to the level scene\n# @export var difficulty: int = 1\n# @export var unlocked: bool = false\n\n\n# ============================================================\n# save_manager.gd - JSON file save/load (Autoload)\n# ============================================================\n# extends Node\n#\n# const SAVE_FILE = \"user://save_game.json\"\n#\n# var campaign_data: CampaignData\n#\n#\n# func register_campaign(data: CampaignData) -> void:\n# \tcampaign_data = data\n#\n#\n# func save_game() -> void:\n# \tvar dict := {}\n# \tdict[\"campaign\"] = campaign_data.serialize()\n#\n# \tvar json := JSON.stringify(dict)\n# \tvar file := FileAccess.open(SAVE_FILE, FileAccess.WRITE)\n# \tif file:\n# \t\tfile.store_string(json)\n# \t\tfile.close()\n#\n#\n# func load_game() -> void:\n# \tif not FileAccess.file_exists(SAVE_FILE):\n# \t\treturn\n#\n# \tvar text := FileAccess.get_file_as_string(SAVE_FILE)\n# \tvar dict: Dictionary = JSON.parse_string(text)\n# \tif dict and dict.has(\"campaign\"):\n# \t\tcampaign_data.deserialize(dict[\"campaign\"])\n#\n#\n# func delete_save() -> void:\n# \tvar dir := DirAccess.open(\"user://\")\n# \tif dir:\n# \t\tdir.remove(SAVE_FILE.get_file())\n\n\n# ============================================================\n# campaign_view.gd - Level select grid UI\n# ============================================================\n# extends PanelContainer\n#\n# @export var campaign: CampaignData\n# @onready var grid: GridContainer = %GridContainer\n#\n# func _ready() -> void:\n# \tSaveManager.register_campaign(campaign)\n# \tSaveManager.load_game()\n# \tupdate_grid()\n#\n# func update_grid() -> void:\n# \tfor child in grid.get_children():\n# \t\tchild.queue_free()\n#\n# \tfor i in campaign.level_data.size():\n# \t\tvar level: LevelData = campaign.level_data[i]\n# \t\tvar button := Button.new()\n# \t\tbutton.text = \"Level \" + str(i + 1)\n#\n# \t\tvar is_unlocked := campaign.is_level_unlocked(i)\n# \t\tbutton.disabled = not is_unlocked\n# \t\tbutton.pressed.connect(_on_play_level.bind(level))\n# \t\tgrid.add_child(button)\n#\n# \t\tvar score_label := Label.new()\n# \t\tvar score: int = campaign.level_scores[i] if campaign.level_scores.size() > i else 0\n# \t\tscore_label.text = \"Best: \" + str(score) if score > 0 else \"Not played\"\n# \t\tgrid.add_child(score_label)\n#\n# \t\tif not is_unlocked:\n# \t\t\tvar lock_label := Label.new()\n# \t\t\tlock_label.text = \"Need \" + str(campaign.get_unlock_threshold(i)) + \" score\"\n# \t\t\tgrid.add_child(lock_label)\n#\n# func _on_play_level(level: LevelData) -> void:\n# \tget_tree().change_scene_to_file(level.scene_path)",
+  "project_godot_config": {
+    "autoloads": {
+      "SaveManager": "res://scripts/autoload/save_manager.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": ["json-save-load"],
+  "required_assets": [],
+  "asset_fallback": "Level select buttons are created programmatically. Use Button and Label nodes in a GridContainer. Add a PanelContainer with a ScrollContainer for many levels.",
+  "common_mistakes": [
+    "level_scores array is empty on first run causing index out of bounds - always call resize(level_data.size()) before accessing scores",
+    "Levels unlock check uses current level's score instead of previous level's score - is_level_unlocked must check level_scores[level_index - 1]",
+    "Save file becomes incompatible after adding new levels because array sizes mismatch - deserialize must handle arrays shorter than expected",
+    "Score delta is always 0 because update_level_score compares wrong indices - ensure the level_index maps correctly to the level being played",
+    "Level select UI does not refresh after returning from a completed level - call update_grid in _ready or connect to a visibility signal"
+  ],
+  "verification": {
+    "scene_checks": [
+      "CampaignData resource has level_data array populated with LevelData entries",
+      "SaveManager is registered as an Autoload",
+      "CampaignView scene has a GridContainer for level buttons"
+    ],
+    "behavior_checks": [
+      "First level is always unlocked",
+      "Subsequent levels unlock when previous level's score meets threshold",
+      "High scores persist after save/load cycle",
+      "New high score returns positive delta, equal score returns 0",
+      "Delete save resets all progress"
+    ],
+    "integration_checks": [
+      "Level complete screen calls update_level_score and save_game",
+      "Campaign view loads save data on _ready",
+      "Locked levels show requirements and disabled buttons",
+      "Currency earned from score improvements can be spent on unlockables"
+    ]
+  },
+  "error_recovery": {
+    "All levels appear locked after update": "The save file may have stale data. Add version checking to the save format and handle migration in deserialize.",
+    "Score does not save": "Verify save_game is called after update_level_score. Check FileAccess.open succeeds (returns non-null).",
+    "Level order is wrong in the grid": "CampaignData.level_data order determines display order. Sort in the editor or add a sort_order field to LevelData."
+  },
+  "adaptation_guide": [
+    "Add star ratings: Store stars_earned per level (0-3). Award stars based on score thresholds. Display star icons in the level grid. Require total stars to unlock world packs.",
+    "Add world/chapter grouping: Create a WorldData resource containing an Array[LevelData]. CampaignData holds Array[WorldData]. Each world unlocks after completing the previous world's final level.",
+    "Add daily challenges: Generate a LevelData with a random seed based on the current date. Track daily scores separately. Display a leaderboard for today's challenge."
+  ]
+}

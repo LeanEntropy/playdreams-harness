@@ -1,0 +1,82 @@
+{
+  "genre_id": "achievement_system",
+  "scope": "first_playable",
+  "systems": [
+    {
+      "id": "achievement-system-progressive",
+      "role": "Achievement manager with resource-based definitions, progressive tracking, unlock persistence, and category filtering"
+    },
+    {
+      "id": "achievement-display-toast",
+      "role": "Achievement display queue with slide-in toast notifications, sequential presentation, and auto-dismiss"
+    },
+    {
+      "id": "signal-bus-architecture",
+      "role": "EventBus autoload connecting gameplay events to achievement progress checks"
+    }
+  ],
+  "collision_layers": {},
+  "input_actions": {
+    "pause": { "keyboard": "Escape", "description": "Open pause menu / achievement gallery" }
+  },
+  "physics": {},
+  "autoloads": {
+    "AchievementManager": {
+      "path": "*res://core/autoloads/achievement_manager.gd",
+      "purpose": "Manages all achievement definitions, tracks progress, emits unlock signals, handles persistence"
+    },
+    "AchievementDisplayQueue": {
+      "path": "*res://core/autoloads/achievement_display_queue.gd",
+      "purpose": "Queues unlocked achievements for sequential toast display with animations"
+    },
+    "EventBus": {
+      "path": "*res://core/autoloads/event_bus.gd",
+      "purpose": "Global signal bus routing gameplay events (enemy_killed, level_completed, item_collected) to achievement checks"
+    }
+  },
+  "build_order": [
+    "signal-bus-architecture",
+    "achievement-display-toast",
+    "achievement-system-progressive"
+  ],
+  "display": {
+    "viewport_width": 1920,
+    "viewport_height": 1080,
+    "stretch_mode": "canvas_items",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "extends Node\n\nfunc _ready() -> void:\n\tAchievementManager.achievement_unlocked.connect(_on_achievement_unlocked)\n\tAchievementManager.load_progress()\n\nfunc _on_achievement_unlocked(achievement: Resource) -> void:\n\tAchievementDisplayQueue.enqueue(achievement)",
+    "scene_hierarchy": {
+      "Main (Node)": [
+        "Game content (your game scenes here)",
+        "AchievementToastLayer (CanvasLayer, layer=100) - managed by AchievementDisplayQueue"
+      ],
+      "AchievementData (Resource)": [
+        "id: StringName - unique identifier",
+        "title: String - display name",
+        "description: String - unlock condition text",
+        "icon: Texture2D - achievement icon",
+        "category: StringName - grouping (combat, exploration, etc.)",
+        "type: enum (BOOLEAN, PROGRESSIVE, SECRET)",
+        "target_value: int - for progressive (e.g., kill 100 enemies)",
+        "current_value: int - tracked progress"
+      ],
+      "AchievementToast (PanelContainer)": [
+        "HBoxContainer -> IconRect (TextureRect), VBox -> TitleLabel, DescLabel",
+        "AnimationPlayer (slide_in, hold, slide_out)"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Not loading achievement progress on startup - all achievements reset each session",
+    "Emitting unlock signal multiple times for same achievement - check if already unlocked before emitting",
+    "Toast queue not waiting for animation to finish - toasts overlap visually",
+    "Forgetting to save progress after incrementing progressive achievement - progress lost on exit",
+    "Not connecting EventBus signals to AchievementManager - achievements never trigger"
+  ],
+  "universal_dependencies": [
+    "web-save-load"
+  ]
+}

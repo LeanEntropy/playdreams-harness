@@ -1,0 +1,101 @@
+{
+  "id": "achievement-display-toast",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "ui",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/autoloads/achievement_display_queue.gd",
+    "scene": "scenes/ui/achievement_displayer.tscn"
+  },
+  "scene_tree": {
+    "type": "CanvasLayer",
+    "name": "AchievementDisplayer",
+    "properties": {
+      "layer": 100
+    },
+    "children": [
+      {
+        "type": "MarginContainer",
+        "name": "Root",
+        "properties": {
+          "anchors_preset": "PRESET_FULL_RECT"
+        },
+        "children": [
+          {
+            "type": "PanelContainer",
+            "name": "Card",
+            "properties": {
+              "anchors_preset": "PRESET_TOP_RIGHT",
+              "custom_minimum_size": "Vector2(300, 80)"
+            },
+            "children": [
+              {
+                "type": "HBoxContainer",
+                "name": "HBox",
+                "children": [
+                  { "type": "TextureRect", "name": "Icon", "properties": { "expand_mode": 3, "custom_minimum_size": "Vector2(64, 64)" } },
+                  {
+                    "type": "VBoxContainer",
+                    "name": "TextContainer",
+                    "children": [
+                      { "type": "Label", "name": "TitleLabel", "properties": { "text": "Achievement Unlocked!" } },
+                      { "type": "Label", "name": "DescLabel", "properties": { "text": "Description goes here" } }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/ui/achievement_displayer.gd\" id=\"1\"]\n\n[node name=\"AchievementDisplayer\" type=\"CanvasLayer\"]\nlayer = 100\nscript = ExtResource(\"1\")\n\n[node name=\"Root\" type=\"MarginContainer\" parent=\".\"]\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\n\n[node name=\"Card\" type=\"PanelContainer\" parent=\"Root\"]\nlayout_mode = 2\nsize_flags_horizontal = 8\nsize_flags_vertical = 0\ncustom_minimum_size = Vector2(300, 80)\n\n[node name=\"HBox\" type=\"HBoxContainer\" parent=\"Root/Card\"]\nlayout_mode = 2\n\n[node name=\"Icon\" type=\"TextureRect\" parent=\"Root/Card/HBox\"]\nlayout_mode = 2\nexpand_mode = 3\ncustom_minimum_size = Vector2(64, 64)\n\n[node name=\"TextContainer\" type=\"VBoxContainer\" parent=\"Root/Card/HBox\"]\nlayout_mode = 2\nsize_flags_horizontal = 3\n\n[node name=\"TitleLabel\" type=\"Label\" parent=\"Root/Card/HBox/TextContainer\"]\nlayout_mode = 2\ntext = \"Achievement Unlocked!\"\n\n[node name=\"DescLabel\" type=\"Label\" parent=\"Root/Card/HBox/TextContainer\"]\nlayout_mode = 2\ntext = \"Description\"",
+  "gdscript": "# achievement_display_queue.gd - Autoload that queues and shows achievement toasts\nextends Node\n\n@export var suppress_time: float = 6.0\n\nconst DISPLAY_SCENE = preload(\"res://scenes/ui/achievement_displayer.tscn\")\n\nvar _queue: Array[Dictionary] = []\nvar _is_active: bool = false\nvar _last_shown: Dictionary = {}\n\n\nfunc queue_unlock(id: StringName, title: String, desc: String, icon: Texture2D) -> void:\n\tvar time := Time.get_unix_time_from_system()\n\tif _last_shown.has(id) and (time - float(_last_shown[id])) < suppress_time:\n\t\treturn\n\t_last_shown[id] = time\n\t_queue.append({\"id\": id, \"title\": title, \"desc\": desc, \"icon\": icon})\n\t_process_queue()\n\n\nfunc _process_queue() -> void:\n\tif _is_active or _queue.is_empty():\n\t\treturn\n\t_is_active = true\n\tvar request: Dictionary = _queue.pop_front()\n\tvar displayer = DISPLAY_SCENE.instantiate()\n\tget_tree().root.add_child(displayer)\n\tvar total_time: float = displayer.show_achievement(request.title, request.desc, request.icon)\n\tawait get_tree().create_timer(total_time).timeout\n\tdisplayer.queue_free()\n\t_is_active = false\n\t_process_queue()\n\n\n# ============================================================\n# achievement_displayer.gd - The visual toast scene\n# ============================================================\n# extends CanvasLayer\n#\n# @export var card: PanelContainer\n# @export var achievement_icon: TextureRect\n# @export var achievement_title: Label\n# @export var achievement_desc: Label\n#\n# @export var slide_pixels: int = 40\n# @export var in_time: float = 0.5\n# @export var hold_time: float = 2.0\n# @export var out_time: float = 0.5\n#\n# func _ready() -> void:\n#     visible = false\n#     card.modulate.a = 0.0\n#     card.position.x += slide_pixels\n#\n# func show_achievement(title: String, desc: String, icon: Texture2D) -> float:\n#     achievement_title.text = title\n#     achievement_desc.text = desc\n#     if icon:\n#         achievement_icon.texture = icon\n#     visible = true\n#     card.position.x = slide_pixels\n#     card.modulate.a = 0.0\n#     var tween := create_tween()\n#     tween.set_trans(Tween.TRANS_CUBIC)\n#     tween.set_ease(Tween.EASE_OUT)\n#     tween.tween_property(card, \"position:x\", 0.0, in_time)\n#     tween.parallel().tween_property(card, \"modulate:a\", 1.0, in_time)\n#     tween.tween_interval(hold_time)\n#     tween.set_ease(Tween.EASE_IN)\n#     tween.tween_property(card, \"position:x\", float(slide_pixels), out_time)\n#     tween.parallel().tween_property(card, \"modulate:a\", 0.0, out_time)\n#     tween.tween_callback(func(): visible = false)\n#     return in_time + hold_time + out_time",
+  "project_godot_config": {
+    "autoloads": {
+      "AchievementDisplayQueue": "res://scripts/autoloads/achievement_display_queue.gd"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No special assets needed. The PanelContainer uses default theme. The Icon TextureRect shows the achievement icon from AchievementData. If no icon is provided, leave it blank or show a default placeholder.",
+  "common_mistakes": [
+    "Toast appears behind game UI because CanvasLayer.layer is too low - set layer to 100 to ensure it appears on top of everything",
+    "Multiple toasts overlap because the queue system does not wait for the current toast to finish - the _is_active flag prevents this, ensure it is set before showing",
+    "Toast animation plays but is invisible because card.modulate.a was not reset to 0 at the start of show_achievement()",
+    "Duplicate toasts for the same achievement because queue_unlock is called rapidly - the suppress_time check prevents duplicate shows within a time window",
+    "Toast scene preload fails in export because the scene path is wrong - verify the path in DISPLAY_SCENE matches the actual file location"
+  ],
+  "verification": {
+    "scene_checks": [
+      "AchievementDisplayer scene has CanvasLayer with layer >= 100",
+      "Card PanelContainer is anchored top-right for corner toast appearance",
+      "TitleLabel and DescLabel are children of the Card"
+    ],
+    "behavior_checks": [
+      "queue_unlock shows a slide-in toast from the right",
+      "Toast fades in, holds, then fades out",
+      "Multiple queued achievements display one after another",
+      "Same achievement within suppress_time window is not shown twice"
+    ],
+    "integration_checks": [
+      "AchievementDisplayQueue autoload is registered in project.godot",
+      "AchievementManager connects achievement_unlocked signal to queue_unlock",
+      "Toast scene file exists at the preloaded path"
+    ]
+  },
+  "error_recovery": {
+    "Toast never appears": "Check that AchievementDisplayQueue is autoloaded. Verify queue_unlock is being called (add a print). Check the DISPLAY_SCENE path.",
+    "Toast appears but invisible": "Ensure card.modulate.a is set to 0.0 before the tween starts, and the tween animates it to 1.0.",
+    "Toasts queue up infinitely": "The _process_queue function uses _is_active as a mutex. If it gets stuck, add a timeout: after 10 seconds, force _is_active = false and _process_queue().",
+    "Toast covers game input": "Set mouse_filter = MOUSE_FILTER_IGNORE on the Root MarginContainer so clicks pass through to the game."
+  },
+  "adaptation_guide": [
+    "Change toast position: Move the Card anchors from top-right to bottom-center. Change the slide direction from horizontal to vertical (slide_pixels on position:y instead of position:x).",
+    "Add sound effect: In show_achievement(), play an AudioStreamPlayer with a notification sound. Add it as a child of the displayer scene.",
+    "Add progress bar toast: For progressive achievements, show a smaller toast with a ProgressBar that fills to the current ratio. Only show the full unlock toast when 100% is reached."
+  ]
+}

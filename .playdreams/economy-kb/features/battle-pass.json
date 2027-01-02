@@ -1,0 +1,33 @@
+{
+  "featureId": "battle-pass",
+  "title": "Battle pass / season track (free + premium)",
+  "aliases": ["season-pass", "pass", "season-track"],
+  "matchTerms": ["battle pass", "season pass", "pass track", "season rewards", "premium track"],
+  "recommends": ["iap-shop"],
+  "intent": [
+    { "behaviour": "clear the track tiers before the season ends", "framing": "gain", "strength": "soft", "kpi": ["retention"], "lever": "goal-gradient" },
+    { "behaviour": "buy premium before season end so the banked tier rewards aren't forfeited", "framing": "loss", "strength": "soft", "kpi": ["monetization"], "lever": "fomo" }
+  ],
+  "adds": {
+    "currencies": [
+      { "id": "pass-points", "kind": "soft", "start": 0, "role": "pass-points" }
+    ],
+    "faucets": [
+      { "id": "pass-points-earn", "currency": "@self:pass-points", "amount": 10, "per": "level_complete", "role": "pass-earn" },
+      { "id": "pass-track-rewards", "currency": "@soft", "amount": { "byTier": [200, 300, 450] }, "per": "tier_advance", "role": "pass-reward" }
+    ],
+    "monetization": {
+      "iapCatalog": [
+        { "id": "battle-pass-premium", "usd": { "$param": "premiumUsd" }, "grants": [{ "currency": "@soft", "amount": { "$param": "premiumTrackValue" } }] }
+      ]
+    }
+  },
+  "params": {
+    "default": { "premiumUsd": 9.99, "premiumTrackValue": 3000 }
+  },
+  "ranges": {
+    "premiumUsd": { "low": 4.99, "high": 11.99, "source": "genre-guide", "note": "season-pass sticker band; the premium grant is the whole premium track EV-collapsed into one bundle" },
+    "seasonDays": { "low": 28, "high": 35, "source": "genre-guide" }
+  },
+  "provenance": { "source": "genre-guide", "note": "no new schema needed: track currency + a byTier reward schedule on tier_advance + a premium pack (the composition proof from the KB plan)" }
+}

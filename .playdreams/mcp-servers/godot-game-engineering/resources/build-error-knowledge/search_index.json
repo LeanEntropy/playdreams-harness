@@ -1,0 +1,379 @@
+[
+  {
+    "id": "gdscript/parse-error",
+    "category": "gdscript",
+    "errorType": "parse-error",
+    "name": "GDScript Parse Error",
+    "patterns": [
+      "Parse Error:",
+      "Parse Error: (.+) at line (\\d+)",
+      "Unexpected token",
+      "Expected (.+) but found",
+      "Invalid syntax",
+      "Unterminated string"
+    ],
+    "keywords": ["parse", "syntax", "token", "expected", "parser", "compile"],
+    "solutionFile": "gdscript/parse-error.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "missing colon",
+      "incorrect indentation",
+      "unclosed brackets",
+      "missing quotes"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "gdscript/type-error",
+    "category": "gdscript",
+    "errorType": "type-error",
+    "name": "GDScript Type Error",
+    "patterns": [
+      "Cannot convert",
+      "Cannot convert from (.+) to (.+)",
+      "Invalid type",
+      "Type mismatch",
+      "Cannot assign a value of type",
+      "Expected type"
+    ],
+    "keywords": ["type", "convert", "mismatch", "cast", "assignment"],
+    "solutionFile": "gdscript/type-error.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "wrong variable type",
+      "incompatible assignment",
+      "missing type cast"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "gdscript/missing-function",
+    "category": "gdscript",
+    "errorType": "missing-function",
+    "name": "Missing Function Error",
+    "patterns": [
+      "Cannot find function",
+      "Method not found",
+      "Invalid call",
+      "Nonexistent function",
+      "in base (.+)",
+      "has no method"
+    ],
+    "keywords": ["function", "method", "call", "undefined", "missing"],
+    "solutionFile": "gdscript/missing-function.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "typo in function name",
+      "wrong object type",
+      "function not defined"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "gdscript/undefined-variable",
+    "category": "gdscript",
+    "errorType": "undefined-variable",
+    "name": "Undefined Variable Error",
+    "patterns": [
+      "Identifier (.+) not declared",
+      "not declared in the current scope",
+      "Unknown identifier",
+      "Undeclared identifier"
+    ],
+    "keywords": ["identifier", "variable", "undefined", "declared", "scope"],
+    "solutionFile": "gdscript/undefined-variable.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "variable not declared",
+      "typo in variable name",
+      "wrong scope"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "gdscript/invalid-operand",
+    "category": "gdscript",
+    "errorType": "invalid-operand",
+    "name": "Invalid Operand Error",
+    "patterns": [
+      "Invalid operand",
+      "Invalid operands? (.+) and (.+)",
+      "Cannot apply operator",
+      "Operator (.+) not valid"
+    ],
+    "keywords": ["operand", "operator", "arithmetic", "comparison", "invalid"],
+    "solutionFile": "gdscript/invalid-operand.md",
+    "severity": "medium",
+    "confidenceWeight": 0.9,
+    "commonCauses": [
+      "incompatible types for operator",
+      "null value",
+      "wrong operand types"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "export/missing-template",
+    "category": "export",
+    "errorType": "missing-template",
+    "name": "Missing Export Template",
+    "patterns": [
+      "Missing export template",
+      "Export template not found",
+      "No export template",
+      "export_templates",
+      "web_release.zip",
+      "web_debug.zip"
+    ],
+    "keywords": ["template", "export", "missing", "web", "release"],
+    "solutionFile": "export/missing-template.md",
+    "severity": "critical",
+    "confidenceWeight": 1.2,
+    "commonCauses": [
+      "export templates not installed",
+      "wrong Godot version",
+      "incorrect template path"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "export/resource-not-found",
+    "category": "export",
+    "errorType": "resource-not-found",
+    "name": "Resource Not Found During Export",
+    "patterns": [
+      "Resource not found",
+      "Failed to load resource",
+      "Cannot open file",
+      "res:// not found",
+      "File not found"
+    ],
+    "keywords": ["resource", "file", "load", "missing", "path"],
+    "solutionFile": "export/resource-not-found.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "deleted file",
+      "wrong path",
+      "case sensitivity",
+      "missing import"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "export/invalid-preset",
+    "category": "export",
+    "errorType": "invalid-preset",
+    "name": "Invalid Export Preset",
+    "patterns": [
+      "Export preset",
+      "Invalid preset",
+      "Preset not found",
+      "export_presets.cfg",
+      "Cannot export"
+    ],
+    "keywords": ["preset", "export", "configuration", "invalid"],
+    "solutionFile": "export/invalid-preset.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "missing export_presets.cfg",
+      "corrupted preset",
+      "wrong platform"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "scene/missing-node",
+    "category": "scene",
+    "errorType": "missing-node",
+    "name": "Missing Node Error",
+    "patterns": [
+      "Node not found",
+      "Invalid node path",
+      "Cannot find node",
+      "get_node: Node not found",
+      "NodePath"
+    ],
+    "keywords": ["node", "path", "missing", "scene", "get_node"],
+    "solutionFile": "scene/missing-node.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "node renamed",
+      "node deleted",
+      "wrong path",
+      "node not ready"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "scene/invalid-reference",
+    "category": "scene",
+    "errorType": "invalid-reference",
+    "name": "Invalid External Reference",
+    "patterns": [
+      "Invalid external reference",
+      "Broken reference",
+      "External resource",
+      "Failed to load external resource",
+      "ext_resource"
+    ],
+    "keywords": ["reference", "external", "broken", "resource", "scene"],
+    "solutionFile": "scene/invalid-reference.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": ["moved file", "deleted dependency", "broken link"],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "scene/circular-dependency",
+    "category": "scene",
+    "errorType": "circular-dependency",
+    "name": "Circular Dependency Error",
+    "patterns": [
+      "Circular reference",
+      "Cyclic dependency",
+      "Circular dependency",
+      "Scene inheritance cycle"
+    ],
+    "keywords": ["circular", "cycle", "dependency", "inheritance", "loop"],
+    "solutionFile": "scene/circular-dependency.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "scene A inherits B which inherits A",
+      "preload cycle",
+      "autoload cycle"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "resource/missing-asset",
+    "category": "resource",
+    "errorType": "missing-asset",
+    "name": "Missing Asset Error",
+    "patterns": [
+      "Asset not found",
+      "Missing file",
+      "Cannot load",
+      "Image not found",
+      "Audio not found"
+    ],
+    "keywords": ["asset", "missing", "image", "audio", "texture", "file"],
+    "solutionFile": "resource/missing-asset.md",
+    "severity": "medium",
+    "confidenceWeight": 0.9,
+    "commonCauses": ["deleted asset", "wrong path", "not imported"],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "resource/uid-conflict",
+    "category": "resource",
+    "errorType": "uid-conflict",
+    "name": "UID Conflict Error",
+    "patterns": [
+      "UID conflict",
+      "Duplicate UID",
+      "uid://",
+      "UID already exists"
+    ],
+    "keywords": ["uid", "conflict", "duplicate", "identifier"],
+    "solutionFile": "resource/uid-conflict.md",
+    "severity": "medium",
+    "confidenceWeight": 0.9,
+    "commonCauses": [
+      "copy-pasted resources",
+      "git merge conflict",
+      "corrupted .import"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "project/missing-main-scene",
+    "category": "project",
+    "errorType": "missing-main-scene",
+    "name": "Missing Main Scene Error",
+    "patterns": [
+      "No main scene",
+      "Main scene not set",
+      "run/main_scene",
+      "Application run/main_scene"
+    ],
+    "keywords": ["main", "scene", "application", "run", "entry"],
+    "solutionFile": "project/missing-main-scene.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "main scene not configured",
+      "scene file deleted",
+      "project.godot misconfigured"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "project/invalid-settings",
+    "category": "project",
+    "errorType": "invalid-settings",
+    "name": "Invalid Project Settings",
+    "patterns": [
+      "Invalid project",
+      "project.godot",
+      "Configuration error",
+      "Failed to parse project"
+    ],
+    "keywords": ["project", "settings", "configuration", "godot", "parse"],
+    "solutionFile": "project/invalid-settings.md",
+    "severity": "high",
+    "confidenceWeight": 1.0,
+    "commonCauses": [
+      "corrupted project.godot",
+      "syntax error in config",
+      "invalid values"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  },
+  {
+    "id": "project/godot-version-mismatch",
+    "category": "project",
+    "errorType": "godot-version-mismatch",
+    "name": "Godot Version Mismatch",
+    "patterns": [
+      "version mismatch",
+      "Godot version",
+      "config_version",
+      "Project was created with",
+      "incompatible version"
+    ],
+    "keywords": ["version", "mismatch", "godot", "config", "upgrade"],
+    "solutionFile": "project/godot-version-mismatch.md",
+    "severity": "medium",
+    "confidenceWeight": 0.9,
+    "commonCauses": [
+      "project from older Godot",
+      "API changes",
+      "deprecated features"
+    ],
+    "successCount": 0,
+    "attemptCount": 0
+  }
+]

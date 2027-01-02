@@ -1,0 +1,79 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,47}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "role": {
+      "enum": [
+        "player",
+        "npc",
+        "creature"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "biped",
+        "quadruped",
+        "bird",
+        "fish",
+        "prop-creature",
+        "human"
+      ]
+    },
+    "rigProfile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "approvedDesign": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "sourceArtIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "maxItems": 64
+    },
+    "workspaceRev": {
+      "enum": [
+        null,
+        "r0-legacy"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "maxItems": 64
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "role",
+    "kind",
+    "sourceArtIds",
+    "workspaceRev",
+    "tags"
+  ]
+}

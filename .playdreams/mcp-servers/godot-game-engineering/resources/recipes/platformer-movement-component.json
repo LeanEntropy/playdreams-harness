@@ -1,0 +1,71 @@
+{
+  "id": "platformer-movement-component",
+  "source": "reference_game",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/player/platformer_controller.gd",
+    "scene": "scenes/player/player.tscn"
+  },
+  "scene_tree": {
+    "type": "CharacterBody2D",
+    "name": "Player",
+    "properties": {
+      "script": "platformer_controller.gd"
+    },
+    "children": [
+      { "type": "AnimatedSprite2D", "name": "PlayerSprite" },
+      { "type": "CollisionShape2D", "name": "PlayerCollider" }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/player/platformer_controller.gd\" id=\"1\"]\n\n[sub_resource type=\"CapsuleShape2D\" id=\"1\"]\nradius = 8.0\nheight = 24.0\n\n[node name=\"Player\" type=\"CharacterBody2D\"]\nscript = ExtResource(\"1\")\nmaxSpeed = 200.0\njumpHeight = 2.0\ngravityScale = 20.0\ncoyoteTime = 0.2\njumpBuffering = 0.2\n\n[node name=\"PlayerSprite\" type=\"AnimatedSprite2D\" parent=\".\"]\n\n[node name=\"PlayerCollider\" type=\"CollisionShape2D\" parent=\".\"]\nshape = SubResource(\"1\")",
+  "gdscript": "# platformer_controller.gd - Highly configurable platformer controller\n# All movement parameters are exposed as @exports for designer tuning.\n# Supports: acceleration/deceleration, variable jump height, coyote time,\n# jump buffering, terminal velocity, descending gravity factor.\n\nclass_name PlatformerController\nextends CharacterBody2D\n\n@export_category(\"Required Nodes\")\n@export var player_sprite: AnimatedSprite2D\n@export var player_collider: CollisionShape2D\n\n@export_category(\"Horizontal Movement\")\n@export_range(50, 500) var max_speed: float = 200.0\n@export_range(0, 4) var time_to_max_speed: float = 0.2  ## 0 = instant\n@export_range(0, 4) var time_to_stop: float = 0.2  ## 0 = instant\n\n@export_category(\"Jumping\")\n@export_range(0, 20) var jump_height: float = 2.0\n@export_range(0, 4) var jumps: int = 1  ## Multi-jump disables coyote/buffer\n@export_range(0, 100) var gravity_scale: float = 20.0\n@export_range(0, 10000) var terminal_velocity: float = 500.0\n@export_range(0.5, 3) var descending_gravity_factor: float = 1.3\n@export var variable_jump_height: bool = true  ## Short hop on early release\n@export_range(0, 0.5) var coyote_time: float = 0.2\n@export_range(0, 0.5) var jump_buffering: float = 0.2\n\n# Computed values\nvar _acceleration: float\nvar _deceleration: float\nvar _jump_magnitude: float\nvar _jump_count: int\nvar _coyote_active: bool = false\nvar _jump_was_pressed: bool = false\n\n\nfunc _ready() -> void:\n\t_recalculate()\n\n\n## Call after modifying exported values at runtime (e.g., upgrades)\nfunc _recalculate() -> void:\n\t_acceleration = max_speed / maxf(time_to_max_speed, 0.001)\n\t_deceleration = max_speed / maxf(time_to_stop, 0.001)\n\t_jump_magnitude = 10.0 * jump_height * gravity_scale\n\t_jump_count = jumps\n\tif jumps > 1:\n\t\tcoyote_time = 0.0\n\t\tjump_buffering = 0.0\n\n\nfunc _physics_process(delta: float) -> void:\n\t# --- Gravity ---\n\tvar applied_gravity: float\n\tif velocity.y > 0:\n\t\tapplied_gravity = gravity_scale * descending_gravity_factor\n\telse:\n\t\tapplied_gravity = gravity_scale\n\n\tif velocity.y < terminal_velocity:\n\t\tvelocity.y += applied_gravity\n\telse:\n\t\tvelocity.y = terminal_velocity\n\n\t# --- Variable jump height ---\n\tif variable_jump_height and Input.is_action_just_released(\"jump\") and velocity.y < 0:\n\t\tvelocity.y *= 0.5\n\n\t# --- Horizontal movement ---\n\tvar input_dir := Input.get_axis(\"move_left\", \"move_right\")\n\tif input_dir != 0:\n\t\tif (input_dir > 0 and velocity.x < max_speed) or (input_dir < 0 and velocity.x > -max_speed):\n\t\t\tvelocity.x += input_dir * _acceleration * delta\n\t\t\tvelocity.x = clampf(velocity.x, -max_speed, max_speed)\n\telse:\n\t\tvelocity.x = move_toward(velocity.x, 0, _deceleration * delta)\n\n\t# --- Jumping ---\n\tif is_on_floor():\n\t\t_jump_count = jumps\n\t\t_coyote_active = true\n\t\tif _jump_was_pressed:\n\t\t\t_do_jump()\n\telse:\n\t\tif _coyote_active and jumps == 1:\n\t\t\t_start_coyote_timer()\n\n\tif Input.is_action_just_pressed(\"jump\"):\n\t\tif _coyote_active or is_on_floor():\n\t\t\t_do_jump()\n\t\telif _jump_count > 0 and jumps > 1:\n\t\t\tvelocity.y = -_jump_magnitude\n\t\t\t_jump_count -= 1\n\t\telif jump_buffering > 0:\n\t\t\t_start_jump_buffer()\n\n\t# --- Animation ---\n\tif player_sprite:\n\t\tif input_dir > 0:\n\t\t\tplayer_sprite.flip_h = false\n\t\telif input_dir < 0:\n\t\t\tplayer_sprite.flip_h = true\n\n\t\tif not is_on_floor():\n\t\t\tplayer_sprite.play(\"jump\" if velocity.y < 0 else \"falling\")\n\t\telif abs(velocity.x) > 0.1:\n\t\t\tplayer_sprite.play(\"run\")\n\t\telse:\n\t\t\tplayer_sprite.play(\"idle\")\n\n\tmove_and_slide()\n\n\nfunc _do_jump() -> void:\n\tif _jump_count > 0:\n\t\tvelocity.y = -_jump_magnitude\n\t\t_jump_count -= 1\n\t\t_jump_was_pressed = false\n\t\t_coyote_active = false\n\n\nfunc _start_coyote_timer() -> void:\n\tawait get_tree().create_timer(coyote_time).timeout\n\t_coyote_active = false\n\t_jump_count = 0\n\n\nfunc _start_jump_buffer() -> void:\n\t_jump_was_pressed = true\n\tawait get_tree().create_timer(jump_buffering).timeout\n\t_jump_was_pressed = false",
+  "project_godot_config": {
+    "input_map": {
+      "move_left": "A / Left Arrow",
+      "move_right": "D / Right Arrow",
+      "jump": "Space / W / Up Arrow"
+    }
+  },
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "AnimatedSprite2D with animations: idle, run, jump, falling. Simple 16x16 or 32x32 pixel art works well. All animations can be single-frame placeholders.",
+  "common_mistakes": [
+    "Division by zero when time_to_max_speed or time_to_stop is 0 - use maxf(value, 0.001) when computing acceleration",
+    "Coyote time allows infinite mid-air jumps because _coyote_active is not set to false after jumping - ensure _do_jump sets _coyote_active = false",
+    "Jump buffer fires on respawn because _jump_was_pressed was not reset - reset all state in _ready or a reset() function",
+    "Descending gravity factor makes the player fall through thin platforms - increase terminal_velocity check or use smaller delta steps",
+    "Multi-jump disables coyote time but exported values still show non-zero - call _recalculate() to enforce the constraint"
+  ],
+  "verification": {
+    "scene_checks": [
+      "PlatformerController has PlayerSprite and PlayerCollider assigned in inspector",
+      "Input actions move_left, move_right, jump are configured",
+      "All @export values have sensible defaults"
+    ],
+    "behavior_checks": [
+      "Player accelerates to max speed over time_to_max_speed seconds",
+      "Player decelerates to zero over time_to_stop seconds when no input",
+      "Variable jump height: tap jump = short hop, hold jump = full height",
+      "Coyote time allows jump after walking off ledge",
+      "Jump buffering executes jump when pressing slightly before landing"
+    ],
+    "integration_checks": [
+      "Player is in a level scene with floor collision",
+      "Calling _recalculate() after changing stats at runtime works"
+    ]
+  },
+  "error_recovery": {
+    "Player accelerates too slowly": "Reduce time_to_max_speed. Set to 0 for instant movement.",
+    "Player slides after releasing input": "Reduce time_to_stop. Set to 0 for instant stop.",
+    "Jump feels floaty": "Increase descending_gravity_factor (try 1.5-2.0). Increase gravity_scale.",
+    "Player cannot reach platform": "Increase jump_height. The formula is 10 * jump_height * gravity_scale for the velocity magnitude."
+  },
+  "adaptation_guide": [
+    "Add dash: Create a dash state with a timer. On dash input, set velocity to dash_speed * facing_direction, disable gravity for dash_duration, then restore normal movement.",
+    "Add wall jump: Check is_on_wall(). On jump while on wall, apply velocity in the opposite horizontal direction plus upward. Briefly disable horizontal input.",
+    "Add progressive difficulty: In a Game node, increase max_speed and jump_height after each level loop. Call player._recalculate() to apply changes."
+  ]
+}

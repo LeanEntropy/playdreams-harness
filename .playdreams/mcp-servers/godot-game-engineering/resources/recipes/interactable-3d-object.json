@@ -1,0 +1,76 @@
+{
+  "id": "interactable-3d-object",
+  "source": "BewareTheLivingRoom (MIT, https://github.com/100-Devs-1-Game/BewareTheLivingRoom)",
+  "confidence": "verified",
+  "system": "gameplay",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/interactable/interaction_handler.gd"
+  },
+  "scene_tree": {
+    "type": "Area3D",
+    "name": "InteractionHandler",
+    "children": [
+      { "type": "CollisionShape3D", "name": "CollisionShape3D" },
+      { "type": "Marker3D", "name": "CameraFrom" },
+      { "type": "Marker3D", "name": "CameraTo" }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# interaction_handler.gd - Configurable 3D object interaction system\n# An Area3D that defines how the player interacts with an object.\n# Supports: observe (camera zoom), click-to-interact, signal emission,\n# auto-delete on interact, and cooldown timers.\n# Highly configurable via exports - no code changes needed per object.\n\nclass_name InteractionHandler\nextends Area3D\n\nsignal interacted\nsignal observed\nsignal unobserved\n\n@export var parent_node: Node3D  ## The object this handler is attached to\n\n@export_group(\"Interaction\")\n@export var delete_on_interact: bool = false  ## Remove parent after interaction\n@export var disable_on_interact: bool = false  ## Disable parent processing\n@export var interaction_cooldown: float = 1.0  ## Seconds between interactions\n\n@export_group(\"Observe Mode\")\n@export var enable_observe: bool = false  ## Move camera to inspect object\n@export var camera_from: Marker3D  ## Camera position during observation\n@export var camera_to: Marker3D  ## Camera look-at target\n@export var click_to_interact: bool = false  ## Require click while observing\n\n@export_group(\"Signals\")\n@export var emit_signal_on_interact: bool = false\n@export var signal_id: int = 0  ## ID passed with the signal\n\nvar _can_interact: bool = true\nvar _is_observing: bool = false\nvar _can_click: bool = false\n\n\nfunc _ready() -> void:\n\tif not parent_node:\n\t\tparent_node = get_parent() as Node3D\n\n\nfunc interact() -> void:\n\tif not _can_interact:\n\t\treturn\n\t_can_interact = false\n\n\tif enable_observe and camera_from and camera_to:\n\t\t# Enter observe mode (camera moves to inspect position)\n\t\t_is_observing = true\n\t\tobserved.emit()\n\t\t_can_click = click_to_interact\n\telse:\n\t\t_do_interact()\n\n\t# Cooldown\n\tawait get_tree().create_timer(interaction_cooldown).timeout\n\t_can_interact = true\n\n\n## Exit observe mode\nfunc stop_observing() -> void:\n\t_is_observing = false\n\t_can_click = false\n\tunobserved.emit()\n\n\n## Perform the actual interaction effect\nfunc _do_interact() -> void:\n\t# Call interact on the parent if it has the method\n\tif parent_node and parent_node.has_method(\"interact\"):\n\t\tparent_node.interact()\n\n\t# Emit signal with ID\n\tif emit_signal_on_interact:\n\t\tinteracted.emit()\n\n\t# Disable or delete the parent\n\tif disable_on_interact and parent_node:\n\t\tparent_node.set_physics_process(false)\n\t\tparent_node.set_process(false)\n\n\tif delete_on_interact and parent_node:\n\t\tparent_node.queue_free()\n\n\n## Handle mouse clicks during observe mode\nfunc _on_input_event(_camera: Node, event: InputEvent, _pos: Vector3, _normal: Vector3, _shape_idx: int) -> void:\n\tif event is InputEventMouseButton and event.pressed and _can_click and _is_observing:\n\t\t_do_interact()\n\n\n# ============================================================\n# Player interaction flow:\n# ============================================================\n# 1. Player approaches object (detected by raycast or Area3D overlap)\n# 2. UI shows \"Press E to interact\" prompt\n# 3. Player presses interact -> handler.interact()\n# 4. If observe mode: camera tweens to camera_from, looks at camera_to\n# 5. Player can click sub-objects or press escape to exit\n# 6. On exit: handler.stop_observing(), camera returns to player\n\n\n# ============================================================\n# Example: Drawer that opens on interact\n# ============================================================\n# extends Node3D\n# @export var open_position: float = 0.3  ## Slide distance\n#\n# var is_open: bool = false\n#\n# func interact() -> void:\n# \tis_open = not is_open\n# \tvar target_z := open_position if is_open else 0.0\n# \tvar tween := create_tween()\n# \ttween.tween_property(self, \"position:z\", target_z, 0.3)",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "interacted",
+      "from": "InteractionHandler",
+      "to": "Puzzle / progression system",
+      "method_signature": "func _on_interacted() -> void"
+    },
+    {
+      "signal": "observed",
+      "from": "InteractionHandler",
+      "to": "Camera system",
+      "method_signature": "func _on_observed() -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No external assets needed. The InteractionHandler is an Area3D with a CollisionShape3D. Parent objects provide their own meshes. Camera markers are Marker3D nodes positioned in the editor.",
+  "common_mistakes": [
+    "Interaction fires while cooldown is active because _can_interact is not checked - always guard interact() with if not _can_interact: return",
+    "Camera gets stuck in observe mode because stop_observing is never called - bind escape/back input to handler.stop_observing(). Add a timeout fallback.",
+    "Click-to-interact does not work because input_event is not connected - Area3D must have input_ray_pickable = true and the _on_input_event method must be connected",
+    "Parent is null because it was freed before the handler - check is_instance_valid(parent_node) before calling methods or accessing properties",
+    "Multiple handlers on the same object conflict - use one InteractionHandler per interactive behavior. Chain them with child_handlers if needed."
+  ],
+  "verification": {
+    "scene_checks": [
+      "InteractionHandler Area3D has a CollisionShape3D sized to the interactive area",
+      "Camera markers are positioned for a good inspection view",
+      "Parent node has an interact() method if needed"
+    ],
+    "behavior_checks": [
+      "interact() triggers the parent's interact method",
+      "Observe mode moves the camera to the inspection position",
+      "Click-to-interact only works while observing",
+      "Cooldown prevents rapid re-interaction",
+      "delete_on_interact removes the object after use"
+    ],
+    "integration_checks": [
+      "Player raycast detects InteractionHandler for prompt display",
+      "Camera smoothly transitions between player view and observe view",
+      "Signal emission triggers puzzle logic (unlock doors, reveal clues)",
+      "Multiple interactive objects work independently in the same scene"
+    ]
+  },
+  "error_recovery": {
+    "Object does not respond to interaction": "Check that the Area3D collision layer is detected by the player's raycast. Verify _can_interact is true. Print 'interact called' at the start of the method.",
+    "Camera does not move to observe position": "Verify camera_from and camera_to Marker3D nodes are assigned and have valid global positions. The camera tween system must listen for the observed signal.",
+    "Clicking has no effect during observe": "Check that click_to_interact is true, _is_observing is true, and _can_click is true. Verify input_ray_pickable on the Area3D. Print the input event to debug."
+  },
+  "adaptation_guide": [
+    "Add highlight on hover: When the player's raycast hits the Area3D, apply an outline shader or emission increase to the parent mesh. Remove highlight when the raycast moves away. This provides visual feedback for interactable objects.",
+    "Add inventory integration: Instead of _do_interact calling parent.interact(), check if the player has a required item. If yes, consume the item and proceed. If no, show a 'requires key' message.",
+    "Add sequential interactions: Track an interaction_count. Each call to interact() advances through a sequence (first click opens slightly, second click opens fully, third click reveals secret). Use match interaction_count for different behaviors."
+  ]
+}

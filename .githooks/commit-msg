@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Commit-msg. Runs the maintainer repo's dev-only check (conventional-commit scope, WARN only) when
+# that tree is present; a no-op in any other clone. Never blocks a commit.
+DEV_DIR="harness-dev"
+HOOK="$DEV_DIR/githooks/commit-msg"
+[ -f "$HOOK" ] && bash "$HOOK" "$@"
+exit 0

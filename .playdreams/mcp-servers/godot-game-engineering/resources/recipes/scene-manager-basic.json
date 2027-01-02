@@ -1,0 +1,66 @@
+{
+  "id": "scene-manager-basic",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "scene_management",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/scene_manager.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "SceneManager",
+    "properties": {
+      "script": "scene_manager.gd"
+    }
+  },
+  "tscn_snippet": ";; SceneManager is an autoload.\n;; Add to project.godot [autoload] section:\n;; SceneManager=\"*res://scripts/scene_manager.gd\"",
+  "gdscript": "extends Node\n\nsignal scene_changed(scene_name: String)\n\nvar _current_scene_path: String = \"\"\n\n\nfunc change_scene(scene_path: String) -> void:\n\t_current_scene_path = scene_path\n\tvar err := get_tree().change_scene_to_file(scene_path)\n\tif err != OK:\n\t\tpush_error(\"SceneManager: Failed to load scene: \" + scene_path)\n\t\treturn\n\tscene_changed.emit(scene_path.get_file().get_basename())\n\n\nfunc change_scene_with_fade(scene_path: String, fade_duration: float = 0.3) -> void:\n\tvar canvas := CanvasLayer.new()\n\tcanvas.layer = 128\n\tget_tree().root.add_child(canvas)\n\tvar fade_rect := ColorRect.new()\n\tfade_rect.color = Color.BLACK\n\tfade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)\n\tfade_rect.modulate.a = 0.0\n\tcanvas.add_child(fade_rect)\n\tvar tween := create_tween()\n\ttween.tween_property(fade_rect, \"modulate:a\", 1.0, fade_duration)\n\tawait tween.finished\n\tchange_scene(scene_path)\n\tawait get_tree().process_frame\n\tvar tween_out := create_tween()\n\ttween_out.tween_property(fade_rect, \"modulate:a\", 0.0, fade_duration)\n\tawait tween_out.finished\n\tcanvas.queue_free()\n\n\nfunc reload_current_scene() -> void:\n\tget_tree().reload_current_scene()\n\n\nfunc get_current_scene_path() -> String:\n\treturn _current_scene_path",
+  "project_godot_config": {
+    "autoload": {
+      "SceneManager": "*res://scripts/scene_manager.gd"
+    }
+  },
+  "signal_connections": [
+    {
+      "signal": "scene_changed",
+      "from": "SceneManager",
+      "to": "Any",
+      "method_signature": "func _on_scene_changed(scene_name: String) -> void"
+    }
+  ],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets required. Fade transition creates a black ColorRect programmatically.",
+  "common_mistakes": [
+    "Calling change_scene_to_file with a path that does not exist - always validate scene path or use ResourceLoader.exists() check",
+    "Using change_scene_with_fade while another fade is in progress - add a _is_transitioning guard flag to prevent overlapping transitions",
+    "Scene path has wrong prefix - all scene paths must start with 'res://' in Godot",
+    "Autoloads expecting scene-specific nodes after reload - autoloads persist but scene nodes are destroyed and recreated"
+  ],
+  "verification": {
+    "scene_checks": [
+      "SceneManager is registered as autoload in project.godot"
+    ],
+    "behavior_checks": [
+      "change_scene() loads a new scene and emits scene_changed",
+      "change_scene_with_fade() fades to black, switches scene, fades back in",
+      "reload_current_scene() reloads without error"
+    ],
+    "integration_checks": [
+      "Menu buttons call SceneManager.change_scene('res://scenes/game.tscn')",
+      "Back buttons call SceneManager.change_scene('res://scenes/menu.tscn')",
+      "GameManager.restart() can delegate to SceneManager.reload_current_scene()"
+    ]
+  },
+  "error_recovery": {
+    "Scene fails to load": "Check that the .tscn file exists at the given path. Verify the scene has no broken dependencies (missing scripts or resources).",
+    "Fade gets stuck on black": "If change_scene fails during fade, the canvas/rect stays. Add error handling after change_scene_to_file that cleans up the fade canvas.",
+    "Scene loads but is empty": "Ensure the target scene has a root node. Check that _ready() in the new scene does not immediately free all children."
+  },
+  "adaptation_guide": [
+    "Add loading screen: Replace instant change_scene_to_file with ResourceLoader.load_threaded_request/get_status for large scenes. Show a loading bar during the transition.",
+    "Add scene stack: Maintain an Array of scene paths for back navigation. Push on change_scene, pop on go_back(). Useful for nested menus.",
+    "Pass data between scenes: Add a var scene_data: Dictionary property. Set data before change_scene, read it in the new scene's _ready()."
+  ]
+}

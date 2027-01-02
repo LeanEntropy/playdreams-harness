@@ -1,0 +1,57 @@
+{
+  "id": "tween-animations",
+  "source": "PlayDreams original (generic pattern)",
+  "confidence": "verified",
+  "system": "animation",
+  "last_updated": "2026-02-09",
+  "file_paths": {
+    "script": "scripts/tween_helper.gd"
+  },
+  "scene_tree": {
+    "type": "Node",
+    "name": "TweenHelper",
+    "properties": {
+      "script": "tween_helper.gd"
+    }
+  },
+  "tscn_snippet": ";; TweenHelper can be an autoload for global access or a utility class.\n;; Add to project.godot [autoload] section:\n;; TweenHelper=\"*res://scripts/tween_helper.gd\"",
+  "gdscript": "extends Node\nclass_name TweenHelper\n\n## Collection of reusable tween animations.\n## Call as autoload: TweenHelper.pop_scale(node)\n## Or instantiate: var helper = TweenHelper.new()\n\n\nstatic func pop_scale(node: Node2D, scale_up: float = 1.3, duration: float = 0.15) -> Tween:\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"scale\", Vector2.ONE * scale_up, duration * 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\ttween.tween_property(node, \"scale\", Vector2.ONE, duration * 0.6).set_ease(Tween.EASE_IN)\n\treturn tween\n\n\nstatic func fade_in(node: CanvasItem, duration: float = 0.3) -> Tween:\n\tnode.modulate.a = 0.0\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"modulate:a\", 1.0, duration)\n\treturn tween\n\n\nstatic func fade_out(node: CanvasItem, duration: float = 0.3, free_after: bool = false) -> Tween:\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"modulate:a\", 0.0, duration)\n\tif free_after:\n\t\ttween.tween_callback(node.queue_free)\n\treturn tween\n\n\nstatic func slide_in(node: Control, from_offset: Vector2 = Vector2(0, -50), duration: float = 0.3) -> Tween:\n\tvar target_pos: Vector2 = node.position\n\tnode.position = target_pos + from_offset\n\tnode.modulate.a = 0.0\n\tvar tween := node.create_tween()\n\ttween.set_parallel(true)\n\ttween.tween_property(node, \"position\", target_pos, duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)\n\ttween.tween_property(node, \"modulate:a\", 1.0, duration * 0.5)\n\treturn tween\n\n\nstatic func bounce(node: Node2D, height: float = 20.0, duration: float = 0.4) -> Tween:\n\tvar start_y: float = node.position.y\n\tvar tween := node.create_tween()\n\ttween.tween_property(node, \"position:y\", start_y - height, duration * 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)\n\ttween.tween_property(node, \"position:y\", start_y, duration * 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BOUNCE)\n\treturn tween\n\n\nstatic func destroy_effect(node: CanvasItem, duration: float = 0.3) -> Tween:\n\tvar tween := node.create_tween()\n\ttween.set_parallel(true)\n\ttween.tween_property(node, \"scale\", Vector2.ONE * 1.5, duration).set_ease(Tween.EASE_OUT)\n\ttween.tween_property(node, \"modulate:a\", 0.0, duration)\n\ttween.chain().tween_callback(node.queue_free)\n\treturn tween\n\n\nstatic func float_up_and_fade(node: CanvasItem, distance: float = 40.0, duration: float = 0.6) -> Tween:\n\tvar tween := node.create_tween()\n\ttween.set_parallel(true)\n\ttween.tween_property(node, \"position:y\", node.position.y - distance, duration)\n\ttween.tween_property(node, \"modulate:a\", 0.0, duration)\n\ttween.chain().tween_callback(node.queue_free)\n\treturn tween",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [],
+  "asset_fallback": "No assets needed. All animations are code-driven using Tween properties (scale, position, modulate).",
+  "common_mistakes": [
+    "Creating a tween on a node that is about to be freed - the tween is killed when its bound node is freed. Create tween on a persistent node if the target will be removed.",
+    "Not killing previous tween before starting a new one on the same property - tweens stack and fight each other. Call node.create_tween() which auto-kills any existing tween on that node.",
+    "Using set_parallel(true) when animations should be sequential - parallel runs all tweens at once, chain() sequences them. Mixing incorrectly causes overlapping animations.",
+    "Hardcoding duration values - pass duration as parameter to allow per-caller tuning. Store default durations in Config autoload."
+  ],
+  "verification": {
+    "scene_checks": [
+      "TweenHelper script exists with class_name for static access"
+    ],
+    "behavior_checks": [
+      "pop_scale() enlarges then returns to original scale",
+      "fade_in() transitions modulate.a from 0 to 1",
+      "fade_out() with free_after=true removes node after fade completes",
+      "destroy_effect() scales up + fades out simultaneously, then frees",
+      "float_up_and_fade() moves node upward while fading, then frees"
+    ],
+    "integration_checks": [
+      "Game code calls TweenHelper.pop_scale(gem_node) on match",
+      "UI code calls TweenHelper.slide_in(panel) when showing dialogs",
+      "Score popups use TweenHelper.float_up_and_fade(label)"
+    ]
+  },
+  "error_recovery": {
+    "Tween does nothing": "Verify the node is in the scene tree. Tweens on nodes not in the tree are immediately killed. Add the node first, then tween.",
+    "Node snaps back after tween": "Another process is setting the same property. Check _process or other tweens. Kill conflicting tweens first.",
+    "Tween callback error after node freed": "If the tween outlives the node, callbacks fail. Use is_instance_valid() guard or bind tween to the target node with node.create_tween()."
+  },
+  "adaptation_guide": [
+    "Add 3D variants: Replace Node2D/Vector2 with Node3D/Vector3. Use global_position for 3D bounce/slide. Scale becomes Vector3.ONE.",
+    "Add chained combos: Return the Tween so callers can chain: TweenHelper.pop_scale(node).chain().tween_callback(do_next). Build animation sequences.",
+    "Add easing presets: Create named presets like 'snappy' (TRANS_BACK, EASE_OUT) and 'smooth' (TRANS_CUBIC, EASE_IN_OUT) for consistent game feel."
+  ]
+}

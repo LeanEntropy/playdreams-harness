@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 2,
+  "_what": "THE FROZEN GOOD CORPUS. Each record is a bad.json record corrected, plus the cases that prove the rule is NARROW: an early-anchored count is still legitimately single-frame, an ordinary layout constant is untouched, and the exact sentence that did the damage ('64 of 64 cells') passes the moment it names the population it is complete with respect to. A check that refuses everything is not a check.",
+  "measurements": [
+    {
+      "_why": "M-940 CORRECTED. Same level, same question, anchored LATE: a named window instead of the start frame, two reveal events through two different channels, a stated population, and a closure basis that owns what it still cannot see — so the value reads as the lower bound it is.",
+      "id": "M-1010",
+      "what": "Level-860 stack depth in ranks",
+      "value": 3,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "bound": "lower",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_03622.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "level-860-clear",
+        "frames": [
+          "clip-01__native29p6__f_03622.png",
+          "clip-01__native29p6__f_04402.png",
+          "clip-01__native29p6__f_06965.png"
+        ],
+        "revealEvents": [
+          {
+            "atFrame": "clip-01__native29p6__f_04402.png",
+            "exposed": "rank 2 crates behind columns 3-6, at the luminance of a piece further back",
+            "channel": "destruction-reveal"
+          },
+          {
+            "atFrame": "clip-01__native29p6__f_06965.png",
+            "exposed": "rank 3 blocks, visible once the rank-2 course had been cleared",
+            "channel": "destruction-reveal"
+          }
+        ],
+        "population": "every destructible rank exposed by the destructions observed in this window",
+        "closure": {
+          "basis": "open",
+          "note": "no reveal reached the far column of the stack; a clip filmed from the opposite side, or a level whose platform rotates, would settle whether a fourth rank exists"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level860/grid_front.png"
+    },
+    {
+      "_why": "THE EARLY HALF, INTACT AND STILL SINGLE-FRAME. What the level GRANTS at t=0 really is settled at t=0. This record cites one frame, is start-anchored, quotes its progress readout, and is CORRECT — the temporal rule must not make it more expensive, or the honest early claim gets pushed toward the flattering late one.",
+      "id": "M-1011",
+      "what": "Level-855 ball budget",
+      "value": 22,
+      "unit": "balls",
+      "kind": "structure",
+      "temporalProperty": "resource-budget",
+      "startAnchored": true,
+      "progressReadout": "Balls 22 (start value)",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00420.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/hud_balls.png"
+    },
+    {
+      "_why": "AN EARLY-ANCHORED COUNT TAKEN FROM MID-RUN, DECLARED AS SUCH. `remainderOnly` is the honest answer when the segment did not begin at a level start, and it is unchanged by the split.",
+      "id": "M-1012",
+      "what": "Level-859 navy stone block count at the first observed frame",
+      "value": 6,
+      "unit": "pieces",
+      "kind": "structure",
+      "temporalProperty": "initial-count",
+      "remainderOnly": true,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_05100.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level859/grid_front.png"
+    },
+    {
+      "_why": "THE SCOPE IS NARROW, AND THIS IS THE PROOF. A layout constant is a genuinely static property: one frame, one rectangle, no enumeration, no span. Nothing in the temporal rule touches it. A rule that made every measurement owe a window would be refused as ceremony within a day.",
+      "id": "M-1013",
+      "what": "HUD ball-counter badge left edge",
+      "value": 42,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00420.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/hud_balls.png"
+    },
+    {
+      "_why": "A CLOSED ENUMERATION MAY CARRY AUTHORITY. `terminal-state` — the level was played to its end and the content is accounted for — is a real closure, so `bound: \"exact\"` at high confidence is legitimate. The rule caps the OPEN and the LATTICE-BOUNDED cases, not enumeration itself.",
+      "id": "M-1014",
+      "what": "Level-855 destructible piece total",
+      "value": 47,
+      "unit": "pieces",
+      "kind": "structure",
+      "temporalProperty": "content-census",
+      "bound": "exact",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "level-855-clear",
+        "frames": [
+          "clip-01__native29p6__f_00300.png",
+          "clip-01__native29p6__f_00620.png",
+          "clip-01__native29p6__f_01480.png"
+        ],
+        "revealEvents": [
+          {
+            "atFrame": "clip-01__native29p6__f_00620.png",
+            "exposed": "a second course of stumps behind the arch, plus a cone detached beside a toppled stump",
+            "channel": "destruction-reveal"
+          },
+          {
+            "atFrame": "clip-01__native29p6__f_01480.png",
+            "exposed": "the empty deck plank — no piece remains anywhere in the play volume",
+            "channel": "destruction-reveal"
+          }
+        ],
+        "population": "every destructible the level contains, counted over the full teardown to an empty board",
+        "closure": {
+          "basis": "terminal-state",
+          "note": "the board is visibly empty at f_01480 and the level-complete banner follows; nothing further could be hidden, since a hidden piece would have had to be destroyed to reach this state"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_bandD.png"
+    },
+    {
+      "_why": "THE EXACT SENTENCE THAT DID THE DAMAGE, MADE HONEST. '64 of 64 cells accounted for' is not refused for being a ratio — it is refused for not saying what it is complete WITH RESPECT TO. With the population named, the same number stops reading as an exhaustive census and starts reading as what it always was.",
+      "id": "M-1015",
+      "what": "Level-860 front-face cell census",
+      "value": 64,
+      "unit": "cells",
+      "kind": "structure",
+      "temporalProperty": "content-census",
+      "bound": "lower",
+      "confidence": "medium",
+      "notes": "Lattice census run to completion: 64 of 64 cells accounted for, zero unresolved, over 215 settled samples.",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_03622.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "level-860-clear",
+        "frames": [
+          "clip-01__native29p6__f_03622.png",
+          "clip-01__native29p6__f_06965.png"
+        ],
+        "revealEvents": [
+          {
+            "atFrame": "clip-01__native29p6__f_06965.png",
+            "exposed": "cells r2c5 and r3c1, resolved once the front occupants were destroyed",
+            "channel": "destruction-reveal"
+          }
+        ],
+        "population": "the 64 cells of the VISIBLE FRONT-FACE lattice — a rear rank does not occupy a cell of this lattice and cannot appear in this ratio at all",
+        "closure": {
+          "basis": "lattice-complete",
+          "note": "the lattice has 64 cells and cannot report more than 64 however deep the stack is; what would show more is a rank-resolving reveal, not another pass over the same lattice"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level860/grid_front.png"
+    }
+  ]
+}

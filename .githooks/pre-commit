@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# PlayDreams secret scan — defense-in-depth with .gitignore and the PreToolUse
+# read-block hook. Blocks the commit if gitleaks finds secrets in STAGED changes.
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+# Provide gitleaks either on PATH (winget install Gitleaks.Gitleaks / scoop / brew)
+# or via the GITLEAKS_BIN var in `.env` (the single config file; forward slashes on
+# Windows). PATH is preferred; GITLEAKS_BIN is the fallback.
+set -euo pipefail
+
+GL="$(command -v gitleaks 2>/dev/null || true)"
+[ -z "$GL" ] && GL="${GITLEAKS_BIN:-}"
+# Fall back to .env (the single config file) without sourcing it.
+if [ -z "$GL" ] && [ -f .env ]; then
+  GL="$(grep -E '^[[:space:]]*GITLEAKS_BIN[[:space:]]*=' .env | head -1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//; s/^["'\'']//; s/["'\'']$//')"
+fi
+if [ -z "$GL" ]; then
+  echo "[gitleaks] not found — secret scan cannot run; commit blocked." >&2
+  echo "           Install (winget install Gitleaks.Gitleaks) and open a new shell," >&2
+  echo "           or set GITLEAKS_BIN to the gitleaks executable." >&2
+  exit 1
+fi
+
+# .gitleaks.toml extends the default rules with the PlayDreams key shape (pdk_...).
+if [ -f .gitleaks.toml ]; then
+  exec "$GL" git --staged --redact --no-banner --verbose --config .gitleaks.toml
+fi
+exec "$GL" git --staged --redact --no-banner --verbose

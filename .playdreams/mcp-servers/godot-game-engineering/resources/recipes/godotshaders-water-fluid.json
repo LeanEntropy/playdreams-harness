@@ -1,0 +1,123 @@
+{
+  "id": "godotshaders-water-fluid",
+  "source": "godotshaders.com",
+  "license": "Apache-2.0",
+  "license_note": "This recipe bundles NO shader source: it is a catalogue (titles, authors, page links, uniform names) plus PlayDreams wiring code, under the repo licence. Each linked godotshaders.com shader keeps its own licence (CC0, MIT, GPL-3.0, or a Shadertoy port, often CC BY-NC-SA 3.0). Check the licence on the shader page before copying its source into a game; GPL-3.0 and CC BY-NC-SA shaders are not safe for a closed commercial release.",
+  "confidence": "verified",
+  "system": "visual_effects",
+  "last_updated": "2026-03-06",
+  "file_paths": {
+    "script": "scripts/effects/water_effects.gd",
+    "shader": "shaders/water_2d.gdshader"
+  },
+  "scene_tree": {
+    "type": "Node2D",
+    "name": "WaterEffect",
+    "children": [
+      {
+        "type": "Sprite2D",
+        "name": "WaterSurface",
+        "notes": "For 2D waterfall/water shaders. Scale to cover the water area."
+      },
+      {
+        "type": "ColorRect",
+        "name": "WaterReflectionRect",
+        "notes": "For 2D water with reflections — covers the water zone as a full-area rect."
+      }
+    ]
+  },
+  "tscn_snippet": null,
+  "gdscript": "# water_effects.gd\n# Water and fluid shaders from GodotShaders.com\n# All canvas_item — web compatible.\n#\n# SHADERS IN THIS GROUP:\n#\n# 1. 2D waterfall (15,191 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-waterfall/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Animated scrolling water with foam and distortion.\n#    Key uniforms:\n#      scroll_speed (float) - downward flow speed\n#      foam_amount (float) - white foam intensity\n#      water_color (vec4) - main water color\n#      distortion_strength (float) - horizontal wave distortion\n#\n# 2. 2D water with reflections (9,125 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-water-with-reflections/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    2D water surface with reflective properties and wave animation.\n#    Key uniforms:\n#      water_color (vec4)\n#      wave_speed (float)\n#      wave_amplitude (float)\n#      reflection_strength (float 0-1)\n#\n# 3. 2D Topdown Shadow (9,108 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-topdown-shadow/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Shadow projection for top-down games. Useful for water/liquid depth illusion.\n#    Key uniforms:\n#      shadow_color (vec4)\n#      shadow_offset (vec2)\n#      shadow_size (float)\n#\n# 4. 2D wind sway (17,441 votes)\n#    SOURCE: https://godotshaders.com/shader/2d-wind-sway/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Wind sway for foliage, grass, flags — also great for underwater kelp/seaweed.\n#    Key uniforms:\n#      sway_speed (float) - oscillation speed\n#      sway_strength (float) - displacement amount\n#      sway_phase (float) - phase offset (randomize per sprite)\n#\n# 5. Simple rain/snow shader (93 votes)\n#    SOURCE: https://godotshaders.com/shader/simple-rain-snow-shader/\n#    Author: mo32167 | License: CC0 | Web: YES (canvas_item)\n#    2D rain/snow overlay. Apply to full-screen ColorRect.\n#    Key uniforms:\n#      rain_mode (bool) - true=rain, false=snow\n#      density (float) - particle density\n#      speed (float) - fall speed\n#      color (vec4) - rain/snow color\n#      angle (float) - fall angle (wind)\n#\n# 6. Rain and Snow with Parallax Effect (87 votes)\n#    SOURCE: https://godotshaders.com/shader/rain-and-snow-with-parallax-effect/\n#    Author: Steampunkdemon | License: MIT | Web: YES (canvas_item)\n#    Multi-layer rain/snow with depth parallax for richer atmosphere.\n#    Key uniforms: same as above plus layer_count, parallax_strength\n#\n# 7. Squigglevision (7,186 votes)\n#    SOURCE: https://godotshaders.com/shader/squigglevision/\n#    Author: unknown | License: see page | Web: YES (canvas_item)\n#    Cartoon outline squiggle — wavy animated edges on sprites. Not strictly water\n#    but the wavy distortion works great for jelly/slime/liquid entities.\n#    Key uniforms:\n#      squiggle_speed (float)\n#      squiggle_strength (float)\n#      squiggle_frequency (float)\n\nextends Node\n\n\n## Apply 2D waterfall shader to a Sprite2D\nfunc apply_waterfall(\n\tsprite: Sprite2D,\n\tcolor: Color = Color(0.2, 0.5, 0.9, 0.8),\n\tspeed: float = 1.5,\n\tfoam: float = 0.3\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/2d-waterfall/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/waterfall_2d.gdshader\")\n\tmat.set_shader_parameter(\"water_color\", color)\n\tmat.set_shader_parameter(\"scroll_speed\", speed)\n\tmat.set_shader_parameter(\"foam_amount\", foam)\n\tmat.set_shader_parameter(\"distortion_strength\", 0.02)\n\tsprite.material = mat\n\n\n## Apply 2D water with reflections to a ColorRect\nfunc apply_water_reflections(\n\trect: ColorRect,\n\tcolor: Color = Color(0.1, 0.4, 0.7, 0.85),\n\twave_speed: float = 1.0,\n\treflection: float = 0.5\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/2d-water-with-reflections/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/water_reflections.gdshader\")\n\tmat.set_shader_parameter(\"water_color\", color)\n\tmat.set_shader_parameter(\"wave_speed\", wave_speed)\n\tmat.set_shader_parameter(\"wave_amplitude\", 0.03)\n\tmat.set_shader_parameter(\"reflection_strength\", reflection)\n\trect.material = mat\n\n\n## Apply wind/water sway to foliage/seaweed sprite\nfunc apply_wind_sway(\n\tsprite: Sprite2D,\n\tspeed: float = 1.0,\n\tstrength: float = 0.05,\n\tphase_offset: float = 0.0\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/2d-wind-sway/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/wind_sway.gdshader\")\n\tmat.set_shader_parameter(\"sway_speed\", speed)\n\tmat.set_shader_parameter(\"sway_strength\", strength)\n\tmat.set_shader_parameter(\"sway_phase\", phase_offset)\n\tsprite.material = mat\n\n\n## Apply full-screen rain overlay\nfunc apply_rain_overlay(rect: ColorRect, heavy: bool = false, angle: float = 0.1) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/simple-rain-snow-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/rain_snow.gdshader\")\n\tmat.set_shader_parameter(\"rain_mode\", true)\n\tmat.set_shader_parameter(\"density\", 0.8 if heavy else 0.4)\n\tmat.set_shader_parameter(\"speed\", 2.0 if heavy else 1.0)\n\tmat.set_shader_parameter(\"color\", Color(0.6, 0.7, 0.9, 0.5))\n\tmat.set_shader_parameter(\"angle\", angle)\n\trect.material = mat\n\t# Must set mouse_filter to IGNORE so clicks pass through\n\trect.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\n\n## Apply full-screen snow overlay\nfunc apply_snow_overlay(rect: ColorRect) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/simple-rain-snow-shader/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/rain_snow.gdshader\")\n\tmat.set_shader_parameter(\"rain_mode\", false)\n\tmat.set_shader_parameter(\"density\", 0.6)\n\tmat.set_shader_parameter(\"speed\", 0.5)\n\tmat.set_shader_parameter(\"color\", Color(1.0, 1.0, 1.0, 0.7))\n\trect.material = mat\n\trect.mouse_filter = Control.MOUSE_FILTER_IGNORE\n\n\n## Squigglevision for cartoon/jelly entities\nfunc apply_squigglevision(\n\tsprite: CanvasItem,\n\tspeed: float = 5.0,\n\tstrength: float = 0.005\n) -> void:\n\t# FETCH SHADER CODE FROM: https://godotshaders.com/shader/squigglevision/\n\tvar mat := ShaderMaterial.new()\n\tmat.shader = preload(\"res://shaders/squigglevision.gdshader\")\n\tmat.set_shader_parameter(\"squiggle_speed\", speed)\n\tmat.set_shader_parameter(\"squiggle_strength\", strength)\n\tsprite.material = mat\n\n\n## Randomize sway phase so nearby foliage sprites don't all move in sync\nstatic func random_sway_phase() -> float:\n\treturn randf() * TAU",
+  "project_godot_config": {},
+  "signal_connections": [],
+  "depends_on": [],
+  "required_assets": [
+    "All shaders: fetch .gdshader source from URL listed in each comment",
+    "2D waterfall: benefits from a tileable water texture but falls back to procedural noise"
+  ],
+  "asset_fallback": "All water shaders in this group are procedural (noise-based). They do not require any external textures. The visual quality is good enough without textures, though a tileable water/foam PNG can enhance the waterfall shader.",
+  "common_mistakes": [
+    "Rain/snow ColorRect not set to MOUSE_FILTER_IGNORE — the overlay will block all mouse input to the game underneath.",
+    "Wind sway applied with the same phase offset to all foliage sprites — they all sway in perfect sync, which looks unnatural. Randomize phase_offset per sprite using randf() * TAU.",
+    "2D water with reflections applied to a Sprite2D instead of ColorRect — the reflection shader samples from screen UV coordinates and expects to cover a rectangular area.",
+    "Waterfall shader scroll_speed too high — values above 3.0 make the water look like a slideshow of frames rather than smooth flow. Keep it 0.5-2.5.",
+    "Squigglevision squiggle_strength too high — values above 0.02 make the sprite unreadable. Cartoon look requires subtle distortion (0.003-0.008)."
+  ],
+  "verification": {
+    "scene_checks": [
+      "Water Sprite2D or ColorRect exists and is sized to the water area",
+      "ShaderMaterial applied with correct shader for node type",
+      "Rain/snow ColorRect mouse_filter set to IGNORE"
+    ],
+    "behavior_checks": [
+      "Waterfall flows downward continuously with foam highlights",
+      "Water surface has wave motion and subtle reflection",
+      "Rain particles fall at correct angle and disappear at bottom",
+      "Foliage sways at different phases (not in sync)"
+    ],
+    "integration_checks": [
+      "Water effects do not conflict with Godot's built-in LightOccluder2D for reflections",
+      "Rain/snow overlay renders above foreground elements (CanvasLayer)",
+      "Squigglevision does not break physics collision detection (purely visual)"
+    ]
+  },
+  "error_recovery": {
+    "Waterfall appears static (not animating)": "The shader uses TIME. Verify the material is on a CanvasItem that receives _process(). If on a frozen/paused node, TIME may not advance.",
+    "Rain overlay covers entire screen but game says mouse_filter is correct": "Check CanvasLayer ordering. If rain is in a CanvasLayer with layer > the UI layer, it will visually be on top but input still passes through. Verify with print(rect.mouse_filter).",
+    "Wind sway causes sprites to jitter at tile boundaries": "The sway uses UV-based offsets. If the sprite texture has no padding and UV=0/1 is a hard edge, sway distortion clips. Add 1-2 pixel padding to sprite texture or adjust sway to pivot from bottom UV (UV.y > 0.7 threshold).",
+    "Squigglevision outline disappears": "Squigglevision distorts UVs which can push edge pixels to transparent. Reduce squiggle_strength or add slight padding to the sprite texture atlas."
+  },
+  "adaptation_guide": [
+    "Underwater level: Apply wind_sway to all seaweed/kelp sprites with sway_speed=0.8 and random phase. Apply water_reflections ColorRect as overlay with high transparency (0.3 alpha). Add blue vignette from Color vignette shader for depth feel.",
+    "Dynamic weather system: Toggle between apply_rain_overlay() and apply_snow_overlay() based on game state. Tween the density parameter 0->0.8 over 3 seconds for gradual weather changes.",
+    "Lava/acid water: Change water_color to orange/green respectively. Increase distortion_strength to 0.05 for more turbulent look. Add heat distortion post-process shader on top.",
+    "Waterfall with foam particles: Spawn GPUParticles2D at the base of the waterfall Sprite2D to add foam splash particles. The shader handles the water body, particles handle the splash.",
+    "2D perspective trick: Combine 2D waterfall (vertical) with 2D-perspective shader (https://godotshaders.com/shader/2d-perspective/) to create faux-3D water pools in top-down games."
+  ],
+  "tags": [
+    "3d",
+    "Canvas item",
+    "PSX",
+    "absorption",
+    "caustics",
+    "displacement",
+    "godot4",
+    "health",
+    "interaction",
+    "lowpoly",
+    "magic",
+    "ocean",
+    "particles",
+    "pixelation",
+    "progress bar",
+    "refraction",
+    "sky",
+    "spatial",
+    "stylized",
+    "toon",
+    "ui",
+    "water",
+    "waves",
+    "wind"
+  ],
+  "source_urls": [
+    "https://godotshaders.com/shader/dynamic-progress-bar-with-waves-and-particles/",
+    "https://godotshaders.com/shader/psx-style-water-surface-pixelation-waves-scrolling-textures/",
+    "https://godotshaders.com/shader/distortion-shockwave-shader/",
+    "https://godotshaders.com/shader/2d-waterfall/",
+    "https://godotshaders.com/shader/2d-water-with-reflections/",
+    "https://godotshaders.com/shader/absorption-based-stylized-water/",
+    "https://godotshaders.com/shader/stylized-water-shader/",
+    "https://godotshaders.com/shader/water-shader/",
+    "https://godotshaders.com/shader/toon-water-shader-godot-4-4/",
+    "https://godotshaders.com/shader/magical-waterball-shader/",
+    "https://godotshaders.com/shader/water/"
+  ],
+  "preview_images": [
+    "https://godotshaders.com/wp-content/uploads/2021/01/godot.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/water1-2.gif",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Godot_water_tut.jpg",
+    "https://godotshaders.com/wp-content/uploads/2021/01/Screenshot-2023-12-07-203931.jpg",
+    "https://godotshaders.com/wp-content/uploads/2025/11/Screenshot-2025-11-19.png"
+  ]
+}

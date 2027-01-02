@@ -1,0 +1,84 @@
+{
+  "genre_id": "endless_runner_2d",
+  "source": "PlayDreams template: 2d-flappy-bird-base",
+  "game_design_genre_id": "casual/arcade/platformer",
+  "scope": "first_playable",
+  "systems": [
+    "player_controller",
+    "scrolling_environment",
+    "game_manager",
+    "score_display"
+  ],
+  "collision_layers": {
+    "player": 1,
+    "obstacles": 2,
+    "ground": 3
+  },
+  "input_actions": {
+    "tap": {
+      "keyboard": "Space",
+      "mouse": "Left Click"
+    }
+  },
+  "physics": {
+    "gravity": 1000,
+    "jump_velocity": 300,
+    "scroll_speed": 100,
+    "obstacle_gap_range": [
+      100,
+      300
+    ],
+    "obstacle_spacing": 200
+  },
+  "autoloads": {},
+  "build_order": [
+    "player-flap-controller",
+    "scrolling-environment",
+    "game-manager-flappy",
+    "score-digit-display"
+  ],
+  "display": {
+    "viewport_width": 288,
+    "viewport_height": 512,
+    "stretch_mode": "canvas_items",
+    "stretch_aspect": "expand",
+    "orientation": "portrait",
+    "texture_filter": "nearest",
+    "renderer": "gl_compatibility"
+  },
+  "project_structure": {
+    "main_scene": "res://scenes/main.tscn",
+    "main_scene_script": "class_name Main extends Node\n\n\n@export var digit_textures: Array[Texture2D] = []  ## One texture per digit: index 0 shows \"0\" ... index 9 shows \"9\".\n@export var digit_spacing: float = 24.0  ## Horizontal distance between digit centres; match your digit art width.\n\nvar points: int = 0\nvar digits: Array[Sprite2D] = []\n\n@onready var bird: Bird = %Bird\n@onready var enviro: Enviro = %Environment\n@onready var points_digit: Sprite2D = %PointsDigit\n@onready var sprites_animations: AnimationPlayer = %SpritesAnimations\n@onready var bird_animations: AnimationPlayer = %BirdAnimations\n@onready var point_sfx: AudioStreamPlayer = %PointSFX\n\n\nfunc _ready() -> void:\n\tbird.request_start.connect(on_start_requested)\n\tbird.request_restart.connect(on_restart_requested)\n\tbird.died.connect(on_bird_died)\n\tenviro.point_acquired.connect(on_point_acquired)\n\tdigits.append(points_digit)\n\tupdate_digits()\n\n\nfunc on_start_requested() -> void:\n\tenviro.can_start_spawning_obstacles = true\n\tbird.is_gravity_on = true\n\tsprites_animations.play(\"hide\")\n\tbird_animations.stop()\n\n\nfunc on_restart_requested() -> void:\n\tif not sprites_animations.is_playing():\n\t\tget_tree().reload_current_scene()\n\n\nfunc on_bird_died() -> void:\n\tsprites_animations.play(\"game_over\")\n\n\nfunc on_point_acquired() -> void:\n\tpoints += 1\n\tpoint_sfx.play()\n\n\tif points == int(pow(10, digits.size())):\n\t\tadd_digit()\n\n\tupdate_digits()\n\n\nfunc add_digit() -> void:\n\tfor digit: Sprite2D in digits:\n\t\tdigit.position.x -= digit_spacing / 2.0\n\tvar new_digit: Sprite2D = digits[-1].duplicate() as Sprite2D\n\tnew_digit.position.x += digit_spacing\n\tdigits[-1].add_sibling(new_digit)\n\tdigits.append(new_digit)\n\n\nfunc update_digits() -> void:\n\tvar text: String = str(points)\n\tfor i: int in digits.size():\n\t\tvar value: int = text[i].to_int()\n\t\tif value < digit_textures.size():\n\t\t\tdigits[i].texture = digit_textures[value]",
+    "scene_hierarchy": {
+      "Main": [
+        "Environment (instance)",
+        "Bird (instance) > BirdAnimations",
+        "Digits > PointsDigit",
+        "ScreenSprites > Tap, GetReady, GameOver, SpritesAnimations",
+        "PointSFX"
+      ],
+      "Environment": [
+        "Background",
+        "Ground > CollisionShape2D",
+        "FloorChunks > FloorChunk, FloorChunk2",
+        "Pipes > Pipe"
+      ],
+      "Bird": [
+        "AnimatedSprite2D",
+        "CollisionShape2D",
+        "WingSFX",
+        "DieSFX"
+      ]
+    }
+  },
+  "common_mistakes": [
+    "Forgetting move_and_slide() after setting velocity - the bird will not move",
+    "Using _process() instead of _physics_process() for movement - causes jittery physics",
+    "Not using call_deferred('add_child', ...) when adding nodes during physics callbacks",
+    "Bird flies off-screen above viewport when no upper boundary check (position.y > 0) is enforced"
+  ],
+  "universal_dependencies": [
+    "game-over-screen",
+    "pause-menu"
+  ]
+}

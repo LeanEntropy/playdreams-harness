@@ -1,0 +1,103 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "rev",
+    "rigHash",
+    "socketSetSha",
+    "mode",
+    "items"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 _-]{0,31}$"
+    },
+    "rev": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "rigHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "socketSetSha": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "mode": {
+      "enum": [
+        "free",
+        "carry",
+        "reserved"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "socket",
+          "item",
+          "itemRev",
+          "grip"
+        ],
+        "properties": {
+          "socket": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+              },
+              {
+                "enum": [
+                  "hand_R",
+                  "hand_L"
+                ]
+              }
+            ]
+          },
+          "item": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,47}$"
+          },
+          "itemRev": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "grip": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pos",
+              "quat"
+            ],
+            "properties": {
+              "pos": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "const": 0
+                }
+              },
+              "quat": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "number",
+                  "minimum": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

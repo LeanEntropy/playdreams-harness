@@ -1,0 +1,8 @@
+{
+  "name": "playdreams-harness-mcp-servers",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "web-tree-sitter": "0.26.9"
+  }
+}

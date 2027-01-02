@@ -1,0 +1,90 @@
+{
+  "id": "market-context-2026-ad-monetization",
+  "kind": "reference",
+  "kbVersion": 1,
+  "title": "2026 ad-monetization market context",
+  "purpose": "Cross-cutting market intelligence for economy + channel decisions. NOT loaded by the KB schema loader (economy-kb.mjs reads only genres/, features/, genre-map.json) — this is an advisory reference the designer reads when picking channelLean, sizing ad vs IAP, and choosing target markets. Per-genre simulation inputs (ecpm bands, adoption, churn) stay in genres/ and features/; nothing here overrides them.",
+  "provenance": {
+    "source": "Industry ad-monetization benchmarks (2026)",
+    "panel": "App-analytics panel (~5M MAU), 19 markets, iOS + Google Play combined.",
+    "window": "Figures Jan 2025 – May 2026 unless noted; 2025 full-year for annual totals.",
+    "note": "Distilled to current values, ranges and trends; month-by-month series summarized, not copied."
+  },
+  "freshness": "DATED BASELINE (as of May 2026), not live data. For current market figures call the civcharts MCP tool (civcharts_get) first; if it is unavailable or lacks the figure, search the web. Cite what you fetched (source + date) and prefer it over this file when they disagree.",
+  "advisory": true,
+  "landscape": {
+    "annualAdRevenueUsd": "12B+ across 19 markets (2025)",
+    "adImpressions2025": "2.4T",
+    "adMonetizedDownloads2025": "24.6B",
+    "adMonetizedShareOfDownloads": { "value": 0.841, "as": "May 2026", "trend": "durable; slow drift down from 0.885 (Jul 2021)" },
+    "adMonetizedShareOfGameCount": { "value": 0.556, "as": "May 2026", "note": "up from ~0.45 in mid-2021 — driven by the collapse of non-ad-monetized titles, not new ad games" },
+    "structuralInsight": "Ad revenue is far LESS concentrated than IAP. Games ranked #1,001+ capture 29% of ad revenue vs only 9% of IAP revenue; the top 50 hold ~26% of ad rev vs ~47% of IAP. Ad monetization rewards engagement at scale (revenue follows retained DAU, not rank); IAP is closer to winner-takes-all. Implication: for a mid-tier title with no top-50 ambitions, an ad-supported (or hybrid) model has a structurally fairer revenue floor than IAP-only."
+  },
+  "channelByMarket": {
+    "guidance": "Monetization model must vary by geography — no one-size-fits-all. Developing markets monetize a lower-spend audience better through ads (ad revenue lets these games pay more into ad auctions); mature high-discretionary-spend markets skew IAP. Pick channelLean and offer aggressiveness against the TARGET market, not a global default.",
+    "adRevenueSharePct": {
+      "India": 70.3, "Indonesia": 55.8, "Brazil": 54.7, "Vietnam": 41.1, "Mexico": 39.8,
+      "Turkey": 38.8, "SaudiArabia": 37.3, "France": 30.8, "Spain": 28.7, "Poland": 25.9,
+      "UnitedKingdom": 24.7, "Italy": 24.1, "Germany": 23.8, "UnitedStates": 22.1,
+      "Canada": 18.1, "SouthKorea": 10.0, "Japan": 10.0
+    },
+    "buckets": {
+      "ads-dominant": { "markets": ["India", "Indonesia", "Brazil"], "adShare": "55-70%", "posture": "lead with ads; an IAP-only economy imported from the US struggles to compete on price here" },
+      "mixed": { "markets": ["Vietnam", "Mexico", "Turkey", "SaudiArabia", "France", "Spain", "Poland"], "adShare": "26-41%", "posture": "genuine hybrid; balance rewarded ads with entry-priced IAP" },
+      "iap-dominant": { "markets": ["UK", "Italy", "Germany", "US", "Canada", "SouthKorea", "Japan"], "adShare": "10-25%", "posture": "IAP carries the ceiling; ads are an incremental non-payer layer (see Candy Crush hybrid)" }
+    }
+  },
+  "genreAdEconomics": {
+    "note": "Ad-revenue market share by industry genre taxonomy, Feb–Apr 2026. Shows where ad spend concentrates — an opportunity signal (fund) and a constraint (compete) at once.",
+    "productModelSharePct": { "Hypercasual": 40, "Casual": 40, "Hybridcasual": 16, "Midcore": 4 },
+    "genreSharePct": { "Puzzle": 53, "Arcade": 13, "Simulation": 10, "Tabletop": 9, "Lifestyle": 4, "Sports": 3, "Action": 2 },
+    "subGenreLeadersPct": { "Block": 10, "MatchPair": 7, "Sort": 7, "MatchSwap": 7, "Word": 6, "PlatformerRunner": 6, "Solitaire": 5, "Numbers": 4, "Idler": 3 },
+    "implication": "Puzzle funds the majority of the mobile-gaming ad ecosystem (~4x Arcade). A puzzle title sits in the deepest ad-demand pool — easiest to monetize via ads, hardest to differentiate. Non-puzzle genres monetize better on networks with a broader genre mix (AdMob, Mintegral) than on puzzle-heavy AppLovin.",
+    "networkConcentration": "AppLovin + AdMob together = ~65% of gaming ad revenue (up from 61%). AppLovin leads Hypercasual/Casual and western high-eCPM markets (interstitial + rewarded video); AdMob leads on global scale/fill and non-purchaser segmentation (Smart Segmentation — how King serves ads only to Candy Crush non-spenders)."
+  },
+  "momentum2026": {
+    "note": "Absolute ad-revenue change, Jan–May 2026 vs Jan–May 2025. The sub-genre rotation is active — match mechanics consolidating, classic casual retreating.",
+    "growing": [
+      { "segment": "Hypercasual Match Pair", "deltaUsd": "+105M", "driver": "Vita Mahjong $38M -> $90M (single largest driver); Tile Explorer +20M, Goods Puzzle +13M, Foodie Sizzle +12M" },
+      { "segment": "Hypercasual Solitaire", "deltaUsd": "+64M", "driver": "breakout Solitaire Associations Journey" },
+      { "segment": "Hybridcasual Sort", "deltaUsd": "+41M", "driver": "Pixel Flow! 0 -> $38M ad rev (and $133M IAP); Magic Sort! +11M" }
+    ],
+    "declining": [
+      { "segment": "Casual Match Swap", "deltaUsd": "-155M", "note": "classic match-3 swap retreating" },
+      { "segment": "Casual Word", "deltaUsd": "-72M" },
+      { "segment": "Casual Solitaire", "deltaUsd": "-67M" },
+      { "segment": "Hypercasual Platformer/Runner", "deltaUsd": "-50M" }
+    ],
+    "downloadStory": "Arrow games (single-rule: an arrow clears only if its path to the edge is empty) went 0 -> #1 (Arrows Puzzle Escape) and #5 (Arrows GO!) in worldwide downloads inside a year, no IP/brand/story. No language barrier = fast cross-market travel; heavily Android-skewed (Arrows Puzzle Escape May '26: ~25M Android vs ~5M iOS). Proof that a single legible rule can top the download charts.",
+    "takeaway": "The winning 2026 casual bets are HYPERCASUAL reskins of classic mechanics (Match Pair / Solitaire / Sort), not new Casual match-swap. Same-mechanic, lower-friction, ad-first packaging is taking share from the mature Casual incumbents."
+  },
+  "revenueMixArchetypes": {
+    "note": "Two viable models; choose one deliberately and design the economy to match. Reference titles from case studies.",
+    "adsFirst": {
+      "adRevPct": "75-97%",
+      "examples": ["Wordscapes (~80% ad)", "Paper.io 2 (~97% ad)", "Zen Word (~77% ad)"],
+      "economyShape": "Minimal or no IAP economy. Rewarded ads ARE the F2P economy; interstitials at natural breaks. Revenue floor is reliable but the ceiling is lower.",
+      "cohortAvgTotalRev5mo2026": "~21M (hybridcasual ad-focused cohort)"
+    },
+    "iapFirst": {
+      "iapRevPct": "78-96%",
+      "examples": ["Pixel Flow! (~78% IAP, $133M IAP + $38M ad)", "Color Block Jam (~80% IAP)", "Magic Sort!", "Gecko Out (~90% IAP)"],
+      "economyShape": "Full IAP economy (currencies, offers, a lean live-ops calendar) WITH ads as a non-payer floor. IAP determines the ceiling — this cohort averaged ~4x the total revenue of the ad-focused cohort.",
+      "cohortAvgTotalRev5mo2026": "~83M (hybridcasual IAP-focused cohort)",
+      "liveOpsNote": "Pixel Flow! clears $25M+/mo on a LEAN calendar (2 daily events, a bi-daily tournament, weekend win-streaks, one monthly pass, a persistent leaderboard) — a high-intent base rewards low friction. Do not assume a deep live-ops stack is required to monetize an IAP-first casual title."
+    },
+    "hybridPivot": {
+      "example": "Candy Crush Saga launched IAP-only, pivoted to hybrid; ads now 10-15% of total revenue.",
+      "mechanism": "Ads shown ONLY to non-spenders (segmentation), delivered as lifelines (extra lives, boosters) at the fail moment — turning ads into a progression tool that adds revenue without hurting retention. The canonical way to bolt an ad layer onto an IAP-first casual economy.",
+      "trend": "Candy Crush ad revenue is itself declining (~26M/mo mid-2025 -> ~15M/mo May 2026) alongside a broader Casual-tier retreat — the hybrid ad layer is incremental, not a growth engine, for a mature IAP title."
+    }
+  },
+  "designImplications": [
+    "Set channelLean from the target market, not a global default: ads-dominant (India/Indonesia/Brazil) -> lean ads; iap-dominant (US/Canada/JP/KR) -> IAP carries the ceiling with an ad non-payer layer.",
+    "Puzzle is the deepest ad-demand pool (53% of ad rev) — easiest to ad-monetize, hardest to differentiate. Non-puzzle genres favor AdMob/Mintegral mediation over AppLovin.",
+    "For a mid-tier title without top-50 ambitions, ad/hybrid has a structurally fairer floor than IAP-only (29% of ad rev vs 9% of IAP lives below rank #1,000).",
+    "The 2026 growth is hypercasual reskins of proven mechanics (Match Pair / Solitaire / Sort) with lower friction and ad-first packaging — not new Casual match-swap (which is shedding revenue).",
+    "IAP-first hybridcasual out-earns ad-first ~4x at the top, but demands a real IAP economy; ad-first is a reliable, lower-ceiling floor. Pick one and shape the economy to it.",
+    "The Candy-Crush pattern (ads to non-spenders only, as fail-moment lifelines) is the safe way to add an ad layer to an IAP-first economy without taxing retention or payer experience."
+  ]
+}

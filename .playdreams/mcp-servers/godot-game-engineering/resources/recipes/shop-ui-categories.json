@@ -1,0 +1,111 @@
+{
+  "id": "shop-ui-categories",
+  "source": "WobbleWings (MIT, https://github.com/100-Devs-1-Game/WobbleWings)",
+  "confidence": "verified",
+  "system": "economy",
+  "last_updated": "2026-02-11",
+  "file_paths": {
+    "script": "scripts/ui/shop.gd",
+    "scene": "scenes/ui/shop.tscn"
+  },
+  "scene_tree": {
+    "type": "PanelContainer",
+    "name": "Shop",
+    "properties": {
+      "anchors_preset": "PRESET_FULL_RECT"
+    },
+    "children": [
+      {
+        "type": "VBoxContainer",
+        "name": "VBox",
+        "children": [
+          { "type": "Label", "name": "TitleLabel", "properties": { "text": "Shop" } },
+          {
+            "type": "HBoxContainer",
+            "name": "CategoryTabs",
+            "children": [
+              { "type": "Button", "name": "CostumesTab", "properties": { "text": "Costumes", "toggle_mode": true, "button_pressed": true } },
+              { "type": "Button", "name": "LevelsTab", "properties": { "text": "Levels", "toggle_mode": true } },
+              { "type": "Button", "name": "UpgradesTab", "properties": { "text": "Upgrades", "toggle_mode": true } }
+            ]
+          },
+          {
+            "type": "ScrollContainer",
+            "name": "ItemsScroll",
+            "children": [
+              {
+                "type": "GridContainer",
+                "name": "ItemsGrid",
+                "properties": { "columns": 4 }
+              }
+            ]
+          },
+          { "type": "Label", "name": "ItemDescription", "properties": { "text": "" } },
+          { "type": "Button", "name": "CloseButton", "properties": { "text": "Close" } }
+        ]
+      }
+    ]
+  },
+  "tscn_snippet": "[gd_scene format=3]\n\n[ext_resource type=\"Script\" path=\"res://scripts/ui/shop.gd\" id=\"1\"]\n\n[node name=\"Shop\" type=\"PanelContainer\"]\nanchors_preset = 15\nanchor_right = 1.0\nanchor_bottom = 1.0\nscript = ExtResource(\"1\")\n\n[node name=\"VBox\" type=\"VBoxContainer\" parent=\".\"]\nlayout_mode = 2\n\n[node name=\"TitleLabel\" type=\"Label\" parent=\"VBox\"]\nlayout_mode = 2\ntext = \"Shop\"\nhorizontal_alignment = 1\n\n[node name=\"CategoryTabs\" type=\"HBoxContainer\" parent=\"VBox\"]\nlayout_mode = 2\n\n[node name=\"CostumesTab\" type=\"Button\" parent=\"VBox/CategoryTabs\"]\ntoggle_mode = true\nbutton_pressed = true\ntext = \"Costumes\"\nsize_flags_horizontal = 3\n\n[node name=\"LevelsTab\" type=\"Button\" parent=\"VBox/CategoryTabs\"]\ntoggle_mode = true\ntext = \"Levels\"\nsize_flags_horizontal = 3\n\n[node name=\"UpgradesTab\" type=\"Button\" parent=\"VBox/CategoryTabs\"]\ntoggle_mode = true\ntext = \"Upgrades\"\nsize_flags_horizontal = 3\n\n[node name=\"ItemsScroll\" type=\"ScrollContainer\" parent=\"VBox\"]\nlayout_mode = 2\nsize_flags_vertical = 3\n\n[node name=\"ItemsGrid\" type=\"GridContainer\" parent=\"VBox/ItemsScroll\"]\nlayout_mode = 2\nsize_flags_horizontal = 3\ncolumns = 4\n\n[node name=\"ItemDescription\" type=\"Label\" parent=\"VBox\"]\nlayout_mode = 2\ncustom_minimum_size = Vector2(0, 40)\n\n[node name=\"CloseButton\" type=\"Button\" parent=\"VBox\"]\nlayout_mode = 2\ntext = \"Close\"",
+  "gdscript": "# shop_item_data.gd - Resource defining a single shop item\nclass_name ShopItemData\nextends Resource\n\nenum Type { COSTUME, LEVEL, UPGRADE }\n\n@export var item_id: String = \"\"\n@export var price: int = 0\n@export var display_name: String = \"\"\n@export var description: String = \"\"\n@export var type: Type = Type.COSTUME\n@export var icon: Texture2D\n\n\n# ============================================================\n# shop.gd - Shop UI with category tabs and purchase logic\n# ============================================================\n# extends PanelContainer\n#\n# signal item_purchased(item: ShopItemData)\n# signal item_equipped(item: ShopItemData)\n# signal shop_closed()\n#\n# @export var shop_items: Array[ShopItemData] = []\n#\n# @onready var items_grid: GridContainer = $VBox/ItemsScroll/ItemsGrid\n# @onready var item_description: Label = $VBox/ItemDescription\n# @onready var costumes_tab: Button = $VBox/CategoryTabs/CostumesTab\n# @onready var levels_tab: Button = $VBox/CategoryTabs/LevelsTab\n# @onready var upgrades_tab: Button = $VBox/CategoryTabs/UpgradesTab\n# @onready var close_button: Button = $VBox/CloseButton\n#\n# var _purchased_ids: Array[String] = []\n# var _current_category: ShopItemData.Type = ShopItemData.Type.COSTUME\n# var _tab_buttons: Array[Button] = []\n#\n# func _ready() -> void:\n#     _tab_buttons = [costumes_tab, levels_tab, upgrades_tab]\n#     costumes_tab.pressed.connect(_on_tab_pressed.bind(ShopItemData.Type.COSTUME))\n#     levels_tab.pressed.connect(_on_tab_pressed.bind(ShopItemData.Type.LEVEL))\n#     upgrades_tab.pressed.connect(_on_tab_pressed.bind(ShopItemData.Type.UPGRADE))\n#     close_button.pressed.connect(func(): shop_closed.emit())\n#     _load_purchased()\n#     _refresh_grid()\n#\n# func _on_tab_pressed(category: ShopItemData.Type) -> void:\n#     _current_category = category\n#     for i in _tab_buttons.size():\n#         _tab_buttons[i].button_pressed = (i == int(category))\n#     _refresh_grid()\n#\n# func _refresh_grid() -> void:\n#     for child in items_grid.get_children():\n#         child.queue_free()\n#     for item in shop_items:\n#         if item.type != _current_category:\n#             continue\n#         var btn := Button.new()\n#         btn.custom_minimum_size = Vector2(100, 100)\n#         var is_owned := item.item_id in _purchased_ids\n#         btn.text = item.display_name if is_owned else str(item.price)\n#         btn.pressed.connect(_on_item_clicked.bind(item))\n#         btn.mouse_entered.connect(_on_item_hovered.bind(item))\n#         btn.mouse_exited.connect(_on_item_unhovered)\n#         items_grid.add_child(btn)\n#\n# func _on_item_clicked(item: ShopItemData) -> void:\n#     if item.item_id in _purchased_ids:\n#         item_equipped.emit(item)\n#         return\n#     if not CurrencyManager.can_afford(item.price):\n#         return\n#     CurrencyManager.spend(item.price, item.item_id)\n#     _purchased_ids.append(item.item_id)\n#     item_purchased.emit(item)\n#     _save_purchased()\n#     _refresh_grid()\n#\n# func _on_item_hovered(item: ShopItemData) -> void:\n#     item_description.text = item.description\n#\n# func _on_item_unhovered() -> void:\n#     item_description.text = \"\"\n#\n# func _save_purchased() -> void:\n#     var cfg := ConfigFile.new()\n#     cfg.load(\"user://savegame.cfg\")\n#     cfg.set_value(\"shop\", \"purchased\", _purchased_ids)\n#     cfg.save(\"user://savegame.cfg\")\n#\n# func _load_purchased() -> void:\n#     var cfg := ConfigFile.new()\n#     if cfg.load(\"user://savegame.cfg\") == OK:\n#         _purchased_ids = cfg.get_value(\"shop\", \"purchased\", [])",
+  "project_godot_config": {},
+  "signal_connections": [
+    {
+      "signal": "item_purchased",
+      "from": "Shop",
+      "to": "GameManager / SFX",
+      "method_signature": "func _on_item_purchased(item: ShopItemData) -> void"
+    },
+    {
+      "signal": "item_equipped",
+      "from": "Shop",
+      "to": "Player / Visual System",
+      "method_signature": "func _on_item_equipped(item: ShopItemData) -> void"
+    },
+    {
+      "signal": "shop_closed",
+      "from": "Shop",
+      "to": "Main Menu / UI Controller",
+      "method_signature": "func _on_shop_closed() -> void"
+    }
+  ],
+  "depends_on": ["currency-system-signals"],
+  "required_assets": [],
+  "asset_fallback": "No assets needed for the shop structure. Each ShopItemData resource needs an icon texture. Use colored rectangles as placeholder icons.",
+  "common_mistakes": [
+    "Category tabs do not visually indicate which is selected because toggle_mode is not enabled or button_pressed is not set correctly",
+    "Grid not updating when switching tabs because _refresh_grid() uses queue_free which is deferred - old items may appear for one frame",
+    "Purchase succeeds but item not marked as owned because the item_id was not added to _purchased_ids before saving",
+    "Purchased items lost on restart because _save_purchased() is not called after purchase or the save key does not match load",
+    "Equipping a costume does not visually change the player because item_equipped signal is not connected to the player visual system"
+  ],
+  "verification": {
+    "scene_checks": [
+      "Shop has CategoryTabs with toggle_mode buttons",
+      "ItemsGrid inside ScrollContainer with correct column count",
+      "ItemDescription label exists for hover text"
+    ],
+    "behavior_checks": [
+      "Clicking a category tab shows only items of that type",
+      "Clicking an affordable unpurchased item purchases it and deducts currency",
+      "Clicking a purchased item equips it (emits item_equipped)",
+      "Hovering an item shows its description",
+      "Purchased items persist after restart"
+    ],
+    "integration_checks": [
+      "ShopItemData resources are created and added to the shop_items array",
+      "CurrencyManager autoload is available for spend/can_afford calls",
+      "item_purchased and item_equipped signals are connected to game systems"
+    ]
+  },
+  "error_recovery": {
+    "Items do not appear in grid": "Check that shop_items array is populated. Verify item.type matches the current category filter.",
+    "Cannot purchase even with enough currency": "Ensure CurrencyManager autoload exists and can_afford returns true. Check that the item price is set correctly in the resource.",
+    "Purchased items reset on restart": "Verify _save_purchased() is called after every purchase. Check the ConfigFile path and section key match between save and load."
+  },
+  "adaptation_guide": [
+    "Add item preview: When hovering an item, show a larger preview image in a dedicated TextureRect next to the grid.",
+    "Add rarity tiers: Add a rarity enum to ShopItemData (COMMON, RARE, EPIC). Color-code item buttons by rarity. Sort by rarity within each category.",
+    "Add purchase confirmation: Instead of immediate purchase, show a confirmation dialog with the item name, price, and Buy/Cancel buttons."
+  ]
+}

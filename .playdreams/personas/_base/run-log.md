@@ -1,0 +1,1 @@
+End a dispatch: `node .playdreams/scripts/run-log.mjs add --role {{role.modelRole}} --model <m> --taskType <t> --outcome pass|fail|partial` (a hook auto-logs dispatch coverage as `unreviewed` — never pass that yourself; yours adds the semantic outcome. `--outcome` takes ONLY those three words; anything else exits 1

@@ -1,0 +1,538 @@
+{
+  "_what": "THE FROZEN BAD CORPUS for the visual-reference state and the animation claim. Every record here VALIDATED CLEANLY before these fields existed — that is not a weakness of the fixture, it is the defect: the fields the records get wrong were not fields, so the records were legal. `_defect` names what the record does; `_kills` names the rule that refuses it. The test asserts BOTH halves — each record passes with its new field stripped (the old code path) and is refused with it present.",
+  "schemaVersion": 2,
+  "measurements": [
+    {
+      "id": "M-950",
+      "what": "win-screen composition",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "state `from-visual-reference` asserted with no cited frames at all — the state simply declared",
+      "_kills": "visualReference.citedFrames is required by the from-visual-reference state",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win celebration"
+      }
+    },
+    {
+      "id": "M-951",
+      "what": "confetti particle travel direction",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "an animation claim from ONE frame — the M-021 shape wearing an animation's name",
+      "_kills": "behavioural.sampleFrames must list at least two frames",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win confetti",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png"
+        ]
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [
+            "direction"
+          ],
+          "undetermined": [
+            "host-surface",
+            "travel-path",
+            "spawn-region",
+            "duration",
+            "easing",
+            "stagger",
+            "scale",
+            "count",
+            "termination"
+          ]
+        }
+      },
+      "behavioural": {
+        "claim": "the confetti particles travel bottom-to-top across the burst",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 200,
+        "cycleTimescaleMs": 800,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-04__native117__f_03700.png"
+        ],
+        "spanMs": 1641.03,
+        "intervalMs": 102.564
+      }
+    },
+    {
+      "id": "M-952",
+      "what": "confetti particle travel direction",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "an animation claim whose cited frames do not SPAN the animation — 36 consecutive frames, 299 ms of an 800 ms cycle, every sample inside one burst",
+      "_kills": "the G34 span-coverage refusal (span >= 2 x cycleTimescaleMs)",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win confetti",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03701.png",
+          "clip-04__native117__f_03702.png",
+          "clip-04__native117__f_03703.png",
+          "clip-04__native117__f_03704.png",
+          "clip-04__native117__f_03705.png",
+          "clip-04__native117__f_03706.png",
+          "clip-04__native117__f_03707.png",
+          "clip-04__native117__f_03708.png",
+          "clip-04__native117__f_03709.png",
+          "clip-04__native117__f_03710.png",
+          "clip-04__native117__f_03711.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03713.png",
+          "clip-04__native117__f_03714.png",
+          "clip-04__native117__f_03715.png",
+          "clip-04__native117__f_03716.png",
+          "clip-04__native117__f_03717.png",
+          "clip-04__native117__f_03718.png",
+          "clip-04__native117__f_03719.png",
+          "clip-04__native117__f_03720.png",
+          "clip-04__native117__f_03721.png",
+          "clip-04__native117__f_03722.png",
+          "clip-04__native117__f_03723.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03725.png",
+          "clip-04__native117__f_03726.png",
+          "clip-04__native117__f_03727.png",
+          "clip-04__native117__f_03728.png",
+          "clip-04__native117__f_03729.png",
+          "clip-04__native117__f_03730.png",
+          "clip-04__native117__f_03731.png",
+          "clip-04__native117__f_03732.png",
+          "clip-04__native117__f_03733.png",
+          "clip-04__native117__f_03734.png",
+          "clip-04__native117__f_03735.png"
+        ]
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [
+            "direction"
+          ],
+          "undetermined": [
+            "host-surface",
+            "travel-path",
+            "spawn-region",
+            "duration",
+            "easing",
+            "stagger",
+            "scale",
+            "count",
+            "termination"
+          ]
+        }
+      },
+      "behavioural": {
+        "claim": "the confetti particles travel bottom-to-top across the burst",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 200,
+        "cycleTimescaleMs": 800,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03701.png",
+          "clip-04__native117__f_03702.png",
+          "clip-04__native117__f_03703.png",
+          "clip-04__native117__f_03704.png",
+          "clip-04__native117__f_03705.png",
+          "clip-04__native117__f_03706.png",
+          "clip-04__native117__f_03707.png",
+          "clip-04__native117__f_03708.png",
+          "clip-04__native117__f_03709.png",
+          "clip-04__native117__f_03710.png",
+          "clip-04__native117__f_03711.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03713.png",
+          "clip-04__native117__f_03714.png",
+          "clip-04__native117__f_03715.png",
+          "clip-04__native117__f_03716.png",
+          "clip-04__native117__f_03717.png",
+          "clip-04__native117__f_03718.png",
+          "clip-04__native117__f_03719.png",
+          "clip-04__native117__f_03720.png",
+          "clip-04__native117__f_03721.png",
+          "clip-04__native117__f_03722.png",
+          "clip-04__native117__f_03723.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03725.png",
+          "clip-04__native117__f_03726.png",
+          "clip-04__native117__f_03727.png",
+          "clip-04__native117__f_03728.png",
+          "clip-04__native117__f_03729.png",
+          "clip-04__native117__f_03730.png",
+          "clip-04__native117__f_03731.png",
+          "clip-04__native117__f_03732.png",
+          "clip-04__native117__f_03733.png",
+          "clip-04__native117__f_03734.png",
+          "clip-04__native117__f_03735.png"
+        ],
+        "spanMs": 299.15,
+        "intervalMs": 8.547
+      }
+    },
+    {
+      "id": "M-953",
+      "what": "win-screen composition",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "prose where the frames go — the exact sentence the enum exists to refuse",
+      "_kills": "every citedFrames entry must carry a readable f_#### index",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win celebration",
+        "citedFrames": [
+          "built from the video",
+          "see the reference recording"
+        ]
+      }
+    },
+    {
+      "id": "M-954",
+      "what": "coin reward flight path",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "the honest state LAUNDERED — `no-reference-in-footage` carrying the expensive state's frames, no gapKind, and high confidence",
+      "_kills": "no-reference-in-footage forbids citedFrames, requires a gapKind, and caps confidence",
+      "visualReference": {
+        "state": "no-reference-in-footage",
+        "subject": "Coin reward flight",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png"
+        ]
+      }
+    },
+    {
+      "id": "M-955",
+      "what": "confetti particle size",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "a facet left out of the partition — nothing says whether anyone looked at `direction`",
+      "_kills": "animation.facets must place every ANIMATION_FACET in exactly one list",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win confetti",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ]
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [
+            "scale"
+          ],
+          "undetermined": [
+            "host-surface",
+            "travel-path",
+            "spawn-region",
+            "duration",
+            "easing",
+            "stagger",
+            "count",
+            "termination"
+          ]
+        }
+      },
+      "behavioural": {
+        "claim": "the confetti particles travel bottom-to-top across the burst",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 200,
+        "cycleTimescaleMs": 800,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ],
+        "spanMs": 1641.03,
+        "intervalMs": 102.564
+      }
+    },
+    {
+      "id": "M-956",
+      "what": "confetti particle travel direction",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "facets marked `established` while the state says the footage never showed this animation — establishing from evidence the record denies having",
+      "_kills": "established facets require visualReference.state === from-visual-reference",
+      "visualReference": {
+        "state": "no-reference-in-footage",
+        "subject": "Win confetti",
+        "gapKind": "coverage"
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [
+            "direction",
+            "scale",
+            "duration"
+          ],
+          "undetermined": [
+            "host-surface",
+            "travel-path",
+            "spawn-region",
+            "easing",
+            "stagger",
+            "count",
+            "termination"
+          ]
+        }
+      },
+      "behavioural": {
+        "claim": "the confetti particles travel bottom-to-top across the burst",
+        "samplingModel": "continuous",
+        "eventTimescaleMs": 200,
+        "cycleTimescaleMs": 800,
+        "timescaleBasis": "assumed",
+        "sampleFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ],
+        "spanMs": 1641.03,
+        "intervalMs": 102.564
+      }
+    },
+    {
+      "id": "M-957",
+      "what": "confetti burst duration",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "an animation claim with no `behavioural` block — a behaviour claim outside the machinery that refuses inadequate sampling",
+      "_kills": "an animation record must declare behavioural",
+      "visualReference": {
+        "state": "from-visual-reference",
+        "subject": "Win confetti",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png",
+          "clip-04__native117__f_03724.png",
+          "clip-04__native117__f_03736.png",
+          "clip-04__native117__f_03748.png",
+          "clip-04__native117__f_03760.png",
+          "clip-04__native117__f_03772.png",
+          "clip-04__native117__f_03784.png",
+          "clip-04__native117__f_03796.png",
+          "clip-04__native117__f_03808.png",
+          "clip-04__native117__f_03820.png",
+          "clip-04__native117__f_03832.png",
+          "clip-04__native117__f_03844.png",
+          "clip-04__native117__f_03856.png",
+          "clip-04__native117__f_03868.png",
+          "clip-04__native117__f_03880.png",
+          "clip-04__native117__f_03892.png"
+        ]
+      },
+      "animation": {
+        "name": "Win confetti",
+        "facets": {
+          "established": [],
+          "undetermined": [
+            "host-surface",
+            "direction",
+            "travel-path",
+            "spawn-region",
+            "duration",
+            "easing",
+            "stagger",
+            "scale",
+            "count",
+            "termination"
+          ]
+        }
+      }
+    },
+    {
+      "id": "M-958",
+      "what": "our own pause-tray slide",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "`not-copied` carrying cited frames and a gapKind — a record that reproduces nothing has neither",
+      "_kills": "not-copied forbids citedFrames and gapKind",
+      "visualReference": {
+        "state": "not-copied",
+        "subject": "Pause tray slide",
+        "citedFrames": [
+          "clip-04__native117__f_03700.png",
+          "clip-04__native117__f_03712.png"
+        ],
+        "gapKind": "coverage"
+      }
+    },
+    {
+      "id": "M-959",
+      "what": "win-screen composition",
+      "value": 1,
+      "unit": "px",
+      "kind": "layout",
+      "resolution": "720x1558",
+      "aspect": 2.164,
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-04",
+        "frame": "clip-04__native117__f_03700.png",
+        "extraction": "clip-04@native/117fps/720x1558",
+        "fps": 117
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/win/confetti.png",
+      "_defect": "an invented state — a spelling that reads as authoritative and is in no enum",
+      "_kills": "visualReference.state must be one of the three canonical states",
+      "visualReference": {
+        "state": "reference-informed",
+        "subject": "Win celebration"
+      }
+    }
+  ]
+}

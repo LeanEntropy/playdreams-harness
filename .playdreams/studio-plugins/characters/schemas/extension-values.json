@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "extension", "engine", "dataVersion", "values"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "extension": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "engine": { "enum": ["web", "unity", "godot"] },
+    "dataVersion": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+    "values": {
+      "type": "object",
+      "propertyNames": { "type": "string", "maxLength": 32, "pattern": "^[a-z][A-Za-z0-9]*$" },
+      "additionalProperties": { "oneOf": [
+        { "type": "number", "minimum": -1000000, "maximum": 1000000 },
+        { "type": "boolean" },
+        { "type": "string", "maxLength": 64 }
+      ] }
+    }
+  }
+}

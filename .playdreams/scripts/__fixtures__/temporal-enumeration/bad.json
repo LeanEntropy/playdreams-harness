@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 2,
+  "_what": "THE FROZEN BAD CORPUS for the temporal-enumeration rule. Every record here is a shape that ACTUALLY SHIPPED on the reference-lane R&D run (2026-08-16/17) that this rule was derived from or is one field away from one: four filmed levels (855, 858, 859, 860) recorded as exactly ONE rank deep off a single start-anchored frame, all of them at least three, with '64 of 64 cells accounted for' as the completeness evidence. Each record carries the defect it exists to demonstrate in `_defect`. A check that has not been seen FIRING here and PASSING on good.json is a check nobody has evidence about.",
+  "measurements": [
+    {
+      "_defect": "THE DAMAGE, VERBATIM IN SHAPE. A depth claim anchored to the level START — which the harness's own structure rule DEMANDED — on a single frame, at high confidence. The frame was valid, the count was correct for what the frame showed, and the answer was wrong by at least a factor of three, because the start frame is the one frame the game guarantees hides the rear ranks.",
+      "id": "M-940",
+      "what": "Level-860 stack depth in layers",
+      "value": 1,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "startAnchored": true,
+      "progressReadout": "Balls 22 (start value)",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_03622.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level860/grid_front.png"
+    },
+    {
+      "_defect": "THE SINGLE-FRAME REFUSAL IN ISOLATION. Everything else about this record is right — it is not start-anchored, it carries a span, a reveal argument, a population and a closure basis — but every frame it stands on resolves to ONE image. A one-frame depth claim is not weak evidence; it is not evidence.",
+      "id": "M-941",
+      "what": "Level-859 stack depth in layers",
+      "value": 1,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "bound": "lower",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_05100.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "level-859-clear",
+        "revealEvents": [
+          {
+            "atFrame": "clip-01__native29p6__f_05100.png",
+            "exposed": "the front plank course",
+            "channel": "destruction-reveal"
+          }
+        ],
+        "population": "every destructible plank visible on the front face",
+        "closure": {
+          "basis": "open",
+          "note": "no rearward reveal was observed in this window"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level859/grid_front.png"
+    },
+    {
+      "_defect": "A BARE FRAME WHERE A WINDOW IS THE UNIT. Measured 2026-08-16: 293 of 293 records cited exactly one frame and ZERO referenced a named span, because a single frame was the only citation the schema made cheap. Four separate passes then re-derived the same level-860 window because none of them could refer to the others'.",
+      "id": "M-942",
+      "what": "Level-855 destructible piece total",
+      "value": 41,
+      "unit": "pieces",
+      "kind": "structure",
+      "temporalProperty": "content-census",
+      "bound": "lower",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00300.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "revealEvents": [
+          {
+            "atFrame": "clip-01__native29p6__f_00620.png",
+            "exposed": "a second course of stumps behind the arch",
+            "channel": "destruction-reveal"
+          }
+        ],
+        "population": "every destructible exposed across the observed teardown",
+        "closure": {
+          "basis": "open",
+          "note": "the far column never faced the camera"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/grid_bandD.png"
+    },
+    {
+      "_defect": "AN ENUMERATION WITH NO REVEAL ARGUMENT. 'I looked at a good frame' is not an enumeration. Without an account of which frames exposed which content, the record asserts a closed census with no story about how anything hidden became visible — which is exactly what a single-frame extraction quietly does.",
+      "id": "M-943",
+      "what": "Level-860 stack depth in ranks",
+      "value": 3,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "bound": "lower",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_03622.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "level-860-clear",
+        "frames": [
+          "clip-01__native29p6__f_03622.png",
+          "clip-01__native29p6__f_06965.png"
+        ],
+        "revealEvents": [],
+        "population": "every destructible in the level-860 stack",
+        "closure": {
+          "basis": "exhausted-reveals",
+          "note": "the last twelve destructions exposed nothing new"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level860/grid_front.png"
+    },
+    {
+      "_defect": "TWO WAYS A REVEAL ARGUMENT GOES HOLLOW. The first event cites a frame the record never claims to have looked at — a citation at footage outside its own evidence window. The second names a channel that is not a channel, which is how the weight of a reveal gets chosen by the author instead of by what was actually seen.",
+      "id": "M-944",
+      "what": "Level-857 depth ranks",
+      "value": 3,
+      "unit": "ranks",
+      "kind": "structure",
+      "temporalProperty": "depth",
+      "bound": "lower",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_02100.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "level-857-clear",
+        "frames": [
+          "clip-01__native29p6__f_02100.png",
+          "clip-01__native29p6__f_02460.png"
+        ],
+        "revealEvents": [
+          {
+            "atFrame": "clip-01__native29p6__f_09999.png",
+            "exposed": "the third rank",
+            "channel": "destruction-reveal"
+          },
+          {
+            "atFrame": "clip-01__native29p6__f_02460.png",
+            "exposed": "the second rank",
+            "channel": "looked-carefully"
+          }
+        ],
+        "population": "every destructible in the level-857 stack",
+        "closure": {
+          "basis": "exhausted-reveals",
+          "note": "the last eight destructions exposed nothing new"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level857/grid_front.png"
+    },
+    {
+      "_defect": "THE LATTICE CEILING, UNDECLARED. '64 of 64 cells accounted for' is the completeness evidence that made the flat verdict look rigorous, and a lattice census cannot report more than the lattice has cells — so 64-of-64 is what a full front face and a full six-rank stack look like alike. That is how a lower bound becomes an exact value without anyone deciding to promote it, and this record does it by omitting `bound`.",
+      "id": "M-945",
+      "what": "Level-860 front-face destructible piece total",
+      "value": 64,
+      "unit": "pieces",
+      "kind": "structure",
+      "temporalProperty": "content-census",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_03622.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "level-860-clear",
+        "frames": [
+          "clip-01__native29p6__f_03622.png",
+          "clip-01__native29p6__f_06965.png"
+        ],
+        "revealEvents": [
+          {
+            "atFrame": "clip-01__native29p6__f_06965.png",
+            "exposed": "cells r2c5 and r3c1 resolved by the settled census",
+            "channel": "destruction-reveal"
+          }
+        ],
+        "population": "the 64 cells of the visible front-face lattice",
+        "closure": {
+          "basis": "lattice-complete",
+          "note": "the lattice has 64 cells and cannot report more than that; a rear rank would not appear in it at all"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level860/grid_front.png"
+    },
+    {
+      "_defect": "THE RATIO CHECK REACHES A RECORD THAT DECLARED NOTHING. This is a plain `count` record with no `temporalProperty` and no `enumeration` — invisible to every rule above — and its own notes carry the sentence that did the damage. The trigger is arithmetic (the same integer on both sides), never semantics, so this is the one edge that does not depend on an author choosing to declare anything.",
+      "id": "M-946",
+      "what": "Level-860 cell census",
+      "value": 64,
+      "unit": "cells",
+      "kind": "count",
+      "confidence": "high",
+      "notes": "Lattice census run to completion: 64 of 64 cells accounted for, zero unresolved, over 215 settled samples.",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_06965.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level860/grid_front.png"
+    },
+    {
+      "_defect": "THE QUESTION THAT WAS NEVER IN THE TABLE — G42 one level down. This record is impeccable under the OLD rule: a structure claim, start-anchored, with its progress readout cited as reading zero. Nothing about it says which end of the level it anchors to, so nothing could report that the anchor was inverted for the property it actually measures.",
+      "id": "M-947",
+      "what": "Level-858 stack column count and pitch",
+      "value": 8,
+      "unit": "columns",
+      "kind": "structure",
+      "startAnchored": true,
+      "progressReadout": "Balls 18 (start value)",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-02",
+        "frame": "clip-02__native29p6__f_00840.png",
+        "extraction": "clip-02@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level858/grid_front.png"
+    },
+    {
+      "_defect": "THE EARLY HALF IS STILL ENFORCED, AND THIS PROVES IT. The temporal finding splits anchoring by property; it does not weaken the start-anchor rule for the properties it was right about. A ball budget counted from mid-run measures what REMAINED.",
+      "id": "M-948",
+      "what": "Level-855 ball budget",
+      "value": 22,
+      "unit": "balls",
+      "kind": "structure",
+      "temporalProperty": "resource-budget",
+      "confidence": "medium",
+      "citation": {
+        "clip": "clip-01",
+        "frame": "clip-01__native29p6__f_00420.png",
+        "extraction": "clip-01@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/level855/hud_balls.png"
+    },
+    {
+      "_defect": "AN OPEN ENUMERATION CARRIED AT HIGH CONFIDENCE. The record states that it does not know what it is still missing and then asserts the number at the authority a design document quotes. Same cap as `timescaleBasis:\"assumed\"` and `provenance:\"author-reported\"`, applied to the enumeration.",
+      "id": "M-949",
+      "what": "rotating-platform tower course count",
+      "value": 10,
+      "unit": "courses",
+      "kind": "structure",
+      "temporalProperty": "content-census",
+      "bound": "lower",
+      "confidence": "high",
+      "citation": {
+        "clip": "clip-06",
+        "frame": "clip-06__native29p6__f_01200.png",
+        "extraction": "clip-06@native/29.629fps/720x1558",
+        "fps": 29.629
+      },
+      "enumeration": {
+        "spanRef": "tower-rotation-sweep",
+        "frames": [
+          "clip-06__native29p6__f_01200.png",
+          "clip-06__native29p6__f_02400.png"
+        ],
+        "revealEvents": [
+          {
+            "atFrame": "clip-06__native29p6__f_02400.png",
+            "exposed": "the tower's far side, courses 4 through 9",
+            "channel": "rotation-reveal"
+          }
+        ],
+        "population": "every course visible across one full platform rotation",
+        "closure": {
+          "basis": "open",
+          "note": "the core of the tower is never exposed by rotation alone"
+        }
+      },
+      "evidenceImage": ".playdreams/var/reference/frames/clip06/tower_sweep.png"
+    }
+  ]
+}
