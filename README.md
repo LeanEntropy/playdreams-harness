@@ -186,3 +186,20 @@ and third-party components, and [`LICENSES/`](LICENSES/) for their licence texts
   trademarks.
 
 Full wording: [`NOTICE`](NOTICE).
+
+## Codex support (Beta)
+
+PlayDreams also runs in Codex. It is a separate version with its own updates, and this one stays as it is.
+
+You need Codex 0.179.0 or newer, Node.js 18+, Git and your engine. In the folder where you keep your games:
+
+```bash
+git clone --single-branch --branch codex-release https://github.com/LeanEntropy/playdreams-harness.git playdreams-codex
+git init my-game
+node playdreams-codex/.playdreams/scripts/install-into.mjs my-game --engine godot
+```
+
+For Unity or a web game, end the last line with `--engine unity` or `--engine web`. Then run `codex` in
+`my-game`, trust the folder and the hooks, and type `$new-game`.
+
+Full guide: [PlayDreams for Codex](https://github.com/LeanEntropy/playdreams-harness/blob/codex-release/README.md).
